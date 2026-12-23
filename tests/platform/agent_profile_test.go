@@ -160,24 +160,26 @@ func TestConcurrentAgentProfileChanges(t *testing.T) {
 	owner := stack.Start(t).SignIn(t, biz.RoleQAEngineer)
 	profiles := newAgentResolver(t, stack)
 
-	errs := make([]error, 8)
-	var wg sync.WaitGroup
-	for i := range errs {
-		wg.Go(func() {
-			_, errs[i] = profiles.CreateSkill(t.Context(), owner.ID, biz.Skill{Name: "triage", Content: "Body"})
-		})
-	}
-	wg.Wait()
-	created := 0
-	for _, err := range errs {
-		if err == nil {
-			created++
-		} else if !errors.Is(err, biz.SkillNameTaken) {
-			t.Errorf("CreateSkill = %v, want SkillNameTaken", err)
+	for _, name := range []string{"on-a-new-profile", "on-an-existing-profile"} {
+		errs := make([]error, 8)
+		var wg sync.WaitGroup
+		for i := range errs {
+			wg.Go(func() {
+				_, errs[i] = profiles.CreateSkill(t.Context(), owner.ID, biz.Skill{Name: name, Content: "Body"})
+			})
 		}
-	}
-	if created != 1 {
-		t.Errorf("%d Skills got the same name, want 1", created)
+		wg.Wait()
+		created := 0
+		for _, err := range errs {
+			if err == nil {
+				created++
+			} else if !errors.Is(err, biz.SkillNameTaken) {
+				t.Errorf("%s: CreateSkill = %v, want SkillNameTaken", name, err)
+			}
+		}
+		if created != 1 {
+			t.Errorf("%s: %d Skills got the same name, want 1", name, created)
+		}
 	}
 }
 
