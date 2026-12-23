@@ -8,8 +8,9 @@ Docker is enough to develop; Go 1.26.12 or later runs tests and tools on the
 host. Start in the directory containing `go.mod`.
 The installer creates a private `.env` for local development. After cloning,
 copy `.env.example` to `.env` and replace each placeholder with a different
-value. Run `openssl rand -hex 32` separately for each one. Keep the outbox
-key stable across restarts so pending messages remain readable.
+value. Run `openssl rand -hex 32` separately for each one. Keep both
+encryption keys stable: pending mail and stored secrets become unreadable
+without the key that encrypted them.
 
 If you skipped dependency setup or the download failed, restore network
 access and run `go mod download` here. Keep the generated files.
@@ -39,12 +40,15 @@ Tests start their own containers, so run `make test` on the host with Go.
 Run `make db-migrate` and `make db-seed` before accepting registrations.
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
 This creates a verified administrator. Reruns restore the admin grants and
-verification, preserving passwords and edits to the user role. Seeding fails
+verification, preserving passwords and edits to the other system roles. Seeding fails
 if a custom role occupies a system name or the email belongs to a non-admin.
 
 In another terminal, run `curl http://localhost:8000/health`. The gRPC server listens on port 9000.
 Use Ctrl+C to stop the service. Run `make test` (or `go test ./...`) with
 Docker running. Testcontainers starts isolated database, Redis and Mailpit containers for the tests.
+New suites use `support.Main` and `support.NewStack`: the package shares its
+containers and one server build, and each test gets its own database and Redis
+database, so tests run in parallel. See `tests/platform`.
 
 ## Production image
 
@@ -58,8 +62,8 @@ with missing secrets, placeholders or development defaults, and ignores
 ```sh
 docker run --rm --env-file prod.env --entrypoint /app/migrate IMAGE up
 docker run --rm --env-file prod.env --entrypoint /app/seed IMAGE
-docker run -d --env-file prod.env -p 8000:8000 IMAGE api
-docker run -d --env-file prod.env IMAGE worker
+docker run -d --env-file prod.env -v qa-data:/data -p 8000:8000 IMAGE api
+docker run -d --env-file prod.env -v qa-data:/data IMAGE worker
 ```
 
 Run migrations before starting a new release. Without an argument the
@@ -87,8 +91,13 @@ Each refresh restarts the sliding lifetime up to the absolute limit.
 List devices with `GET /api/v1/auth/sessions`. Use `DELETE` on that path
 to revoke all other devices, or append `/{id}` to revoke one device.
 
-Register with `POST /api/v1/auth/register`. New accounts get the `user`
-role. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
+Administrators create accounts with `POST /api/v1/users` and assign their
+roles. `POST /api/v1/users/{id}/deactivate` signs a user out everywhere and
+refuses their next login with `AUTH_ACCOUNT_DEACTIVATED`; `/reactivate`
+undoes it. Self-registration is off: set `SELF_REGISTRATION_ENABLED=true` to
+let anyone register with `POST /api/v1/auth/register` and get the read-only
+`viewer` role. Signed-out clients read the setting from
+`GET /api/v1/auth/settings`. With `EMAIL_VERIFICATION_ENABLED` (the default) registration mails a
 link to `WEB_APP_URL/verify-email?token=...` and login refuses the account
 until the frontend posts that token to `/api/v1/auth/email/verify`.
 `POST /api/v1/auth/email/resend` mails a new link and voids the earlier
@@ -110,6 +119,28 @@ Set `ACCESS_TOKEN_TTL` (15m), `REFRESH_TOKEN_TTL` (30d) and
 Each protected request checks Redis and the database. An unavailable
 check returns `SERVICE_UNAVAILABLE`. Declare access on each RPC with
 `(api.policy.v1.access)`. Undeclared operations deny access.
+
+### Roles and permissions
+
+`make db-seed` creates three system roles. Administrators can change the
+grants of all but `admin`; `internal/biz/permission.go` holds the catalog.
+
+| Role | Gets |
+| --- | --- |
+| `admin` | Every permission |
+| `qa_engineer` | Reads and writes everything in a Project, launches Test Runs, prompts the agent, claims Interactive Takeover, and manages Git Credentials and their own Auth Profiles and Agent Profile. Reads shared Auth Profiles, the MCP Catalog and Runner Settings |
+| `viewer` | Reads everything in a Project, with Environment Secrets and Browser Auth States by name only. No access to Auth Profiles, Agent Profiles, Git Credentials, the MCP Catalog, Runner Settings or accounts |
+
+`shared_auth_profiles:*` and `personal_auth_profiles:*` are separate
+permissions. Upgrading an older installation turns its `user` role into
+`viewer`: members stay, keep any extra grants and gain the read permissions.
+A custom role named `viewer` becomes `viewer-custom`.
+
+### Stored secrets
+
+Encrypt credentials and secrets with `biz.SecretCipher` before storing them.
+It binds each value to its row ID, so a ciphertext copied to another row does
+not open.
 
 ## Health and caching
 
@@ -168,6 +199,10 @@ For updates, use optional scalars and wrap each repeated field in a message
 with a single repeated field called `values`. HTTP clients send a plain array.
 Omitting the field leaves it unchanged. Sending `[]` clears it.
 
+A successful HTTP response is 201 for a `POST` operation named `Create...`,
+204 when the response message has no fields and 200 otherwise. Declare
+`(api.policy.v1.success_status)` on an RPC that needs another status.
+
 Responses containing only a repeated `items` field become bare JSON arrays.
 Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `errorCode` and `message`. Validation adds `details` sorted by field path.
@@ -205,6 +240,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `REQUEST_TIMEOUT` | `10s` | Deadline of each HTTP and gRPC request; the throttle's Redis call gets a quarter of it |
 | `JWT_SECRET` | required secret | Signs access tokens; 32 random bytes or more |
 | `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending mail; 32 random bytes as hex, kept across restarts |
+| `SECRETS_ENCRYPTION_KEY` | required secret | Encrypts stored credentials and secrets; 32 other random bytes as hex. Losing it loses every stored secret |
 | `DB_ADDR` | `127.0.0.1:5432` | Database host:port |
 | `DB_USER` | `starter` | Database user |
 | `DB_NAME` | `starter` | Database name |
@@ -217,6 +253,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `ACCESS_TOKEN_TTL` | `15m` | Access token lifetime |
 | `REFRESH_TOKEN_TTL` | `30d` | Sliding refresh lifetime |
 | `SESSION_ABSOLUTE_TTL` | `90d` | Absolute login lifetime |
+| `SELF_REGISTRATION_ENABLED` | `false` | Let anyone register as a `viewer`; otherwise administrators create accounts |
 | `EMAIL_VERIFICATION_ENABLED` | `false` | Refuse login until the email is verified |
 | `EMAIL_VERIFICATION_TTL` | `24h` | Verification link lifetime |
 | `PASSWORD_RESET_TTL` | `1h` | Reset link lifetime |
@@ -238,6 +275,22 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `METRICS_ENABLED` | `false` | Serve Prometheus `/metrics` |
 | `METRICS_TOKEN` | empty | Bearer token for `/metrics`, 24 characters or more |
 | `METRICS_ALLOWED_NETWORKS` | `127.0.0.0/8,::1/128` | CIDR prefixes that may scrape without the token |
+| `WORKSPACE_ROOT` | `.data/workspaces` | Directory of the Workspaces mounted into runners |
+| `GIT_MIRROR_ROOT` | `.data/mirrors` | Directory of the bare Tracked Repository mirrors, outside `WORKSPACE_ROOT` |
+| `GIT_SYNC_INTERVAL` | `5m` | How often every Tracked Repository is fetched |
+| `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
+| `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join |
+| `RUNNER_MAX_CONCURRENT` | `2` | Runner containers at once, 1–100 |
+| `RUNNER_TURN_TIMEOUT` | `15m` | Longest Chat Thread turn |
+| `RUNNER_RUN_TIMEOUT` | `30m` | Longest Test Run |
+| `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm |
+| `RUNNER_MAX_PROMPT_TURNS` | `50` | Most agent turns one prompt may take, 1–1000 |
+| `ARTIFACT_DRIVER` | `local` | Where Test Artifacts are stored: `local` or `s3` |
+| `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other two |
+| `ARTIFACT_RETENTION_DAYS` | `30` | Days until a Test Artifact is deleted, 1–3650 |
+| `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_BUCKET` | empty | S3-compatible service and bucket of the `s3` driver |
+| `ARTIFACT_S3_REGION` | `us-east-1` | Region used to sign S3 requests |
+| `ARTIFACT_S3_ACCESS_KEY_ID`, `ARTIFACT_S3_SECRET_ACCESS_KEY` | empty | S3 credentials; keep the secret in the environment |
 
 The generated `.env` enables metrics for the observability profile and
 widens `METRICS_ALLOWED_NETWORKS` to the Docker network. Under
@@ -246,7 +299,9 @@ cannot work in a deployment: `DB_SSLMODE=disable` unless `DB_ADDR` is a
 loopback address such as a database proxy, a local or example host
 in `WEB_APP_URL` or `CORS_ORIGINS`, Mailpit on a loopback `SMTP_ADDR`, and
 an example domain (`example.test`, `example.com`, `localhost`) in
-`MAIL_FROM` or `SEED_ADMIN_EMAIL`.
+`MAIL_FROM` or `SEED_ADMIN_EMAIL`, and relative storage directories. The
+production image sets the three directories below `/data`; mount a volume
+there.
 
 ## Audit records
 

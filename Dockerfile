@@ -12,12 +12,18 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/... && \
     cp -R configs /out/ && \
-    if [ -d migrations ]; then cp -R migrations /out/; fi
+    if [ -d migrations ]; then cp -R migrations /out/; fi && \
+    mkdir /data
 
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=build /out/ /app/
-ENV APP_ENV=production
+# A volume mounted at /data starts with this owner, so the server can write.
+COPY --from=build --chown=nonroot:nonroot /data /data
+ENV APP_ENV=production \
+    WORKSPACE_ROOT=/data/workspaces \
+    GIT_MIRROR_ROOT=/data/mirrors \
+    ARTIFACT_ROOT=/data/artifacts
 EXPOSE 8000 9000
 USER nonroot:nonroot
 # Pass api or worker to run one role; override the entrypoint with
