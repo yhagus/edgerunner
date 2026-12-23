@@ -137,6 +137,9 @@ const (
 	InvalidTestTarget Failure = "TARGET_ENVIRONMENT_INVALID_URL"
 	// InvalidBranch rejects a branch name that Git does not allow.
 	InvalidBranch Failure = "INVALID_BRANCH"
+	// RefsUnresolved reports that a Tracked Repository has no commit for the
+	// ref a run needs. The error is an *UnresolvedRefsError.
+	RefsUnresolved Failure = "REPOSITORY_REFS_UNRESOLVED"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
 	// RateLimited rejects a request over its throttle limit.
