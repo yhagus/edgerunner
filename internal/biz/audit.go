@@ -59,6 +59,10 @@ const (
 	AuditTrackedRepositoryUpdate AuditAction = "tracked_repository.update"
 	AuditTrackedRepositoryDelete AuditAction = "tracked_repository.delete"
 	AuditTrackedRepositorySync   AuditAction = "tracked_repository.sync"
+
+	AuditAssetCreate AuditAction = "qa_asset.create"
+	AuditAssetUpdate AuditAction = "qa_asset.update"
+	AuditAssetDelete AuditAction = "qa_asset.delete"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

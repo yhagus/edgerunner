@@ -131,6 +131,17 @@ const (
 	TrackedRepositoryNameTaken Failure = "TRACKED_REPOSITORY_NAME_TAKEN"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
+	// InvalidAssetPath rejects a path no QA Asset can have.
+	InvalidAssetPath Failure = "INVALID_QA_ASSET_PATH"
+	// AssetChanged rejects an edit of a QA Asset file that was changed or
+	// deleted since the version the edit started from.
+	AssetChanged Failure = "QA_ASSET_CHANGED"
+	// AssetPathTaken rejects a new QA Asset file whose path is a file or
+	// folder, or lies below a file.
+	AssetPathTaken Failure = "QA_ASSET_PATH_TAKEN"
+	// AssetLimitReached rejects a change that gives a Project too many QA
+	// Asset files, or that is too large for one commit.
+	AssetLimitReached Failure = "QA_ASSET_LIMIT_REACHED"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.

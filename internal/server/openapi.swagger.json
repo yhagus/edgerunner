@@ -45,6 +45,10 @@
       "name": "ProjectService"
     },
     {
+      "name": "QaAssetService",
+      "description": "QaAssetService edits the QA Asset files of a Project. Every change is a\ncommit in the Project's internal Git repository, attributed to the caller."
+    },
+    {
       "name": "TrackedRepositoryService"
     },
     {
@@ -1555,6 +1559,129 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-assets/files": {
+      "delete": {
+        "summary": "DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the\nfile is no longer at the given version.",
+        "operationId": "QaAssetService_DeleteQaAsset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaAssetChange"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "message",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      },
+      "post": {
+        "summary": "CreateQaAsset adds a file. It fails with QA_ASSET_PATH_TAKEN when the\npath is a file or folder, or lies below a file.",
+        "operationId": "QaAssetService_CreateQaAsset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaAssetChange"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaAssetServiceCreateQaAssetBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      },
+      "put": {
+        "summary": "UpdateQaAsset replaces the content of a file. It fails with\nQA_ASSET_CHANGED when the file is no longer at the given version.",
+        "operationId": "QaAssetService_UpdateQaAsset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaAssetChange"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaAssetServiceUpdateQaAssetBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/tracked-repositories": {
       "get": {
         "operationId": "TrackedRepositoryService_ListTrackedRepositories",
@@ -2401,6 +2528,41 @@
           "type": "string"
         },
         "description": {
+          "type": "string"
+        }
+      }
+    },
+    "QaAssetServiceCreateQaAssetBody": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative to the root of the QA Assets, with slashes."
+        },
+        "content": {
+          "type": "string",
+          "description": "UTF-8 text."
+        },
+        "message": {
+          "type": "string",
+          "description": "Describes the change in the history. A default names the file."
+        }
+      }
+    },
+    "QaAssetServiceUpdateQaAssetBody": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "The version the edit started from."
+        },
+        "content": {
+          "type": "string"
+        },
+        "message": {
           "type": "string"
         }
       }
@@ -3267,6 +3429,23 @@
           "format": "date-time"
         }
       }
+    },
+    "v1QaAssetChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "The version to send with the next edit of the file. Empty after a\ndeletion."
+        },
+        "commitId": {
+          "type": "string",
+          "description": "The commit that holds the change. Saving unchanged content makes no new\ncommit and returns the latest one."
+        }
+      },
+      "description": "QaAssetChange is the outcome of an edit."
     },
     "v1RefreshRequest": {
       "type": "object",

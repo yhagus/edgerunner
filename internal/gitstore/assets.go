@@ -5,6 +5,7 @@
 package gitstore
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -19,9 +20,14 @@ import (
 // assetBranch is the only branch of a QA Asset repository.
 const assetBranch = "main"
 
-// Assets holds one bare repository per Project under Root. A new one has no
-// commits, and its HEAD names the main branch.
-type Assets struct{ Root string }
+// Assets holds one bare repository per Project under Root. Its history is a
+// single line of commits on the main branch.
+type Assets struct {
+	Root string
+	// Lock runs critical while nobody else, in any process, changes or
+	// deletes the repository of the Project. Only changes need it.
+	Lock func(ctx context.Context, projectID string, critical func(ctx context.Context) error) error
+}
 
 // Create creates the repository of a new Project. It leaves nothing behind
 // when it fails.

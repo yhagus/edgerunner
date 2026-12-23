@@ -21,6 +21,8 @@ type Services struct {
 	GitCredentials      *service.GitCredentialService
 	TrackedRepositories *service.TrackedRepositoryService
 
+	QAAssets *service.QAAssetService
+
 	Artifacts *service.ArtifactService
 
 	// Raw lists the HTTP routes that are not Protobuf operations.
