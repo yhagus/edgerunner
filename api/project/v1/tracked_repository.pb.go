@@ -612,8 +612,8 @@ func (x *SyncTrackedRepositoryRequest) GetId() string {
 type TrackedRepositoryView_SyncError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// AUTHENTICATION_FAILED, REPOSITORY_NOT_FOUND, REPOSITORY_EMPTY,
-	// REMOTE_UNREACHABLE, REMOTE_FAILED, CERTIFICATE_UNTRUSTED,
-	// SSH_HOST_KEY_CHANGED, SSH_HOST_UNKNOWN, TIMED_OUT or INTERNAL.
+	// REMOTE_UNREACHABLE, REMOTE_FORBIDDEN, REMOTE_FAILED,
+	// CERTIFICATE_UNTRUSTED, SSH_HOST_KEY_CHANGED, SSH_HOST_UNKNOWN, TIMED_OUT or INTERNAL.
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields

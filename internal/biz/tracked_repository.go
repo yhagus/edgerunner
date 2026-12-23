@@ -136,8 +136,8 @@ type TrackedRepositoryUsecase struct {
 	Syncs       SyncRequester
 	Audit       *Auditor
 	Logger      *slog.Logger
-	// AllowFileRemotes accepts file:// remotes.
-	AllowFileRemotes bool
+	// AllowLocalRemotes accepts file:// remotes.
+	AllowLocalRemotes bool
 }
 
 // Create registers a Tracked Repository and queues its first sync.
@@ -241,7 +241,7 @@ func (uc TrackedRepositoryUsecase) read(ctx context.Context, projectID, id strin
 
 // checkRemote validates a remote URL together with the credential for it.
 func (uc TrackedRepositoryUsecase) checkRemote(ctx context.Context, remote, credentialID string) error {
-	scheme, err := remoteScheme(remote, uc.AllowFileRemotes)
+	scheme, err := remoteScheme(remote, uc.AllowLocalRemotes)
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func (uc TrackedRepositoryUsecase) checkRemote(ctx context.Context, remote, cred
 	}
 	credentials, err := uc.Credentials.GitCredentials(ctx, credentialID)
 	if errors.Is(err, NotFound) {
-		return UnknownGitCredential
+		return errUnknownGitCredential
 	}
 	if err != nil {
 		return err

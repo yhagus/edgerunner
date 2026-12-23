@@ -49,7 +49,7 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		}, "QA_ASSET_ROOT"},
 		{"artifacts share the QA Assets", map[string]string{"QA_ASSET_ROOT": storage, "ARTIFACT_ROOT": storage}, "ARTIFACT_ROOT"},
 		{"sync timeout", map[string]string{"GIT_SYNC_TIMEOUT": "never"}, "GIT_SYNC_TIMEOUT"},
-		{"file remotes in production", with(production, map[string]string{"GIT_ALLOW_FILE_REMOTES": "true"}), "GIT_ALLOW_FILE_REMOTES"},
+		{"file remotes in production", with(production, map[string]string{"GIT_ALLOW_LOCAL_REMOTES": "true"}), "GIT_ALLOW_LOCAL_REMOTES"},
 		{"sync interval", map[string]string{"GIT_SYNC_INTERVAL": "0s"}, "GIT_SYNC_INTERVAL"},
 		{"runner image", map[string]string{"RUNNER_IMAGE": ""}, "RUNNER_IMAGE"},
 		{"runner network", map[string]string{"RUNNER_NETWORK": "two words"}, "RUNNER_NETWORK"},
@@ -110,7 +110,7 @@ func TestPlatformSettings(t *testing.T) {
 		// Compare the settings of this ticket only.
 		return &conf.Config{WorkspaceRoot: cfg.WorkspaceRoot, GitMirrorRoot: cfg.GitMirrorRoot,
 			QaAssetRoot: cfg.QaAssetRoot, GitSyncIntervalSeconds: cfg.GitSyncIntervalSeconds, GitSyncTimeoutSeconds: cfg.GitSyncTimeoutSeconds,
-			GitCaFile: cfg.GitCaFile, GitSshKnownHosts: cfg.GitSshKnownHosts, GitAllowFileRemotes: cfg.GitAllowFileRemotes, Runner: cfg.Runner, Artifacts: cfg.Artifacts}
+			GitCaFile: cfg.GitCaFile, GitSshKnownHosts: cfg.GitSshKnownHosts, GitAllowLocalRemotes: cfg.GitAllowLocalRemotes, Runner: cfg.Runner, Artifacts: cfg.Artifacts}
 	}
 
 	want := &conf.Config{
@@ -126,7 +126,7 @@ func TestPlatformSettings(t *testing.T) {
 
 	for key, value := range map[string]string{
 		"WORKSPACE_ROOT": "/srv/qa/workspaces", "GIT_MIRROR_ROOT": "/srv/qa/mirrors/", "GIT_SYNC_INTERVAL": "90s",
-		"QA_ASSET_ROOT": "/srv/qa/assets", "GIT_SYNC_TIMEOUT": "30m", "GIT_CA_FILE": "/etc/qa/ca.pem", "GIT_SSH_KNOWN_HOSTS": "/etc/qa/known_hosts", "GIT_ALLOW_FILE_REMOTES": "true",
+		"QA_ASSET_ROOT": "/srv/qa/assets", "GIT_SYNC_TIMEOUT": "30m", "GIT_CA_FILE": "/etc/qa/ca.pem", "GIT_SSH_KNOWN_HOSTS": "/etc/qa/known_hosts", "GIT_ALLOW_LOCAL_REMOTES": "true",
 		"RUNNER_IMAGE": "registry.acme.internal/runner:2", "RUNNER_NETWORK": "qa", "RUNNER_MAX_CONCURRENT": "8",
 		"RUNNER_TURN_TIMEOUT": "20m", "RUNNER_RUN_TIMEOUT": "1h", "RUNNER_IDLE_TIMEOUT": "2m", "RUNNER_MAX_PROMPT_TURNS": "12",
 		"ARTIFACT_DRIVER": "s3", "ARTIFACT_RETENTION_DAYS": "7", "ARTIFACT_S3_ENDPOINT": "https://s3.acme.internal/", "ARTIFACT_S3_REGION": "auto",
@@ -137,7 +137,7 @@ func TestPlatformSettings(t *testing.T) {
 	want = &conf.Config{
 		WorkspaceRoot: "/srv/qa/workspaces", GitMirrorRoot: "/srv/qa/mirrors",
 		QaAssetRoot: "/srv/qa/assets", GitSyncIntervalSeconds: 90, GitSyncTimeoutSeconds: 1800,
-		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowFileRemotes: true,
+		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowLocalRemotes: true,
 		Runner: &conf.Runner{Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
 			TurnTimeoutSeconds: 1200, RunTimeoutSeconds: 3600, IdleTimeoutSeconds: 120, MaxPromptTurns: 12},
 		Artifacts: &conf.Artifacts{Driver: "s3", RetentionDays: 7, S3: &conf.S3{Endpoint: "https://s3.acme.internal", Region: "auto",

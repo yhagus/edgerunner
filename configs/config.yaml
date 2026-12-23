@@ -47,8 +47,8 @@ GIT_CA_FILE: ""
 # known_hosts file of the trusted SSH hosts. Empty trusts the key a host
 # presents on the first sync of a Tracked Repository.
 GIT_SSH_KNOWN_HOSTS: ""
-# Local development only: accept file:// remotes.
-GIT_ALLOW_FILE_REMOTES: false
+# Development only: accept file:// remotes and hosts on a loopback address.
+GIT_ALLOW_LOCAL_REMOTES: false
 # local keeps Test Artifacts in ARTIFACT_ROOT; s3 needs the ARTIFACT_S3_* settings.
 ARTIFACT_DRIVER: local
 ARTIFACT_ROOT: .data/artifacts

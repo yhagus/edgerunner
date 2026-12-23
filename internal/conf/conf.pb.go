@@ -92,11 +92,11 @@ type Config struct {
 	// known_hosts file that decides which SSH hosts are trusted. Empty trusts
 	// the key a host presents first.
 	GitSshKnownHosts string `protobuf:"bytes,70,opt,name=git_ssh_known_hosts,json=gitSshKnownHosts,proto3" json:"git_ssh_known_hosts,omitempty"`
-	// Accepts file:// remotes, which read any repository the server can.
-	// Refused in production.
-	GitAllowFileRemotes bool `protobuf:"varint,71,opt,name=git_allow_file_remotes,json=gitAllowFileRemotes,proto3" json:"git_allow_file_remotes,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Accepts remotes on the server's own machine: file:// ones and hosts with
+	// a loopback or link-local address. Refused in production.
+	GitAllowLocalRemotes bool `protobuf:"varint,71,opt,name=git_allow_local_remotes,json=gitAllowLocalRemotes,proto3" json:"git_allow_local_remotes,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -472,9 +472,9 @@ func (x *Config) GetGitSshKnownHosts() string {
 	return ""
 }
 
-func (x *Config) GetGitAllowFileRemotes() bool {
+func (x *Config) GetGitAllowLocalRemotes() bool {
 	if x != nil {
-		return x.GitAllowFileRemotes
+		return x.GitAllowLocalRemotes
 	}
 	return false
 }
@@ -861,7 +861,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xa5\x10\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xa7\x10\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -917,8 +917,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\rqa_asset_root\x18C \x01(\tR\vqaAssetRoot\x127\n" +
 	"\x18git_sync_timeout_seconds\x18D \x01(\x05R\x15gitSyncTimeoutSeconds\x12\x1e\n" +
 	"\vgit_ca_file\x18E \x01(\tR\tgitCaFile\x12-\n" +
-	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x123\n" +
-	"\x16git_allow_file_remotes\x18G \x01(\bR\x13gitAllowFileRemotes\"\x9d\x02\n" +
+	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x125\n" +
+	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\x9d\x02\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +

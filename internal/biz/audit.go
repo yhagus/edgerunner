@@ -33,6 +33,21 @@ const (
 	AuditUserDeactivate       AuditAction = "user.deactivate"
 	AuditUserReactivate       AuditAction = "user.reactivate"
 	AuditUserDelete           AuditAction = "user.delete"
+	AuditAuthProfileCreate    AuditAction = "auth_profile.create"
+	AuditAuthProfileUpdate    AuditAction = "auth_profile.update"
+	AuditAuthProfileDelete    AuditAction = "auth_profile.delete"
+	AuditMCPCatalogCreate     AuditAction = "mcp_catalog_entry.create"
+	AuditMCPCatalogUpdate     AuditAction = "mcp_catalog_entry.update"
+	AuditMCPCatalogDelete     AuditAction = "mcp_catalog_entry.delete"
+	AuditAgentProfileUpdate   AuditAction = "agent_profile.update"
+	AuditSkillCreate          AuditAction = "skill.create"
+	AuditSkillUpdate          AuditAction = "skill.update"
+	AuditSkillDelete          AuditAction = "skill.delete"
+	AuditRemoteServerCreate   AuditAction = "remote_mcp_server.create"
+	AuditRemoteServerUpdate   AuditAction = "remote_mcp_server.update"
+	AuditRemoteServerDelete   AuditAction = "remote_mcp_server.delete"
+	AuditMCPSelectionUpdate   AuditAction = "mcp_selection.update"
+	AuditMCPSelectionDelete   AuditAction = "mcp_selection.delete"
 	AuditProjectCreate        AuditAction = "project.create"
 	AuditProjectUpdate        AuditAction = "project.update"
 	AuditProjectDelete        AuditAction = "project.delete"
@@ -56,10 +71,16 @@ const (
 
 // Kinds of audit event targets.
 const (
-	TargetUser    = "user"
-	TargetRole    = "role"
-	TargetSession = "session"
-	TargetProject = "project"
+	TargetUser        = "user"
+	TargetRole        = "role"
+	TargetSession     = "session"
+	TargetAuthProfile = "auth_profile"
+	// TargetMCPCatalog is also the target of a user's selection of the entry.
+	TargetMCPCatalog   = "mcp_catalog_entry"
+	TargetAgentProfile = "agent_profile"
+	TargetSkill        = "skill"
+	TargetRemoteServer = "remote_mcp_server"
+	TargetProject      = "project"
 
 	TargetGitCredential     = "git_credential"
 	TargetTrackedRepository = "tracked_repository"
@@ -84,6 +105,23 @@ type AuditEvent struct {
 	AuditContext
 	TargetType, TargetID string
 	Details              map[string]any
+}
+
+// patchField is a field a patch may set, by its name in the audit trail.
+type patchField struct {
+	name string
+	set  bool
+}
+
+// setFields names the fields a patch sets, for the audit trail.
+func setFields(fields ...patchField) []string {
+	names := []string{}
+	for _, f := range fields {
+		if f.set {
+			names = append(names, f.name)
+		}
+	}
+	return names
 }
 
 // AuditRepo keeps audit events for investigation.

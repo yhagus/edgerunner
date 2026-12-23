@@ -9,7 +9,10 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
+	"slices"
+	"syscall"
 	"time"
 
 	"github.com/go-git/go-git/v5/plumbing/transport"
@@ -37,8 +40,9 @@ type Options struct {
 	// KnownHostsFile lists the trusted SSH hosts. Empty trusts the key a
 	// host presents at the first sync of a Tracked Repository.
 	KnownHostsFile string
-	// AllowFileRemotes accepts file:// remotes.
-	AllowFileRemotes bool
+	// AllowLocalRemotes accepts file:// remotes and hosts with a loopback,
+	// link-local or cloud metadata address.
+	AllowLocalRemotes bool
 }
 
 // NewMirrors returns the mirrors stored under root. It fails when a file
@@ -49,7 +53,8 @@ func NewMirrors(root string, opts Options) (*Mirrors, error) {
 	if err != nil {
 		return nil, fmt.Errorf("GIT_CA_FILE: %w", err)
 	}
-	ssh := sshTransport{}
+	dialer := remoteDialer{allowLocal: opts.AllowLocalRemotes}
+	ssh := sshTransport{dialer: dialer}
 	if opts.KnownHostsFile != "" {
 		if ssh.knownHosts, err = knownhosts.NewDB(opts.KnownHostsFile); err != nil {
 			return nil, fmt.Errorf("GIT_SSH_KNOWN_HOSTS: %w", err)
@@ -58,7 +63,7 @@ func NewMirrors(root string, opts Options) (*Mirrors, error) {
 	client.Protocols = map[string]transport.Transport{
 		"https": githttp.NewClient(&http.Client{Transport: &http.Transport{
 			Proxy:                 http.ProxyFromEnvironment,
-			DialContext:           dial,
+			DialContext:           dialer.dial,
 			TLSClientConfig:       &tls.Config{RootCAs: roots},
 			TLSHandshakeTimeout:   connectTimeout,
 			ResponseHeaderTimeout: stallTimeout,
@@ -67,7 +72,7 @@ func NewMirrors(root string, opts Options) (*Mirrors, error) {
 		}}),
 		"ssh": ssh,
 	}
-	if opts.AllowFileRemotes {
+	if opts.AllowLocalRemotes {
 		client.Protocols["file"] = server.NewClient(server.DefaultLoader)
 	}
 	return &Mirrors{root: root}, nil
@@ -93,9 +98,31 @@ func certificateAuthorities(file string) (*x509.CertPool, error) {
 	return roots, nil
 }
 
-// dial connects to a remote that has to keep sending.
-func dial(ctx context.Context, network, addr string) (net.Conn, error) {
-	conn, err := (&net.Dialer{Timeout: connectTimeout}).DialContext(ctx, network, addr)
+// metadataAddresses serve cloud instance credentials outside the link-local
+// range.
+var metadataAddresses = []netip.Addr{netip.MustParseAddr("fd00:ec2::254"), netip.MustParseAddr("100.100.100.200")}
+
+var errAddressForbidden = errors.New("the remote's address is not allowed")
+
+// remoteDialer connects to the hosts users name. Private networks are
+// allowed, because teams run Git servers there.
+type remoteDialer struct{ allowLocal bool }
+
+// dial connects to a remote that has to keep sending. It checks the address
+// a name resolved to, so DNS cannot get around the check.
+func (d remoteDialer) dial(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := net.Dialer{Timeout: connectTimeout, Control: func(_, resolved string, _ syscall.RawConn) error {
+		target, err := netip.ParseAddrPort(resolved)
+		if err != nil {
+			return err
+		}
+		ip := target.Addr().Unmap()
+		if !d.allowLocal && (!ip.IsGlobalUnicast() || slices.Contains(metadataAddresses, ip)) {
+			return errAddressForbidden
+		}
+		return nil
+	}}
+	conn, err := dialer.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +148,7 @@ func (c stallingConn) Write(p []byte) (int, error) {
 }
 
 func basicAuth(login *biz.GitLogin) transport.AuthMethod {
-	return &githttp.BasicAuth{Username: login.Username, Password: login.Secret}
+	return &githttp.BasicAuth{Username: login.Username, Password: login.Secret.Reveal()}
 }
 
 // syncError classifies a failed exchange with a remote. Errors of the local
@@ -129,6 +156,8 @@ func basicAuth(login *biz.GitLogin) transport.AuthMethod {
 func syncError(err error) error {
 	code := biz.SyncRemoteFailed
 	switch {
+	case errors.Is(err, errAddressForbidden):
+		code = biz.SyncRemoteForbidden
 	case errors.Is(err, errHostKeyChanged):
 		code = biz.SyncHostKeyChanged
 	case errors.Is(err, errHostUnknown):

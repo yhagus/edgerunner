@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -15,7 +16,14 @@ import (
 	"edgerunner/internal/biz"
 )
 
-const badRequest biz.Failure = "BAD_REQUEST"
+const (
+	badRequest      biz.Failure = "BAD_REQUEST"
+	requestTooLarge biz.Failure = "REQUEST_TOO_LARGE"
+)
+
+// maxBodyBytes bounds a JSON request, as gRPC does by default. Bodies are
+// decoded before the caller is authenticated.
+const maxBodyBytes = 4 << 20
 
 func decodeVars(r *http.Request, v any) error {
 	if err := khttp.DefaultRequestVars(r, v); err != nil {
@@ -25,7 +33,10 @@ func decodeVars(r *http.Request, v any) error {
 }
 
 func decodeBody(r *http.Request, v any) error {
-	data, err := io.ReadAll(r.Body)
+	data, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBodyBytes))
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		return requestTooLarge
+	}
 	if err != nil {
 		return badRequest
 	}

@@ -11,8 +11,11 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	agentprofilev1 "edgerunner/api/agentprofile/v1"
 	authv1 "edgerunner/api/auth/v1"
+	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
+	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	policy "edgerunner/api/policy/v1"
 	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
@@ -35,6 +38,10 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterAuthServiceHTTPServer(srv, auth)
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
+	authprofilev1.RegisterSharedAuthProfileServiceHTTPServer(srv, services.SharedAuthProfiles)
+	authprofilev1.RegisterPersonalAuthProfileServiceHTTPServer(srv, services.PersonalAuthProfiles)
+	agentprofilev1.RegisterAgentProfileServiceHTTPServer(srv, services.AgentProfile)
+	mcpcatalogv1.RegisterMcpCatalogServiceHTTPServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)

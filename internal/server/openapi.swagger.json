@@ -9,6 +9,10 @@
       "name": "HealthService"
     },
     {
+      "name": "AgentProfileService",
+      "description": "AgentProfileService manages the caller's own Agent Profile: extra\ninstructions, Skills, Remote MCP servers and the MCP Catalog entries they\nenabled. No request names a user, and parts of another user's profile are\nNOT_FOUND for every caller, administrators included."
+    },
+    {
       "name": "AuthService"
     },
     {
@@ -16,6 +20,18 @@
     },
     {
       "name": "UserService"
+    },
+    {
+      "name": "SharedAuthProfileService",
+      "description": "SharedAuthProfileService manages the Auth Profiles of the whole team."
+    },
+    {
+      "name": "PersonalAuthProfileService",
+      "description": "PersonalAuthProfileService manages the caller's own Auth Profiles. Another\nuser's profile is NOT_FOUND for every caller, administrators included."
+    },
+    {
+      "name": "McpCatalogService",
+      "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
       "name": "GitCredentialService",
@@ -41,6 +57,587 @@
     "application/json"
   ],
   "paths": {
+    "/api/v1/agent-profile": {
+      "get": {
+        "operationId": "AgentProfileService_GetAgentProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AgentProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "AgentProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "AgentProfileService_UpdateAgentProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AgentProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateAgentProfileRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      }
+    },
+    "/api/v1/agent-profile/catalog-servers/{id}": {
+      "delete": {
+        "summary": "DeleteCatalogSelection also deletes the values the caller entered.",
+        "operationId": "AgentProfileService_DeleteCatalogSelection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteCatalogSelectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateCatalogSelection selects a catalog entry, or changes the caller's\nselection of it. The ID is that of the catalog entry.",
+        "operationId": "AgentProfileService_UpdateCatalogSelection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CatalogServerView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "The ID of the catalog entry.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentProfileServiceUpdateCatalogSelectionBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      }
+    },
+    "/api/v1/agent-profile/remote-mcp-servers": {
+      "post": {
+        "operationId": "AgentProfileService_CreateRemoteMcpServer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemoteMcpServerView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateRemoteMcpServerRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      }
+    },
+    "/api/v1/agent-profile/remote-mcp-servers/{id}": {
+      "delete": {
+        "operationId": "AgentProfileService_DeleteRemoteMcpServer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteRemoteMcpServerResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "AgentProfileService_UpdateRemoteMcpServer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemoteMcpServerView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentProfileServiceUpdateRemoteMcpServerBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      }
+    },
+    "/api/v1/agent-profile/skills": {
+      "post": {
+        "operationId": "AgentProfileService_CreateSkill",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SkillView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateSkillRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      }
+    },
+    "/api/v1/agent-profile/skills/{id}": {
+      "get": {
+        "operationId": "AgentProfileService_GetSkill",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SkillView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      },
+      "delete": {
+        "operationId": "AgentProfileService_DeleteSkill",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteSkillResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "AgentProfileService_UpdateSkill",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SkillView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentProfileServiceUpdateSkillBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/personal": {
+      "get": {
+        "operationId": "PersonalAuthProfileService_ListAuthProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAuthProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      },
+      "post": {
+        "operationId": "PersonalAuthProfileService_CreateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateAuthProfileRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/personal/{id}": {
+      "delete": {
+        "operationId": "PersonalAuthProfileService_DeleteAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAuthProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "PersonalAuthProfileService_UpdateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PersonalAuthProfileServiceUpdateAuthProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/shared": {
+      "get": {
+        "operationId": "SharedAuthProfileService_ListAuthProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAuthProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      },
+      "post": {
+        "operationId": "SharedAuthProfileService_CreateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateAuthProfileRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/shared/{id}": {
+      "delete": {
+        "operationId": "SharedAuthProfileService_DeleteAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAuthProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "SharedAuthProfileService_UpdateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SharedAuthProfileServiceUpdateAuthProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      }
+    },
     "/api/v1/auth/email/resend": {
       "post": {
         "operationId": "AuthService_ResendVerification",
@@ -622,6 +1219,126 @@
         ],
         "tags": [
           "GitCredentialService"
+        ]
+      }
+    },
+    "/api/v1/mcp-catalog": {
+      "get": {
+        "operationId": "McpCatalogService_ListMcpCatalogEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListMcpCatalogEntriesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "McpCatalogService"
+        ]
+      },
+      "post": {
+        "operationId": "McpCatalogService_CreateMcpCatalogEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1McpCatalogEntryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateMcpCatalogEntryRequest"
+            }
+          }
+        ],
+        "tags": [
+          "McpCatalogService"
+        ]
+      }
+    },
+    "/api/v1/mcp-catalog/{id}": {
+      "delete": {
+        "summary": "DeleteMcpCatalogEntry also deletes every user's selection of the entry\nwith the values they entered.",
+        "operationId": "McpCatalogService_DeleteMcpCatalogEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteMcpCatalogEntryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "McpCatalogService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateMcpCatalogEntry cannot change the name or the command: users gave\ntheir parameter values, secrets included, to that server. Create another\nentry instead.",
+        "operationId": "McpCatalogService_UpdateMcpCatalogEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1McpCatalogEntryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/McpCatalogServiceUpdateMcpCatalogEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "McpCatalogService"
         ]
       }
     },
@@ -1546,6 +2263,59 @@
     }
   },
   "definitions": {
+    "AgentProfileServiceUpdateCatalogSelectionBody": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "A new selection is disabled unless this is true."
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CatalogParameterValue"
+          },
+          "description": "Changes these values and keeps the others."
+        }
+      }
+    },
+    "AgentProfileServiceUpdateRemoteMcpServerBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "description": "Changing it requires headers in the same request when some are stored,\nso that they never reach a server they were not entered for."
+        },
+        "headers": {
+          "$ref": "#/definitions/v1RemoteMcpHeaders",
+          "description": "Replaces all stored headers; an empty list removes them. Omit it to keep\nthe stored ones."
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AgentProfileServiceUpdateSkillBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
     "GitCredentialServiceUpdateGitCredentialBody": {
       "type": "object",
       "properties": {
@@ -1557,6 +2327,21 @@
         },
         "username": {
           "type": "string"
+        }
+      }
+    },
+    "McpCatalogServiceUpdateMcpCatalogEntryBody": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/definitions/v1McpParameters",
+          "description": "Replaces the whole list. Values users entered for a parameter that is\ngone are no longer used, and a new required parameter keeps the server\nfrom starting for a user until they fill it in."
+        },
+        "enabled": {
+          "type": "boolean"
         }
       }
     },
@@ -1627,7 +2412,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "AUTHENTICATION_FAILED, REPOSITORY_NOT_FOUND, REPOSITORY_EMPTY,\nREMOTE_UNREACHABLE, REMOTE_FAILED, CERTIFICATE_UNTRUSTED,\nSSH_HOST_KEY_CHANGED, SSH_HOST_UNKNOWN, TIMED_OUT or INTERNAL."
+          "description": "AUTHENTICATION_FAILED, REPOSITORY_NOT_FOUND, REPOSITORY_EMPTY,\nREMOTE_UNREACHABLE, REMOTE_FORBIDDEN, REMOTE_FAILED,\nCERTIFICATE_UNTRUSTED, SSH_HOST_KEY_CHANGED, SSH_HOST_UNKNOWN, TIMED_OUT or INTERNAL."
         },
         "message": {
           "type": "string"
@@ -1699,6 +2484,81 @@
         }
       }
     },
+    "v1AgentProfileView": {
+      "type": "object",
+      "properties": {
+        "instructions": {
+          "type": "string"
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SkillSummary"
+          }
+        },
+        "remoteMcpServers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RemoteMcpServerView"
+          }
+        },
+        "catalogServers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CatalogServerView"
+          },
+          "description": "The enabled catalog entries, and the disabled ones the user selected\nwhile they were enabled."
+        }
+      },
+      "description": "AgentProfileView is empty for a user who never saved anything."
+    },
+    "v1AllowedModels": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "AllowedModels are model names or aliases as the endpoint knows them. The\nfirst character keeps a name from reading as a command-line option."
+    },
+    "v1AuthProfileView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "allowedModels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "defaultModel": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "AuthProfileView never carries the auth token, which is write-only."
+    },
     "v1AuthSettings": {
       "type": "object",
       "properties": {
@@ -1707,6 +2567,84 @@
           "description": "Whether Register accepts new accounts."
         }
       }
+    },
+    "v1CatalogParameterValue": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Replaces the stored value. Omit it to delete the stored one."
+        }
+      }
+    },
+    "v1CatalogParameterView": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "defaultValue": {
+          "type": "string"
+        },
+        "hasValue": {
+          "type": "boolean",
+          "description": "Whether the user entered a value of their own."
+        },
+        "value": {
+          "type": "string",
+          "description": "That value, empty for one that is secret or was when it was entered."
+        }
+      }
+    },
+    "v1CatalogServerView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The ID of the catalog entry."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False when an administrator disabled the entry. The server does not run\nthen, whatever the user chose."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the user enabled the server."
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CatalogParameterView"
+          }
+        },
+        "missingParameters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Required parameters without a value. The server does not run while there\nare any."
+        }
+      },
+      "description": "CatalogServerView is an MCP Catalog entry with the user's choice."
     },
     "v1ChangePasswordRequest": {
       "type": "object",
@@ -1730,6 +2668,29 @@
         }
       }
     },
+    "v1CreateAuthProfileRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Must be https, or http when the host is a private IP address or an\ninternal name. Returned in normalized form."
+        },
+        "authToken": {
+          "type": "string",
+          "description": "Visible ASCII without spaces."
+        },
+        "allowedModels": {
+          "$ref": "#/definitions/v1AllowedModels"
+        },
+        "defaultModel": {
+          "type": "string",
+          "description": "One of allowed_models."
+        }
+      }
+    },
     "v1CreateGitCredentialRequest": {
       "type": "object",
       "properties": {
@@ -1749,6 +2710,29 @@
         }
       }
     },
+    "v1CreateMcpCatalogEntryRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name the agent sees, as in the tool mcp__\u003cname\u003e__\u003ctool\u003e."
+        },
+        "description": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string",
+          "description": "Identifies an executable of the runner image."
+        },
+        "parameters": {
+          "$ref": "#/definitions/v1McpParameters"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        }
+      }
+    },
     "v1CreateProjectRequest": {
       "type": "object",
       "properties": {
@@ -1764,6 +2748,29 @@
         }
       }
     },
+    "v1CreateRemoteMcpServerRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name the agent sees, as in the tool mcp__\u003cname\u003e__\u003ctool\u003e."
+        },
+        "transport": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "description": "Must be https, or http when the host is a private IP address or an\ninternal name. It is stored and returned in clear text: secrets belong\nin headers."
+        },
+        "headers": {
+          "$ref": "#/definitions/v1RemoteMcpHeaders"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        }
+      }
+    },
     "v1CreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -1775,6 +2782,23 @@
         },
         "permissions": {
           "$ref": "#/definitions/v1Permissions"
+        }
+      }
+    },
+    "v1CreateSkillRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The Skill's folder name, which is also its command."
+        },
+        "content": {
+          "type": "string",
+          "description": "Frontmatter fields that give the agent more rights, such as hooks and\nallowed-tools, are refused with their names."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
         }
       }
     },
@@ -1798,13 +2822,28 @@
         }
       }
     },
+    "v1DeleteAuthProfileResponse": {
+      "type": "object"
+    },
+    "v1DeleteCatalogSelectionResponse": {
+      "type": "object"
+    },
     "v1DeleteGitCredentialResponse": {
+      "type": "object"
+    },
+    "v1DeleteMcpCatalogEntryResponse": {
       "type": "object"
     },
     "v1DeleteProjectResponse": {
       "type": "object"
     },
+    "v1DeleteRemoteMcpServerResponse": {
+      "type": "object"
+    },
     "v1DeleteRoleResponse": {
+      "type": "object"
+    },
+    "v1DeleteSkillResponse": {
       "type": "object"
     },
     "v1DeleteTrackedRepositoryResponse": {
@@ -1855,6 +2894,18 @@
         }
       }
     },
+    "v1ListAuthProfilesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AuthProfileView"
+          }
+        }
+      }
+    },
     "v1ListGitCredentialsResponse": {
       "type": "object",
       "properties": {
@@ -1863,6 +2914,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1GitCredentialView"
+          }
+        }
+      }
+    },
+    "v1ListMcpCatalogEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1McpCatalogEntryView"
           }
         }
       }
@@ -2008,6 +3071,78 @@
     "v1LogoutResponse": {
       "type": "object"
     },
+    "v1McpCatalogEntryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1McpParameter"
+          }
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "A disabled entry stays in users' selections but is not started."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1McpParameter": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "boolean",
+          "description": "The API never returns the value of a secret parameter."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "The server starts only for users who have a value for every required\nparameter, their own or the default."
+        },
+        "defaultValue": {
+          "type": "string",
+          "description": "Used when the user gives no value. Everyone who reads the catalog sees\nit, so a secret parameter cannot have one."
+        }
+      },
+      "description": "McpParameter is a setting users fill in when they select the entry. The\nserver receives its value as the environment variable MCP_PARAM_\u003cname\u003e."
+    },
+    "v1McpParameters": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1McpParameter"
+          }
+        }
+      }
+    },
     "v1Permissions": {
       "type": "object",
       "properties": {
@@ -2016,6 +3151,28 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "v1PersonalAuthProfileServiceUpdateAuthProfileBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Changing it requires auth_token in the same request, so that a stored\ntoken never reaches an endpoint it was not entered for."
+        },
+        "authToken": {
+          "type": "string",
+          "description": "Replaces the stored token. Omit it to keep the stored one."
+        },
+        "allowedModels": {
+          "$ref": "#/definitions/v1AllowedModels"
+        },
+        "defaultModel": {
+          "type": "string"
         }
       }
     },
@@ -2065,6 +3222,66 @@
           "type": "string"
         }
       }
+    },
+    "v1RemoteMcpHeader": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Visible ASCII, with spaces only between other characters."
+        }
+      }
+    },
+    "v1RemoteMcpHeaders": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RemoteMcpHeader"
+          }
+        }
+      }
+    },
+    "v1RemoteMcpServerView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string",
+          "description": "http (Streamable HTTP) or sse."
+        },
+        "url": {
+          "type": "string"
+        },
+        "headerNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "RemoteMcpServerView never carries header values, which are write-only."
     },
     "v1ResendVerificationRequest": {
       "type": "object",
@@ -2171,6 +3388,77 @@
         }
       }
     },
+    "v1SharedAuthProfileServiceUpdateAuthProfileBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Changing it requires auth_token in the same request, so that a stored\ntoken never reaches an endpoint it was not entered for."
+        },
+        "authToken": {
+          "type": "string",
+          "description": "Replaces the stored token. Omit it to keep the stored one."
+        },
+        "allowedModels": {
+          "$ref": "#/definitions/v1AllowedModels"
+        },
+        "defaultModel": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SkillSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "SkillSummary is a Skill without its content, which GetSkill returns."
+    },
+    "v1SkillView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string",
+          "description": "The Markdown of SKILL.md."
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1TokenPair": {
       "type": "object",
       "properties": {
@@ -2243,6 +3531,15 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1UpdateAgentProfileRequest": {
+      "type": "object",
+      "properties": {
+        "instructions": {
+          "type": "string",
+          "description": "Markdown added to the agent's instructions."
         }
       }
     },

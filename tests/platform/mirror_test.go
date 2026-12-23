@@ -20,7 +20,7 @@ func TestMirrorRecovery(t *testing.T) {
 	setup := func(t *testing.T) (*gitstore.Mirrors, *support.Remote, string) {
 		t.Helper()
 		root := t.TempDir()
-		mirrors, err := gitstore.NewMirrors(root, gitstore.Options{AllowFileRemotes: true})
+		mirrors, err := gitstore.NewMirrors(root, gitstore.Options{AllowLocalRemotes: true})
 		if err != nil {
 			t.Fatal(err)
 		}

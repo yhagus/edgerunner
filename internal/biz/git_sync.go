@@ -35,6 +35,7 @@ const (
 	SyncRepositoryNotFound   SyncErrorCode = "REPOSITORY_NOT_FOUND"
 	SyncRepositoryEmpty      SyncErrorCode = "REPOSITORY_EMPTY"
 	SyncRemoteUnreachable    SyncErrorCode = "REMOTE_UNREACHABLE"
+	SyncRemoteForbidden      SyncErrorCode = "REMOTE_FORBIDDEN"
 	SyncRemoteFailed         SyncErrorCode = "REMOTE_FAILED"
 	SyncCertificateUntrusted SyncErrorCode = "CERTIFICATE_UNTRUSTED"
 	SyncHostKeyChanged       SyncErrorCode = "SSH_HOST_KEY_CHANGED"
@@ -50,6 +51,7 @@ var syncErrorMessages = map[SyncErrorCode]string{
 	SyncRepositoryNotFound:   "The remote has no such repository, or the Git Credential may not see it.",
 	SyncRepositoryEmpty:      "The remote repository has no commits yet.",
 	SyncRemoteUnreachable:    "The remote could not be reached.",
+	SyncRemoteForbidden:      "The remote is on an address the server may not connect to.",
 	SyncRemoteFailed:         "The remote did not answer as a Git server.",
 	SyncCertificateUntrusted: "The remote's TLS certificate is not trusted.",
 	SyncHostKeyChanged:       "The SSH host presented another key than before. Register the repository again if the change is expected.",
@@ -73,15 +75,10 @@ func (e *SyncError) Unwrap() error { return e.Err }
 
 // GitLogin is a decrypted Git Credential.
 type GitLogin struct {
-	Kind             GitCredentialKind
-	Username, Secret string
+	Kind     GitCredentialKind
+	Username string
+	Secret   Secret
 }
-
-// LogValue keeps the secret out of logs.
-func (l GitLogin) LogValue() slog.Value { return slog.StringValue(string(l.Kind)) }
-
-// String keeps the secret out of formatted text.
-func (l GitLogin) String() string { return string(l.Kind) }
 
 // MirrorSource is what a mirror is synced from.
 type MirrorSource struct {
@@ -298,7 +295,7 @@ func (uc GitSyncUsecase) login(ctx context.Context, id string) (*GitLogin, error
 	if err != nil {
 		return nil, fmt.Errorf("open git credential: %w", err)
 	}
-	return &GitLogin{Kind: c.Kind, Username: c.Username, Secret: string(secret)}, nil
+	return &GitLogin{Kind: c.Kind, Username: c.Username, Secret: newSecret(string(secret))}, nil
 }
 
 // report logs a failed sync and returns the code to record. Only failures of

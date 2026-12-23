@@ -28,6 +28,7 @@ const defaultSSHPort = 22
 // sshTransport fetches over SSH. go-git's own transport reads the user's
 // ssh_config and agent and ignores the context until it is connected.
 type sshTransport struct {
+	dialer remoteDialer
 	// knownHosts decides which hosts are trusted. Without it, a host is
 	// trusted once and pinned from then on.
 	knownHosts *knownhosts.HostKeyDB
@@ -137,7 +138,7 @@ func (s *sshSession) connect(ctx context.Context) error {
 		port = defaultSSHPort
 	}
 	addr := net.JoinHostPort(strings.Trim(s.endpoint.Host, "[]"), strconv.Itoa(port))
-	conn, err := dial(ctx, "tcp", addr)
+	conn, err := s.transport.dialer.dial(ctx, "tcp", addr)
 	if err != nil {
 		return err
 	}

@@ -11,8 +11,13 @@ type Services struct {
 	Users  *service.UserService
 	Roles  *service.RoleService
 
-	Projects       *service.ProjectService
-	GitCredentials *service.GitCredentialService
+	SharedAuthProfiles   *service.SharedAuthProfileService
+	PersonalAuthProfiles *service.PersonalAuthProfileService
 
+	MCPCatalog   *service.MCPCatalogService
+	AgentProfile *service.AgentProfileService
+
+	Projects            *service.ProjectService
+	GitCredentials      *service.GitCredentialService
 	TrackedRepositories *service.TrackedRepositoryService
 }

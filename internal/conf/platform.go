@@ -56,11 +56,11 @@ func loadGit(cfg *Config, lookup func(string) string) error {
 		}
 	}
 	cfg.GitCaFile, cfg.GitSshKnownHosts = lookup("GIT_CA_FILE"), lookup("GIT_SSH_KNOWN_HOSTS")
-	if cfg.GitAllowFileRemotes, err = strconv.ParseBool(lookup("GIT_ALLOW_FILE_REMOTES")); err != nil {
-		return errors.New("GIT_ALLOW_FILE_REMOTES must be true or false")
+	if cfg.GitAllowLocalRemotes, err = strconv.ParseBool(lookup("GIT_ALLOW_LOCAL_REMOTES")); err != nil {
+		return errors.New("GIT_ALLOW_LOCAL_REMOTES must be true or false")
 	}
-	if cfg.GitAllowFileRemotes && cfg.AppEnv == "production" {
-		return errors.New("GIT_ALLOW_FILE_REMOTES must be false in production")
+	if cfg.GitAllowLocalRemotes && cfg.AppEnv == "production" {
+		return errors.New("GIT_ALLOW_LOCAL_REMOTES must be false in production")
 	}
 	return nil
 }

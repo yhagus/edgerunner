@@ -82,9 +82,9 @@ message Config {
   // known_hosts file that decides which SSH hosts are trusted. Empty trusts
   // the key a host presents first.
   string git_ssh_known_hosts = 70;
-  // Accepts file:// remotes, which read any repository the server can.
-  // Refused in production.
-  bool git_allow_file_remotes = 71;
+  // Accepts remotes on the server's own machine: file:// ones and hosts with
+  // a loopback or link-local address. Refused in production.
+  bool git_allow_local_remotes = 71;
 }
 
 // Runner holds the Docker runner settings. Limits and timeouts are the

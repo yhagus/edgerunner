@@ -306,7 +306,7 @@ func authMethod(source biz.MirrorSource) (transport.AuthMethod, *sshAuth, error)
 		return nil, nil, nil
 	}
 	if source.Login.Kind == biz.SSHKey {
-		auth, err := newSSHAuth(source.Login.Secret, source.SSHHostKey)
+		auth, err := newSSHAuth(source.Login.Secret.Reveal(), source.SSHHostKey)
 		if err != nil {
 			return nil, nil, err
 		}

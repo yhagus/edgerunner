@@ -102,9 +102,9 @@ func mirror(stack *support.Stack, id string) string {
 	return filepath.Join(stack.Env["GIT_MIRROR_ROOT"], id, "current")
 }
 
-// localRemotes accepts file:// remotes and leaves periodic syncs to the
+// localRemotes accepts the remotes of these tests and leaves periodic syncs to the
 // tests that shorten the interval.
-var localRemotes = map[string]string{"GIT_ALLOW_FILE_REMOTES": "true"}
+var localRemotes = map[string]string{"GIT_ALLOW_LOCAL_REMOTES": "true"}
 
 func TestTrackedRepositorySync(t *testing.T) {
 	t.Parallel()
@@ -166,6 +166,8 @@ func TestFailedSyncKeepsThePreviousState(t *testing.T) {
 	if got.LastSyncedCommit != commit || support.Git(t, mirror(stack, repo.ID), "rev-parse", "HEAD") != commit {
 		t.Errorf("state after a failure = %+v, want %s readable", got, commit)
 	}
+	down := tr.register(t, "Down", "https://127.0.0.1:1/web.git", "")
+	tr.await(t, down.ID, failedWith("REMOTE_UNREACHABLE"))
 	empty := tr.register(t, "Empty", healthy.URL, "")
 	tr.await(t, empty.ID, failedWith("REPOSITORY_EMPTY"))
 	commit = healthy.Commit(t, "main", "b.txt", "b")
@@ -177,7 +179,7 @@ func TestPeriodicSync(t *testing.T) {
 	t.Parallel()
 	remote := support.NewRemote(t)
 	commit := remote.Commit(t, "main", "a.txt", "1")
-	stack := support.NewStack(t, map[string]string{"GIT_ALLOW_FILE_REMOTES": "true", "GIT_SYNC_INTERVAL": "1s"})
+	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_SYNC_INTERVAL": "1s"}))
 	// API and worker run apart, the way a deployment scales them.
 	stack.Start(t, "worker")
 	tr := newTracker(t, stack.Start(t, "api"))
@@ -195,7 +197,7 @@ func TestSyncOverHTTPS(t *testing.T) {
 	remote := support.NewRemote(t)
 	commit := remote.Commit(t, "main", "a.txt", "a")
 	url, caFile := remote.ServeHTTPS(t, "git", token)
-	stack := support.NewStack(t, map[string]string{"GIT_CA_FILE": caFile})
+	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_CA_FILE": caFile}))
 	stack.KeepSecret(token, "glpat-revokedAccessToken")
 	tr := newTracker(t, stack.Start(t))
 	good, bad := tr.credential(t, "https_token", token), tr.credential(t, "https_token", "glpat-revokedAccessToken")
@@ -210,7 +212,7 @@ func TestSyncOverHTTPS(t *testing.T) {
 	support.Git(t, mirror(stack, repo.ID), "fsck", "--strict")
 
 	// Without the private authority, the certificate is not trusted.
-	strict := support.NewStack(t, nil)
+	strict := support.NewStack(t, localRemotes)
 	other := newTracker(t, strict.Start(t))
 	other.await(t, other.register(t, "Web", url, "").ID, failedWith("CERTIFICATE_UNTRUSTED"))
 }
@@ -221,7 +223,7 @@ func TestSyncOverSSH(t *testing.T) {
 	commit := remote.Commit(t, "main", "a.txt", "a")
 	key, foreign := newSSHKey(t, ""), newSSHKey(t, "")
 	host := support.StartSSHHost(t, key)
-	stack := support.NewStack(t, nil)
+	stack := support.NewStack(t, localRemotes)
 	keepLines(stack, key)
 	keepLines(stack, foreign)
 	tr := newTracker(t, stack.Start(t))
@@ -258,7 +260,7 @@ func TestSyncTrustsOnlyKnownHosts(t *testing.T) {
 	if err := os.WriteFile(file, []byte(line+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stack := support.NewStack(t, map[string]string{"GIT_SSH_KNOWN_HOSTS": file})
+	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_SSH_KNOWN_HOSTS": file}))
 	tr := newTracker(t, stack.Start(t))
 	deploy := tr.credential(t, "ssh_key", key)
 	tr.await(t, tr.register(t, "Known", "ssh://git@"+known.Addr+remote.Dir, deploy).ID, syncedAt(commit))
@@ -277,7 +279,7 @@ func TestStalledRemote(t *testing.T) {
 	if err := os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: silent.Certificate().Raw}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stack := support.NewStack(t, map[string]string{"GIT_ALLOW_FILE_REMOTES": "true", "GIT_CA_FILE": caFile, "GIT_SYNC_TIMEOUT": "3s"})
+	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_CA_FILE": caFile, "GIT_SYNC_TIMEOUT": "3s"}))
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
 	stalled := tr.register(t, "Stalled", silent.URL+"/web.git", "")
@@ -358,7 +360,7 @@ func TestTrackedRepositoryValidation(t *testing.T) {
 	if got := field(t, tr.do(t, "PATCH", "/"+repo.ID, map[string]string{"remoteUrl": "git@git.acme.internal:web.git"})); got != "gitCredentialId" {
 		t.Errorf("new protocol blames %s, want gitCredentialId", got)
 	}
-	tr.await(t, repo.ID, failedWith("REMOTE_UNREACHABLE"))
+	tr.await(t, repo.ID, failedWith("REMOTE_FORBIDDEN"))
 
 	missing := "/api/v1/projects/" + unknown + "/tracked-repositories"
 	tr.srv.Do(t, "GET", missing, tr.account.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
@@ -373,7 +375,7 @@ func TestTrackedRepositoryChanges(t *testing.T) {
 	first, second := old.Commit(t, "main", "a.txt", "old"), moved.Commit(t, "trunk", "a.txt", "new")
 	support.Git(t, moved.Dir, "symbolic-ref", "HEAD", "refs/heads/trunk")
 	url, caFile := moved.ServeHTTPS(t, "git", "ghp_accessToken")
-	stack := support.NewStack(t, map[string]string{"GIT_ALLOW_FILE_REMOTES": "true", "GIT_CA_FILE": caFile})
+	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_CA_FILE": caFile}))
 	tr := newTracker(t, stack.Start(t))
 	repo := tr.register(t, "Web", old.URL, "")
 	tr.await(t, repo.ID, syncedAt(first))

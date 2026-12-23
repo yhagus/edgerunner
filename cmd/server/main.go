@@ -102,6 +102,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
+	sharedAuthProfiles, personalAuthProfiles := newAuthProfileServices(store, secrets, audit)
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -121,6 +122,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}
 	defer git.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
+		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
+		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories}
 	var servers []transport.Server
 	if role != roleWorker {

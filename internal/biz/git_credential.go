@@ -24,6 +24,12 @@ const (
 // Git hosts accept any user there.
 const defaultGitUsername = "git"
 
+var (
+	errInvalidGitToken       = &InvalidField{Code: InvalidGitToken, Field: "secret", Reason: "Expected an access token without spaces"}
+	errInvalidSSHKey         = &InvalidField{Code: InvalidSSHKey, Field: "secret", Reason: "Expected a private key in PEM format without a passphrase"}
+	errUnexpectedGitUsername = &InvalidField{Code: UnexpectedGitUsername, Field: "username", Reason: "An SSH key takes its user from the remote URL"}
+)
+
 // GitCredential is a stored secret that Tracked Repositories are fetched
 // with.
 type GitCredential struct {
@@ -131,12 +137,12 @@ func checkGitSecret(kind GitCredentialKind, secret string) (string, error) {
 	if kind == SSHKey {
 		secret = strings.ReplaceAll(secret, "\r\n", "\n") + "\n"
 		if _, err := ssh.ParsePrivateKey([]byte(secret)); err != nil {
-			return "", InvalidSSHKey
+			return "", errInvalidSSHKey
 		}
 		return secret, nil
 	}
 	if secret == "" || strings.ContainsFunc(secret, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
-		return "", InvalidGitToken
+		return "", errInvalidGitToken
 	}
 	return secret, nil
 }
@@ -145,7 +151,7 @@ func checkGitSecret(kind GitCredentialKind, secret string) (string, error) {
 func gitUsername(kind GitCredentialKind, username string) (string, error) {
 	switch {
 	case kind == SSHKey && username != "":
-		return "", UnexpectedGitUsername
+		return "", errUnexpectedGitUsername
 	case kind == HTTPSToken && username == "":
 		return defaultGitUsername, nil
 	default:
