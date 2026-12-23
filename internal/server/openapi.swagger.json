@@ -26,6 +26,10 @@
       "description": "PersonalAuthProfileService manages the caller's own Auth Profiles. Another\nuser's profile is NOT_FOUND for every caller, administrators included."
     },
     {
+      "name": "McpCatalogService",
+      "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -711,6 +715,126 @@
         ]
       }
     },
+    "/api/v1/mcp-catalog": {
+      "get": {
+        "operationId": "McpCatalogService_ListMcpCatalogEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListMcpCatalogEntriesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "McpCatalogService"
+        ]
+      },
+      "post": {
+        "operationId": "McpCatalogService_CreateMcpCatalogEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1McpCatalogEntryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateMcpCatalogEntryRequest"
+            }
+          }
+        ],
+        "tags": [
+          "McpCatalogService"
+        ]
+      }
+    },
+    "/api/v1/mcp-catalog/{id}": {
+      "delete": {
+        "summary": "DeleteMcpCatalogEntry also deletes every user's selection of the entry\nwith the values they entered.",
+        "operationId": "McpCatalogService_DeleteMcpCatalogEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteMcpCatalogEntryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "McpCatalogService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateMcpCatalogEntry cannot change the name or the command: users gave\ntheir parameter values, secrets included, to that server. Create another\nentry instead.",
+        "operationId": "McpCatalogService_UpdateMcpCatalogEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1McpCatalogEntryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/McpCatalogServiceUpdateMcpCatalogEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "McpCatalogService"
+        ]
+      }
+    },
     "/api/v1/permissions": {
       "get": {
         "operationId": "PermissionService_ListPermissions",
@@ -1259,6 +1383,21 @@
     }
   },
   "definitions": {
+    "McpCatalogServiceUpdateMcpCatalogEntryBody": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/definitions/v1McpParameters",
+          "description": "Replaces the whole list. Values users entered for a parameter that is\ngone are no longer used, and a new required parameter keeps the server\nfrom starting for a user until they fill it in."
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -1436,6 +1575,29 @@
         }
       }
     },
+    "v1CreateMcpCatalogEntryRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name the agent sees, as in the tool mcp__\u003cname\u003e__\u003ctool\u003e."
+        },
+        "description": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string",
+          "description": "Identifies an executable of the runner image."
+        },
+        "parameters": {
+          "$ref": "#/definitions/v1McpParameters"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        }
+      }
+    },
     "v1CreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -1473,6 +1635,9 @@
     "v1DeleteAuthProfileResponse": {
       "type": "object"
     },
+    "v1DeleteMcpCatalogEntryResponse": {
+      "type": "object"
+    },
     "v1DeleteRoleResponse": {
       "type": "object"
     },
@@ -1498,6 +1663,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1AuthProfileView"
+          }
+        }
+      }
+    },
+    "v1ListMcpCatalogEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1McpCatalogEntryView"
           }
         }
       }
@@ -1618,6 +1795,78 @@
     },
     "v1LogoutResponse": {
       "type": "object"
+    },
+    "v1McpCatalogEntryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1McpParameter"
+          }
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "A disabled entry stays in users' selections but is not started."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1McpParameter": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "boolean",
+          "description": "The API never returns the value of a secret parameter."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "The server starts only for users who have a value for every required\nparameter, their own or the default."
+        },
+        "defaultValue": {
+          "type": "string",
+          "description": "Used when the user gives no value. Everyone who reads the catalog sees\nit, so a secret parameter cannot have one."
+        }
+      },
+      "description": "McpParameter is a setting users fill in when they select the entry. The\nserver receives its value as the environment variable MCP_PARAM_\u003cname\u003e."
+    },
+    "v1McpParameters": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1McpParameter"
+          }
+        }
+      }
     },
     "v1Permissions": {
       "type": "object",

@@ -6,6 +6,21 @@ type Failure string
 
 func (f Failure) Error() string { return string(f) }
 
+// InvalidField rejects one value of a request when the reason depends on the
+// request, such as the name of an unknown parameter. It matches Code.
+type InvalidField struct {
+	Code Failure
+	// Field is the JSON name of the request field.
+	Field string
+	// Reason is shown to the user. It never repeats a secret value.
+	Reason string
+}
+
+func (e *InvalidField) Error() string { return string(e.Code) }
+
+// Unwrap returns the failure code.
+func (e *InvalidField) Unwrap() error { return e.Code }
+
 // The failures the business and data layers report. internal/server maps
 // each to a response status; any other error is an internal error.
 const (
@@ -58,6 +73,14 @@ const (
 	DefaultModelNotAllowed Failure = "AUTH_PROFILE_DEFAULT_MODEL_NOT_ALLOWED"
 	// ModelNotAllowed rejects a model the chosen Auth Profile does not offer.
 	ModelNotAllowed Failure = "AUTH_PROFILE_MODEL_NOT_ALLOWED"
+	// MCPServerNameTaken rejects an MCP server name that another server of the
+	// same user or of the MCP Catalog has.
+	MCPServerNameTaken Failure = "MCP_SERVER_NAME_TAKEN"
+	// MCPServerNameReserved rejects the name of a built-in MCP server.
+	MCPServerNameReserved Failure = "MCP_SERVER_NAME_RESERVED"
+	// InvalidMCPParameters rejects a parameter list of an MCP Catalog entry,
+	// or the values a user gives for one.
+	InvalidMCPParameters Failure = "MCP_PARAMETERS_INVALID"
 	// UnknownPermission rejects a grant outside the permission catalog.
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.

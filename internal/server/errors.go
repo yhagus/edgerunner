@@ -33,6 +33,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.DefaultModelNotAllowed) {
 		err = violations{"defaultModel": {"Must be one of the allowed models"}}
 	}
+	if invalid, ok := errors.AsType[*biz.InvalidField](err); ok {
+		err = violations{invalid.Field: {invalid.Reason}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -50,7 +53,7 @@ func describe(err error) problem {
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
-		biz.AuthProfileNameTaken:
+		biz.AuthProfileNameTaken, biz.MCPServerNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

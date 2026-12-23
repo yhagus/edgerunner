@@ -14,6 +14,7 @@ import (
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
+	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	policy "edgerunner/api/policy/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
@@ -37,6 +38,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
 	authprofilev1.RegisterSharedAuthProfileServiceHTTPServer(srv, services.SharedAuthProfiles)
 	authprofilev1.RegisterPersonalAuthProfileServiceHTTPServer(srv, services.PersonalAuthProfiles)
+	mcpcatalogv1.RegisterMcpCatalogServiceHTTPServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	if docsEnabled {
 		registerDocs(srv)
