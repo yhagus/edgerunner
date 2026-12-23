@@ -4958,7 +4958,7 @@
         },
         "syncError": {
           "$ref": "#/definitions/TrackedRepositoryViewSyncError",
-          "description": "Why the last finished sync failed. The state below stays readable."
+          "description": "Why the last finished sync failed, or null. The state below stays\nreadable."
         },
         "defaultBranch": {
           "type": "string",
@@ -4969,12 +4969,13 @@
         },
         "lastSyncedAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "null before the first successful sync."
         },
         "lastSyncStartedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "When the latest sync began, whatever its outcome."
+          "description": "When the latest sync began, whatever its outcome, or null before the\nfirst one."
         },
         "sshHostKeyFingerprint": {
           "type": "string",

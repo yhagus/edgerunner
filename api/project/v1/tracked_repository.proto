@@ -59,14 +59,17 @@ message TrackedRepositoryView {
   string git_credential_id = 5;
   // pending (never synced), queued, syncing, synced or failed.
   string sync_status = 6;
-  // Why the last finished sync failed. The state below stays readable.
+  // Why the last finished sync failed, or null. The state below stays
+  // readable.
   SyncError sync_error = 7;
   // The last successful sync: the remote's default branch, its tip and when
   // it was fetched. Empty before the first one.
   string default_branch = 8;
   string last_synced_commit = 9;
+  // null before the first successful sync.
   google.protobuf.Timestamp last_synced_at = 10;
-  // When the latest sync began, whatever its outcome.
+  // When the latest sync began, whatever its outcome, or null before the
+  // first one.
   google.protobuf.Timestamp last_sync_started_at = 11;
   // SHA256 fingerprint of the SSH host key the last sync accepted, to compare
   // with the one the Git host publishes. Empty for other remotes.

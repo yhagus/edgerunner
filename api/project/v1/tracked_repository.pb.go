@@ -35,14 +35,17 @@ type TrackedRepositoryView struct {
 	GitCredentialId string `protobuf:"bytes,5,opt,name=git_credential_id,json=gitCredentialId,proto3" json:"git_credential_id,omitempty"`
 	// pending (never synced), queued, syncing, synced or failed.
 	SyncStatus string `protobuf:"bytes,6,opt,name=sync_status,json=syncStatus,proto3" json:"sync_status,omitempty"`
-	// Why the last finished sync failed. The state below stays readable.
+	// Why the last finished sync failed, or null. The state below stays
+	// readable.
 	SyncError *TrackedRepositoryView_SyncError `protobuf:"bytes,7,opt,name=sync_error,json=syncError,proto3" json:"sync_error,omitempty"`
 	// The last successful sync: the remote's default branch, its tip and when
 	// it was fetched. Empty before the first one.
-	DefaultBranch    string                 `protobuf:"bytes,8,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"`
-	LastSyncedCommit string                 `protobuf:"bytes,9,opt,name=last_synced_commit,json=lastSyncedCommit,proto3" json:"last_synced_commit,omitempty"`
-	LastSyncedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_synced_at,json=lastSyncedAt,proto3" json:"last_synced_at,omitempty"`
-	// When the latest sync began, whatever its outcome.
+	DefaultBranch    string `protobuf:"bytes,8,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"`
+	LastSyncedCommit string `protobuf:"bytes,9,opt,name=last_synced_commit,json=lastSyncedCommit,proto3" json:"last_synced_commit,omitempty"`
+	// null before the first successful sync.
+	LastSyncedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_synced_at,json=lastSyncedAt,proto3" json:"last_synced_at,omitempty"`
+	// When the latest sync began, whatever its outcome, or null before the
+	// first one.
 	LastSyncStartedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_sync_started_at,json=lastSyncStartedAt,proto3" json:"last_sync_started_at,omitempty"`
 	// SHA256 fingerprint of the SSH host key the last sync accepted, to compare
 	// with the one the Git host publishes. Empty for other remotes.
