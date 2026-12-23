@@ -34,3 +34,14 @@ export async function mapBranch(
   const mapped = await adminApi.put(path, { data: { branch } })
   expect(mapped.status(), await mapped.text()).toBe(200)
 }
+
+/** Stores an Environment Secret through the API. */
+export async function createSecret(
+  adminApi: APIRequestContext,
+  { projectId, id }: Schemas['TargetEnvironmentView'],
+  key: string,
+) {
+  const path = `/api/v1/projects/${projectId}/target-environments/${id}/secrets`
+  const created = await adminApi.post(path, { data: { key, value: 'e2e-only-secret' } })
+  expect(created.status(), await created.text()).toBe(201)
+}

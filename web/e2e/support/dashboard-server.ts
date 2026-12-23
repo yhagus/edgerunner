@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
+import { text } from 'node:stream/consumers'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { webDirectory } from './run'
 
@@ -19,6 +20,12 @@ export interface DashboardServer {
   url: string
   /** Holds back the API's answers on one path, as a slow network does. */
   delayAnswers: (path: string, milliseconds: number) => void
+  /**
+   * The bodies that the browser sent to one path so far, to prove that a
+   * write-only value arrived as entered. Playwright cannot read them, because
+   * the dashboard sends Request objects.
+   */
+  sentBodies: (method: string, path: string) => string[]
   close: () => Promise<void>
 }
 
@@ -29,10 +36,20 @@ export interface DashboardServer {
  */
 export async function startDashboardServer(apiAddress: () => string): Promise<DashboardServer> {
   const answerDelays = new Map<string, number>()
+  const bodies = new Map<string, string[]>()
+
+  async function recordBody(incoming: IncomingMessage, pathname: string) {
+    const route = `${incoming.method} ${pathname}`
+    // Leaving a page can cut a request short.
+    const body = await text(incoming).catch(() => '')
+    bodies.set(route, [...(bodies.get(route) ?? []), body])
+  }
+
   const server = createServer((incoming, outgoing) => {
     const { pathname } = new URL(incoming.url ?? '/', 'http://localhost')
     if (pathname.startsWith('/api/')) {
       forward(incoming, outgoing, apiAddress(), answerDelays.get(pathname))
+      void recordBody(incoming, pathname)
     } else void serveFile(pathname, outgoing)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -41,6 +58,7 @@ export async function startDashboardServer(apiAddress: () => string): Promise<Da
   return {
     url: `http://127.0.0.1:${address.port}`,
     delayAnswers: (path, milliseconds) => void answerDelays.set(path, milliseconds),
+    sentBodies: (method, path) => bodies.get(`${method} ${path}`) ?? [],
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())

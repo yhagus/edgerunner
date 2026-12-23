@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import { createProject } from './support/projects'
-import { createTargetEnvironment } from './support/target-environments'
+import { createProject, createSyncedRepository } from './support/projects'
+import { createSecret, createTargetEnvironment, mapBranch } from './support/target-environments'
 import { expect, test } from './support/test'
 
 function environmentItem(page: Page, name: string) {
@@ -74,4 +74,25 @@ test('changes and deletes a Target Environment', async ({ adminApi, signIn }) =>
   await confirmation.getByRole('button', { name: 'Delete' }).click()
   await expect(environmentItem(page, 'preview')).toHaveCount(0)
   await expect(environmentItem(page, 'stg')).toBeVisible()
+})
+
+test('shows a viewer everything but secret values, without any way to change it', async ({
+  adminApi,
+  newGitRemote,
+  signIn,
+}) => {
+  const { id } = await createProject(adminApi)
+  const remote = await newGitRemote()
+  const repository = await createSyncedRepository(adminApi, id, remote.url)
+  const stg = await createTargetEnvironment(adminApi, id, { name: 'stg' })
+  await mapBranch(adminApi, stg, repository.id, 'staging')
+  await createSecret(adminApi, stg, 'QA_PASSWORD')
+  const page = await signIn('viewer', `/projects/${id}/environments`)
+  await expect(environmentItem(page, 'stg')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+
+  await environmentItem(page, 'stg').getByRole('link', { name: 'stg', exact: true }).click()
+  await expect(page.getByRole('listitem', { name: repository.name })).toContainText('staging')
+  await expect(page.getByRole('row').filter({ hasText: 'QA_PASSWORD' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
 })
