@@ -399,11 +399,12 @@ func TestAuthProfileTokenAtRest(t *testing.T) {
 	one := createProfile(t, srv, personalProfiles, owner, profileInput(stack, "One", token))
 	two := createProfile(t, srv, personalProfiles, owner, profileInput(stack, "Two", "sk-other-value"))
 	db := stack.OpenDB(t)
-	var stored string
-	if err := db.QueryRowContext(t.Context(), `SELECT auth_profiles::text || convert_from(auth_token, 'LATIN1') FROM auth_profiles WHERE id = $1`, one.ID).Scan(&stored); err != nil {
+	var clear bool
+	if err := db.QueryRowContext(t.Context(), `SELECT position($2::bytea IN auth_token) > 0 OR position($2::bytea IN convert_to(auth_profiles::text, 'UTF8')) > 0
+		FROM auth_profiles WHERE id = $1`, one.ID, []byte(token)).Scan(&clear); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(stored, token) {
+	if clear {
 		t.Error("the row holds the token in clear text")
 	}
 	if _, err := db.ExecContext(t.Context(), `UPDATE auth_profiles SET auth_token = (SELECT auth_token FROM auth_profiles WHERE id = $1) WHERE id = $2`, one.ID, two.ID); err != nil {

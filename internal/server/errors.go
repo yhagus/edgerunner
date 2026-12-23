@@ -55,6 +55,8 @@ func describe(err error) problem {
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled:
 		p.Status, p.Message = 409, "Conflict"
+	case requestTooLarge:
+		p.Status, p.Message = 413, "Request too large"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
 	case biz.Unavailable:
