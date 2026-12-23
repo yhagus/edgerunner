@@ -24,6 +24,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownPermission) {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
+	if errors.Is(err, biz.InvalidEndpoint) {
+		err = violations{"baseUrl": {"Must be an https URL, or an http URL to a private address or internal name, without credentials, query or fragment. Loopback and link-local addresses are not reachable"}}
+	}
 	if errors.Is(err, biz.DefaultModelNotAllowed) {
 		err = violations{"defaultModel": {"Must be one of the allowed models"}}
 	}

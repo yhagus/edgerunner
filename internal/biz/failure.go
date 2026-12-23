@@ -47,6 +47,9 @@ const (
 	// AuthProfileNameTaken rejects a name another shared Auth Profile uses, or
 	// another personal one of the same user.
 	AuthProfileNameTaken Failure = "AUTH_PROFILE_NAME_TAKEN"
+	// InvalidEndpoint rejects an Auth Profile base URL that a runner must not
+	// call or that carries more than an endpoint.
+	InvalidEndpoint Failure = "AUTH_PROFILE_INVALID_ENDPOINT"
 	// DefaultModelNotAllowed rejects an Auth Profile whose default model is
 	// not one of its allowed models.
 	DefaultModelNotAllowed Failure = "AUTH_PROFILE_DEFAULT_MODEL_NOT_ALLOWED"

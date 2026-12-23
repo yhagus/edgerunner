@@ -71,7 +71,11 @@ func newAuthProfile(secrets *SecretCipher, scope AuthProfileScope, in NewAuthPro
 	if err != nil {
 		return AuthProfile{}, err
 	}
-	p := AuthProfile{ID: id.String(), Scope: scope, Name: in.Name, BaseURL: in.BaseURL,
+	baseURL, err := normalizeEndpoint(in.BaseURL)
+	if err != nil {
+		return AuthProfile{}, err
+	}
+	p := AuthProfile{ID: id.String(), Scope: scope, Name: in.Name, BaseURL: baseURL,
 		AllowedModels: in.AllowedModels, DefaultModel: in.DefaultModel}
 	p.SealedToken = secrets.Seal(p.ID, []byte(in.AuthToken))
 	return p, checkDefaultModel(p)
@@ -83,7 +87,11 @@ func (patch AuthProfilePatch) apply(secrets *SecretCipher, p *AuthProfile) error
 		p.Name = *patch.Name
 	}
 	if patch.BaseURL != nil {
-		p.BaseURL = *patch.BaseURL
+		baseURL, err := normalizeEndpoint(*patch.BaseURL)
+		if err != nil {
+			return err
+		}
+		p.BaseURL = baseURL
 	}
 	if patch.AuthToken != nil {
 		p.SealedToken = secrets.Seal(p.ID, []byte(*patch.AuthToken))
