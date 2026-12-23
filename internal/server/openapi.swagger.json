@@ -18,6 +18,14 @@
       "name": "UserService"
     },
     {
+      "name": "SharedAuthProfileService",
+      "description": "SharedAuthProfileService manages the Auth Profiles of the whole team."
+    },
+    {
+      "name": "PersonalAuthProfileService",
+      "description": "PersonalAuthProfileService manages the caller's own Auth Profiles. Another\nuser's profile is NOT_FOUND for every caller, administrators included."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -31,6 +39,242 @@
     "application/json"
   ],
   "paths": {
+    "/api/v1/auth-profiles/personal": {
+      "get": {
+        "operationId": "PersonalAuthProfileService_ListAuthProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAuthProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      },
+      "post": {
+        "operationId": "PersonalAuthProfileService_CreateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateAuthProfileRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/personal/{id}": {
+      "delete": {
+        "operationId": "PersonalAuthProfileService_DeleteAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAuthProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "PersonalAuthProfileService_UpdateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PersonalAuthProfileServiceUpdateAuthProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "PersonalAuthProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/shared": {
+      "get": {
+        "operationId": "SharedAuthProfileService_ListAuthProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAuthProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      },
+      "post": {
+        "operationId": "SharedAuthProfileService_CreateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateAuthProfileRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      }
+    },
+    "/api/v1/auth-profiles/shared/{id}": {
+      "delete": {
+        "operationId": "SharedAuthProfileService_DeleteAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAuthProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      },
+      "patch": {
+        "operationId": "SharedAuthProfileService_UpdateAuthProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthProfileView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SharedAuthProfileServiceUpdateAuthProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "SharedAuthProfileService"
+        ]
+      }
+    },
     "/api/v1/auth/email/resend": {
       "post": {
         "operationId": "AuthService_ResendVerification",
@@ -1094,6 +1338,50 @@
         }
       }
     },
+    "v1AllowedModels": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "AllowedModels are model names or aliases as the endpoint knows them. The\nfirst character keeps a name from reading as a command-line option."
+    },
+    "v1AuthProfileView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "allowedModels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "defaultModel": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "AuthProfileView never carries the auth token, which is write-only."
+    },
     "v1AuthSettings": {
       "type": "object",
       "properties": {
@@ -1122,6 +1410,29 @@
       "properties": {
         "status": {
           "type": "string"
+        }
+      }
+    },
+    "v1CreateAuthProfileRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Must be https, or http when the host is a private IP address or an\ninternal name. Returned in normalized form."
+        },
+        "authToken": {
+          "type": "string",
+          "description": "Visible ASCII without spaces."
+        },
+        "allowedModels": {
+          "$ref": "#/definitions/v1AllowedModels"
+        },
+        "defaultModel": {
+          "type": "string",
+          "description": "One of allowed_models."
         }
       }
     },
@@ -1159,6 +1470,9 @@
         }
       }
     },
+    "v1DeleteAuthProfileResponse": {
+      "type": "object"
+    },
     "v1DeleteRoleResponse": {
       "type": "object"
     },
@@ -1175,6 +1489,18 @@
     },
     "v1ForgotPasswordResponse": {
       "type": "object"
+    },
+    "v1ListAuthProfilesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AuthProfileView"
+          }
+        }
+      }
     },
     "v1ListMySessionsResponse": {
       "type": "object",
@@ -1304,6 +1630,28 @@
         }
       }
     },
+    "v1PersonalAuthProfileServiceUpdateAuthProfileBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Changing it requires auth_token in the same request, so that a stored\ntoken never reaches an endpoint it was not entered for."
+        },
+        "authToken": {
+          "type": "string",
+          "description": "Replaces the stored token. Omit it to keep the stored one."
+        },
+        "allowedModels": {
+          "$ref": "#/definitions/v1AllowedModels"
+        },
+        "defaultModel": {
+          "type": "string"
+        }
+      }
+    },
     "v1RefreshRequest": {
       "type": "object",
       "properties": {
@@ -1428,6 +1776,28 @@
         },
         "current": {
           "type": "boolean"
+        }
+      }
+    },
+    "v1SharedAuthProfileServiceUpdateAuthProfileBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Changing it requires auth_token in the same request, so that a stored\ntoken never reaches an endpoint it was not entered for."
+        },
+        "authToken": {
+          "type": "string",
+          "description": "Replaces the stored token. Omit it to keep the stored one."
+        },
+        "allowedModels": {
+          "$ref": "#/definitions/v1AllowedModels"
+        },
+        "defaultModel": {
+          "type": "string"
         }
       }
     },

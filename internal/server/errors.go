@@ -24,6 +24,15 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownPermission) {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
+	if errors.Is(err, biz.InvalidEndpoint) {
+		err = violations{"baseUrl": {"Must be an https URL, or an http URL to a private address or internal name, without credentials, query or fragment. Loopback and link-local addresses are not reachable"}}
+	}
+	if errors.Is(err, biz.AuthTokenRequired) {
+		err = violations{"authToken": {"Enter the token again to change the base URL"}}
+	}
+	if errors.Is(err, biz.DefaultModelNotAllowed) {
+		err = violations{"defaultModel": {"Must be one of the allowed models"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -32,7 +41,7 @@ func describe(err error) problem {
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
 	switch failure {
-	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword:
+	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword, biz.ModelNotAllowed:
 		p.Status, p.Message = 400, "Bad request"
 	case biz.Unauthenticated, biz.InvalidCredentials, biz.InvalidRefresh:
 		p.Status, p.Message = 401, "Unauthorized"
@@ -40,7 +49,8 @@ func describe(err error) problem {
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
-	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected:
+	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
+		biz.AuthProfileNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

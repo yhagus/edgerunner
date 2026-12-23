@@ -44,6 +44,20 @@ const (
 	RoleNameTaken Failure = "ROLE_NAME_TAKEN"
 	// RoleProtected stops renaming or deleting a system role.
 	RoleProtected Failure = "ROLE_PROTECTED"
+	// AuthProfileNameTaken rejects a name another shared Auth Profile uses, or
+	// another personal one of the same user.
+	AuthProfileNameTaken Failure = "AUTH_PROFILE_NAME_TAKEN"
+	// InvalidEndpoint rejects an Auth Profile base URL that a runner must not
+	// call or that carries more than an endpoint.
+	InvalidEndpoint Failure = "AUTH_PROFILE_INVALID_ENDPOINT"
+	// AuthTokenRequired rejects moving an Auth Profile to another endpoint
+	// without entering a token for it.
+	AuthTokenRequired Failure = "AUTH_PROFILE_TOKEN_REQUIRED"
+	// DefaultModelNotAllowed rejects an Auth Profile whose default model is
+	// not one of its allowed models.
+	DefaultModelNotAllowed Failure = "AUTH_PROFILE_DEFAULT_MODEL_NOT_ALLOWED"
+	// ModelNotAllowed rejects a model the chosen Auth Profile does not offer.
+	ModelNotAllowed Failure = "AUTH_PROFILE_MODEL_NOT_ALLOWED"
 	// UnknownPermission rejects a grant outside the permission catalog.
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.
