@@ -12,3 +12,15 @@ export function slugSchema(maxLength: number) {
     v.regex(slugPattern, 'Use lower-case letters, digits and single hyphens'),
   )
 }
+
+/** Suggests a slug for a readable name. Empty when the name has nothing to use. */
+export function slugOf(name: string, maxLength: number): string {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{Mark}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-/, '')
+    .slice(0, maxLength)
+    .replace(/-$/, '')
+}

@@ -54,10 +54,25 @@ Sections are `workspace`, `administration`, `account` and `project`. `/` opens
 the first entry that the user may see. Write icons as literals: the build
 bundles the ones it finds in the sources.
 
-**Project tabs.** `pages/projects/[projectId].vue` loads the Project and renders
-`<AppPage>` with `<ProjectTabs />` in the `toolbar` slot and `<NuxtPage />` as
-its content. A page in `pages/projects/[projectId]/` with `section: 'project'`
-becomes a tab.
+**Project tabs.** `pages/projects/[projectId].vue` loads the Project, frames it
+with `<AppPage>` and `<ProjectTabs />`, and renders its pages. A page in
+`pages/projects/[projectId]/` is a tab when it declares `section: 'project'`,
+so a new tab takes only its own file. The page has no `<AppPage>` of its own:
+
+```vue
+<script setup lang="ts">
+definePageMeta({
+  permission: 'target_environments:read',
+  navigation: { section: 'project', label: 'Environments', icon: 'i-lucide-server', order: 50 },
+})
+
+const project = useProject()
+</script>
+```
+
+`useProject()` returns the open Project, already loaded, in these pages and
+their components. Tracked Repositories have `order: 60`. `/projects/<id>` opens
+the first tab that the user may see.
 
 **Permissions.** Hide or disable write actions with
 `usePermissions().can('projects:create')`. Never check a role name.
@@ -84,7 +99,18 @@ type is wrong.
 **E2E tests.** Import `test` from `e2e/support/test.ts`. Its `signIn(role)`
 returns a signed-in page and `adminApi` arranges data. Each of the at most three
 workers has its own server and database, which its tests share, so give created
-records unique names.
+records unique names. Tests that need code to look at create it like this:
+
+```ts
+test('...', async ({ adminApi, newGitRemote, signIn }) => {
+  const project = await createProject(adminApi) // e2e/support/projects.ts
+  const remote = await newGitRemote() // branches main, staging and feature/login
+  const repository = await createSyncedRepository(adminApi, project.id, remote.url)
+  const commit = await remote.commit('staging', { 'src/cart.ts': '...' })
+```
+
+`recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
+API answered, to prove that a secret is not in it.
 
 ## Staying signed in
 
