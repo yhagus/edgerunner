@@ -46,6 +46,9 @@ type platform struct {
 	env      map[string]string
 
 	containers []tc.Container
+	objects    objectStorage
+	// objectContainer is nil unless a test used ObjectStorage.
+	objectContainer tc.Container
 	// redisDB counts the logical Redis databases handed out.
 	redisDB atomic.Int32
 }
@@ -113,7 +116,7 @@ func (p *platform) start(ctx context.Context) error {
 }
 
 func (p *platform) close() {
-	for _, c := range p.containers {
+	for _, c := range append(p.containers, p.objectContainer) {
 		if c == nil {
 			continue
 		}
@@ -247,7 +250,7 @@ func NewStack(t *testing.T, overrides map[string]string) *Stack {
 	maps.Copy(env, overrides)
 	s := &Stack{Env: env, State: OpenState(t, storageConfig(env))}
 	s.KeepSecret(accountPassword)
-	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "SECRETS_ENCRYPTION_KEY", "DB_PASSWORD"} {
+	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "SECRETS_ENCRYPTION_KEY", "DB_PASSWORD", "ARTIFACT_S3_SECRET_ACCESS_KEY"} {
 		s.KeepSecret(env[key])
 	}
 	return s

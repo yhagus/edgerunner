@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package api.artifact.v1;
+
+import "api/policy/v1/policy.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/artifact/v1;artifactv1";
+
+// ArtifactService gives access to stored Test Artifacts. Their content is
+// served at GET /api/v1/artifacts/{id}/files/{name}, outside Protobuf.
+service ArtifactService {
+  // CreateArtifactLink returns a short-lived URL for a browser element that
+  // cannot send an Authorization header, such as a video or a report frame.
+  rpc CreateArtifactLink(CreateArtifactLinkRequest) returns (CreateArtifactLinkResponse) {
+    option (google.api.http) = {post: "/api/v1/artifacts/{id}/links" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+}
+
+message CreateArtifactLinkRequest { string id = 1; }
+
+message CreateArtifactLinkResponse {
+  // Path and token, relative to the origin of the API.
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}

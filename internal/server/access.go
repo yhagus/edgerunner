@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -36,19 +37,45 @@ func operationPolicy(operation string) *policy.Access {
 	return access
 }
 
+func authenticateBearer(ctx context.Context, auth *biz.AuthUsecase, tr transport.Transporter) (biz.Identity, error) {
+	scheme, raw, ok := strings.Cut(tr.RequestHeader().Get("authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") || raw == "" {
+		return biz.Identity{}, biz.Unauthenticated
+	}
+	return auth.Authenticate(ctx, raw)
+}
+
+// authenticateSigned accepts the token of a signed path for the resource the
+// rest of that path names.
+func authenticateSigned(ctx context.Context, auth *biz.AuthUsecase, token string) (biz.Identity, error) {
+	r, ok := khttp.RequestFromServerContext(ctx)
+	if !ok {
+		return biz.Identity{}, biz.Unauthenticated
+	}
+	return auth.AuthenticateResource(ctx, token, r.URL.Path)
+}
+
+// authorize admits requests that satisfy the access policy of their operation
+// or the permission of their raw route.
 func authorize(auth *biz.AuthUsecase) middleware.Middleware {
 	return func(next middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req any) (any, error) {
 			tr, _ := transport.FromServerContext(ctx)
 			access := operationPolicy(tr.Operation())
+			permission, isRaw := ctx.Value(rawPermissionKey{}).(string)
+			if isRaw {
+				access = &policy.Access{Requirement: &policy.Access_Permission{Permission: permission}}
+			}
 			if access.GetPublic() {
 				return next(ctx, req)
 			}
-			scheme, raw, ok := strings.Cut(tr.RequestHeader().Get("authorization"), " ")
-			if !ok || !strings.EqualFold(scheme, "Bearer") || raw == "" {
-				return nil, biz.Unauthenticated
+			var id biz.Identity
+			var err error
+			if token, ok := ctx.Value(signedTokenKey{}).(string); ok && isRaw {
+				id, err = authenticateSigned(ctx, auth, token)
+			} else {
+				id, err = authenticateBearer(ctx, auth, tr)
 			}
-			id, err := auth.Authenticate(ctx, raw)
 			if err != nil {
 				return nil, err
 			}
