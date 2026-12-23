@@ -64,10 +64,11 @@ test('names what a deleted Project takes with it', async ({ adminApi, signIn }) 
   await expect(confirmation).toContainText('Tracked Repositories')
   await expect(confirmation).toContainText('QA Assets')
   await confirmation.getByRole('button', { name: 'Delete Project' }).click()
+  await expect(confirmation).toBeHidden()
   await expect(projectRow(page, name)).toHaveCount(0)
 
   await page.goto(`/projects/${id}`)
-  await expect(page.getByRole('alert')).toContainText('This no longer exists')
+  await expect(page.getByText('This no longer exists')).toBeVisible()
 })
 
 test('lets a viewer look at Projects without changing them', async ({ adminApi, signIn }) => {
