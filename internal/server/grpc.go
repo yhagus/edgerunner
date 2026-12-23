@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	agentprofilev1 "edgerunner/api/agentprofile/v1"
+	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
@@ -36,6 +37,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	agentprofilev1.RegisterAgentProfileServiceServer(srv, services.AgentProfile)
 	mcpcatalogv1.RegisterMcpCatalogServiceServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceServer(srv, health)
+	artifactv1.RegisterArtifactServiceServer(srv, services.Artifacts)
 	return srv
 }
 

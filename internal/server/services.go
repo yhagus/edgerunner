@@ -16,4 +16,9 @@ type Services struct {
 
 	MCPCatalog   *service.MCPCatalogService
 	AgentProfile *service.AgentProfileService
+
+	Artifacts *service.ArtifactService
+
+	// Raw lists the HTTP routes that are not Protobuf operations.
+	Raw []RawRoute
 }
