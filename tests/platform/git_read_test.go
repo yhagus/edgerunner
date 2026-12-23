@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/gitstore"
@@ -222,5 +224,132 @@ func TestGitCommitDetails(t *testing.T) {
 		got.Author.Name != "Zo\uFFFD" || got.Author.Email != "zoe@acme.internal" || got.Author.Time.Unix() != 1700000000 ||
 		got.Committer.Name != "Bot" || got.Committer.Time.Unix() != 1700000100 {
 		t.Errorf("commit = %+v", got)
+	}
+}
+
+// change is one line of a commit made by commitFiles.
+type change struct{ mode, path, content string }
+
+// commitFiles adds a commit with exactly these files to the branch.
+func commitFiles(t *testing.T, dir, branch string, files ...change) string {
+	t.Helper()
+	var stream strings.Builder
+	fmt.Fprintf(&stream, "commit refs/heads/%s\ncommitter Dev <dev@acme.internal> 1700000000 +0000\ndata 1\n.\n", branch)
+	if parent, err := openRepository(t, dir).Reference(plumbing.NewBranchReferenceName(branch), true); err == nil {
+		fmt.Fprintf(&stream, "from %s\ndeleteall\n", parent.Hash())
+	}
+	for _, f := range files {
+		if f.mode == "160000" {
+			fmt.Fprintf(&stream, "M %s %s %q\n", f.mode, f.content, f.path)
+			continue
+		}
+		fmt.Fprintf(&stream, "M %s inline %q\ndata %d\n%s\n", f.mode, f.path, len(f.content), f.content)
+	}
+	importHistory(t, dir, stream.String()+"\n")
+	return support.Git(t, dir, "rev-parse", "refs/heads/"+branch)
+}
+
+func TestGitTreesAndFiles(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	const module = "1234567890123456789012345678901234567890"
+	long := strings.Repeat(strings.Repeat("é", 50)+"\n", 20000)
+	head := commitFiles(t, remote.Dir, "main",
+		change{"100644", "README.md", "# Rights\n"}, change{"100755", "run.sh", "exit\n"}, change{"100644", "src/app/main.go", "package main\n"},
+		change{"100644", "src.txt", ""}, change{"120000", "link", "src/app"}, change{"120000", "secret", "../../../../etc/passwd"},
+		change{"160000", "vendor", module}, change{"100644", "logo.png", "\x89PNG\x00\x01"}, change{"100644", "latin.txt", "caf\xe9\n"},
+		change{"100644", "long.txt", long}, change{"100644", "line.txt", "x" + strings.Repeat("é", 1<<20)}, change{"100644", "huge.txt", strings.Repeat("0123456\n", 1<<21+1)})
+	repo := openRepository(t, remote.Dir)
+
+	root, err := gitstore.ReadTree(t.Context(), repo, "main", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	kinds := map[string]biz.GitTreeEntry{}
+	for _, entry := range root.Entries {
+		names = append(names, entry.Name)
+		kinds[entry.Name] = entry
+	}
+	if root.Commit != head || root.Total != 12 || root.Truncated || !equal(names, "src", "README.md", "huge.txt", "latin.txt", "line.txt", "link", "logo.png", "long.txt", "run.sh", "secret", "src.txt", "vendor") {
+		t.Errorf("root at %s = %v, want directories first at %s", root.Commit, names, head)
+	}
+	for name, want := range map[string]biz.GitTreeEntry{
+		"src":       {Kind: biz.GitDirectory},
+		"README.md": {Kind: biz.GitRegular, Size: 9},
+		"link":      {Kind: biz.GitSymlink, Size: 7},
+		"vendor":    {Kind: biz.GitSubmodule},
+	} {
+		want.Name, want.Path, want.SHA = name, name, support.Git(t, remote.Dir, "rev-parse", "main:"+name)
+		if kinds[name] != want {
+			t.Errorf("%s = %+v, want %+v", name, kinds[name], want)
+		}
+	}
+	if app, err := gitstore.ReadTree(t.Context(), repo, "main", "src/app"); err != nil || len(app.Entries) != 1 || app.Entries[0].Path != "src/app/main.go" || app.Path != "src/app" {
+		t.Errorf("src/app = %+v, %v", app, err)
+	}
+
+	for path, want := range map[string]biz.GitFile{
+		"src/app/main.go": {Kind: biz.GitRegular, Size: 13, Content: []byte("package main\n")},
+		"src.txt":         {Kind: biz.GitRegular},
+		"secret":          {Kind: biz.GitSymlink, Size: 22, Content: []byte("../../../../etc/passwd")},
+		"logo.png":        {Kind: biz.GitRegular, Size: 6, Binary: true},
+		"latin.txt":       {Kind: biz.GitRegular, Size: 5, Content: []byte("caf\xe9\n")},
+		"long.txt":        {Kind: biz.GitRegular, Size: int64(len(long)), Truncated: true, Content: []byte(long[:(1<<20)/101*101])},
+		"line.txt":        {Kind: biz.GitRegular, Size: 1 + 2<<20, Truncated: true, Content: []byte("x" + strings.Repeat("é", 1<<19-1))},
+		"huge.txt":        {Kind: biz.GitRegular, Size: 1<<24 + 8, Truncated: true},
+	} {
+		want.Commit, want.Path, want.SHA = head, path, support.Git(t, remote.Dir, "rev-parse", "main:"+path)
+		got, err := gitstore.ReadFile(repo, "main", path)
+		if err != nil || string(got.Content) != string(want.Content) {
+			t.Errorf("%s has %d bytes, %v; want %d", path, len(got.Content), err, len(want.Content))
+		}
+		got.Content, want.Content = nil, nil
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %+v, want %+v", path, got, want)
+		}
+	}
+
+	for path, want := range map[string]struct{ tree, file error }{
+		"":                 {nil, biz.GitPathNotFile},
+		"src":              {nil, biz.GitPathNotFile},
+		"README.md":        {biz.GitPathNotDirectory, nil},
+		"vendor":           {biz.GitPathNotDirectory, biz.GitPathNotFile},
+		"link":             {biz.GitPathNotDirectory, nil},
+		"link/main.go":     {biz.GitPathNotFound, biz.GitPathNotFound},
+		"README.md/x":      {biz.GitPathNotFound, biz.GitPathNotFound},
+		"readme.md":        {biz.GitPathNotFound, biz.GitPathNotFound},
+		"../main":          {biz.InvalidGitPath, biz.InvalidGitPath},
+		"src/../README.md": {biz.InvalidGitPath, biz.InvalidGitPath},
+		"/etc/passwd":      {biz.InvalidGitPath, biz.InvalidGitPath},
+		"src/":             {biz.InvalidGitPath, biz.InvalidGitPath},
+		"./src":            {biz.InvalidGitPath, biz.InvalidGitPath},
+		`..\main`:          {biz.InvalidGitPath, biz.InvalidGitPath},
+		"src\x00":          {biz.InvalidGitPath, biz.InvalidGitPath},
+		"caf\xe9":          {biz.InvalidGitPath, biz.InvalidGitPath},
+	} {
+		if _, err := gitstore.ReadTree(t.Context(), repo, "main", path); !errors.Is(err, want.tree) {
+			t.Errorf("tree %q = %v, want %v", path, err, want.tree)
+		}
+		if _, err := gitstore.ReadFile(repo, "main", path); !errors.Is(err, want.file) {
+			t.Errorf("file %q = %v, want %v", path, err, want.file)
+		}
+	}
+	if _, err := gitstore.ReadFile(repo, "nope", "README.md"); !errors.Is(err, biz.GitRefNotFound) {
+		t.Errorf("file at an unknown ref = %v", err)
+	}
+}
+
+func TestGitTreeIsBounded(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	files := make([]change, 5001)
+	for i := range files {
+		files[i] = change{"100644", fmt.Sprintf("%04d.txt", i), "x"}
+	}
+	commitFiles(t, remote.Dir, "main", files...)
+	tree, err := gitstore.ReadTree(t.Context(), openRepository(t, remote.Dir), "", "")
+	if err != nil || len(tree.Entries) != 5000 || tree.Total != 5001 || !tree.Truncated {
+		t.Errorf("tree has %d of %d entries, %v; want 5000 of 5001", len(tree.Entries), tree.Total, err)
 	}
 }
