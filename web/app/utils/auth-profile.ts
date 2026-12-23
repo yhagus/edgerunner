@@ -43,15 +43,23 @@ const allowedModelsSchema = v.pipe(
   v.maxLength(allowedModelLimit, `Add at most ${allowedModelLimit} models`),
 )
 
-export const newAuthProfileSchema = v.object({
-  name: nameSchema,
-  baseUrl: baseUrlSchema,
-  authToken: newTokenSchema,
-  allowedModels: allowedModelsSchema,
-  defaultModel: v.pipe(v.string(), v.nonEmpty('Choose the default model')),
-})
+/** Checks the form. Without `tokenRequired`, an empty token keeps the saved one. */
+export function authProfileSchema({ tokenRequired }: { tokenRequired: boolean }) {
+  return v.object({
+    name: nameSchema,
+    baseUrl: baseUrlSchema,
+    authToken: tokenRequired ? newTokenSchema : v.union([v.literal(''), newTokenSchema]),
+    allowedModels: allowedModelsSchema,
+    defaultModel: v.pipe(v.string(), v.nonEmpty('Choose the default model')),
+  })
+}
 
-export type AuthProfileInput = v.InferOutput<typeof newAuthProfileSchema>
+export type AuthProfileInput = v.InferOutput<ReturnType<typeof authProfileSchema>>
+
+/** Whether `typedUrl` differs from a stored base URL, which has no trailing slash. */
+export function isOtherBaseUrl(typedUrl: string, storedUrl: string): boolean {
+  return typedUrl.trim().replace(/\/+$/, '') !== storedUrl
+}
 
 /** Keeps the default model while it is allowed, and takes the only model there is. */
 export function defaultModelOf(allowedModels: string[], current: string): string {
