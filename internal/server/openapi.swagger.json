@@ -38,6 +38,10 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
+      "name": "EnvironmentSecretService",
+      "description": "EnvironmentSecretService manages the Environment Secrets of a Target\nEnvironment. Values are write-only: no response contains one."
+    },
+    {
       "name": "GitCredentialService",
       "description": "GitCredentialService manages the credentials Tracked Repositories are\nfetched with. No response ever contains a secret."
     },
@@ -1754,6 +1758,176 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets": {
+      "get": {
+        "summary": "ListEnvironmentSecrets returns the secrets ordered by key.",
+        "operationId": "EnvironmentSecretService_ListEnvironmentSecrets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListEnvironmentSecretsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "post": {
+        "operationId": "EnvironmentSecretService_CreateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceCreateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets/{key}": {
+      "delete": {
+        "operationId": "EnvironmentSecretService_DeleteEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteEnvironmentSecretResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "patch": {
+        "summary": "RotateEnvironmentSecret replaces the value. Keys are permanent.",
+        "operationId": "EnvironmentSecretService_RotateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceRotateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments/{id}": {
       "get": {
         "operationId": "TargetEnvironmentService_GetTargetEnvironment",
@@ -2674,6 +2848,28 @@
     "ArtifactServiceCreateArtifactLinkBody": {
       "type": "object"
     },
+    "EnvironmentSecretServiceCreateEnvironmentSecretBody": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The name of the environment variable that tests read. Names that\nconfigure the test process are refused."
+        },
+        "value": {
+          "type": "string",
+          "description": "Any text without NUL characters, up to 16 KiB. Kept exactly as sent."
+        }
+      }
+    },
+    "EnvironmentSecretServiceRotateEnvironmentSecretBody": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Follows the rules of CreateEnvironmentSecretRequest.value."
+        }
+      }
+    },
     "GitCredentialServiceUpdateGitCredentialBody": {
       "type": "object",
       "properties": {
@@ -3281,6 +3477,9 @@
     "v1DeleteCatalogSelectionResponse": {
       "type": "object"
     },
+    "v1DeleteEnvironmentSecretResponse": {
+      "type": "object"
+    },
     "v1DeleteGitCredentialResponse": {
       "type": "object"
     },
@@ -3307,6 +3506,23 @@
     },
     "v1DeleteUserResponse": {
       "type": "object"
+    },
+    "v1EnvironmentSecretView": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the value was last set."
+        }
+      }
     },
     "v1ForgotPasswordRequest": {
       "type": "object",
@@ -3374,6 +3590,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1BranchMappingView"
+          }
+        }
+      }
+    },
+    "v1ListEnvironmentSecretsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EnvironmentSecretView"
           }
         }
       }

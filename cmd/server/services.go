@@ -47,6 +47,12 @@ func newAgentProfileService(store *data.Store, secrets *biz.SecretCipher, audit 
 	return &service.AgentProfileService{Profiles: biz.AgentProfileUsecase{Repo: store, Secrets: secrets, Audit: audit}}
 }
 
+// newEnvironmentSecretService builds the service users set Environment
+// Secrets with.
+func newEnvironmentSecretService(store *data.Store, secrets *biz.SecretCipher, audit *biz.Auditor) *service.EnvironmentSecretService {
+	return &service.EnvironmentSecretService{Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets, Audit: audit}}
+}
+
 // gitFeature holds the Project services and the worker that keeps their
 // mirrors in sync.
 type gitFeature struct {

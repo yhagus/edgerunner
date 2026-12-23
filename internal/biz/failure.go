@@ -140,6 +140,12 @@ const (
 	// RefsUnresolved reports that a Tracked Repository has no commit for the
 	// ref a run needs. The error is an *UnresolvedRefsError.
 	RefsUnresolved Failure = "REPOSITORY_REFS_UNRESOLVED"
+	// EnvironmentSecretKeyTaken rejects a key another Environment Secret of
+	// the Target Environment has.
+	EnvironmentSecretKeyTaken Failure = "ENVIRONMENT_SECRET_KEY_TAKEN"
+	// EnvironmentSecretKeyReserved rejects a key that would configure the
+	// test process.
+	EnvironmentSecretKeyReserved Failure = "ENVIRONMENT_SECRET_KEY_RESERVED"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
 	// RateLimited rejects a request over its throttle limit.
