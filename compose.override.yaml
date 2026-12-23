@@ -1,0 +1,29 @@
+# Docker Compose merges this file into compose.yaml: it runs the application
+# with Air next to its dependencies. Sources are mounted, so edits rebuild.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+    environment:
+      DB_ADDR: "postgres:5432"
+      REDIS_ADDR: "redis:6379"
+      SMTP_ADDR: "mailpit:1025"
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:9000:9000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/readyz"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      # The first start downloads modules and compiles the server.
+      start_period: 10m
+      start_interval: 2s
+volumes:
+  go-mod:
+  go-build:

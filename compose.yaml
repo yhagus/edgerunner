@@ -1,0 +1,87 @@
+services:
+    grafana:
+        depends_on:
+            - prometheus
+            - jaeger
+        environment:
+            GF_AUTH_ANONYMOUS_ENABLED: "true"
+            GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+            GF_AUTH_DISABLE_LOGIN_FORM: "true"
+            GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/application.json
+        image: grafana/grafana:13.3.3
+        ports:
+            - 127.0.0.1:3001:3000
+        profiles:
+            - observability
+        volumes:
+            - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+            - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    jaeger:
+        image: jaegertracing/jaeger:2.23.0
+        ports:
+            - 127.0.0.1:16686:16686
+        profiles:
+            - observability
+    mailpit:
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD
+                - /mailpit
+                - readyz
+            timeout: 2s
+        image: axllent/mailpit:v1.28
+        ports:
+            - 127.0.0.1:1025:1025
+            - 127.0.0.1:8025:8025
+    otel-collector:
+        command:
+            - --config=/etc/otelcol/config.yaml
+        depends_on:
+            - jaeger
+        image: otel/opentelemetry-collector:0.167.0
+        ports:
+            - 127.0.0.1:4317:4317
+            - 127.0.0.1:4318:4318
+        profiles:
+            - observability
+        volumes:
+            - ./deploy/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    postgres:
+        environment:
+            POSTGRES_DB: ${DB_NAME:-starter}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+            POSTGRES_USER: ${DB_USER:-starter}
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD-SHELL
+                - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+            timeout: 2s
+        image: postgres:16-alpine
+        ports:
+            - 127.0.0.1:5432:5432
+    prometheus:
+        extra_hosts:
+            - host.docker.internal:host-gateway
+        image: prom/prometheus:v3.17.0
+        ports:
+            - 127.0.0.1:9090:9090
+        profiles:
+            - observability
+        volumes:
+            - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    redis:
+        healthcheck:
+            interval: 2s
+            retries: 20
+            test:
+                - CMD
+                - redis-cli
+                - ping
+            timeout: 2s
+        image: redis:7-alpine
+        ports:
+            - 127.0.0.1:6379:6379
