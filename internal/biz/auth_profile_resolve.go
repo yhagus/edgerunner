@@ -2,52 +2,19 @@ package biz
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 
 	"github.com/google/uuid"
 )
-
-// AuthToken is a decrypted Auth Profile token. Printing or logging it gives
-// a placeholder and encoding it fails; only Reveal returns the value. Call
-// Reveal where the token enters the agent process environment, nowhere else.
-type AuthToken struct {
-	// reveal is a function because formatting packages print the contents of
-	// unexported fields, but only the address of a function.
-	reveal func() string
-}
-
-func newAuthToken(value string) AuthToken {
-	return AuthToken{reveal: func() string { return value }}
-}
-
-// Reveal returns the token in clear text, empty for the zero AuthToken.
-func (t AuthToken) Reveal() string {
-	if t.reveal == nil {
-		return ""
-	}
-	return t.reveal()
-}
-
-func (t AuthToken) String() string { return "[REDACTED]" }
-
-// LogValue implements slog.LogValuer.
-func (t AuthToken) LogValue() slog.Value { return slog.StringValue(t.String()) }
-
-// MarshalText always fails, so JSON and other encoders report an error
-// instead of writing the token or silently dropping it.
-func (t AuthToken) MarshalText() ([]byte, error) {
-	return nil, errors.New("an auth token cannot be encoded")
-}
 
 // ResolvedAuthProfile is what one agent turn needs to call its LLM gateway.
 type ResolvedAuthProfile struct {
 	ProfileID string
 	BaseURL   string
 	Model     string
-	Token     AuthToken
+	// Token enters the environment of the agent process, nothing else.
+	Token Secret
 }
 
 // Resolve returns the credential userID gets for a turn with the given
@@ -86,7 +53,7 @@ func (uc AuthProfileUsecase) Resolve(ctx context.Context, userID, profileID, mod
 	if err != nil {
 		return ResolvedAuthProfile{}, fmt.Errorf("auth profile %s: %w", profile.ID, err)
 	}
-	return ResolvedAuthProfile{ProfileID: profile.ID, BaseURL: profile.BaseURL, Model: model, Token: newAuthToken(string(token))}, nil
+	return ResolvedAuthProfile{ProfileID: profile.ID, BaseURL: profile.BaseURL, Model: model, Token: newSecret(string(token))}, nil
 }
 
 // usableBy reports whether user may run the agent with a profile of scope s:

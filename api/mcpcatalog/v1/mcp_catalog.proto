@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package api.mcpcatalog.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/mcpcatalog/v1;mcpcatalogv1";
+
+// McpCatalogService manages the local MCP servers that users may enable in
+// their Agent Profiles. An entry names a command installed in the runner
+// image; it can never hold a command line, arguments or a path.
+service McpCatalogService {
+  rpc ListMcpCatalogEntries(ListMcpCatalogEntriesRequest) returns (ListMcpCatalogEntriesResponse) {
+    option (google.api.http) = {get: "/api/v1/mcp-catalog"};
+    option (api.policy.v1.access) = {permission: "mcp_catalog:read"};
+  }
+  rpc CreateMcpCatalogEntry(CreateMcpCatalogEntryRequest) returns (McpCatalogEntryView) {
+    option (google.api.http) = {post: "/api/v1/mcp-catalog" body: "*"};
+    option (api.policy.v1.access) = {permission: "mcp_catalog:create"};
+  }
+  // UpdateMcpCatalogEntry cannot change the name or the command: users gave
+  // their parameter values, secrets included, to that server. Create another
+  // entry instead.
+  rpc UpdateMcpCatalogEntry(UpdateMcpCatalogEntryRequest) returns (McpCatalogEntryView) {
+    option (google.api.http) = {patch: "/api/v1/mcp-catalog/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "mcp_catalog:update"};
+  }
+  // DeleteMcpCatalogEntry also deletes every user's selection of the entry
+  // with the values they entered.
+  rpc DeleteMcpCatalogEntry(DeleteMcpCatalogEntryRequest) returns (DeleteMcpCatalogEntryResponse) {
+    option (google.api.http) = {delete: "/api/v1/mcp-catalog/{id}"};
+    option (api.policy.v1.access) = {permission: "mcp_catalog:delete"};
+  }
+}
+
+message McpCatalogEntryView {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string command = 4;
+  repeated McpParameter parameters = 5;
+  // A disabled entry stays in users' selections but is not started.
+  bool enabled = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// McpParameter is a setting users fill in when they select the entry. The
+// server receives its value as the environment variable MCP_PARAM_<name>.
+message McpParameter {
+  string name = 1 [(buf.validate.field).string = {max_len: 64 pattern: "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"}];
+  string description = 2 [(buf.validate.field).string = {max_len: 500 pattern: "^[^\\x00]*$"}];
+  // The API never returns the value of a secret parameter.
+  bool secret = 3;
+  // The server starts only for users who have a value for every required
+  // parameter, their own or the default.
+  bool required = 4;
+  // Used when the user gives no value. Everyone who reads the catalog sees
+  // it, so a secret parameter cannot have one.
+  string default_value = 5 [(buf.validate.field).string = {max_len: 2000 pattern: "^[^\\x00]*$"}];
+}
+message McpParameters {
+  repeated McpParameter values = 1 [(buf.validate.field).repeated.max_items = 30];
+}
+
+message ListMcpCatalogEntriesRequest {}
+message ListMcpCatalogEntriesResponse { repeated McpCatalogEntryView items = 1; }
+message CreateMcpCatalogEntryRequest {
+  // The name the agent sees, as in the tool mcp__<name>__<tool>.
+  string name = 1 [(buf.validate.field).string = {max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  string description = 2 [(buf.validate.field).string = {max_len: 1000 pattern: "^[^\\x00]*$"}];
+  // Identifies an executable of the runner image.
+  string command = 3 [(buf.validate.field).string = {max_len: 64 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  McpParameters parameters = 4;
+  // Defaults to true.
+  optional bool enabled = 5;
+}
+message UpdateMcpCatalogEntryRequest {
+  string id = 1;
+  optional string description = 2 [(buf.validate.field).string = {max_len: 1000 pattern: "^[^\\x00]*$"}];
+  // Replaces the whole list. Values users entered for a parameter that is
+  // gone are no longer used, and a new required parameter keeps the server
+  // from starting for a user until they fill it in.
+  McpParameters parameters = 3;
+  optional bool enabled = 4;
+}
+message DeleteMcpCatalogEntryRequest { string id = 1; }
+message DeleteMcpCatalogEntryResponse {}

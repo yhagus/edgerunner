@@ -20,31 +20,45 @@ var numericLabel = regexp.MustCompile(`^([0-9]+|0x[0-9a-f]*)$`)
 // metadataHosts serve cloud instance credentials outside the link-local range.
 var metadataHosts = []string{"metadata", "metadata.google.internal", "fd00:ec2::254", "100.100.100.200"}
 
+// EndpointRules tells users which URLs parseEndpoint accepts.
+const EndpointRules = "Must be an https URL, or an http URL to a private address or internal name, without credentials, query or fragment. Loopback and link-local addresses are not reachable"
+
 // normalizeEndpoint validates the base URL of an LLM gateway and returns it
 // in the one spelling that is stored: lower-case scheme and host, no trailing
 // slash. It returns InvalidEndpoint for anything a runner must not call.
+func normalizeEndpoint(raw string) (string, error) {
+	u, ok := parseEndpoint(raw)
+	if !ok {
+		return "", InvalidEndpoint
+	}
+	return strings.TrimRight(u.String(), "/"), nil
+}
+
+// parseEndpoint parses the URL of a server that runners send credentials to
+// and lower-cases its scheme and host. It reports false for anything a runner
+// must not call and for URLs with credentials, a query or a fragment.
 //
-// Private addresses are allowed because teams run gateways inside their
+// Private addresses are allowed because teams run servers inside their
 // network. Loopback is not: a runner is a container, so it would reach
 // itself. Neither are link-local, multicast and metadata addresses, which no
-// gateway uses. A name may still resolve to any of these, so this check does
-// not replace limits on the runner's network.
-func normalizeEndpoint(raw string) (string, error) {
+// such server uses. A name may still resolve to any of these, so this check
+// does not replace limits on the runner's network.
+func parseEndpoint(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", InvalidEndpoint // err repeats the URL, which may hold a password.
+		return nil, false
 	}
 	host := strings.ToLower(u.Hostname())
 	if u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") || !validPort(u) || !callable(host) {
-		return "", InvalidEndpoint
+		return nil, false
 	}
-	// The token crosses the network in clear text over http, so http must
+	// Credentials cross the network in clear text over http, so http must
 	// stay inside it.
 	if u.Scheme != "https" && (u.Scheme != "http" || !internalHost(host)) {
-		return "", InvalidEndpoint
+		return nil, false
 	}
 	u.Host = strings.ToLower(u.Host)
-	return strings.TrimRight(u.String(), "/"), nil
+	return u, true
 }
 
 // validPort reports whether u has no port or a usable one.
