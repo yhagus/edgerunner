@@ -173,7 +173,8 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		SharedAuthProfiles:   &service.SharedAuthProfileService{},
 		PersonalAuthProfiles: &service.PersonalAuthProfileService{},
 
-		MCPCatalog: &service.MCPCatalogService{},
+		MCPCatalog:   &service.MCPCatalogService{},
+		AgentProfile: &service.AgentProfileService{},
 	}
 	// Standard gRPC health has a method descriptor without the project's policy extension.
 	h := server.NewHTTPServer("127.0.0.1:0", time.Duration(cfg.RequestTimeoutSeconds)*time.Second, services, false, server.Guard{}, server.Observer{})

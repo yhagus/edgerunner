@@ -118,7 +118,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	observer := server.NewObserver(cfg, tel.Metrics)
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
-		MCPCatalog: newMCPCatalogService(store, audit)}
+		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, audit)}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)

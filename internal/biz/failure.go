@@ -73,6 +73,14 @@ const (
 	DefaultModelNotAllowed Failure = "AUTH_PROFILE_DEFAULT_MODEL_NOT_ALLOWED"
 	// ModelNotAllowed rejects a model the chosen Auth Profile does not offer.
 	ModelNotAllowed Failure = "AUTH_PROFILE_MODEL_NOT_ALLOWED"
+	// SkillNameTaken rejects a name another Skill of the same user has.
+	SkillNameTaken Failure = "SKILL_NAME_TAKEN"
+	// InvalidSkillContent rejects a Skill with frontmatter that is malformed
+	// or holds fields that are not allowed.
+	InvalidSkillContent Failure = "SKILL_CONTENT_INVALID"
+	// AgentProfileLimitReached rejects adding more to an Agent Profile than a
+	// turn can carry.
+	AgentProfileLimitReached Failure = "AGENT_PROFILE_LIMIT_REACHED"
 	// MCPServerNameTaken rejects an MCP server name that another server of the
 	// same user or of the MCP Catalog has.
 	MCPServerNameTaken Failure = "MCP_SERVER_NAME_TAKEN"

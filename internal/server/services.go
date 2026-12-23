@@ -14,5 +14,6 @@ type Services struct {
 	SharedAuthProfiles   *service.SharedAuthProfileService
 	PersonalAuthProfiles *service.PersonalAuthProfileService
 
-	MCPCatalog *service.MCPCatalogService
+	MCPCatalog   *service.MCPCatalogService
+	AgentProfile *service.AgentProfileService
 }

@@ -1,0 +1,110 @@
+package data
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"edgerunner/internal/biz"
+)
+
+type agentProfile struct {
+	CreatedAt, UpdatedAt time.Time
+	UserID               string `gorm:"primaryKey"`
+	Instructions         string
+}
+
+type skill struct {
+	CreatedAt, UpdatedAt time.Time
+	ID                   string
+	UserID               string
+	Name                 string
+	Content              string
+	Enabled              bool
+}
+
+func (r skill) entity() biz.Skill {
+	return biz.Skill{ID: r.ID, Name: r.Name, Content: r.Content, Enabled: r.Enabled, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+}
+
+// AgentProfile returns the profile of the user as of one moment.
+func (s *Store) AgentProfile(ctx context.Context, userID string) (biz.AgentProfile, error) {
+	var p biz.AgentProfile
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		p, err = readAgentProfile(tx, userID)
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	return p, err
+}
+
+// ChangeAgentProfile runs change in a transaction that holds the lock of the
+// user's profile row, which it creates when missing.
+func (s *Store) ChangeAgentProfile(ctx context.Context, userID string, change func(biz.AgentProfile, biz.AgentProfileWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		row := agentProfile{UserID: userID}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+			return err
+		}
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", userID).Take(&row).Error; err != nil {
+			return err
+		}
+		p, err := readAgentProfile(tx, userID)
+		if err != nil {
+			return err
+		}
+		return change(p, agentProfileWriter{tx: tx, userID: userID})
+	})
+}
+
+func readAgentProfile(tx *gorm.DB, userID string) (biz.AgentProfile, error) {
+	p := biz.AgentProfile{UserID: userID}
+	var profiles []agentProfile // One, or none before the first change.
+	if err := tx.Where("user_id = ?", userID).Find(&profiles).Error; err != nil {
+		return p, err
+	}
+	if len(profiles) == 0 {
+		return p, nil
+	}
+	p.Instructions = profiles[0].Instructions
+
+	var skills []skill
+	if err := tx.Where("user_id = ?", userID).Order("name").Find(&skills).Error; err != nil {
+		return p, err
+	}
+	for _, row := range skills {
+		p.Skills = append(p.Skills, row.entity())
+	}
+	return p, nil
+}
+
+// agentProfileWriter writes to the profile of one user inside tx.
+type agentProfileWriter struct {
+	tx     *gorm.DB
+	userID string
+}
+
+func (w agentProfileWriter) SaveInstructions(instructions string) error {
+	return w.tx.Model(&agentProfile{}).Where("user_id = ?", w.userID).Update("instructions", instructions).Error
+}
+
+func (w agentProfileWriter) SaveSkill(s biz.Skill) (biz.Skill, error) {
+	row := skill{ID: s.ID, UserID: w.userID, Name: s.Name, Content: s.Content, Enabled: s.Enabled, CreatedAt: s.CreatedAt}
+	err := w.save(&row)
+	return row.entity(), err
+}
+
+func (w agentProfileWriter) DeleteSkill(id string) error { return w.delete(&skill{}, id) }
+
+// save inserts row, or replaces the one with its ID, and reads the stored
+// times back.
+func (w agentProfileWriter) save(row any) error {
+	return w.tx.Clauses(clause.OnConflict{UpdateAll: true}, clause.Returning{}).Create(row).Error
+}
+
+func (w agentProfileWriter) delete(model any, id string) error {
+	return deleted(w.tx.Where("id = ? AND user_id = ?", id, w.userID).Delete(model))
+}

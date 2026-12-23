@@ -25,3 +25,9 @@ func newAuthProfileServices(store *data.Store, secrets *biz.SecretCipher, audit 
 func newMCPCatalogService(store *data.Store, audit *biz.Auditor) *service.MCPCatalogService {
 	return &service.MCPCatalogService{Catalog: biz.MCPCatalogUsecase{Repo: store, Audit: audit}}
 }
+
+// newAgentProfileService builds the service users manage their own Agent
+// Profile with.
+func newAgentProfileService(store *data.Store, audit *biz.Auditor) *service.AgentProfileService {
+	return &service.AgentProfileService{Profiles: biz.AgentProfileUsecase{Repo: store, Audit: audit}}
+}
