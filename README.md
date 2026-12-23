@@ -168,6 +168,49 @@ checked: restrict what runners can reach with network rules.
 `biz.AuthProfileUsecase.Resolve` turns a user's choice of profile and model
 into the credential for one agent turn.
 
+### Target Environments
+
+`/api/v1/projects/{projectId}/target-environments` holds a Project's Target
+Environments with their web and API base URL. At most one is the default;
+choosing another takes its place. Nothing is reachable through another
+Project: every such request answers 404.
+
+A base URL is http or https, also on a private address. The rest follows the
+`baseUrl` rules above: no credentials, query or fragment, and no loopback,
+link-local or cloud metadata address. The path keeps its final slash, because
+Playwright resolves `./login` differently without it.
+
+**Branch Mappings** (`.../{environmentId}/branch-mappings`) say which branch
+of each Tracked Repository is deployed there. The list has one item per
+repository, and one without a mapping uses its default branch. `status` tells
+whether the last sync saw the branch:
+
+| `status` | Meaning |
+| --- | --- |
+| `resolved` | `commit` is the tip of the branch |
+| `not_synced` | The repository has no successful sync of its current remote yet |
+| `missing` | The branch is not pushed yet or was deleted |
+
+A mapping to a missing branch is accepted and kept. It never falls back to
+another branch.
+
+**Environment Secrets** (`.../{environmentId}/secrets`) are write-only
+credentials that tests read as environment variables. The API returns keys and
+times. A key is upper case, such as `QA_PASSWORD`. Names that configure the
+test process are refused, for example `PATH`, `DEBUG`, `CI`, `NODE_*`, `LD_*`,
+`PLAYWRIGHT_*` and `PW_*`. So are the platform's own: `EDGERUNNER_*`,
+`RUNNER_*`, `BASE_URL`, `WEB_BASE_URL` and `API_BASE_URL`. The full list is in
+`internal/biz/environment_secret.go`. Add a name there before the platform
+passes tests a variable the list does not cover.
+
+Runs use three functions:
+
+- `biz.BranchMappingUsecase.Resolve` pins a commit for every Tracked
+  Repository, with optional overrides per repository.
+- `biz.EnvironmentSecretUsecase.ForPlaywright` decrypts the secrets for the
+  environment of a Playwright process.
+- `biz.EnvironmentSecretUsecase.Names` lists their names for the agent.
+
 ### Agent Profiles and the MCP Catalog
 
 `/api/v1/agent-profile` is the caller's own Agent Profile: extra
@@ -435,7 +478,8 @@ there.
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
 role, user, Auth Profile, Agent Profile, MCP Catalog, Project, Git
-Credential and Tracked Repository change are recorded with their outcome.
+Credential, Tracked Repository, Target Environment, Branch Mapping and
+Environment Secret change are recorded with their outcome.
 Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
