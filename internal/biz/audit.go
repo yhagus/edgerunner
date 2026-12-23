@@ -59,6 +59,15 @@ const (
 	AuditTrackedRepositoryUpdate AuditAction = "tracked_repository.update"
 	AuditTrackedRepositoryDelete AuditAction = "tracked_repository.delete"
 	AuditTrackedRepositorySync   AuditAction = "tracked_repository.sync"
+
+	AuditTargetEnvironmentCreate AuditAction = "target_environment.create"
+	AuditTargetEnvironmentUpdate AuditAction = "target_environment.update"
+	AuditTargetEnvironmentDelete AuditAction = "target_environment.delete"
+	AuditBranchMappingSet        AuditAction = "branch_mapping.set"
+	AuditBranchMappingDelete     AuditAction = "branch_mapping.delete"
+	AuditEnvironmentSecretCreate AuditAction = "environment_secret.create"
+	AuditEnvironmentSecretRotate AuditAction = "environment_secret.rotate"
+	AuditEnvironmentSecretDelete AuditAction = "environment_secret.delete"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -84,6 +93,9 @@ const (
 
 	TargetGitCredential     = "git_credential"
 	TargetTrackedRepository = "tracked_repository"
+	// TargetTargetEnvironment is also the target of changes to the Branch
+	// Mappings and Environment Secrets of the environment.
+	TargetTargetEnvironment = "target_environment"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.
