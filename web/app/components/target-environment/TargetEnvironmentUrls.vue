@@ -12,7 +12,7 @@ defineProps<{ environment: TargetEnvironment }>()
           :to="environment.webBaseUrl"
           external
           target="_blank"
-          class="font-mono text-xs leading-5 break-all hover:underline"
+          class="font-mono text-xs leading-5 wrap-anywhere hover:underline"
         >
           {{ environment.webBaseUrl }}
         </ULink>
@@ -25,7 +25,7 @@ defineProps<{ environment: TargetEnvironment }>()
           :to="environment.apiBaseUrl"
           external
           target="_blank"
-          class="font-mono text-xs leading-5 break-all hover:underline"
+          class="font-mono text-xs leading-5 wrap-anywhere hover:underline"
         >
           {{ environment.apiBaseUrl }}
         </ULink>

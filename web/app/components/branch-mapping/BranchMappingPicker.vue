@@ -103,7 +103,9 @@ function handleTypedName(name: string) {
     @create="handleTypedName"
   >
     <span class="truncate font-mono text-xs">{{ currentLabel }}</span>
-    <template #create-item-label="{ item }">Use “{{ item }}”</template>
+    <template #create-item-label="{ item }">
+      Use “{{ item }}”{{ error ? '' : ', which is not synced' }}
+    </template>
     <template #empty>No synced branch has this name.</template>
     <template v-if="note" #content-bottom>
       <p role="status" class="border-t border-default p-2 text-xs text-muted">{{ note }}</p>

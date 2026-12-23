@@ -12,7 +12,7 @@ const { can } = usePermissions()
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-end justify-between gap-4">
+    <div class="flex items-end justify-between gap-4 max-sm:flex-col max-sm:items-start">
       <p class="max-w-prose text-sm text-muted">
         Published deployments that tests run against, each with its branches and secrets.
       </p>
