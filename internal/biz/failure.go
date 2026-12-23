@@ -169,6 +169,22 @@ const (
 	EnvironmentSecretKeyReserved Failure = "ENVIRONMENT_SECRET_KEY_RESERVED"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
+	// InvalidAssetPath rejects a path no QA Asset can have.
+	InvalidAssetPath Failure = "INVALID_QA_ASSET_PATH"
+	// AssetChanged rejects an edit of a QA Asset file that was changed or
+	// deleted since the version the edit started from.
+	AssetChanged Failure = "QA_ASSET_CHANGED"
+	// AssetPathTaken rejects a new QA Asset file whose path is a file or
+	// folder, or lies below a file.
+	AssetPathTaken Failure = "QA_ASSET_PATH_TAKEN"
+	// AssetRevertConflict stops reverting a commit whose changes were changed
+	// again since.
+	AssetRevertConflict Failure = "QA_ASSET_REVERT_CONFLICT"
+	// AssetNothingToRevert stops reverting a commit of which nothing is left.
+	AssetNothingToRevert Failure = "QA_ASSET_NOTHING_TO_REVERT"
+	// AssetLimitReached rejects a change that gives a Project too many QA
+	// Asset files, or that is too large for one commit.
+	AssetLimitReached Failure = "QA_ASSET_LIMIT_REACHED"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.

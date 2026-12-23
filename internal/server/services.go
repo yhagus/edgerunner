@@ -24,6 +24,8 @@ type Services struct {
 	TargetEnvironments  *service.TargetEnvironmentService
 	EnvironmentSecrets  *service.EnvironmentSecretService
 
+	QAAssets *service.QAAssetService
+
 	Artifacts *service.ArtifactService
 
 	// Raw lists the HTTP routes that are not Protobuf operations.

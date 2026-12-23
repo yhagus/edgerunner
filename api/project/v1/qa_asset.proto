@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/project/v1/repository_explorer.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// QaAssetService reads and edits the QA Asset files of a Project. Every
+// change is a commit in the Project's internal Git repository, attributed to
+// the caller.
+//
+// Reads work as in RepositoryExplorerService. ref is a commit SHA, for looking
+// at the past; empty means the latest commit.
+service QaAssetService {
+  // GetQaAssetTree lists one folder. An empty path is the root.
+  rpc GetQaAssetTree(GetQaAssetTreeRequest) returns (GetTreeResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-assets/tree"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+  // GetQaAsset returns a file. Its sha is the version to send with an edit.
+  // Don't offer editing when it is binary or truncated: the content is not
+  // complete then.
+  rpc GetQaAsset(GetQaAssetRequest) returns (GetFileResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-assets/file"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+
+  // CreateQaAsset adds a file. It fails with QA_ASSET_PATH_TAKEN when the
+  // path is a file or folder, or lies below a file.
+  rpc CreateQaAsset(CreateQaAssetRequest) returns (QaAssetChange) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-assets/file" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_assets:update"};
+  }
+  // UpdateQaAsset replaces the content of a file. It fails with
+  // QA_ASSET_CHANGED when the file is no longer at the given version.
+  rpc UpdateQaAsset(UpdateQaAssetRequest) returns (QaAssetChange) {
+    option (google.api.http) = {put: "/api/v1/projects/{project_id}/qa-assets/file" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_assets:update"};
+  }
+  // DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
+  // file is no longer at the given version.
+  rpc DeleteQaAsset(DeleteQaAssetRequest) returns (QaAssetChange) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/qa-assets/file"};
+    option (api.policy.v1.access) = {permission: "qa_assets:update"};
+  }
+
+  // ListQaAssetCommits returns the history, newest first.
+  rpc ListQaAssetCommits(ListQaAssetCommitsRequest) returns (ListQaAssetCommitsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-assets/commits"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+  // GetQaAssetCommitDiff returns a commit and what it changed.
+  rpc GetQaAssetCommitDiff(GetQaAssetCommitDiffRequest) returns (GetQaAssetCommitDiffResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+  // RevertQaAssetCommit undoes a commit in a new one and keeps later changes
+  // of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
+  // changed the same lines, or removed or replaced the file; the details name
+  // each such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of
+  // the commit is left.
+  rpc RevertQaAssetCommit(RevertQaAssetCommitRequest) returns (QaAssetCommit) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}/revert" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_assets:update"};
+  }
+}
+
+// QaAssetChange is the outcome of an edit.
+message QaAssetChange {
+  string path = 1;
+  // The version to send with the next edit of the file. Empty after a
+  // deletion.
+  string version = 2;
+  // The commit that holds the change. Saving unchanged content makes no new
+  // commit and returns the latest one.
+  string commit_sha = 3;
+}
+
+// QaAssetCommit is one change in the history of the QA Assets.
+message QaAssetCommit {
+  message Author {
+    // The user who made the change, or whose prompt made the agent do it.
+    // Empty when the platform did not make the commit.
+    string user_id = 1;
+    // The user's name at that time.
+    string name = 2;
+  }
+
+  string sha = 1;
+  // Empty for the first commit.
+  string parent_sha = 2;
+  string message = 3;
+  Author author = 4;
+  // The Chat Thread whose turn made the change. Empty for an edit in the
+  // dashboard.
+  string chat_thread_id = 5;
+  // The commit that this one undid. Empty for others.
+  string reverted_sha = 6;
+  google.protobuf.Timestamp committed_at = 7;
+}
+
+message GetQaAssetTreeRequest {
+  string project_id = 1;
+  string ref = 2;
+  string path = 3;
+}
+message GetQaAssetRequest {
+  string project_id = 1;
+  string ref = 2;
+  string path = 3;
+}
+message ListQaAssetCommitsRequest {
+  string project_id = 1;
+  // Only commits that changed this file or folder. Renames are not followed.
+  string path = 2;
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // next_page_token of the previous page, sent with the same path.
+  string page_token = 4;
+}
+message ListQaAssetCommitsResponse {
+  repeated QaAssetCommit items = 1;
+  // Empty on the last page. With a path, a page can have fewer commits than
+  // the limit, or none, and still not be the last.
+  string next_page_token = 2;
+}
+message GetQaAssetCommitDiffRequest {
+  string project_id = 1;
+  string commit_sha = 2 [(buf.validate.field).string.pattern = "^[0-9a-f]{40}$"];
+  // Only this file, by its old or new path, or the files in this folder.
+  string path = 3;
+}
+message GetQaAssetCommitDiffResponse {
+  QaAssetCommit commit = 1;
+  GitDiff diff = 2;
+}
+message CreateQaAssetRequest {
+  string project_id = 1;
+  // Relative to the root of the QA Assets, with slashes.
+  string path = 2 [(buf.validate.field).string = {min_len: 1 max_bytes: 512}];
+  // UTF-8 text.
+  string content = 3 [(buf.validate.field).string = {max_bytes: 1048576 pattern: "^[^\\x00]*$"}];
+  // Describes the change in the history. A default names the file.
+  string message = 4 [(buf.validate.field).string.max_len = 500];
+}
+message UpdateQaAssetRequest {
+  string project_id = 1;
+  string path = 2 [(buf.validate.field).string = {min_len: 1 max_bytes: 512}];
+  // The version the edit started from.
+  string version = 3 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  string content = 4 [(buf.validate.field).string = {max_bytes: 1048576 pattern: "^[^\\x00]*$"}];
+  string message = 5 [(buf.validate.field).string.max_len = 500];
+}
+message DeleteQaAssetRequest {
+  string project_id = 1;
+  string path = 2 [(buf.validate.field).string = {min_len: 1 max_bytes: 512}];
+  string version = 3 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  string message = 4 [(buf.validate.field).string.max_len = 500];
+}
+message RevertQaAssetCommitRequest {
+  string project_id = 1;
+  string commit_sha = 2 [(buf.validate.field).string.pattern = "^[0-9a-f]{40}$"];
+}
