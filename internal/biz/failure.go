@@ -111,6 +111,9 @@ const (
 	GitCredentialInUse Failure = "GIT_CREDENTIAL_IN_USE"
 	// InvalidGitToken rejects an https token with spaces or control characters.
 	InvalidGitToken Failure = "INVALID_GIT_TOKEN"
+	// InvalidGitHost rejects an https token without a valid host, or an SSH key
+	// with one.
+	InvalidGitHost Failure = "INVALID_GIT_HOST"
 	// InvalidSSHKey rejects a private key that cannot be read without a
 	// passphrase.
 	InvalidSSHKey Failure = "INVALID_SSH_KEY"

@@ -233,7 +233,7 @@ func (uc GitSyncUsecase) Sync(ctx context.Context, id string) error {
 // run syncs the claimed repository within the timeout and extends the claim
 // meanwhile.
 func (uc GitSyncUsecase) run(ctx context.Context, token string, r TrackedRepository) (MirrorState, error) {
-	login, err := uc.login(ctx, r.GitCredentialID)
+	login, err := uc.login(ctx, r)
 	if err != nil {
 		return MirrorState{}, err
 	}
@@ -281,16 +281,24 @@ func (uc GitSyncUsecase) keepClaim(ctx context.Context, stop context.CancelCause
 	}
 }
 
-// login decrypts the credential with the given ID, if any.
-func (uc GitSyncUsecase) login(ctx context.Context, id string) (*GitLogin, error) {
-	if id == "" {
+// login decrypts the credential of r, if it has one.
+func (uc GitSyncUsecase) login(ctx context.Context, r TrackedRepository) (*GitLogin, error) {
+	if r.GitCredentialID == "" {
 		return nil, nil
 	}
-	credentials, err := uc.Repo.GitCredentials(ctx, id)
+	credentials, err := uc.Repo.GitCredentials(ctx, r.GitCredentialID)
 	if err != nil {
 		return nil, fmt.Errorf("read git credential: %w", err)
 	}
 	c := credentials[0]
+	// Two updates at the same moment can store a pair that neither checked.
+	remote, err := parseRemote(r.RemoteURL, true)
+	if err == nil {
+		err = checkCredential(remote, &c)
+	}
+	if err != nil {
+		return nil, &SyncError{Code: SyncAuthenticationFailed, Err: err}
+	}
 	secret, err := uc.Cipher.Open(c.ID, c.SealedSecret)
 	if err != nil {
 		return nil, fmt.Errorf("open git credential: %w", err)

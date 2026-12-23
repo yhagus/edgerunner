@@ -37,7 +37,7 @@ func (s *GitCredentialService) GetGitCredential(ctx context.Context, in *v1.GetG
 
 func (s *GitCredentialService) CreateGitCredential(ctx context.Context, in *v1.CreateGitCredentialRequest) (*v1.GitCredentialView, error) {
 	c, err := s.Credentials.Create(ctx, biz.GitCredential{Name: in.Name, Kind: biz.GitCredentialKind(in.Kind),
-		Username: in.Username, CreatedByID: Current(ctx).Profile.ID}, in.Secret)
+		Host: in.Host, Username: in.Username, CreatedByID: Current(ctx).Profile.ID}, in.Secret)
 	if err != nil {
 		return nil, err
 	}
@@ -60,6 +60,6 @@ func (s *GitCredentialService) DeleteGitCredential(ctx context.Context, in *v1.D
 }
 
 func gitCredentialView(c biz.GitCredential) *v1.GitCredentialView {
-	return &v1.GitCredentialView{Id: c.ID, Name: c.Name, Kind: string(c.Kind), Username: c.Username, CreatedById: c.CreatedByID,
+	return &v1.GitCredentialView{Id: c.ID, Name: c.Name, Kind: string(c.Kind), Host: c.Host, Username: c.Username, CreatedById: c.CreatedByID,
 		CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt)}
 }

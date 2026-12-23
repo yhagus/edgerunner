@@ -437,7 +437,8 @@ the workers must share the storage directories.
 
 Remotes use `https` with an access token or SSH with a private key. Tokens
 and keys are encrypted with `SECRETS_ENCRYPTION_KEY`, decrypted only in
-memory during a sync, and never returned. Without `GIT_SSH_KNOWN_HOSTS`, the
+memory during a sync, and never returned. A token is sent only to the host
+it was stored for. Without `GIT_SSH_KNOWN_HOSTS`, the
 first sync of a Tracked Repository trusts the key its SSH host presents and
 later syncs accept no other. Nobody checks that first key, so compare the
 fingerprint in the API with the one your Git host publishes, or list the

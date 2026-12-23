@@ -2707,6 +2707,10 @@
         "username": {
           "type": "string",
           "description": "User for an https token, git when empty. An SSH key takes the user of the\nremote URL instead."
+        },
+        "host": {
+          "type": "string",
+          "description": "Host[:port] of the remotes an https token is for, such as github.com.\nRequired for an https token and permanent: nobody can have the token\nsent elsewhere."
         }
       }
     },
@@ -2879,6 +2883,10 @@
         "username": {
           "type": "string",
           "description": "User sent along with an https token. Empty for an SSH key."
+        },
+        "host": {
+          "type": "string",
+          "description": "Host[:port] that an https token is sent to, such as github.com. Empty for\nan SSH key."
         },
         "createdById": {
           "type": "string",

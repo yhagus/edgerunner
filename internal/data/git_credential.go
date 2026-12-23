@@ -14,13 +14,14 @@ import (
 type gitCredential struct {
 	CreatedAt, UpdatedAt time.Time
 	ID                   string
-	Name, Kind, Username string
+	Name, Kind           string
+	Host, Username       string
 	SecretCiphertext     []byte
 	CreatedByID          *string
 }
 
 func (c gitCredential) entity() biz.GitCredential {
-	out := biz.GitCredential{ID: c.ID, Name: c.Name, Kind: biz.GitCredentialKind(c.Kind), Username: c.Username,
+	out := biz.GitCredential{ID: c.ID, Name: c.Name, Kind: biz.GitCredentialKind(c.Kind), Host: c.Host, Username: c.Username,
 		SealedSecret: c.SecretCiphertext, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 	if c.CreatedByID != nil {
 		out.CreatedByID = *c.CreatedByID
@@ -59,7 +60,7 @@ func (s *Store) GitCredentials(ctx context.Context, id string) ([]biz.GitCredent
 }
 
 func (s *Store) InsertGitCredential(ctx context.Context, c biz.GitCredential) (biz.GitCredential, error) {
-	row := gitCredential{ID: c.ID, Name: c.Name, Kind: string(c.Kind), Username: c.Username, SecretCiphertext: c.SealedSecret}
+	row := gitCredential{ID: c.ID, Name: c.Name, Kind: string(c.Kind), Host: c.Host, Username: c.Username, SecretCiphertext: c.SealedSecret}
 	if c.CreatedByID != "" {
 		row.CreatedByID = &c.CreatedByID
 	}

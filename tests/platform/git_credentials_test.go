@@ -14,7 +14,7 @@ import (
 )
 
 // gitCredential is a Git Credential as the API returns it.
-type gitCredential struct{ ID, Name, Kind, Username string }
+type gitCredential struct{ ID, Name, Kind, Host, Username string }
 
 // newSSHKey returns a fresh private key as ssh-keygen writes it. An empty
 // passphrase leaves it unencrypted.
@@ -58,13 +58,13 @@ func TestGitCredentialsAreWriteOnly(t *testing.T) {
 	var https, deploy gitCredential
 	responses := []support.Response{
 		srv.Do(t, "POST", "/api/v1/git-credentials", engineer.AccessToken, map[string]string{
-			"name": "GitHub", "kind": "https_token", "secret": token, "username": "x-access-token"}),
+			"name": "GitHub", "kind": "https_token", "host": "GitHub.com:443", "secret": token, "username": "x-access-token"}),
 		srv.Do(t, "POST", "/api/v1/git-credentials", engineer.AccessToken, map[string]string{
 			"name": "Deploy key", "kind": "ssh_key", "secret": key}),
 	}
 	responses[0].Want(t, 201, &https)
 	responses[1].Want(t, 201, &deploy)
-	if want := (gitCredential{https.ID, "GitHub", "https_token", "x-access-token"}); https != want {
+	if want := (gitCredential{https.ID, "GitHub", "https_token", "github.com", "x-access-token"}); https != want {
 		t.Errorf("created credential = %+v, want %+v", https, want)
 	}
 	path := "/api/v1/git-credentials/" + https.ID
@@ -113,18 +113,21 @@ func TestGitCredentialValidation(t *testing.T) {
 	keepLines(stack, encrypted)
 	stack.KeepSecret("two words", "not-a-private-key")
 	for name, body := range map[string]map[string]string{
-		"unknown kind":      {"name": "A", "kind": "password", "secret": "x"},
-		"no secret":         {"name": "A", "kind": "https_token"},
-		"token with spaces": {"name": "A", "kind": "https_token", "secret": "two words"},
+		"unknown kind":      {"name": "A", "kind": "password", "host": "github.com", "secret": "x"},
+		"no secret":         {"name": "A", "kind": "https_token", "host": "github.com"},
+		"no host":           {"name": "A", "kind": "https_token", "secret": "ghp_token"},
+		"host with a path":  {"name": "A", "kind": "https_token", "host": "github.com/acme", "secret": "ghp_token"},
+		"token with spaces": {"name": "A", "kind": "https_token", "host": "github.com", "secret": "two words"},
 		"not a key":         {"name": "A", "kind": "ssh_key", "secret": "not-a-private-key"},
 		"encrypted key":     {"name": "A", "kind": "ssh_key", "secret": encrypted},
 		"user of a key":     {"name": "A", "kind": "ssh_key", "secret": newSSHKey(t, ""), "username": "git"},
+		"host of a key":     {"name": "A", "kind": "ssh_key", "secret": newSSHKey(t, ""), "host": "github.com"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv.Do(t, "POST", "/api/v1/git-credentials", admin.AccessToken, body).WantError(t, 400, "VALIDATION_FAILED")
 		})
 	}
-	valid := map[string]string{"name": "GitHub", "kind": "https_token", "secret": "ghp_token"}
+	valid := map[string]string{"name": "GitHub", "kind": "https_token", "host": "github.com", "secret": "ghp_token"}
 	var created gitCredential
 	srv.Do(t, "POST", "/api/v1/git-credentials", admin.AccessToken, valid).Want(t, 201, &created)
 	srv.Do(t, "POST", "/api/v1/git-credentials", admin.AccessToken, valid).WantError(t, 409, "GIT_CREDENTIAL_NAME_TAKEN")

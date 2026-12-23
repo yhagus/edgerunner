@@ -240,13 +240,13 @@ func (uc TrackedRepositoryUsecase) read(ctx context.Context, projectID, id strin
 }
 
 // checkRemote validates a remote URL together with the credential for it.
-func (uc TrackedRepositoryUsecase) checkRemote(ctx context.Context, remote, credentialID string) error {
-	scheme, err := remoteScheme(remote, uc.AllowLocalRemotes)
+func (uc TrackedRepositoryUsecase) checkRemote(ctx context.Context, rawURL, credentialID string) error {
+	remote, err := parseRemote(rawURL, uc.AllowLocalRemotes)
 	if err != nil {
 		return err
 	}
 	if credentialID == "" {
-		return checkCredentialKind(scheme, nil)
+		return checkCredential(remote, nil)
 	}
 	credentials, err := uc.Credentials.GitCredentials(ctx, credentialID)
 	if errors.Is(err, NotFound) {
@@ -255,7 +255,7 @@ func (uc TrackedRepositoryUsecase) checkRemote(ctx context.Context, remote, cred
 	if err != nil {
 		return err
 	}
-	return checkCredentialKind(scheme, &credentials[0])
+	return checkCredential(remote, &credentials[0])
 }
 
 // removeMirror deletes the mirror of a Tracked Repository whose record is

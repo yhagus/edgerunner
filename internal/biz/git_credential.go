@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -27,6 +28,7 @@ const defaultGitUsername = "git"
 var (
 	errInvalidGitToken       = &InvalidField{Code: InvalidGitToken, Field: "secret", Reason: "Expected an access token without spaces"}
 	errInvalidSSHKey         = &InvalidField{Code: InvalidSSHKey, Field: "secret", Reason: "Expected a private key in PEM format without a passphrase"}
+	errInvalidGitHost        = &InvalidField{Code: InvalidGitHost, Field: "host", Reason: "An https token needs the host it is for, such as github.com, and an SSH key takes none"}
 	errUnexpectedGitUsername = &InvalidField{Code: UnexpectedGitUsername, Field: "username", Reason: "An SSH key takes its user from the remote URL"}
 )
 
@@ -37,6 +39,10 @@ type GitCredential struct {
 	ID                   string
 	Name                 string
 	Kind                 GitCredentialKind
+	// Host is the only host[:port] an https token is sent to; empty for an SSH
+	// key. Whoever may register a remote could otherwise read any token by
+	// pointing one at a server of their own.
+	Host string
 	// Username accompanies an https token; empty for an SSH key.
 	Username string
 	// SealedSecret is encrypted by SecretCipher for the credential's ID.
@@ -83,6 +89,9 @@ func (uc GitCredentialUsecase) Create(ctx context.Context, c GitCredential, secr
 	if c.Username, err = gitUsername(c.Kind, c.Username); err != nil {
 		return GitCredential{}, err
 	}
+	if c.Host, err = gitHost(c.Kind, c.Host); err != nil {
+		return GitCredential{}, err
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return GitCredential{}, err
@@ -93,7 +102,7 @@ func (uc GitCredentialUsecase) Create(ctx context.Context, c GitCredential, secr
 }
 
 // Update changes the name, user or secret of the credential with the given
-// ID; nil keeps the stored value. Its kind is permanent.
+// ID; nil keeps the stored value. Its kind and host are permanent.
 func (uc GitCredentialUsecase) Update(ctx context.Context, id string, name, username, secret *string) (_ GitCredential, err error) {
 	event := AuditEvent{Action: AuditGitCredentialUpdate, TargetType: TargetGitCredential, TargetID: id, Details: map[string]any{"rotated": secret != nil}}
 	if name != nil {
@@ -157,4 +166,20 @@ func gitUsername(kind GitCredentialKind, username string) (string, error) {
 	default:
 		return username, nil
 	}
+}
+
+// gitHost returns the host to store with a credential of the given kind, in
+// the spelling of remoteHostPort.
+func gitHost(kind GitCredentialKind, host string) (string, error) {
+	if kind == SSHKey {
+		if host != "" {
+			return "", errInvalidGitHost
+		}
+		return "", nil
+	}
+	u, err := url.Parse("https://" + host)
+	if err != nil || u.Host != host || !remoteHost.MatchString(u.Hostname()) || !validPort(u) {
+		return "", errInvalidGitHost
+	}
+	return remoteHostPort(u), nil
 }

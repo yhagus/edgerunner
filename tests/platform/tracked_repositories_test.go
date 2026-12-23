@@ -4,6 +4,7 @@ import (
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,10 +61,26 @@ func (tr tracker) register(t *testing.T, name, remoteURL, credentialID string) t
 	return r
 }
 
-func (tr tracker) credential(t *testing.T, kind, secret string) string {
+// token stores an access token for the host of remoteURL.
+func (tr tracker) token(t *testing.T, remoteURL, secret string) string {
 	t.Helper()
+	u, err := url.Parse(remoteURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tr.credential(t, map[string]string{"kind": "https_token", "host": u.Host, "secret": secret})
+}
+
+func (tr tracker) key(t *testing.T, privateKey string) string {
+	t.Helper()
+	return tr.credential(t, map[string]string{"kind": "ssh_key", "secret": privateKey})
+}
+
+func (tr tracker) credential(t *testing.T, body map[string]string) string {
+	t.Helper()
+	body["name"] = body["kind"] + " " + uuid.NewString()
 	var c gitCredential
-	tr.srv.Do(t, "POST", "/api/v1/git-credentials", tr.account.AccessToken, map[string]string{"name": kind + " " + uuid.NewString(), "kind": kind, "secret": secret}).Want(t, 201, &c)
+	tr.srv.Do(t, "POST", "/api/v1/git-credentials", tr.account.AccessToken, body).Want(t, 201, &c)
 	return c.ID
 }
 
@@ -196,13 +213,13 @@ func TestSyncOverHTTPS(t *testing.T) {
 	const token = "glpat-correctAccessToken"
 	remote := support.NewRemote(t)
 	commit := remote.Commit(t, "main", "a.txt", "a")
-	url, caFile := remote.ServeHTTPS(t, "git", token)
+	remoteURL, caFile := remote.ServeHTTPS(t, "git", token)
 	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_CA_FILE": caFile}))
 	stack.KeepSecret(token, "glpat-revokedAccessToken")
 	tr := newTracker(t, stack.Start(t))
-	good, bad := tr.credential(t, "https_token", token), tr.credential(t, "https_token", "glpat-revokedAccessToken")
+	good, bad := tr.token(t, remoteURL, token), tr.token(t, remoteURL, "glpat-revokedAccessToken")
 
-	repo := tr.register(t, "Web", url, bad)
+	repo := tr.register(t, "Web", remoteURL, bad)
 	failed := tr.await(t, repo.ID, failedWith("AUTHENTICATION_FAILED"))
 	if strings.Contains(failed.SyncError.Message, "glpat") {
 		t.Errorf("error repeats the token: %s", failed.SyncError.Message)
@@ -214,7 +231,7 @@ func TestSyncOverHTTPS(t *testing.T) {
 	// Without the private authority, the certificate is not trusted.
 	strict := support.NewStack(t, localRemotes)
 	other := newTracker(t, strict.Start(t))
-	other.await(t, other.register(t, "Web", url, "").ID, failedWith("CERTIFICATE_UNTRUSTED"))
+	other.await(t, other.register(t, "Web", remoteURL, "").ID, failedWith("CERTIFICATE_UNTRUSTED"))
 }
 
 func TestSyncOverSSH(t *testing.T) {
@@ -227,15 +244,15 @@ func TestSyncOverSSH(t *testing.T) {
 	keepLines(stack, key)
 	keepLines(stack, foreign)
 	tr := newTracker(t, stack.Start(t))
-	deploy := tr.credential(t, "ssh_key", key)
+	deploy := tr.key(t, key)
 
-	url := "ssh://git@" + host.Addr + remote.Dir
-	repo := tr.register(t, "Web", url, deploy)
+	remoteURL := "ssh://git@" + host.Addr + remote.Dir
+	repo := tr.register(t, "Web", remoteURL, deploy)
 	got := tr.await(t, repo.ID, syncedAt(commit))
 	if want := ssh.FingerprintSHA256(host.HostKey()); got.SSHHostKeyFingerprint != want {
 		t.Errorf("host key fingerprint = %q, want %q", got.SSHHostKeyFingerprint, want)
 	}
-	missing := tr.register(t, "Missing", url+".missing", deploy)
+	missing := tr.register(t, "Missing", remoteURL+".missing", deploy)
 	tr.await(t, missing.ID, failedWith("REPOSITORY_NOT_FOUND"))
 
 	commit = remote.Commit(t, "main", "a.txt", "b")
@@ -245,7 +262,7 @@ func TestSyncOverSSH(t *testing.T) {
 	tr.sync(t, repo.ID)
 	tr.await(t, repo.ID, failedWith("SSH_HOST_KEY_CHANGED"))
 
-	refused := tr.register(t, "Refused", url, tr.credential(t, "ssh_key", foreign+"\n"))
+	refused := tr.register(t, "Refused", remoteURL, tr.key(t, foreign+"\n"))
 	tr.await(t, refused.ID, failedWith("AUTHENTICATION_FAILED"))
 }
 
@@ -262,7 +279,7 @@ func TestSyncTrustsOnlyKnownHosts(t *testing.T) {
 	}
 	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_SSH_KNOWN_HOSTS": file}))
 	tr := newTracker(t, stack.Start(t))
-	deploy := tr.credential(t, "ssh_key", key)
+	deploy := tr.key(t, key)
 	tr.await(t, tr.register(t, "Known", "ssh://git@"+known.Addr+remote.Dir, deploy).ID, syncedAt(commit))
 	tr.await(t, tr.register(t, "Unknown", "ssh://git@"+unknown.Addr+remote.Dir, deploy).ID, failedWith("SSH_HOST_UNKNOWN"))
 }
@@ -316,7 +333,7 @@ func TestTrackedRepositoryValidation(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	stack.KeepSecret("s3cretInTheURL")
 	tr := newTracker(t, stack.Start(t))
-	token, key := tr.credential(t, "https_token", "ghp_accessToken"), tr.credential(t, "ssh_key", newSSHKey(t, ""))
+	token, key := tr.token(t, "https://127.0.0.1:1", "ghp_accessToken"), tr.key(t, newSSHKey(t, ""))
 	const unknown = "01930000-0000-7000-8000-000000000009"
 	field := func(t *testing.T, res support.Response) string {
 		t.Helper()
@@ -328,22 +345,23 @@ func TestTrackedRepositoryValidation(t *testing.T) {
 		}
 		return problem.Details[0].Field
 	}
-	for _, url := range []string{
+	for _, remoteURL := range []string{
 		"file:///etc/repo.git", "/etc/repo.git", "repo.git", "http://git.acme.internal/web.git", "git://git.acme.internal/web.git",
 		"ext::sh -c true", "a@ext::sh", "https://bot:s3cretInTheURL@git.acme.internal/web.git", "https://bot@git.acme.internal/web.git",
 		"https://git.acme.internal/web.git?x=1", "https://git.acme.internal/", "https:///web.git", "https://-oProxyCommand=x/web.git",
 		"ssh://git.acme.internal/web.git", "ssh://git:s3cretInTheURL@git.acme.internal/web.git", "ssh://-oProxyCommand=x@git.acme.internal/web.git",
 		"git@-oProxyCommand=x:web.git", "git@git.acme.internal:-upload", "--upload-pack=touch", "https://git.acme.internal/web git", "https://git.acme.internal/web\n.git",
 	} {
-		body := map[string]string{"name": "Web", "remoteUrl": url}
+		body := map[string]string{"name": "Web", "remoteUrl": remoteURL}
 		if got := field(t, tr.do(t, "POST", "", body)); got != "remoteUrl" {
-			t.Errorf("%q blames %s, want remoteUrl", url, got)
+			t.Errorf("%q blames %s, want remoteUrl", remoteURL, got)
 		}
 	}
 	for name, body := range map[string]map[string]string{
 		"SSH without a key":    {"remoteUrl": "git@git.acme.internal:web.git"},
 		"SSH with a token":     {"remoteUrl": "git@git.acme.internal:web.git", "gitCredentialId": token},
 		"https with a key":     {"remoteUrl": "https://git.acme.internal/web.git", "gitCredentialId": key},
+		"token of a host":      {"remoteUrl": "https://git.acme.internal/web.git", "gitCredentialId": token},
 		"unknown credential":   {"remoteUrl": "https://git.acme.internal/web.git", "gitCredentialId": unknown},
 		"malformed credential": {"remoteUrl": "https://git.acme.internal/web.git", "gitCredentialId": "GitHub"},
 	} {
@@ -374,7 +392,7 @@ func TestTrackedRepositoryChanges(t *testing.T) {
 	old, moved := support.NewRemote(t), support.NewRemote(t)
 	first, second := old.Commit(t, "main", "a.txt", "old"), moved.Commit(t, "trunk", "a.txt", "new")
 	support.Git(t, moved.Dir, "symbolic-ref", "HEAD", "refs/heads/trunk")
-	url, caFile := moved.ServeHTTPS(t, "git", "ghp_accessToken")
+	remoteURL, caFile := moved.ServeHTTPS(t, "git", "ghp_accessToken")
 	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_CA_FILE": caFile}))
 	tr := newTracker(t, stack.Start(t))
 	repo := tr.register(t, "Web", old.URL, "")
@@ -387,8 +405,8 @@ func TestTrackedRepositoryChanges(t *testing.T) {
 		t.Errorf("renamed repository = %+v, want it still synced at %s", renamed, first)
 	}
 
-	token := tr.credential(t, "https_token", "ghp_accessToken")
-	tr.do(t, "PATCH", "/"+repo.ID, map[string]string{"remoteUrl": url, "gitCredentialId": token}).Want(t, 200, nil)
+	token := tr.token(t, remoteURL, "ghp_accessToken")
+	tr.do(t, "PATCH", "/"+repo.ID, map[string]string{"remoteUrl": remoteURL, "gitCredentialId": token}).Want(t, 200, nil)
 	if got := tr.await(t, repo.ID, syncedAt(second)); got.DefaultBranch != "trunk" {
 		t.Errorf("default branch = %q, want trunk", got.DefaultBranch)
 	}

@@ -32,6 +32,9 @@ type GitCredentialView struct {
 	Kind  string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"` // https_token or ssh_key.
 	// User sent along with an https token. Empty for an SSH key.
 	Username string `protobuf:"bytes,4,opt,name=username,proto3" json:"username,omitempty"`
+	// Host[:port] that an https token is sent to, such as github.com. Empty for
+	// an SSH key.
+	Host string `protobuf:"bytes,8,opt,name=host,proto3" json:"host,omitempty"`
 	// User who stored the credential. Empty once that account is deleted.
 	CreatedById   string                 `protobuf:"bytes,5,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
@@ -94,6 +97,13 @@ func (x *GitCredentialView) GetKind() string {
 func (x *GitCredentialView) GetUsername() string {
 	if x != nil {
 		return x.Username
+	}
+	return ""
+}
+
+func (x *GitCredentialView) GetHost() string {
+	if x != nil {
+		return x.Host
 	}
 	return ""
 }
@@ -251,7 +261,11 @@ type CreateGitCredentialRequest struct {
 	Secret string `protobuf:"bytes,3,opt,name=secret,proto3" json:"secret,omitempty"`
 	// User for an https token, git when empty. An SSH key takes the user of the
 	// remote URL instead.
-	Username      string `protobuf:"bytes,4,opt,name=username,proto3" json:"username,omitempty"`
+	Username string `protobuf:"bytes,4,opt,name=username,proto3" json:"username,omitempty"`
+	// Host[:port] of the remotes an https token is for, such as github.com.
+	// Required for an https token and permanent: nobody can have the token
+	// sent elsewhere.
+	Host          string `protobuf:"bytes,5,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -310,6 +324,13 @@ func (x *CreateGitCredentialRequest) GetSecret() string {
 func (x *CreateGitCredentialRequest) GetUsername() string {
 	if x != nil {
 		return x.Username
+	}
+	return ""
+}
+
+func (x *CreateGitCredentialRequest) GetHost() string {
+	if x != nil {
+		return x.Host
 	}
 	return ""
 }
@@ -466,12 +487,13 @@ var File_api_project_v1_git_credential_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_git_credential_proto_rawDesc = "" +
 	"\n" +
-	"#api/project/v1/git_credential.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x02\n" +
+	"#api/project/v1/git_credential.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x95\x02\n" +
 	"\x11GitCredentialView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1a\n" +
-	"\busername\x18\x04 \x01(\tR\busername\x12\"\n" +
+	"\busername\x18\x04 \x01(\tR\busername\x12\x12\n" +
+	"\x04host\x18\b \x01(\tR\x04host\x12\"\n" +
 	"\rcreated_by_id\x18\x05 \x01(\tR\vcreatedById\x129\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
@@ -481,12 +503,13 @@ const file_api_project_v1_git_credential_proto_rawDesc = "" +
 	"\x1aListGitCredentialsResponse\x127\n" +
 	"\x05items\x18\x01 \x03(\v2!.api.project.v1.GitCredentialViewR\x05items\")\n" +
 	"\x17GetGitCredentialRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xcf\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xed\x01\n" +
 	"\x1aCreateGitCredentialRequest\x12\x1d\n" +
 	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12/\n" +
 	"\x04kind\x18\x02 \x01(\tB\x1b\xbaH\x18r\x16R\vhttps_tokenR\assh_keyR\x04kind\x12#\n" +
 	"\x06secret\x18\x03 \x01(\tB\v\xbaH\br\x06\x10\x01\x18\x80\x80\x01R\x06secret\x12<\n" +
-	"\busername\x18\x04 \x01(\tB \xbaH\x1dr\x1b2\x19^[A-Za-z0-9._@+-]{0,100}$R\busername\"\xde\x01\n" +
+	"\busername\x18\x04 \x01(\tB \xbaH\x1dr\x1b2\x19^[A-Za-z0-9._@+-]{0,100}$R\busername\x12\x1c\n" +
+	"\x04host\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x84\x02R\x04host\"\xde\x01\n" +
 	"\x1aUpdateGitCredentialRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dH\x00R\x04name\x88\x01\x01\x12(\n" +
