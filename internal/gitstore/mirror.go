@@ -56,7 +56,7 @@ func (m *Mirrors) Open(repositoryID string) (*git.Repository, error) {
 	if path == "" {
 		return nil, biz.NotFound
 	}
-	return git.PlainOpen(path)
+	return git.Open(filesystem.NewStorage(changingFiles{osfs.New(path)}, cache.NewObjectLRUDefault()), nil)
 }
 
 // Remove deletes the mirror of a deleted Tracked Repository.

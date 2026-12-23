@@ -129,8 +129,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
-		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		Raw:       server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
+		RepositoryExplorer: git.explorer,
+		Artifacts:          &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		Raw:                server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)

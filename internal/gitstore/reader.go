@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/go-git/go-billy/v5"
 	"github.com/go-git/go-billy/v5/osfs"
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing/cache"
@@ -95,7 +96,7 @@ func readMirror[T any](r mirrorReader, read func(*git.Repository) (T, error)) (T
 // readOnce opens the repository at path for a single read.
 func readOnce[T any](path string, read func(*git.Repository) (T, error)) (T, error) {
 	// Open files make reading many objects several times faster.
-	storage := filesystem.NewStorageWithOptions(osfs.New(path), cache.NewObjectLRU(readCacheSize), filesystem.Options{KeepDescriptors: true})
+	storage := filesystem.NewStorageWithOptions(changingFiles{osfs.New(path)}, cache.NewObjectLRU(readCacheSize), filesystem.Options{KeepDescriptors: true})
 	defer storage.Close()
 	repo, err := git.Open(storage, nil)
 	if err != nil {
@@ -103,6 +104,30 @@ func readOnce[T any](path string, read func(*git.Repository) (T, error)) (T, err
 		return none, err
 	}
 	return read(repo)
+}
+
+// changingFiles lists directories that a sync writes to. The usual listing
+// fails when a file vanishes meanwhile, as a sync's temporary files do, and
+// go-git then takes the repository for one without packs.
+type changingFiles struct{ billy.Filesystem }
+
+func (f changingFiles) ReadDir(path string) ([]fs.FileInfo, error) {
+	entries, err := os.ReadDir(filepath.Join(f.Root(), path))
+	if err != nil {
+		return nil, err
+	}
+	infos := make([]fs.FileInfo, 0, len(entries))
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		infos = append(infos, info)
+	}
+	return infos, nil
 }
 
 // mirrorVersion changes whenever a sync changes what readers see.

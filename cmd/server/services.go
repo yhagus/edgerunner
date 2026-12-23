@@ -54,6 +54,7 @@ type gitFeature struct {
 	credentials  *service.GitCredentialService
 	repositories *service.TrackedRepositoryService
 	assets       *service.QAAssetService
+	explorer     *service.RepositoryExplorerService
 	worker       *data.GitSyncWorker
 	// syncDue queues the syncs that worker runs.
 	syncDue biz.PeriodicJob
@@ -81,9 +82,10 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
 			Audit: audit, Logger: logger, AllowLocalRemotes: cfg.GitAllowLocalRemotes}},
-		assets:  &service.QAAssetService{Assets: biz.AssetUsecase{Reader: assets, Writer: assets, Audit: audit}},
-		worker:  data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
-		syncDue: syncs.DueJob(),
-		close:   func() { queue.Close() },
+		assets:   &service.QAAssetService{Assets: biz.AssetUsecase{Reader: assets, Writer: assets, Audit: audit}},
+		explorer: &service.RepositoryExplorerService{Explorer: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: mirrors}},
+		worker:   data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
+		syncDue:  syncs.DueJob(),
+		close:    func() { queue.Close() },
 	}, nil
 }

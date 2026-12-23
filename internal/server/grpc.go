@@ -43,6 +43,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterGitCredentialServiceServer(srv, services.GitCredentials)
 	projectv1.RegisterTrackedRepositoryServiceServer(srv, services.TrackedRepositories)
 	projectv1.RegisterQaAssetServiceServer(srv, services.QAAssets)
+	projectv1.RegisterRepositoryExplorerServiceServer(srv, services.RepositoryExplorer)
 	return srv
 }
 
