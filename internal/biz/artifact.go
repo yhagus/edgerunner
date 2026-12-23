@@ -290,6 +290,9 @@ func (s *ArtifactStore) discard(ctx context.Context, id string) {
 
 // Find returns the metadata of a readable artifact, or NotFound.
 func (s *ArtifactStore) Find(ctx context.Context, id string) (Artifact, error) {
+	if uuid.Validate(id) != nil {
+		return Artifact{}, NotFound
+	}
 	a, err := s.Repo.Artifact(ctx, id, time.Now().UTC())
 	if err != nil {
 		return Artifact{}, err

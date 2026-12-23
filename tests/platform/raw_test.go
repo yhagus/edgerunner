@@ -64,6 +64,7 @@ func startRaw(t *testing.T, stack *support.Stack, limit int32, routes ...server.
 	ts.Config = h.Server // Shutdown hooks belong to the real server.
 	ts.Start()
 	t.Cleanup(ts.Close)
+	t.Cleanup(ts.CloseClientConnections) // Otherwise Close waits for open streams.
 	return rawServer{ts, auth, logs}
 }
 
@@ -178,7 +179,7 @@ func TestLiveRouteEndsOnShutdown(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	if err := srv.Config.Shutdown(ctx); err != nil {
-		t.Errorf("Shutdown with an open stream = %v, want nil", err)
+		t.Fatalf("Shutdown with an open stream = %v, want nil", err)
 	}
 	if _, err := io.Copy(io.Discard, res.Body); err != nil {
 		t.Errorf("stream ended with %v, want a clean end", err)
