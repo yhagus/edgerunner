@@ -53,7 +53,7 @@ function gitCredentialName({ gitCredentialId }: TrackedRepository): string | und
   <div class="space-y-4">
     <div class="flex items-end justify-between gap-4">
       <p class="max-w-prose text-sm text-muted">
-        Read-only copies of the product's code. They sync by themselves every few minutes.
+        Read-only copies of the product's code. They also sync on a schedule.
       </p>
       <UButton
         v-if="can('tracked_repositories:create')"
