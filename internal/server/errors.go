@@ -53,7 +53,8 @@ func describe(err error) problem {
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
-		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled:
+		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
+		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:
 		p.Status, p.Message = 413, "Request too large"

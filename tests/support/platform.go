@@ -157,6 +157,7 @@ func (p *platform) processEnv(t *testing.T) map[string]string {
 	env, storage := maps.Clone(p.env), t.TempDir()
 	env["WORKSPACE_ROOT"] = filepath.Join(storage, "workspaces")
 	env["GIT_MIRROR_ROOT"] = filepath.Join(storage, "mirrors")
+	env["QA_ASSET_ROOT"] = filepath.Join(storage, "qa-assets")
 	env["ARTIFACT_ROOT"] = filepath.Join(storage, "artifacts")
 	return env
 }

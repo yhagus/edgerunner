@@ -146,7 +146,7 @@ func normalize(msg protoreflect.Message) {
 // Apply defaults only to absent fields. Explicit zeroes must reach Protovalidate.
 func prepare(msg protoreflect.Message) error {
 	fields := msg.Descriptor().Fields()
-	for _, name := range []protoreflect.Name{"id", "session_id"} {
+	for _, name := range []protoreflect.Name{"id", "session_id", "project_id"} {
 		if fd := fields.ByName(name); fd != nil && fd.Kind() == protoreflect.StringKind {
 			value := msg.Get(fd).String()
 			if len(value) != 36 || uuid.Validate(value) != nil {
