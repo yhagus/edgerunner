@@ -22,3 +22,15 @@ export async function createTargetEnvironment(
   expect(created.status(), await created.text()).toBe(201)
   return created.json()
 }
+
+/** Maps a branch through the API. It need not exist in the synced repository. */
+export async function mapBranch(
+  adminApi: APIRequestContext,
+  { projectId, id }: Schemas['TargetEnvironmentView'],
+  repositoryId: string,
+  branch: string,
+) {
+  const path = `/api/v1/projects/${projectId}/target-environments/${id}/branch-mappings/${repositoryId}`
+  const mapped = await adminApi.put(path, { data: { branch } })
+  expect(mapped.status(), await mapped.text()).toBe(200)
+}

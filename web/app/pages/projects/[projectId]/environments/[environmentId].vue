@@ -36,5 +36,7 @@ const { can } = usePermissions()
       </div>
       <TargetEnvironmentUrls :environment="environment" />
     </header>
+
+    <BranchMappingList :environment="environment" />
   </div>
 </template>
