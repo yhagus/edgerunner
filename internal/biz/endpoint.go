@@ -34,7 +34,34 @@ func normalizeEndpoint(raw string) (string, error) {
 	return strings.TrimRight(u.String(), "/"), nil
 }
 
-// parseEndpoint parses the URL of a server that runners send credentials to
+// TestTargetRules tells users which URLs normalizeTestTarget accepts.
+const TestTargetRules = "Must be an http or https URL without credentials, query or fragment. Loopback and link-local addresses are not reachable"
+
+// normalizeTestTarget validates a base URL that tests run against, given in
+// the named request field, and returns it with a lower-case scheme and host.
+// Deployed sites may be public and still use http, so unlike an endpoint one
+// is accepted anywhere. The path stays as given, because Playwright resolves
+// relative paths differently with a final slash.
+func normalizeTestTarget(field, raw string) (string, error) {
+	u, ok := parseRunnerURL(raw)
+	if !ok {
+		return "", &InvalidField{Code: InvalidTestTarget, Field: field, Reason: TestTargetRules}
+	}
+	return u.String(), nil
+}
+
+// parseEndpoint is parseRunnerURL for a server that runners send credentials
+// to. They cross the network in clear text over http, so http must stay
+// inside it.
+func parseEndpoint(raw string) (*url.URL, bool) {
+	u, ok := parseRunnerURL(raw)
+	if !ok || u.Scheme == "http" && !internalHost(u.Hostname()) {
+		return nil, false
+	}
+	return u, true
+}
+
+// parseRunnerURL parses the http or https URL of a server that runners call
 // and lower-cases its scheme and host. It reports false for anything a runner
 // must not call and for URLs with credentials, a query or a fragment.
 //
@@ -43,18 +70,16 @@ func normalizeEndpoint(raw string) (string, error) {
 // itself. Neither are link-local, multicast and metadata addresses, which no
 // such server uses. A name may still resolve to any of these, so this check
 // does not replace limits on the runner's network.
-func parseEndpoint(raw string) (*url.URL, bool) {
+func parseRunnerURL(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return nil, false
 	}
 	host := strings.ToLower(u.Hostname())
-	if u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") || !validPort(u) || !callable(host) {
+	if u.Scheme != "https" && u.Scheme != "http" {
 		return nil, false
 	}
-	// Credentials cross the network in clear text over http, so http must
-	// stay inside it.
-	if u.Scheme != "https" && (u.Scheme != "http" || !internalHost(host)) {
+	if u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") || !validPort(u) || !callable(host) {
 		return nil, false
 	}
 	u.Host = strings.ToLower(u.Host)

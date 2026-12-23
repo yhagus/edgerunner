@@ -129,6 +129,12 @@ const (
 	// TrackedRepositoryNameTaken rejects a name another Tracked Repository of
 	// the Project uses.
 	TrackedRepositoryNameTaken Failure = "TRACKED_REPOSITORY_NAME_TAKEN"
+	// TargetEnvironmentNameTaken rejects a name another Target Environment of
+	// the Project uses.
+	TargetEnvironmentNameTaken Failure = "TARGET_ENVIRONMENT_NAME_TAKEN"
+	// InvalidTestTarget rejects a base URL of a Target Environment that a
+	// runner must not call or that carries more than an address.
+	InvalidTestTarget Failure = "TARGET_ENVIRONMENT_INVALID_URL"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
 	// RateLimited rejects a request over its throttle limit.

@@ -45,6 +45,10 @@
       "name": "ProjectService"
     },
     {
+      "name": "TargetEnvironmentService",
+      "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
+    },
+    {
       "name": "TrackedRepositoryService"
     },
     {
@@ -1555,6 +1559,185 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/target-environments": {
+      "get": {
+        "operationId": "TargetEnvironmentService_ListTargetEnvironments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTargetEnvironmentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "post": {
+        "operationId": "TargetEnvironmentService_CreateTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TargetEnvironmentView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceCreateTargetEnvironmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{id}": {
+      "get": {
+        "operationId": "TargetEnvironmentService_GetTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TargetEnvironmentView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteTargetEnvironment also deletes its Branch Mappings and Environment\nSecrets.",
+        "operationId": "TargetEnvironmentService_DeleteTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTargetEnvironmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "patch": {
+        "operationId": "TargetEnvironmentService_UpdateTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TargetEnvironmentView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceUpdateTargetEnvironmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/tracked-repositories": {
       "get": {
         "operationId": "TrackedRepositoryService_ListTrackedRepositories",
@@ -2419,6 +2602,44 @@
         }
       }
     },
+    "TargetEnvironmentServiceCreateTargetEnvironmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string",
+          "description": "An http or https URL without credentials, query or fragment. Loopback,\nlink-local and cloud metadata addresses are refused. Returned with a\nlower-case scheme and host and the path as given."
+        },
+        "apiBaseUrl": {
+          "type": "string",
+          "description": "Follows the rules of web_base_url."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Takes the place of the Project's current default."
+        }
+      }
+    },
+    "TargetEnvironmentServiceUpdateTargetEnvironmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "True takes the place of the current default; false leaves the Project\nwithout one if this is it."
+        }
+      }
+    },
     "TrackedRepositoryServiceCreateTrackedRepositoryBody": {
       "type": "object",
       "properties": {
@@ -2909,6 +3130,9 @@
     "v1DeleteSkillResponse": {
       "type": "object"
     },
+    "v1DeleteTargetEnvironmentResponse": {
+      "type": "object"
+    },
     "v1DeleteTrackedRepositoryResponse": {
       "type": "object"
     },
@@ -3040,6 +3264,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1RoleView"
+          }
+        }
+      }
+    },
+    "v1ListTargetEnvironmentsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TargetEnvironmentView"
           }
         }
       }
@@ -3515,6 +3751,38 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1TargetEnvironmentView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "At most one Target Environment of a Project is the default."
         },
         "createdAt": {
           "type": "string",

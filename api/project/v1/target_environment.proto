@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// TargetEnvironmentService manages the Target Environments of a Project.
+// Everything below another Project is NOT_FOUND.
+service TargetEnvironmentService {
+  rpc ListTargetEnvironments(ListTargetEnvironmentsRequest) returns (ListTargetEnvironmentsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments"};
+    option (api.policy.v1.access) = {permission: "target_environments:read"};
+  }
+  rpc GetTargetEnvironment(GetTargetEnvironmentRequest) returns (TargetEnvironmentView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments/{id}"};
+    option (api.policy.v1.access) = {permission: "target_environments:read"};
+  }
+  rpc CreateTargetEnvironment(CreateTargetEnvironmentRequest) returns (TargetEnvironmentView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/target-environments" body: "*"};
+    option (api.policy.v1.access) = {permission: "target_environments:create"};
+  }
+  rpc UpdateTargetEnvironment(UpdateTargetEnvironmentRequest) returns (TargetEnvironmentView) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/target-environments/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "target_environments:update"};
+  }
+  // DeleteTargetEnvironment also deletes its Branch Mappings and Environment
+  // Secrets.
+  rpc DeleteTargetEnvironment(DeleteTargetEnvironmentRequest) returns (DeleteTargetEnvironmentResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/target-environments/{id}"};
+    option (api.policy.v1.access) = {permission: "target_environments:delete"};
+  }
+}
+
+message TargetEnvironmentView {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string web_base_url = 4;
+  string api_base_url = 5;
+  // At most one Target Environment of a Project is the default.
+  bool is_default = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message ListTargetEnvironmentsRequest { string project_id = 1; }
+message ListTargetEnvironmentsResponse { repeated TargetEnvironmentView items = 1; }
+message GetTargetEnvironmentRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateTargetEnvironmentRequest {
+  string project_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // An http or https URL without credentials, query or fragment. Loopback,
+  // link-local and cloud metadata addresses are refused. Returned with a
+  // lower-case scheme and host and the path as given.
+  string web_base_url = 3 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // Follows the rules of web_base_url.
+  string api_base_url = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // Takes the place of the Project's current default.
+  bool is_default = 5;
+}
+message UpdateTargetEnvironmentRequest {
+  string project_id = 1;
+  string id = 2;
+  optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string web_base_url = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  optional string api_base_url = 5 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // True takes the place of the current default; false leaves the Project
+  // without one if this is it.
+  optional bool is_default = 6;
+}
+message DeleteTargetEnvironmentRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message DeleteTargetEnvironmentResponse {}

@@ -49,6 +49,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)
 	projectv1.RegisterTrackedRepositoryServiceHTTPServer(srv, services.TrackedRepositories)
+	projectv1.RegisterTargetEnvironmentServiceHTTPServer(srv, services.TargetEnvironments)
 	if docsEnabled {
 		registerDocs(srv)
 	}
