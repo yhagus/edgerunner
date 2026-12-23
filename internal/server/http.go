@@ -3,14 +3,17 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/go-kratos/kratos/v3/transport"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	authv1 "edgerunner/api/auth/v1"
 	healthv1 "edgerunner/api/health/v1"
+	policy "edgerunner/api/policy/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -41,24 +44,22 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	return srv
 }
 
+// encodeResponse writes value with the status successStatus gives its
+// operation.
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
-	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *authv1.LogoutResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
-		w.WriteHeader(http.StatusNoContent)
-		_, err := w.Write(nil)
-		return err
-	case *authv1.ResendVerificationResponse, *authv1.ForgotPasswordResponse:
-		w.WriteHeader(http.StatusAccepted)
+	msg := value.(proto.Message)
+	fields := msg.ProtoReflect().Descriptor().Fields()
+	status := successStatus(r, fields.Len() == 0)
+	if fields.Len() == 0 {
+		w.WriteHeader(status)
 		_, err := w.Write(nil)
 		return err
 	}
-	msg := value.(proto.Message)
 	data, err := (protojson.MarshalOptions{EmitUnpopulated: true}).Marshal(msg)
 	if err != nil {
 		return err
 	}
 	// Only non-paginated list responses use bare arrays.
-	fields := msg.ProtoReflect().Descriptor().Fields()
 	if fields.Len() == 1 && fields.Get(0).Name() == "items" && fields.Get(0).IsList() {
 		var wrapper struct{ Items json.RawMessage }
 		if err := json.Unmarshal(data, &wrapper); err != nil {
@@ -67,12 +68,31 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		data = wrapper.Items
 	}
 	w.Header().Set("Content-Type", "application/json")
-	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView:
-		if r.Method == http.MethodPost {
-			w.WriteHeader(http.StatusCreated)
-		}
-	}
+	w.WriteHeader(status)
 	_, err = w.Write(data)
 	return err
+}
+
+// successStatus returns the status the operation behind r declares with
+// (api.policy.v1.success_status). Without one, a response without content is
+// 204, a POST operation named Create... is 201 and the rest are 200.
+func successStatus(r *http.Request, empty bool) int {
+	var operation string
+	if tr, ok := transport.FromServerContext(r.Context()); ok {
+		operation = tr.Operation()
+	}
+	if method := operationDescriptor(operation); method != nil {
+		if declared, _ := proto.GetExtension(method.Options(), policy.E_SuccessStatus).(int32); declared != 0 {
+			return int(declared)
+		}
+	}
+	_, name, _ := strings.Cut(strings.TrimPrefix(operation, "/"), "/")
+	switch {
+	case empty:
+		return http.StatusNoContent
+	case r.Method == http.MethodPost && strings.HasPrefix(name, "Create"):
+		return http.StatusCreated
+	default:
+		return http.StatusOK
+	}
 }

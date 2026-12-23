@@ -93,12 +93,12 @@ func (uc AccountUsecase) Register(ctx context.Context, email, password, name str
 }
 
 // ResendVerification mails a new verification link, voiding earlier ones,
-// when email belongs to an unverified account, and silently does nothing
+// when email belongs to an active unverified account, and silently does nothing
 // otherwise so callers cannot probe for accounts.
 func (uc AccountUsecase) ResendVerification(ctx context.Context, email string) error {
 	return uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
 		u, found, err := w.LockUserByEmail(ctx, NormalizeEmail(email))
-		if err != nil || !found || u.EmailVerified {
+		if err != nil || !found || !u.Active() || u.EmailVerified {
 			return err
 		}
 		return uc.mailVerification(ctx, w, u)
@@ -118,14 +118,14 @@ func (uc AccountUsecase) VerifyEmail(ctx context.Context, token string) error {
 }
 
 // ForgotPassword mails a password reset link, voiding earlier ones, when
-// email belongs to an account, and silently does nothing otherwise so callers
+// email belongs to an active account, and silently does nothing otherwise so callers
 // cannot probe for accounts.
 func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string) (err error) {
 	event := AuditEvent{Action: AuditPasswordResetRequest}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
 		u, found, err := w.LockUserByEmail(ctx, NormalizeEmail(email))
-		if err != nil || !found {
+		if err != nil || !found || !u.Active() {
 			return err
 		}
 		event.TargetType, event.TargetID = TargetUser, u.ID

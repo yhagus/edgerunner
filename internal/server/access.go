@@ -16,10 +16,20 @@ import (
 	"edgerunner/internal/service"
 )
 
-func operationPolicy(operation string) *policy.Access {
+// operationDescriptor returns the declaration of an operation such as
+// /api.auth.v1.UserService/GetUser, or nil when it has none.
+func operationDescriptor(operation string) protoreflect.Descriptor {
 	name := strings.ReplaceAll(strings.TrimPrefix(operation, "/"), "/", ".")
 	desc, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(name))
 	if err != nil {
+		return nil
+	}
+	return desc
+}
+
+func operationPolicy(operation string) *policy.Access {
+	desc := operationDescriptor(operation)
+	if desc == nil {
 		return nil
 	}
 	access, _ := proto.GetExtension(desc.Options(), policy.E_Access).(*policy.Access)

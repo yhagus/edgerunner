@@ -15,6 +15,7 @@ type user struct {
 	ID, Email, Name, PasswordDigest string
 	EmailVerified                   bool
 	CreatedAt, UpdatedAt            time.Time
+	DeactivatedAt                   *time.Time
 }
 
 type userRole struct{ UserID, RoleID string }

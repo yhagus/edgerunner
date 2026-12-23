@@ -149,6 +149,38 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch) (biz
 	return profile, revoked, err
 }
 
+func (s *Store) SetUserActive(ctx context.Context, id string, active bool) (biz.Profile, []string, error) {
+	var profile biz.Profile
+	var revoked []string
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Holding the user row keeps a concurrent login from adding a session
+		// after the revocation below.
+		var row user
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&row).Error; err != nil {
+			return userError(err)
+		}
+		if active != (row.DeactivatedAt == nil) {
+			now := time.Now().UTC()
+			changes := map[string]any{"deactivated_at": nil, "updated_at": now}
+			if !active {
+				changes["deactivated_at"] = now
+			}
+			if err := tx.Model(&user{}).Where("id = ?", id).Updates(changes).Error; err != nil {
+				return err
+			}
+		}
+		var err error
+		if !active {
+			if revoked, err = revokeAll(tx, id); err != nil {
+				return err
+			}
+		}
+		profile, err = (&Store{tx}).Profile(ctx, id)
+		return err
+	})
+	return profile, revoked, err
+}
+
 func (s *Store) DeleteUser(ctx context.Context, id string) ([]string, error) {
 	var ids []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

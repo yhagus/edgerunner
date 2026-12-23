@@ -13,7 +13,13 @@ type User struct {
 	ID, Email, Name, PasswordDigest string
 	EmailVerified                   bool
 	CreatedAt, UpdatedAt            time.Time
+	// DeactivatedAt is when an administrator deactivated the account, nil
+	// while it is active.
+	DeactivatedAt *time.Time
 }
+
+// Active reports whether the user may sign in.
+func (u User) Active() bool { return u.DeactivatedAt == nil }
 
 func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
@@ -35,6 +41,10 @@ type UserRepo interface {
 	ListUsers(context.Context, string, int, int) ([]Profile, int64, error)
 	CreateUser(context.Context, User, []string) (Profile, error)
 	UpdateUser(context.Context, string, UserPatch) (Profile, []string, error)
+	// SetUserActive activates or deactivates the user, which also revokes
+	// its sessions, and returns their IDs. Setting the current state again
+	// changes nothing.
+	SetUserActive(ctx context.Context, id string, active bool) (Profile, []string, error)
 	DeleteUser(context.Context, string) ([]string, error)
 }
 
@@ -74,7 +84,7 @@ func hashPatchPassword(patch *UserPatch, password *string) error {
 }
 
 // denySessions ends the sessions with the given IDs, as after a user's
-// password or roles change or the user is deleted.
+// password change, deactivation or deletion.
 func denySessions(ctx context.Context, sessions SessionDenier, ids []string) error {
 	for _, id := range ids {
 		if err := sessions.Deny(ctx, id); err != nil {

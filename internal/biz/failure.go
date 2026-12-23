@@ -23,6 +23,9 @@ const (
 	// EmailNotVerified rejects a sign-in before the account proved its email
 	// address, when verification is required.
 	EmailNotVerified Failure = "AUTH_EMAIL_NOT_VERIFIED"
+	// AccountDeactivated rejects a sign-in with valid credentials to an
+	// account an administrator deactivated.
+	AccountDeactivated Failure = "AUTH_ACCOUNT_DEACTIVATED"
 	// InvalidRefresh rejects a refresh token that cannot be rotated.
 	InvalidRefresh Failure = "AUTH_INVALID_REFRESH_TOKEN"
 	// InvalidToken rejects unknown, expired and already used single-use tokens.
@@ -33,6 +36,8 @@ const (
 	EmailTaken Failure = "USER_EMAIL_TAKEN"
 	// CannotDeleteSelf stops administrators from deleting their own account.
 	CannotDeleteSelf Failure = "USER_CANNOT_DELETE_SELF"
+	// CannotDeactivateSelf stops administrators from locking themselves out.
+	CannotDeactivateSelf Failure = "USER_CANNOT_DEACTIVATE_SELF"
 	// UnknownRole rejects a role assignment naming a role that does not exist.
 	UnknownRole Failure = "UNKNOWN_ROLE"
 	// RoleNameTaken rejects a role name another role uses.

@@ -53,6 +53,22 @@ func (s *UserService) ListUsers(ctx context.Context, in *v1.ListUsersRequest) (*
 	return out, nil
 }
 
+func (s *UserService) DeactivateUser(ctx context.Context, in *v1.DeactivateUserRequest) (*v1.UserView, error) {
+	p, err := s.Usecase.Deactivate(ctx, Current(ctx).Profile.ID, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	return UserView(p), nil
+}
+
+func (s *UserService) ReactivateUser(ctx context.Context, in *v1.ReactivateUserRequest) (*v1.UserView, error) {
+	p, err := s.Usecase.Reactivate(ctx, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	return UserView(p), nil
+}
+
 func (s *UserService) DeleteUser(ctx context.Context, in *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error) {
 	if err := s.Usecase.Delete(ctx, Current(ctx).Profile.ID, in.Id); err != nil {
 		return nil, err
