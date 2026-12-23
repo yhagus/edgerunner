@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/go-git/go-billy/v5/osfs"
 	"github.com/go-git/go-git/v5"
@@ -28,6 +29,9 @@ const (
 	// maxPacks is how many packs a mirror collects, one per sync that
 	// fetched something, before a sync downloads it afresh as a single pack.
 	maxPacks = 50
+	// maxLinkReads is how often the link is read when that fails, because
+	// macOS rejects reading a link at the moment another one replaces it.
+	maxLinkReads = 10
 )
 
 // Mirrors holds a bare mirror per Tracked Repository under one root:
@@ -127,6 +131,9 @@ func (m *Mirrors) download(ctx context.Context, dir string, source biz.MirrorSou
 func (m *Mirrors) current(repositoryID string) (string, error) {
 	dir := filepath.Join(m.root, repositoryID)
 	name, err := os.Readlink(filepath.Join(dir, currentLink))
+	for tries := 1; errors.Is(err, syscall.EINVAL) && tries < maxLinkReads; tries++ {
+		name, err = os.Readlink(filepath.Join(dir, currentLink))
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
