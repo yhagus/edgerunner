@@ -142,6 +142,27 @@ Encrypt credentials and secrets with `biz.SecretCipher` before storing them.
 It binds each value to its row ID, so a ciphertext copied to another row does
 not open.
 
+### Auth Profiles
+
+`/api/v1/auth-profiles/shared` manages the presets administrators keep for
+the team, `/api/v1/auth-profiles/personal` the caller's own. Another user's
+personal profile answers 404 to everyone, administrators included. Responses
+never contain the token. Send `authToken` in a `PATCH` to rotate it, and
+always together with a new `baseUrl`: a stored token is never sent to an
+endpoint it was not entered for.
+
+A `baseUrl` is https. Plain http, which exposes the token to the network,
+works only for hosts that cannot be public: private IP addresses, names
+without a dot and names under `.internal` or `.local`. Private addresses are
+allowed, since teams run gateways inside their network. Loopback, link-local
+and cloud metadata addresses are refused, and so are credentials, a query or
+a fragment in the URL. Use `host.docker.internal` for a gateway on the Docker
+host, because `localhost` in a runner is the runner itself. DNS is not
+checked: restrict what runners can reach with network rules.
+
+`biz.AuthProfileUsecase.Resolve` turns a user's choice of profile and model
+into the credential for one agent turn.
+
 ## Test Artifacts
 
 `biz.ArtifactStore` keeps reports, traces, videos, screenshots, logs and
@@ -353,7 +374,7 @@ there.
 
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
-role and user change are recorded with their outcome. Each event is a log
+role, user and Auth Profile change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request

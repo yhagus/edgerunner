@@ -13,6 +13,7 @@ import (
 
 	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
+	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
 	policy "edgerunner/api/policy/v1"
 	rolev1 "edgerunner/api/role/v1"
@@ -35,6 +36,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterAuthServiceHTTPServer(srv, auth)
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
+	authprofilev1.RegisterSharedAuthProfileServiceHTTPServer(srv, services.SharedAuthProfiles)
+	authprofilev1.RegisterPersonalAuthProfileServiceHTTPServer(srv, services.PersonalAuthProfiles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	artifactv1.RegisterArtifactServiceHTTPServer(srv, services.Artifacts)
 	mountRaw(srv, auth.Auth, services.Raw)

@@ -102,7 +102,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
-	_ = secrets // Pass it to the services that store credentials or secrets.
+	sharedAuthProfiles, personalAuthProfiles := newAuthProfileServices(store, secrets, audit)
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -122,7 +122,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		Raw:       server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
+		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
+		Raw: server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
