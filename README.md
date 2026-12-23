@@ -211,6 +211,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DB_PASSWORD` | required secret | Database password |
 | `DB_SSLMODE` | `disable` | Database TLS; production refuses `disable` except over loopback |
 | `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache and jobs |
+| `REDIS_DB` | `0` | Logical Redis database, for sharing one Redis server |
 | `SEED_ADMIN_EMAIL` | none | Administrator that `make db-seed` creates |
 | `SEED_ADMIN_PASSWORD` | required secret for seeding | Initial administrator password, 8–128 characters |
 | `ACCESS_TOKEN_TTL` | `15m` | Access token lifetime |

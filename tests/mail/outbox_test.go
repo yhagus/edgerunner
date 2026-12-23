@@ -136,7 +136,7 @@ func TestOutbox(t *testing.T) {
 	// A queue may hand a task out more than once; replaying the event's
 	// task directly stands in for that redelivery.
 	t.Run("duplicate claims deliver once", func(t *testing.T) {
-		queue := data.NewQueue(redisAddr)
+		queue := data.NewQueue(redisAddr, 0)
 		defer queue.Close()
 		id := s.register(t, api, newAddress(), "Ada")
 		var wg sync.WaitGroup

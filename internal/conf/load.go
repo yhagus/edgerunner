@@ -81,6 +81,11 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("%s must be a positive whole-second duration", key)
 		}
 	}
+	redisDB, err := strconv.ParseInt(lookup("REDIS_DB"), 10, 32)
+	if err != nil || redisDB < 0 {
+		return nil, errors.New("REDIS_DB must be a whole number from 0")
+	}
+	cfg.RedisDb = int32(redisDB)
 	if err := loadWorker(cfg, lookup); err != nil {
 		return nil, err
 	}

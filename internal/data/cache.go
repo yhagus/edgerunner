@@ -21,9 +21,10 @@ func init() { redis.SetLogger(redisLog{}) }
 
 type Redis struct{ client *redis.Client }
 
-func OpenRedis(addr string) *Redis {
+// OpenRedis connects lazily to logical database db of the server at addr.
+func OpenRedis(addr string, db int) *Redis {
 	return &Redis{client: redis.NewClient(&redis.Options{
-		Addr: addr, DialTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second,
+		Addr: addr, DB: db, DialTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second,
 		ContextTimeoutEnabled: true, MaxRetries: -1,
 	})}
 }

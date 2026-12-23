@@ -66,7 +66,7 @@ func TestDatabase(t *testing.T) {
 	t.Setenv("DOCS_ENABLED", "true")
 	checkServer(t, db.Container, redis, false)
 	t.Run("explicit cache", func(t *testing.T) {
-		r := data.OpenRedis(redisAddr)
+		r := data.OpenRedis(redisAddr, 0)
 		defer r.Close()
 		testCache(t, r)
 	})

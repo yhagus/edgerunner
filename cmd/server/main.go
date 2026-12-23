@@ -76,7 +76,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer pool.Close()
-	cache := data.OpenRedis(cfg.RedisAddr)
+	cache := data.OpenRedis(cfg.RedisAddr, int(cfg.RedisDb))
 	defer cache.Close()
 	health := &service.HealthService{Redis: cache.Ping, Database: pool.PingContext}
 	store, err := data.NewStore(pool)
@@ -148,13 +148,13 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger) (*biz.Outbox, error) {
 // cleanup closes the queue client after the worker stops.
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
-	queue := data.NewQueue(cfg.RedisAddr)
+	queue := data.NewQueue(cfg.RedisAddr, int(cfg.RedisDb))
 	sender := &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
 		From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
 	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Sender: sender, Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, deliveries.Deliver)
+	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.RedisDb), int(cfg.WorkerConcurrency), logger, deliveries.Deliver)
 	return server.NewWorker(dispatcher, processor), func() { queue.Close() }
 }
 
