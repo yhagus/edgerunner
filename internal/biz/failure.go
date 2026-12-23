@@ -135,6 +135,8 @@ const (
 	// InvalidTestTarget rejects a base URL of a Target Environment that a
 	// runner must not call or that carries more than an address.
 	InvalidTestTarget Failure = "TARGET_ENVIRONMENT_INVALID_URL"
+	// InvalidBranch rejects a branch name that Git does not allow.
+	InvalidBranch Failure = "INVALID_BRANCH"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
 	// RateLimited rejects a request over its throttle limit.

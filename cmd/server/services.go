@@ -80,9 +80,11 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
 			Audit: audit, Logger: logger, AllowLocalRemotes: cfg.GitAllowLocalRemotes}},
-		environments: &service.TargetEnvironmentService{Environments: biz.TargetEnvironmentUsecase{Repo: store, Audit: audit}},
-		worker:       data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
-		syncDue:      syncs.DueJob(),
-		close:        func() { queue.Close() },
+		environments: &service.TargetEnvironmentService{
+			Environments: biz.TargetEnvironmentUsecase{Repo: store, Audit: audit},
+			Branches:     biz.BranchMappingUsecase{Repo: store, Commits: mirrors, Audit: audit}},
+		worker:  data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
+		syncDue: syncs.DueJob(),
+		close:   func() { queue.Close() },
 	}, nil
 }

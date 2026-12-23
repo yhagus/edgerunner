@@ -521,6 +521,361 @@ func (*DeleteTargetEnvironmentResponse) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{7}
 }
 
+// BranchMappingView says which branch of a Tracked Repository a Target
+// Environment stands for.
+type BranchMappingView struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId   string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	RepositoryName string                 `protobuf:"bytes,2,opt,name=repository_name,json=repositoryName,proto3" json:"repository_name,omitempty"`
+	// The mapped branch, or without a mapping the default branch of the remote,
+	// which is empty before the first sync.
+	Branch string `protobuf:"bytes,3,opt,name=branch,proto3" json:"branch,omitempty"`
+	// mapping, or default_branch when none is stored.
+	Source string `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	// resolved, not_synced (the repository has no synced state yet) or missing
+	// (the synced repository has no such branch: not pushed yet or deleted).
+	// The branch is never replaced by another one: with a status other than
+	// resolved, nothing can run on the code of this repository.
+	Status string `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	// The tip of the branch at the last sync. Empty unless resolved.
+	Commit        string `protobuf:"bytes,6,opt,name=commit,proto3" json:"commit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BranchMappingView) Reset() {
+	*x = BranchMappingView{}
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BranchMappingView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BranchMappingView) ProtoMessage() {}
+
+func (x *BranchMappingView) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BranchMappingView.ProtoReflect.Descriptor instead.
+func (*BranchMappingView) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *BranchMappingView) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *BranchMappingView) GetRepositoryName() string {
+	if x != nil {
+		return x.RepositoryName
+	}
+	return ""
+}
+
+func (x *BranchMappingView) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *BranchMappingView) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *BranchMappingView) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *BranchMappingView) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+type ListBranchMappingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBranchMappingsRequest) Reset() {
+	*x = ListBranchMappingsRequest{}
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBranchMappingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBranchMappingsRequest) ProtoMessage() {}
+
+func (x *ListBranchMappingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBranchMappingsRequest.ProtoReflect.Descriptor instead.
+func (*ListBranchMappingsRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListBranchMappingsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListBranchMappingsRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
+type ListBranchMappingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*BranchMappingView   `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBranchMappingsResponse) Reset() {
+	*x = ListBranchMappingsResponse{}
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBranchMappingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBranchMappingsResponse) ProtoMessage() {}
+
+func (x *ListBranchMappingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBranchMappingsResponse.ProtoReflect.Descriptor instead.
+func (*ListBranchMappingsResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListBranchMappingsResponse) GetItems() []*BranchMappingView {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type SetBranchMappingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	RepositoryId  string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	// A branch name such as release/2, without refs/heads/.
+	Branch        string `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetBranchMappingRequest) Reset() {
+	*x = SetBranchMappingRequest{}
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetBranchMappingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetBranchMappingRequest) ProtoMessage() {}
+
+func (x *SetBranchMappingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetBranchMappingRequest.ProtoReflect.Descriptor instead.
+func (*SetBranchMappingRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SetBranchMappingRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *SetBranchMappingRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
+func (x *SetBranchMappingRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *SetBranchMappingRequest) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+type DeleteBranchMappingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	RepositoryId  string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteBranchMappingRequest) Reset() {
+	*x = DeleteBranchMappingRequest{}
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteBranchMappingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteBranchMappingRequest) ProtoMessage() {}
+
+func (x *DeleteBranchMappingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteBranchMappingRequest.ProtoReflect.Descriptor instead.
+func (*DeleteBranchMappingRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *DeleteBranchMappingRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *DeleteBranchMappingRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
+func (x *DeleteBranchMappingRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+type DeleteBranchMappingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteBranchMappingResponse) Reset() {
+	*x = DeleteBranchMappingResponse{}
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteBranchMappingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteBranchMappingResponse) ProtoMessage() {}
+
+func (x *DeleteBranchMappingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_target_environment_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteBranchMappingResponse.ProtoReflect.Descriptor instead.
+func (*DeleteBranchMappingResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_target_environment_proto_rawDescGZIP(), []int{13}
+}
+
 var File_api_project_v1_target_environment_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_target_environment_proto_rawDesc = "" +
@@ -583,13 +938,42 @@ const file_api_project_v1_target_environment_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"!\n" +
-	"\x1fDeleteTargetEnvironmentResponse2\xbc\b\n" +
+	"\x1fDeleteTargetEnvironmentResponse\"\xc1\x01\n" +
+	"\x11BranchMappingView\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12'\n" +
+	"\x0frepository_name\x18\x02 \x01(\tR\x0erepositoryName\x12\x16\n" +
+	"\x06branch\x18\x03 \x01(\tR\x06branch\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
+	"\x06commit\x18\x06 \x01(\tR\x06commit\"a\n" +
+	"\x19ListBranchMappingsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
+	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\"U\n" +
+	"\x1aListBranchMappingsResponse\x127\n" +
+	"\x05items\x18\x01 \x03(\v2!.api.project.v1.BranchMappingViewR\x05items\"\xa8\x01\n" +
+	"\x17SetBranchMappingRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
+	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12#\n" +
+	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\x12\"\n" +
+	"\x06branch\x18\x04 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06branch\"\x87\x01\n" +
+	"\x1aDeleteBranchMappingRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
+	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12#\n" +
+	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\"\x1d\n" +
+	"\x1bDeleteBranchMappingResponse2\x93\x0e\n" +
 	"\x18TargetEnvironmentService\x12\xd0\x01\n" +
 	"\x16ListTargetEnvironments\x12-.api.project.v1.ListTargetEnvironmentsRequest\x1a..api.project.v1.ListTargetEnvironmentsResponse\"W\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x023\x121/api/v1/projects/{project_id}/target-environments\x12\xc8\x01\n" +
 	"\x14GetTargetEnvironment\x12+.api.project.v1.GetTargetEnvironmentRequest\x1a%.api.project.v1.TargetEnvironmentView\"\\\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x028\x126/api/v1/projects/{project_id}/target-environments/{id}\x12\xce\x01\n" +
 	"\x17CreateTargetEnvironment\x12..api.project.v1.CreateTargetEnvironmentRequest\x1a%.api.project.v1.TargetEnvironmentView\"\\\xca\xf3\x18\x1c\x1a\x1atarget_environments:create\x82\xd3\xe4\x93\x026:\x01*\"1/api/v1/projects/{project_id}/target-environments\x12\xd3\x01\n" +
 	"\x17UpdateTargetEnvironment\x12..api.project.v1.UpdateTargetEnvironmentRequest\x1a%.api.project.v1.TargetEnvironmentView\"a\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02;:\x01*26/api/v1/projects/{project_id}/target-environments/{id}\x12\xda\x01\n" +
-	"\x17DeleteTargetEnvironment\x12..api.project.v1.DeleteTargetEnvironmentRequest\x1a/.api.project.v1.DeleteTargetEnvironmentResponse\"^\xca\xf3\x18\x1c\x1a\x1atarget_environments:delete\x82\xd3\xe4\x93\x028*6/api/v1/projects/{project_id}/target-environments/{id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"\x17DeleteTargetEnvironment\x12..api.project.v1.DeleteTargetEnvironmentRequest\x1a/.api.project.v1.DeleteTargetEnvironmentResponse\"^\xca\xf3\x18\x1c\x1a\x1atarget_environments:delete\x82\xd3\xe4\x93\x028*6/api/v1/projects/{project_id}/target-environments/{id}\x12\xe5\x01\n" +
+	"\x12ListBranchMappings\x12).api.project.v1.ListBranchMappingsRequest\x1a*.api.project.v1.ListBranchMappingsResponse\"x\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x02T\x12R/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings\x12\xee\x01\n" +
+	"\x10SetBranchMapping\x12'.api.project.v1.SetBranchMappingRequest\x1a!.api.project.v1.BranchMappingView\"\x8d\x01\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02g:\x01*\x1ab/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}\x12\xfb\x01\n" +
+	"\x13DeleteBranchMapping\x12*.api.project.v1.DeleteBranchMappingRequest\x1a+.api.project.v1.DeleteBranchMappingResponse\"\x8a\x01\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02d*b/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_target_environment_proto_rawDescOnce sync.Once
@@ -603,7 +987,7 @@ func file_api_project_v1_target_environment_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_target_environment_proto_rawDescData
 }
 
-var file_api_project_v1_target_environment_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_api_project_v1_target_environment_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_api_project_v1_target_environment_proto_goTypes = []any{
 	(*TargetEnvironmentView)(nil),           // 0: api.project.v1.TargetEnvironmentView
 	(*ListTargetEnvironmentsRequest)(nil),   // 1: api.project.v1.ListTargetEnvironmentsRequest
@@ -613,27 +997,40 @@ var file_api_project_v1_target_environment_proto_goTypes = []any{
 	(*UpdateTargetEnvironmentRequest)(nil),  // 5: api.project.v1.UpdateTargetEnvironmentRequest
 	(*DeleteTargetEnvironmentRequest)(nil),  // 6: api.project.v1.DeleteTargetEnvironmentRequest
 	(*DeleteTargetEnvironmentResponse)(nil), // 7: api.project.v1.DeleteTargetEnvironmentResponse
-	(*timestamppb.Timestamp)(nil),           // 8: google.protobuf.Timestamp
+	(*BranchMappingView)(nil),               // 8: api.project.v1.BranchMappingView
+	(*ListBranchMappingsRequest)(nil),       // 9: api.project.v1.ListBranchMappingsRequest
+	(*ListBranchMappingsResponse)(nil),      // 10: api.project.v1.ListBranchMappingsResponse
+	(*SetBranchMappingRequest)(nil),         // 11: api.project.v1.SetBranchMappingRequest
+	(*DeleteBranchMappingRequest)(nil),      // 12: api.project.v1.DeleteBranchMappingRequest
+	(*DeleteBranchMappingResponse)(nil),     // 13: api.project.v1.DeleteBranchMappingResponse
+	(*timestamppb.Timestamp)(nil),           // 14: google.protobuf.Timestamp
 }
 var file_api_project_v1_target_environment_proto_depIdxs = []int32{
-	8, // 0: api.project.v1.TargetEnvironmentView.created_at:type_name -> google.protobuf.Timestamp
-	8, // 1: api.project.v1.TargetEnvironmentView.updated_at:type_name -> google.protobuf.Timestamp
-	0, // 2: api.project.v1.ListTargetEnvironmentsResponse.items:type_name -> api.project.v1.TargetEnvironmentView
-	1, // 3: api.project.v1.TargetEnvironmentService.ListTargetEnvironments:input_type -> api.project.v1.ListTargetEnvironmentsRequest
-	3, // 4: api.project.v1.TargetEnvironmentService.GetTargetEnvironment:input_type -> api.project.v1.GetTargetEnvironmentRequest
-	4, // 5: api.project.v1.TargetEnvironmentService.CreateTargetEnvironment:input_type -> api.project.v1.CreateTargetEnvironmentRequest
-	5, // 6: api.project.v1.TargetEnvironmentService.UpdateTargetEnvironment:input_type -> api.project.v1.UpdateTargetEnvironmentRequest
-	6, // 7: api.project.v1.TargetEnvironmentService.DeleteTargetEnvironment:input_type -> api.project.v1.DeleteTargetEnvironmentRequest
-	2, // 8: api.project.v1.TargetEnvironmentService.ListTargetEnvironments:output_type -> api.project.v1.ListTargetEnvironmentsResponse
-	0, // 9: api.project.v1.TargetEnvironmentService.GetTargetEnvironment:output_type -> api.project.v1.TargetEnvironmentView
-	0, // 10: api.project.v1.TargetEnvironmentService.CreateTargetEnvironment:output_type -> api.project.v1.TargetEnvironmentView
-	0, // 11: api.project.v1.TargetEnvironmentService.UpdateTargetEnvironment:output_type -> api.project.v1.TargetEnvironmentView
-	7, // 12: api.project.v1.TargetEnvironmentService.DeleteTargetEnvironment:output_type -> api.project.v1.DeleteTargetEnvironmentResponse
-	8, // [8:13] is the sub-list for method output_type
-	3, // [3:8] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	14, // 0: api.project.v1.TargetEnvironmentView.created_at:type_name -> google.protobuf.Timestamp
+	14, // 1: api.project.v1.TargetEnvironmentView.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 2: api.project.v1.ListTargetEnvironmentsResponse.items:type_name -> api.project.v1.TargetEnvironmentView
+	8,  // 3: api.project.v1.ListBranchMappingsResponse.items:type_name -> api.project.v1.BranchMappingView
+	1,  // 4: api.project.v1.TargetEnvironmentService.ListTargetEnvironments:input_type -> api.project.v1.ListTargetEnvironmentsRequest
+	3,  // 5: api.project.v1.TargetEnvironmentService.GetTargetEnvironment:input_type -> api.project.v1.GetTargetEnvironmentRequest
+	4,  // 6: api.project.v1.TargetEnvironmentService.CreateTargetEnvironment:input_type -> api.project.v1.CreateTargetEnvironmentRequest
+	5,  // 7: api.project.v1.TargetEnvironmentService.UpdateTargetEnvironment:input_type -> api.project.v1.UpdateTargetEnvironmentRequest
+	6,  // 8: api.project.v1.TargetEnvironmentService.DeleteTargetEnvironment:input_type -> api.project.v1.DeleteTargetEnvironmentRequest
+	9,  // 9: api.project.v1.TargetEnvironmentService.ListBranchMappings:input_type -> api.project.v1.ListBranchMappingsRequest
+	11, // 10: api.project.v1.TargetEnvironmentService.SetBranchMapping:input_type -> api.project.v1.SetBranchMappingRequest
+	12, // 11: api.project.v1.TargetEnvironmentService.DeleteBranchMapping:input_type -> api.project.v1.DeleteBranchMappingRequest
+	2,  // 12: api.project.v1.TargetEnvironmentService.ListTargetEnvironments:output_type -> api.project.v1.ListTargetEnvironmentsResponse
+	0,  // 13: api.project.v1.TargetEnvironmentService.GetTargetEnvironment:output_type -> api.project.v1.TargetEnvironmentView
+	0,  // 14: api.project.v1.TargetEnvironmentService.CreateTargetEnvironment:output_type -> api.project.v1.TargetEnvironmentView
+	0,  // 15: api.project.v1.TargetEnvironmentService.UpdateTargetEnvironment:output_type -> api.project.v1.TargetEnvironmentView
+	7,  // 16: api.project.v1.TargetEnvironmentService.DeleteTargetEnvironment:output_type -> api.project.v1.DeleteTargetEnvironmentResponse
+	10, // 17: api.project.v1.TargetEnvironmentService.ListBranchMappings:output_type -> api.project.v1.ListBranchMappingsResponse
+	8,  // 18: api.project.v1.TargetEnvironmentService.SetBranchMapping:output_type -> api.project.v1.BranchMappingView
+	13, // 19: api.project.v1.TargetEnvironmentService.DeleteBranchMapping:output_type -> api.project.v1.DeleteBranchMappingResponse
+	12, // [12:20] is the sub-list for method output_type
+	4,  // [4:12] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_target_environment_proto_init() }
@@ -648,7 +1045,7 @@ func file_api_project_v1_target_environment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_target_environment_proto_rawDesc), len(file_api_project_v1_target_environment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

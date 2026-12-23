@@ -63,6 +63,8 @@ const (
 	AuditTargetEnvironmentCreate AuditAction = "target_environment.create"
 	AuditTargetEnvironmentUpdate AuditAction = "target_environment.update"
 	AuditTargetEnvironmentDelete AuditAction = "target_environment.delete"
+	AuditBranchMappingSet        AuditAction = "branch_mapping.set"
+	AuditBranchMappingDelete     AuditAction = "branch_mapping.delete"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

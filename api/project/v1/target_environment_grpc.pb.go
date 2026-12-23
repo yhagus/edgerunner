@@ -24,6 +24,9 @@ const (
 	TargetEnvironmentService_CreateTargetEnvironment_FullMethodName = "/api.project.v1.TargetEnvironmentService/CreateTargetEnvironment"
 	TargetEnvironmentService_UpdateTargetEnvironment_FullMethodName = "/api.project.v1.TargetEnvironmentService/UpdateTargetEnvironment"
 	TargetEnvironmentService_DeleteTargetEnvironment_FullMethodName = "/api.project.v1.TargetEnvironmentService/DeleteTargetEnvironment"
+	TargetEnvironmentService_ListBranchMappings_FullMethodName      = "/api.project.v1.TargetEnvironmentService/ListBranchMappings"
+	TargetEnvironmentService_SetBranchMapping_FullMethodName        = "/api.project.v1.TargetEnvironmentService/SetBranchMapping"
+	TargetEnvironmentService_DeleteBranchMapping_FullMethodName     = "/api.project.v1.TargetEnvironmentService/DeleteBranchMapping"
 )
 
 // TargetEnvironmentServiceClient is the client API for TargetEnvironmentService service.
@@ -40,6 +43,15 @@ type TargetEnvironmentServiceClient interface {
 	// DeleteTargetEnvironment also deletes its Branch Mappings and Environment
 	// Secrets.
 	DeleteTargetEnvironment(ctx context.Context, in *DeleteTargetEnvironmentRequest, opts ...grpc.CallOption) (*DeleteTargetEnvironmentResponse, error)
+	// ListBranchMappings returns one item per Tracked Repository of the
+	// Project, ordered by its name, with or without a stored mapping.
+	ListBranchMappings(ctx context.Context, in *ListBranchMappingsRequest, opts ...grpc.CallOption) (*ListBranchMappingsResponse, error)
+	// SetBranchMapping creates or replaces the mapping of one Tracked
+	// Repository. It accepts a branch the mirror does not have, because it may
+	// be synced later: check the status of the response.
+	SetBranchMapping(ctx context.Context, in *SetBranchMappingRequest, opts ...grpc.CallOption) (*BranchMappingView, error)
+	// DeleteBranchMapping returns the Tracked Repository to its default branch.
+	DeleteBranchMapping(ctx context.Context, in *DeleteBranchMappingRequest, opts ...grpc.CallOption) (*DeleteBranchMappingResponse, error)
 }
 
 type targetEnvironmentServiceClient struct {
@@ -100,6 +112,36 @@ func (c *targetEnvironmentServiceClient) DeleteTargetEnvironment(ctx context.Con
 	return out, nil
 }
 
+func (c *targetEnvironmentServiceClient) ListBranchMappings(ctx context.Context, in *ListBranchMappingsRequest, opts ...grpc.CallOption) (*ListBranchMappingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBranchMappingsResponse)
+	err := c.cc.Invoke(ctx, TargetEnvironmentService_ListBranchMappings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *targetEnvironmentServiceClient) SetBranchMapping(ctx context.Context, in *SetBranchMappingRequest, opts ...grpc.CallOption) (*BranchMappingView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BranchMappingView)
+	err := c.cc.Invoke(ctx, TargetEnvironmentService_SetBranchMapping_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *targetEnvironmentServiceClient) DeleteBranchMapping(ctx context.Context, in *DeleteBranchMappingRequest, opts ...grpc.CallOption) (*DeleteBranchMappingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteBranchMappingResponse)
+	err := c.cc.Invoke(ctx, TargetEnvironmentService_DeleteBranchMapping_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TargetEnvironmentServiceServer is the server API for TargetEnvironmentService service.
 // All implementations must embed UnimplementedTargetEnvironmentServiceServer
 // for forward compatibility.
@@ -114,6 +156,15 @@ type TargetEnvironmentServiceServer interface {
 	// DeleteTargetEnvironment also deletes its Branch Mappings and Environment
 	// Secrets.
 	DeleteTargetEnvironment(context.Context, *DeleteTargetEnvironmentRequest) (*DeleteTargetEnvironmentResponse, error)
+	// ListBranchMappings returns one item per Tracked Repository of the
+	// Project, ordered by its name, with or without a stored mapping.
+	ListBranchMappings(context.Context, *ListBranchMappingsRequest) (*ListBranchMappingsResponse, error)
+	// SetBranchMapping creates or replaces the mapping of one Tracked
+	// Repository. It accepts a branch the mirror does not have, because it may
+	// be synced later: check the status of the response.
+	SetBranchMapping(context.Context, *SetBranchMappingRequest) (*BranchMappingView, error)
+	// DeleteBranchMapping returns the Tracked Repository to its default branch.
+	DeleteBranchMapping(context.Context, *DeleteBranchMappingRequest) (*DeleteBranchMappingResponse, error)
 	mustEmbedUnimplementedTargetEnvironmentServiceServer()
 }
 
@@ -138,6 +189,15 @@ func (UnimplementedTargetEnvironmentServiceServer) UpdateTargetEnvironment(conte
 }
 func (UnimplementedTargetEnvironmentServiceServer) DeleteTargetEnvironment(context.Context, *DeleteTargetEnvironmentRequest) (*DeleteTargetEnvironmentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteTargetEnvironment not implemented")
+}
+func (UnimplementedTargetEnvironmentServiceServer) ListBranchMappings(context.Context, *ListBranchMappingsRequest) (*ListBranchMappingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBranchMappings not implemented")
+}
+func (UnimplementedTargetEnvironmentServiceServer) SetBranchMapping(context.Context, *SetBranchMappingRequest) (*BranchMappingView, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetBranchMapping not implemented")
+}
+func (UnimplementedTargetEnvironmentServiceServer) DeleteBranchMapping(context.Context, *DeleteBranchMappingRequest) (*DeleteBranchMappingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteBranchMapping not implemented")
 }
 func (UnimplementedTargetEnvironmentServiceServer) mustEmbedUnimplementedTargetEnvironmentServiceServer() {
 }
@@ -251,6 +311,60 @@ func _TargetEnvironmentService_DeleteTargetEnvironment_Handler(srv interface{}, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TargetEnvironmentService_ListBranchMappings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBranchMappingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TargetEnvironmentServiceServer).ListBranchMappings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TargetEnvironmentService_ListBranchMappings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TargetEnvironmentServiceServer).ListBranchMappings(ctx, req.(*ListBranchMappingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TargetEnvironmentService_SetBranchMapping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetBranchMappingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TargetEnvironmentServiceServer).SetBranchMapping(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TargetEnvironmentService_SetBranchMapping_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TargetEnvironmentServiceServer).SetBranchMapping(ctx, req.(*SetBranchMappingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TargetEnvironmentService_DeleteBranchMapping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteBranchMappingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TargetEnvironmentServiceServer).DeleteBranchMapping(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TargetEnvironmentService_DeleteBranchMapping_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TargetEnvironmentServiceServer).DeleteBranchMapping(ctx, req.(*DeleteBranchMappingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TargetEnvironmentService_ServiceDesc is the grpc.ServiceDesc for TargetEnvironmentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -277,6 +391,18 @@ var TargetEnvironmentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteTargetEnvironment",
 			Handler:    _TargetEnvironmentService_DeleteTargetEnvironment_Handler,
+		},
+		{
+			MethodName: "ListBranchMappings",
+			Handler:    _TargetEnvironmentService_ListBranchMappings_Handler,
+		},
+		{
+			MethodName: "SetBranchMapping",
+			Handler:    _TargetEnvironmentService_SetBranchMapping_Handler,
+		},
+		{
+			MethodName: "DeleteBranchMapping",
+			Handler:    _TargetEnvironmentService_DeleteBranchMapping_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -18,18 +18,30 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationTargetEnvironmentServiceCreateTargetEnvironment = "/api.project.v1.TargetEnvironmentService/CreateTargetEnvironment"
+const OperationTargetEnvironmentServiceDeleteBranchMapping = "/api.project.v1.TargetEnvironmentService/DeleteBranchMapping"
 const OperationTargetEnvironmentServiceDeleteTargetEnvironment = "/api.project.v1.TargetEnvironmentService/DeleteTargetEnvironment"
 const OperationTargetEnvironmentServiceGetTargetEnvironment = "/api.project.v1.TargetEnvironmentService/GetTargetEnvironment"
+const OperationTargetEnvironmentServiceListBranchMappings = "/api.project.v1.TargetEnvironmentService/ListBranchMappings"
 const OperationTargetEnvironmentServiceListTargetEnvironments = "/api.project.v1.TargetEnvironmentService/ListTargetEnvironments"
+const OperationTargetEnvironmentServiceSetBranchMapping = "/api.project.v1.TargetEnvironmentService/SetBranchMapping"
 const OperationTargetEnvironmentServiceUpdateTargetEnvironment = "/api.project.v1.TargetEnvironmentService/UpdateTargetEnvironment"
 
 type TargetEnvironmentServiceHTTPServer interface {
 	CreateTargetEnvironment(context.Context, *CreateTargetEnvironmentRequest) (*TargetEnvironmentView, error)
+	// DeleteBranchMapping DeleteBranchMapping returns the Tracked Repository to its default branch.
+	DeleteBranchMapping(context.Context, *DeleteBranchMappingRequest) (*DeleteBranchMappingResponse, error)
 	// DeleteTargetEnvironment DeleteTargetEnvironment also deletes its Branch Mappings and Environment
 	// Secrets.
 	DeleteTargetEnvironment(context.Context, *DeleteTargetEnvironmentRequest) (*DeleteTargetEnvironmentResponse, error)
 	GetTargetEnvironment(context.Context, *GetTargetEnvironmentRequest) (*TargetEnvironmentView, error)
+	// ListBranchMappings ListBranchMappings returns one item per Tracked Repository of the
+	// Project, ordered by its name, with or without a stored mapping.
+	ListBranchMappings(context.Context, *ListBranchMappingsRequest) (*ListBranchMappingsResponse, error)
 	ListTargetEnvironments(context.Context, *ListTargetEnvironmentsRequest) (*ListTargetEnvironmentsResponse, error)
+	// SetBranchMapping SetBranchMapping creates or replaces the mapping of one Tracked
+	// Repository. It accepts a branch the mirror does not have, because it may
+	// be synced later: check the status of the response.
+	SetBranchMapping(context.Context, *SetBranchMappingRequest) (*BranchMappingView, error)
 	UpdateTargetEnvironment(context.Context, *UpdateTargetEnvironmentRequest) (*TargetEnvironmentView, error)
 }
 
@@ -40,6 +52,9 @@ func RegisterTargetEnvironmentServiceHTTPServer(s *http.Server, srv TargetEnviro
 	r.Handle("POST", "/api/v1/projects/{project_id}/target-environments", _TargetEnvironmentService_CreateTargetEnvironment0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/target-environments/{id}", _TargetEnvironmentService_UpdateTargetEnvironment0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{id}", _TargetEnvironmentService_DeleteTargetEnvironment0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings", _TargetEnvironmentService_ListBranchMappings0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}", _TargetEnvironmentService_SetBranchMapping0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}", _TargetEnvironmentService_DeleteBranchMapping0_HTTP_Handler(srv))
 }
 
 func _TargetEnvironmentService_ListTargetEnvironments0_HTTP_Handler(srv TargetEnvironmentServiceHTTPServer) func(ctx http.Context) error {
@@ -152,13 +167,88 @@ func _TargetEnvironmentService_DeleteTargetEnvironment0_HTTP_Handler(srv TargetE
 	}
 }
 
+func _TargetEnvironmentService_ListBranchMappings0_HTTP_Handler(srv TargetEnvironmentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListBranchMappingsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTargetEnvironmentServiceListBranchMappings)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListBranchMappings(ctx, req.(*ListBranchMappingsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListBranchMappingsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TargetEnvironmentService_SetBranchMapping0_HTTP_Handler(srv TargetEnvironmentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SetBranchMappingRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTargetEnvironmentServiceSetBranchMapping)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SetBranchMapping(ctx, req.(*SetBranchMappingRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*BranchMappingView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TargetEnvironmentService_DeleteBranchMapping0_HTTP_Handler(srv TargetEnvironmentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DeleteBranchMappingRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTargetEnvironmentServiceDeleteBranchMapping)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DeleteBranchMapping(ctx, req.(*DeleteBranchMappingRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*DeleteBranchMappingResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type TargetEnvironmentServiceHTTPClient interface {
 	CreateTargetEnvironment(ctx context.Context, req *CreateTargetEnvironmentRequest, opts ...http.CallOption) (rsp *TargetEnvironmentView, err error)
+	// DeleteBranchMapping DeleteBranchMapping returns the Tracked Repository to its default branch.
+	DeleteBranchMapping(ctx context.Context, req *DeleteBranchMappingRequest, opts ...http.CallOption) (rsp *DeleteBranchMappingResponse, err error)
 	// DeleteTargetEnvironment DeleteTargetEnvironment also deletes its Branch Mappings and Environment
 	// Secrets.
 	DeleteTargetEnvironment(ctx context.Context, req *DeleteTargetEnvironmentRequest, opts ...http.CallOption) (rsp *DeleteTargetEnvironmentResponse, err error)
 	GetTargetEnvironment(ctx context.Context, req *GetTargetEnvironmentRequest, opts ...http.CallOption) (rsp *TargetEnvironmentView, err error)
+	// ListBranchMappings ListBranchMappings returns one item per Tracked Repository of the
+	// Project, ordered by its name, with or without a stored mapping.
+	ListBranchMappings(ctx context.Context, req *ListBranchMappingsRequest, opts ...http.CallOption) (rsp *ListBranchMappingsResponse, err error)
 	ListTargetEnvironments(ctx context.Context, req *ListTargetEnvironmentsRequest, opts ...http.CallOption) (rsp *ListTargetEnvironmentsResponse, err error)
+	// SetBranchMapping SetBranchMapping creates or replaces the mapping of one Tracked
+	// Repository. It accepts a branch the mirror does not have, because it may
+	// be synced later: check the status of the response.
+	SetBranchMapping(ctx context.Context, req *SetBranchMappingRequest, opts ...http.CallOption) (rsp *BranchMappingView, err error)
 	UpdateTargetEnvironment(ctx context.Context, req *UpdateTargetEnvironmentRequest, opts ...http.CallOption) (rsp *TargetEnvironmentView, err error)
 }
 
@@ -181,6 +271,23 @@ func (c *TargetEnvironmentServiceHTTPClientImpl) CreateTargetEnvironment(ctx con
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeleteBranchMapping DeleteBranchMapping returns the Tracked Repository to its default branch.
+func (c *TargetEnvironmentServiceHTTPClientImpl) DeleteBranchMapping(ctx context.Context, in *DeleteBranchMappingRequest, opts ...http.CallOption) (*DeleteBranchMappingResponse, error) {
+	var out DeleteBranchMappingResponse
+	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTargetEnvironmentServiceDeleteBranchMapping),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +328,24 @@ func (c *TargetEnvironmentServiceHTTPClientImpl) GetTargetEnvironment(ctx contex
 	return &out, nil
 }
 
+// ListBranchMappings ListBranchMappings returns one item per Tracked Repository of the
+// Project, ordered by its name, with or without a stored mapping.
+func (c *TargetEnvironmentServiceHTTPClientImpl) ListBranchMappings(ctx context.Context, in *ListBranchMappingsRequest, opts ...http.CallOption) (*ListBranchMappingsResponse, error) {
+	var out ListBranchMappingsResponse
+	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTargetEnvironmentServiceListBranchMappings),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *TargetEnvironmentServiceHTTPClientImpl) ListTargetEnvironments(ctx context.Context, in *ListTargetEnvironmentsRequest, opts ...http.CallOption) (*ListTargetEnvironmentsResponse, error) {
 	var out ListTargetEnvironmentsResponse
 	pattern := "/api/v1/projects/{project_id}/target-environments"
@@ -231,6 +356,26 @@ func (c *TargetEnvironmentServiceHTTPClientImpl) ListTargetEnvironments(ctx cont
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetBranchMapping SetBranchMapping creates or replaces the mapping of one Tracked
+// Repository. It accepts a branch the mirror does not have, because it may
+// be synced later: check the status of the response.
+func (c *TargetEnvironmentServiceHTTPClientImpl) SetBranchMapping(ctx context.Context, in *SetBranchMappingRequest, opts ...http.CallOption) (*BranchMappingView, error) {
+	var out BranchMappingView
+	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationTargetEnvironmentServiceSetBranchMapping),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
