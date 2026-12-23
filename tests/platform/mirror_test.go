@@ -1,11 +1,14 @@
 package platform_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
+	"time"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/gitstore"
@@ -127,4 +130,98 @@ func TestMirrorRecovery(t *testing.T) {
 			t.Errorf("read with the earlier mirror: %v", err)
 		}
 	})
+}
+
+// TestReadingDuringSyncs reads a mirror while syncs move its branches and
+// replace all of its files. It is not parallel for the same reason as
+// TestMirrorRecovery.
+func TestReadingDuringSyncs(t *testing.T) {
+	const id = "01930000-0000-7000-8000-000000000001"
+	root := t.TempDir()
+	mirrors, err := gitstore.NewMirrors(root, gitstore.Options{AllowLocalRemotes: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := mirrors.Reader(id)
+	if _, err := reader.Branches(t.Context(), ""); !errors.Is(err, biz.TrackedRepositoryNotSynced) {
+		t.Errorf("reading before the first sync = %v, want TrackedRepositoryNotSynced", err)
+	}
+	remote := support.NewRemote(t)
+	contents := map[string]string{}
+	update := func(i int) {
+		t.Helper()
+		content := strconv.Itoa(i)
+		contents[remote.Commit(t, "main", "a.txt", content)] = content
+		remote.Commit(t, "side", "b.txt", content)
+		if _, err := mirrors.Sync(t.Context(), biz.MirrorSource{RepositoryID: id, RemoteURL: remote.URL}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update(0)
+	expired, cancel := context.WithDeadline(t.Context(), time.Now())
+	defer cancel()
+	if _, err := reader.Commits(expired, biz.CommitQuery{Limit: 1}); !errors.Is(err, biz.GitReadTimedOut) {
+		t.Errorf("reading past the deadline = %v, want GitReadTimedOut", err)
+	}
+
+	var readers sync.WaitGroup
+	var mu sync.Mutex
+	read := map[string]string{} // commit to content
+	done, reads := make(chan struct{}), 0
+	stop := sync.OnceFunc(func() { close(done); readers.Wait() })
+	defer stop()
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				file, err := reader.File(t.Context(), "main", "a.txt")
+				if err != nil {
+					t.Errorf("file: %v", err)
+					return
+				}
+				branches, err := reader.Branches(t.Context(), "")
+				if err != nil || len(branches.Items) != 2 {
+					t.Errorf("branches = %+v, %v; want 2", branches, err)
+					return
+				}
+				if _, err := reader.Compare(t.Context(), "main", "side", ""); err != nil {
+					t.Errorf("compare: %v", err)
+					return
+				}
+				if page, err := reader.Commits(t.Context(), biz.CommitQuery{Limit: 100}); err != nil || len(page.Commits) == 0 {
+					t.Errorf("history = %+v, %v", page, err)
+					return
+				}
+				mu.Lock()
+				read[file.Commit] = string(file.Content)
+				reads++
+				mu.Unlock()
+			}
+		})
+	}
+	for i := range 15 {
+		if i%4 != 0 {
+			// Enough packs to make the next sync download everything again.
+			for n := range 50 {
+				if err := os.WriteFile(filepath.Join(root, id, "current", "objects", "pack", strconv.Itoa(n)+".pack"), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		update(i + 1)
+	}
+	stop()
+	for commit, content := range read {
+		if contents[commit] != content {
+			t.Errorf("a.txt at %s = %q, want %q", commit, content, contents[commit])
+		}
+	}
+	t.Logf("%d reads saw %d of %d states", reads, len(read), len(contents))
+	if len(read) < 3 {
+		t.Errorf("readers saw %d states: they did not overlap with the syncs", len(read))
+	}
 }

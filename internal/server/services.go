@@ -20,6 +20,7 @@ type Services struct {
 	Projects            *service.ProjectService
 	GitCredentials      *service.GitCredentialService
 	TrackedRepositories *service.TrackedRepositoryService
+	RepositoryExplorer  *service.RepositoryExplorerService
 	TargetEnvironments  *service.TargetEnvironmentService
 	EnvironmentSecrets  *service.EnvironmentSecretService
 
