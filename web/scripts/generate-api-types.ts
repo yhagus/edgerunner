@@ -201,9 +201,11 @@ function withShortNames(specification: OpenAPI3): OpenAPI3 {
   for (const name of names) {
     const shortName = withoutVersion(name)
     if (shortName === name || names.includes(shortName)) continue
+    // Schemas, and the request bodies that several operations share.
     json = json
-      .replaceAll(`"${schemaReferencePrefix}${name}"`, `"${schemaReferencePrefix}${shortName}"`)
-      .replace(`"${name}":`, `"${shortName}":`)
+      .replaceAll(`/schemas/${name}"`, `/schemas/${shortName}"`)
+      .replaceAll(`/requestBodies/${name}"`, `/requestBodies/${shortName}"`)
+      .replaceAll(`"${name}":`, `"${shortName}":`)
   }
   return JSON.parse(json)
 }
