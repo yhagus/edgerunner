@@ -56,46 +56,47 @@ type assetEntry struct {
 type assetEdit func(repo *git.Repository, files assetFiles) (assetFiles, error)
 
 // commit applies edit to the latest files of the Project and commits the
-// result. It returns the latest commit when the files stay the same.
-func (a Assets) commit(ctx context.Context, projectID string, entry assetEntry, edit assetEdit) (commitID plumbing.Hash, err error) {
+// result. When the files stay the same, it returns the latest commit and
+// created is false.
+func (a Assets) commit(ctx context.Context, projectID string, entry assetEntry, edit assetEdit) (commitID plumbing.Hash, created bool, err error) {
 	err = a.Lock(ctx, projectID, func(ctx context.Context) (err error) {
-		commitID, err = a.commitLocked(ctx, projectID, entry, edit)
+		commitID, created, err = a.commitLocked(ctx, projectID, entry, edit)
 		return err
 	})
-	return commitID, err
+	return commitID, created, err
 }
 
 // commitLocked is commit for a caller that holds the lock.
-func (a Assets) commitLocked(ctx context.Context, projectID string, entry assetEntry, edit assetEdit) (plumbing.Hash, error) {
+func (a Assets) commitLocked(ctx context.Context, projectID string, entry assetEntry, edit assetEdit) (commitID plumbing.Hash, created bool, err error) {
 	message, err := entry.text()
 	if err != nil {
-		return plumbing.ZeroHash, err
+		return plumbing.ZeroHash, false, err
 	}
 	repo, err := a.Open(projectID)
 	if err != nil {
-		return plumbing.ZeroHash, err
+		return plumbing.ZeroHash, false, err
 	}
 	head, err := headCommit(repo)
 	if err != nil {
-		return plumbing.ZeroHash, err
+		return plumbing.ZeroHash, false, err
 	}
 	files, err := readFiles(repo, head)
 	if err != nil {
-		return plumbing.ZeroHash, err
+		return plumbing.ZeroHash, false, err
 	}
 	count := len(files)
 	if files, err = edit(repo, files); err != nil {
-		return plumbing.ZeroHash, err
+		return plumbing.ZeroHash, false, err
 	}
 	if len(files) > maxAssetFiles && len(files) > count {
-		return plumbing.ZeroHash, biz.AssetLimitReached
+		return plumbing.ZeroHash, false, biz.AssetLimitReached
 	}
 	tree, err := writeTree(repo.Storer, files)
 	if err != nil {
-		return plumbing.ZeroHash, fmt.Errorf("write QA Asset tree: %w", err)
+		return plumbing.ZeroHash, false, fmt.Errorf("write QA Asset tree: %w", err)
 	}
 	if same, err := hasTree(repo, head, tree); err != nil || same {
-		return head, err
+		return head, false, err
 	}
 	now := time.Now().UTC()
 	c := object.Commit{TreeHash: tree, Message: message,
@@ -104,11 +105,14 @@ func (a Assets) commitLocked(ctx context.Context, projectID string, entry assetE
 	if !head.IsZero() {
 		c.ParentHashes = []plumbing.Hash{head}
 	}
-	commitID, err := writeObject(repo.Storer, &c)
+	commitID, err = writeObject(repo.Storer, &c)
 	if err != nil {
-		return plumbing.ZeroHash, fmt.Errorf("write QA Asset commit: %w", err)
+		return plumbing.ZeroHash, false, fmt.Errorf("write QA Asset commit: %w", err)
 	}
-	return commitID, a.moveHead(ctx, projectID, head, commitID)
+	if err := a.moveHead(ctx, projectID, head, commitID); err != nil {
+		return plumbing.ZeroHash, false, err
+	}
+	return commitID, true, nil
 }
 
 // text returns the commit message. Its last paragraph is always written
@@ -309,21 +313,6 @@ func writeBlob(store storer.EncodedObjectStorer, content []byte) (plumbing.Hash,
 // hasRoom reports whether a new file fits at path: no file or folder is
 // there, and no file is where it needs a folder.
 func (files assetFiles) hasRoom(path string) bool {
-	if _, file := files[path]; file {
-		return false
-	}
-	for i, r := range path {
-		if r != '/' {
-			continue
-		}
-		if _, file := files[path[:i]]; file {
-			return false
-		}
-	}
-	for other := range files {
-		if strings.HasPrefix(other, path+"/") {
-			return false
-		}
-	}
-	return true
+	_, exists := files[path]
+	return !exists && len(files.withoutRoom([]string{path})) == 0
 }

@@ -51,7 +51,7 @@ func (a Assets) Create(projectID string, author biz.AssetAuthor) error {
 	})
 	if err == nil {
 		// Nobody else knows the Project yet, so there is nothing to lock.
-		_, err = a.commitLocked(context.Background(), projectID, assetEntry{author: author, message: "Create QA Assets"}, addTemplate)
+		_, _, err = a.commitLocked(context.Background(), projectID, assetEntry{author: author, message: "Create QA Assets"}, addTemplate)
 	}
 	if err != nil {
 		return errors.Join(fmt.Errorf("create QA Asset repository: %w", err), os.RemoveAll(path))

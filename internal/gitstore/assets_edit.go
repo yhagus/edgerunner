@@ -15,7 +15,7 @@ func (a Assets) EditFile(ctx context.Context, projectID string, edit biz.AssetEd
 		entry.message = editVerb(edit) + " " + edit.Path
 	}
 	change := biz.AssetChange{Path: edit.Path}
-	commitID, err := a.commit(ctx, projectID, entry, func(repo *git.Repository, files assetFiles) (assetFiles, error) {
+	commitID, _, err := a.commit(ctx, projectID, entry, func(repo *git.Repository, files assetFiles) (assetFiles, error) {
 		current, exists := files[edit.Path]
 		switch {
 		case edit.Version == "" && !files.hasRoom(edit.Path):
