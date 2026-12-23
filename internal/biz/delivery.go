@@ -217,7 +217,7 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 	if !r.ExpiresAt.IsZero() && !now.Before(r.ExpiresAt) {
 		return OutboxFinish{State: OutboxExpired, Error: "expired"}
 	}
-	payload, err := w.Outbox.open(r.ID, r.Ciphertext)
+	payload, err := w.Outbox.cipher.Open(r.ID, r.Ciphertext)
 	if err != nil {
 		return OutboxFinish{State: OutboxFailed, Error: "decrypt_failed"}
 	}
