@@ -152,3 +152,48 @@ test('deletes an Auth Profile after asking', async ({ signIn }) => {
   await expect(page.getByText('Loading Auth Profiles')).toBeHidden()
   await expect(authProfileRow(page, authProfile.name)).toHaveCount(0)
 })
+
+test('offers only the allowed models as the default', async ({ signIn }) => {
+  const page = await signIn('qa_engineer', '/account/auth-profiles')
+  await page.getByRole('button', { name: 'Create Auth Profile' }).click()
+  const form = page.getByRole('dialog', { name: 'Create personal Auth Profile' })
+  const allowedModels = form.getByLabel('Allowed models')
+  const defaultModel = form.getByLabel('Default model')
+  await expect(defaultModel).toBeDisabled()
+
+  await allowedModels.fill('claude-opus')
+  await allowedModels.press('Enter')
+  await expect(defaultModel).toHaveText('claude-opus')
+  await allowedModels.fill('claude-sonnet')
+  await allowedModels.press('Enter')
+  await allowedModels.fill('claude-haiku')
+  await allowedModels.press('Enter')
+  await expect(defaultModel).toHaveText('claude-opus')
+
+  await form.getByRole('button', { name: 'claude-opus' }).click()
+  await expect(defaultModel).toHaveText('Choose a model')
+  await defaultModel.click()
+  await expect(page.getByRole('option')).toHaveText(['claude-sonnet', 'claude-haiku'])
+  await page.getByRole('option', { name: 'claude-haiku' }).click()
+  await expect(defaultModel).toHaveText('claude-haiku')
+})
+
+test('explains what the server refuses and keeps the entered values', async ({ signIn }) => {
+  const authProfile = newAuthProfile('Taken')
+  const page = await signIn('qa_engineer', '/account/auth-profiles')
+  await createAuthProfile(page, authProfile)
+  await page.getByRole('button', { name: 'Create Auth Profile' }).click()
+  const form = page.getByRole('dialog', { name: 'Create personal Auth Profile' })
+  await form.getByLabel('Name').fill(authProfile.name)
+  await form.getByLabel('Base URL').fill('http://gateway.example.com')
+  await form.getByLabel('Auth token').fill(authProfile.token)
+  await form.getByLabel('Allowed models').fill('claude-sonnet')
+  await form.getByRole('button', { name: 'Create' }).click()
+  await expect(form.getByText('Must be an https URL')).toBeVisible()
+
+  await form.getByLabel('Base URL').fill(`https://${authProfile.host}`)
+  await form.getByRole('button', { name: 'Create' }).click()
+
+  await expect(form.getByRole('alert')).toContainText('already have an Auth Profile with this name')
+  await expect(form.getByLabel('Name')).toHaveValue(authProfile.name)
+})
