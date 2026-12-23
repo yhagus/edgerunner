@@ -121,9 +121,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
-		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
-		Raw: server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
+		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		Raw:       server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
