@@ -55,6 +55,7 @@ func describe(err error) problem {
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
 		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
+		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
 		biz.TrackedRepositoryNotSynced:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:

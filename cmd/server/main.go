@@ -128,7 +128,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
-		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, RepositoryExplorer: git.explorer,
+		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories,
+		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
 		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
 		Raw:       server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
 	var servers []transport.Server

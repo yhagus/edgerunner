@@ -1,0 +1,14 @@
+{
+  "name": "qa-web-agent-runner",
+  "description": "Packages baked into the runner image. Test Specs import them; nothing is installed at run time.",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@faker-js/faker": "10.6.0",
+    "@modelcontextprotocol/server-sequential-thinking": "2.2.2",
+    "@playwright/test": "1.66.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "zod": "4.6.7"
+  }
+}

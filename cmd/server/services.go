@@ -47,6 +47,12 @@ func newAgentProfileService(store *data.Store, secrets *biz.SecretCipher, audit 
 	return &service.AgentProfileService{Profiles: biz.AgentProfileUsecase{Repo: store, Secrets: secrets, Audit: audit}}
 }
 
+// newEnvironmentSecretService builds the service users set Environment
+// Secrets with.
+func newEnvironmentSecretService(store *data.Store, secrets *biz.SecretCipher, audit *biz.Auditor) *service.EnvironmentSecretService {
+	return &service.EnvironmentSecretService{Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets, Audit: audit}}
+}
+
 // gitFeature holds the Project services and the worker that keeps their
 // mirrors in sync.
 type gitFeature struct {
@@ -54,6 +60,7 @@ type gitFeature struct {
 	credentials  *service.GitCredentialService
 	repositories *service.TrackedRepositoryService
 	explorer     *service.RepositoryExplorerService
+	environments *service.TargetEnvironmentService
 	worker       *data.GitSyncWorker
 	// syncDue queues the syncs that worker runs.
 	syncDue biz.PeriodicJob
@@ -81,8 +88,11 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
 			Audit: audit, Logger: logger, AllowLocalRemotes: cfg.GitAllowLocalRemotes}},
 		explorer: &service.RepositoryExplorerService{Explorer: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: mirrors}},
-		worker:   data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
-		syncDue:  syncs.DueJob(),
-		close:    func() { queue.Close() },
+		environments: &service.TargetEnvironmentService{
+			Environments: biz.TargetEnvironmentUsecase{Repo: store, Audit: audit},
+			Branches:     biz.BranchMappingUsecase{Repo: store, Commits: mirrors, Audit: audit}},
+		worker:  data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
+		syncDue: syncs.DueJob(),
+		close:   func() { queue.Close() },
 	}, nil
 }

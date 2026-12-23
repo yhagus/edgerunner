@@ -6,8 +6,8 @@ modules:
 lint:
   use: [STANDARD]
   ignore_only:
-    RPC_RESPONSE_STANDARD_NAME: [api/auth/v1/auth.proto, api/auth/v1/user.proto, api/role/v1/role.proto, api/authprofile/v1/auth_profile.proto, api/mcpcatalog/v1/mcp_catalog.proto, api/agentprofile/v1/agent_profile.proto, api/project/v1/project.proto, api/project/v1/git_credential.proto, api/project/v1/tracked_repository.proto]
-    RPC_REQUEST_RESPONSE_UNIQUE: [api/auth/v1/auth.proto, api/auth/v1/user.proto, api/role/v1/role.proto, api/authprofile/v1/auth_profile.proto, api/mcpcatalog/v1/mcp_catalog.proto, api/agentprofile/v1/agent_profile.proto, api/project/v1/project.proto, api/project/v1/git_credential.proto, api/project/v1/tracked_repository.proto]
+    RPC_RESPONSE_STANDARD_NAME: [api/auth/v1/auth.proto, api/auth/v1/user.proto, api/role/v1/role.proto, api/authprofile/v1/auth_profile.proto, api/mcpcatalog/v1/mcp_catalog.proto, api/agentprofile/v1/agent_profile.proto, api/project/v1/project.proto, api/project/v1/git_credential.proto, api/project/v1/tracked_repository.proto, api/project/v1/target_environment.proto, api/project/v1/environment_secret.proto]
+    RPC_REQUEST_RESPONSE_UNIQUE: [api/auth/v1/auth.proto, api/auth/v1/user.proto, api/role/v1/role.proto, api/authprofile/v1/auth_profile.proto, api/mcpcatalog/v1/mcp_catalog.proto, api/agentprofile/v1/agent_profile.proto, api/project/v1/project.proto, api/project/v1/git_credential.proto, api/project/v1/tracked_repository.proto, api/project/v1/target_environment.proto, api/project/v1/environment_secret.proto]
   ignore: [internal/conf, third_party]
 breaking:
   use: [FILE]

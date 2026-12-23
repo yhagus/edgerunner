@@ -1,0 +1,82 @@
+import { randomUUID } from 'node:crypto'
+import type { Page } from '@playwright/test'
+import { createProject } from './support/projects'
+import { expect, test } from './support/test'
+
+function projectRow(page: Page, name: string) {
+  return page.getByRole('row').filter({ hasText: name })
+}
+
+async function chooseAction(page: Page, name: string, action: string) {
+  await page.getByRole('button', { name: `Actions for ${name}` }).click()
+  await page.getByRole('menuitem', { name: action }).click()
+}
+
+test('creates a Project, opens it and changes it', async ({ signIn }) => {
+  const id = randomUUID().slice(0, 8)
+  const page = await signIn('qa_engineer', '/projects')
+  await page.getByRole('button', { name: 'Create Project' }).first().click()
+  const form = page.getByRole('dialog', { name: 'Create Project' })
+  await form.getByLabel('Name', { exact: true }).fill(`Rights Engine ${id}`)
+  await expect(form.getByLabel('Short name')).toHaveValue(`rights-engine-${id}`)
+  await form.getByLabel('Description').fill('Licences and royalties')
+  await form.getByRole('button', { name: 'Create' }).click()
+
+  const row = projectRow(page, `rights-engine-${id}`)
+  await expect(row).toContainText('Licences and royalties')
+
+  await chooseAction(page, `Rights Engine ${id}`, 'Edit')
+  const edit = page.getByRole('dialog', { name: `Edit Rights Engine ${id}` })
+  await edit.getByLabel('Name', { exact: true }).fill(`Rights Portal ${id}`)
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+  // Renaming keeps the short name.
+  await expect(row).toContainText(`Rights Portal ${id}`)
+
+  await row.getByRole('link', { name: `Rights Portal ${id}` }).click()
+  await expect(page.getByRole('heading', { name: `Rights Portal ${id}` })).toBeVisible()
+  const tabs = page.getByRole('navigation', { name: 'Project' })
+  await expect(tabs.getByRole('link', { name: 'Tracked Repositories' })).toBeVisible()
+})
+
+test('explains that a short name is taken and keeps what was entered', async ({
+  adminApi,
+  signIn,
+}) => {
+  const { slug } = await createProject(adminApi)
+  const page = await signIn('qa_engineer', '/projects')
+  await page.getByRole('button', { name: 'Create Project' }).first().click()
+  const form = page.getByRole('dialog', { name: 'Create Project' })
+  await form.getByLabel('Name', { exact: true }).fill('Another one')
+  await form.getByLabel('Short name').fill(slug)
+  await form.getByRole('button', { name: 'Create' }).click()
+
+  await expect(form.getByRole('alert')).toContainText('already has this short name')
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Another one')
+})
+
+test('names what a deleted Project takes with it', async ({ adminApi, signIn }) => {
+  const { id, name } = await createProject(adminApi)
+  const page = await signIn('qa_engineer', '/projects')
+
+  await chooseAction(page, name, 'Delete')
+  const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
+  await expect(confirmation).toContainText('Tracked Repositories')
+  await expect(confirmation).toContainText('QA Assets')
+  await confirmation.getByRole('button', { name: 'Delete Project' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(projectRow(page, name)).toHaveCount(0)
+
+  await page.goto(`/projects/${id}`)
+  await expect(page.getByText('This no longer exists')).toBeVisible()
+})
+
+test('lets a viewer look at Projects without changing them', async ({ adminApi, signIn }) => {
+  const { name } = await createProject(adminApi)
+  const page = await signIn('viewer')
+
+  await page.getByRole('link', { name: 'Projects' }).click()
+  await expect(projectRow(page, name)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create Project' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
+})

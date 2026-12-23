@@ -21,6 +21,8 @@ type Services struct {
 	GitCredentials      *service.GitCredentialService
 	TrackedRepositories *service.TrackedRepositoryService
 	RepositoryExplorer  *service.RepositoryExplorerService
+	TargetEnvironments  *service.TargetEnvironmentService
+	EnvironmentSecrets  *service.EnvironmentSecretService
 
 	Artifacts *service.ArtifactService
 

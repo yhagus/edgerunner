@@ -38,6 +38,10 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
+      "name": "EnvironmentSecretService",
+      "description": "EnvironmentSecretService manages the Environment Secrets of a Target\nEnvironment. Values are write-only: no response contains one."
+    },
+    {
       "name": "GitCredentialService",
       "description": "GitCredentialService manages the credentials Tracked Repositories are\nfetched with. No response ever contains a secret."
     },
@@ -47,6 +51,10 @@
     {
       "name": "RepositoryExplorerService",
       "description": "RepositoryExplorerService reads the synced mirror of a Tracked Repository.\n\nref, base and head accept a branch, a tag, a full refs/heads/ or refs/tags/\nname, or a commit SHA of at least 7 digits; empty means the default branch.\npath is relative to the repository's root; empty is the root. Answers name\nthe commit SHA they were read from, which stays valid as a ref when the\nbranch moves on.\n\nErrors: 400 VALIDATION_FAILED for a malformed ref, path or page token, 404\nGIT_REF_NOT_FOUND and GIT_PATH_NOT_FOUND, 409 TRACKED_REPOSITORY_NOT_SYNCED\nbefore the first successful sync, and 503 GIT_READ_TIMED_OUT when the\nrepository is too large to answer in time."
+    },
+    {
+      "name": "TargetEnvironmentService",
+      "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
     {
       "name": "TrackedRepositoryService"
@@ -1559,6 +1567,484 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/target-environments": {
+      "get": {
+        "operationId": "TargetEnvironmentService_ListTargetEnvironments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTargetEnvironmentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "post": {
+        "operationId": "TargetEnvironmentService_CreateTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TargetEnvironmentView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceCreateTargetEnvironmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings": {
+      "get": {
+        "summary": "ListBranchMappings returns one item per Tracked Repository of the\nProject, ordered by its name, with or without a stored mapping.",
+        "operationId": "TargetEnvironmentService_ListBranchMappings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBranchMappingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings/{repositoryId}": {
+      "delete": {
+        "summary": "DeleteBranchMapping returns the Tracked Repository to its default branch.",
+        "operationId": "TargetEnvironmentService_DeleteBranchMapping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteBranchMappingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "put": {
+        "summary": "SetBranchMapping creates or replaces the mapping of one Tracked\nRepository. It accepts a branch the mirror does not have, because it may\nbe synced later: check the status of the response.",
+        "operationId": "TargetEnvironmentService_SetBranchMapping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BranchMappingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceSetBranchMappingBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets": {
+      "get": {
+        "summary": "ListEnvironmentSecrets returns the secrets ordered by key.",
+        "operationId": "EnvironmentSecretService_ListEnvironmentSecrets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListEnvironmentSecretsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "post": {
+        "operationId": "EnvironmentSecretService_CreateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceCreateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets/{key}": {
+      "delete": {
+        "operationId": "EnvironmentSecretService_DeleteEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteEnvironmentSecretResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "patch": {
+        "summary": "RotateEnvironmentSecret replaces the value. Keys are permanent.",
+        "operationId": "EnvironmentSecretService_RotateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceRotateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{id}": {
+      "get": {
+        "operationId": "TargetEnvironmentService_GetTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TargetEnvironmentView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteTargetEnvironment also deletes its Branch Mappings and Environment\nSecrets.",
+        "operationId": "TargetEnvironmentService_DeleteTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTargetEnvironmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "patch": {
+        "operationId": "TargetEnvironmentService_UpdateTargetEnvironment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TargetEnvironmentView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceUpdateTargetEnvironmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/tracked-repositories": {
       "get": {
         "operationId": "TrackedRepositoryService_ListTrackedRepositories",
@@ -2722,6 +3208,28 @@
     "ArtifactServiceCreateArtifactLinkBody": {
       "type": "object"
     },
+    "EnvironmentSecretServiceCreateEnvironmentSecretBody": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The name of the environment variable that tests read. Names that\nconfigure the test process are refused."
+        },
+        "value": {
+          "type": "string",
+          "description": "Any text without NUL characters, up to 16 KiB. Kept exactly as sent."
+        }
+      }
+    },
+    "EnvironmentSecretServiceRotateEnvironmentSecretBody": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Follows the rules of CreateEnvironmentSecretRequest.value."
+        }
+      }
+    },
     "GitCredentialServiceUpdateGitCredentialBody": {
       "type": "object",
       "properties": {
@@ -2776,6 +3284,53 @@
         },
         "permissions": {
           "$ref": "#/definitions/v1Permissions"
+        }
+      }
+    },
+    "TargetEnvironmentServiceCreateTargetEnvironmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string",
+          "description": "An http or https URL without credentials, query or fragment. Loopback,\nlink-local and cloud metadata addresses are refused. Returned with a\nlower-case scheme and host and the path as given."
+        },
+        "apiBaseUrl": {
+          "type": "string",
+          "description": "Follows the rules of web_base_url."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Takes the place of the Project's current default."
+        }
+      }
+    },
+    "TargetEnvironmentServiceSetBranchMappingBody": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "description": "A branch name such as release/2, without refs/heads/."
+        }
+      }
+    },
+    "TargetEnvironmentServiceUpdateTargetEnvironmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "True takes the place of the current default; false leaves the Project\nwithout one if this is it."
         }
       }
     },
@@ -2973,6 +3528,34 @@
           "description": "Whether Register accepts new accounts."
         }
       }
+    },
+    "v1BranchMappingView": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryName": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string",
+          "description": "The mapped branch, or without a mapping the default branch of the remote,\nwhich is empty before the first sync."
+        },
+        "source": {
+          "type": "string",
+          "description": "mapping, or default_branch when none is stored."
+        },
+        "status": {
+          "type": "string",
+          "description": "resolved, not_synced (the repository has no synced state yet) or missing\n(the synced repository has no such branch: not pushed yet or deleted).\nThe branch is never replaced by another one: with a status other than\nresolved, nothing can run on the code of this repository."
+        },
+        "commit": {
+          "type": "string",
+          "description": "The tip of the branch at the last sync. Empty unless resolved."
+        }
+      },
+      "description": "BranchMappingView says which branch of a Tracked Repository a Target\nEnvironment stands for."
     },
     "v1CatalogParameterValue": {
       "type": "object",
@@ -3266,7 +3849,13 @@
     "v1DeleteAuthProfileResponse": {
       "type": "object"
     },
+    "v1DeleteBranchMappingResponse": {
+      "type": "object"
+    },
     "v1DeleteCatalogSelectionResponse": {
+      "type": "object"
+    },
+    "v1DeleteEnvironmentSecretResponse": {
       "type": "object"
     },
     "v1DeleteGitCredentialResponse": {
@@ -3287,11 +3876,31 @@
     "v1DeleteSkillResponse": {
       "type": "object"
     },
+    "v1DeleteTargetEnvironmentResponse": {
+      "type": "object"
+    },
     "v1DeleteTrackedRepositoryResponse": {
       "type": "object"
     },
     "v1DeleteUserResponse": {
       "type": "object"
+    },
+    "v1EnvironmentSecretView": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the value was last set."
+        }
+      }
     },
     "v1ForgotPasswordRequest": {
       "type": "object",
@@ -3633,6 +4242,18 @@
         }
       }
     },
+    "v1ListBranchMappingsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BranchMappingView"
+          }
+        }
+      }
+    },
     "v1ListBranchesResponse": {
       "type": "object",
       "properties": {
@@ -3666,6 +4287,18 @@
         "nextPageToken": {
           "type": "string",
           "description": "Empty on the last page. With a path, a page can have fewer commits than\nthe limit, or none, and still not be the last."
+        }
+      }
+    },
+    "v1ListEnvironmentSecretsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EnvironmentSecretView"
+          }
         }
       }
     },
@@ -3753,6 +4386,18 @@
         "truncated": {
           "type": "boolean",
           "description": "More tags match: narrow the search."
+        }
+      }
+    },
+    "v1ListTargetEnvironmentsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TargetEnvironmentView"
+          }
         }
       }
     },
@@ -4227,6 +4872,38 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1TargetEnvironmentView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "At most one Target Environment of a Project is the default."
         },
         "createdAt": {
           "type": "string",
