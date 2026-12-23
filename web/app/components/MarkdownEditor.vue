@@ -37,6 +37,11 @@ const sizeLabel = computed(() => {
   return `${used} of ${props.maxBytes / bytesPerKilobyte} KB`
 })
 
+/** Moves a theme color towards the text color, for enough contrast in both themes. */
+function readable(color: string) {
+  return `color-mix(in oklab, var(${color}) 65%, var(--ui-text-highlighted))`
+}
+
 // The variables of Nuxt UI follow the light and dark theme on their own.
 const theme = EditorView.theme({
   '&': { flex: '1', minHeight: '0', backgroundColor: 'transparent', color: 'var(--ui-text)' },
@@ -51,8 +56,11 @@ const highlighting = HighlightStyle.define([
   { tag: tags.strong, color: 'var(--ui-text-highlighted)', fontWeight: '600' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
-  { tag: [tags.link, tags.url, tags.definition(tags.propertyName)], color: 'var(--ui-primary)' },
-  { tag: tags.monospace, color: 'var(--ui-success)' },
+  {
+    tag: [tags.link, tags.url, tags.definition(tags.propertyName)],
+    color: readable('--ui-primary'),
+  },
+  { tag: tags.monospace, color: readable('--ui-success') },
   { tag: [tags.processingInstruction, tags.meta, tags.comment], color: 'var(--ui-text-muted)' },
 ])
 

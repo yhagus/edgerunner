@@ -52,6 +52,9 @@ const transports = [
   { value: 'sse', label: 'SSE', description: 'Only for older servers' },
 ]
 
+// The theme's yellow text is hard to read on the light background.
+const warningText = { title: 'text-highlighted', description: 'text-default' }
+
 const api = useApi()
 const toast = useToast()
 
@@ -122,7 +125,7 @@ function save(body: ServerInput) {
     v-model:open="open"
     :title="server ? `Edit ${server.name}` : 'Add Remote MCP server'"
     description="The agent connects to it whenever you send a prompt."
-    :ui="{ content: 'max-w-xl', footer: 'justify-end' }"
+    :ui="{ content: 'sm:max-w-xl', footer: 'justify-end' }"
   >
     <template #body>
       <UForm
@@ -194,6 +197,7 @@ function save(body: ServerInput) {
               v-if="savedHeaderNames.length > 0 && isUrlChanged"
               color="warning"
               variant="subtle"
+              :ui="warningText"
               icon="i-lucide-triangle-alert"
               title="Enter the headers again"
               description="Saved values are not sent to a URL they were not entered for. Remove the headers that the new URL does not need."
@@ -202,6 +206,7 @@ function save(body: ServerInput) {
               v-else-if="savedHeaderNames.length > 0"
               color="warning"
               variant="subtle"
+              :ui="warningText"
               icon="i-lucide-triangle-alert"
               title="These headers replace all saved ones"
               description="Enter the value of every header you want to keep, including those that did not change."

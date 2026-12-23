@@ -58,12 +58,18 @@ async function deleteServer() {
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex items-end justify-between gap-4">
       <p class="max-w-prose text-sm text-muted">
         MCP servers that the agent reaches over the network with your own access. Nobody else uses
         them.
       </p>
-      <UButton v-if="mayEdit" label="Add server" icon="i-lucide-plus" @click="handleAdd" />
+      <UButton
+        v-if="mayEdit"
+        class="shrink-0"
+        label="Add server"
+        icon="i-lucide-plus"
+        @click="handleAdd"
+      />
     </div>
 
     <UTable

@@ -52,12 +52,13 @@ defineShortcuts({ meta_s: { usingInput: true, handler: handleSave } })
 
 <template>
   <div class="flex flex-1 flex-col gap-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex items-end justify-between gap-4">
       <p class="max-w-prose text-sm text-muted">
         Added to the agent's instructions in every prompt you send. Only you see and use them.
       </p>
       <UButton
         v-if="mayEdit"
+        class="shrink-0"
         label="Save"
         :disabled="!hasChanges"
         :loading="saving"

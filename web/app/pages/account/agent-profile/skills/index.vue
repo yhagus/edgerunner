@@ -42,12 +42,13 @@ async function deleteSkill() {
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex items-end justify-between gap-4">
       <p class="max-w-prose text-sm text-muted">
         Instructions for one kind of task, which the agent reads when a prompt calls for them.
       </p>
       <UButton
         v-if="mayEdit"
+        class="shrink-0"
         to="/account/agent-profile/skills/new"
         label="Create Skill"
         icon="i-lucide-plus"

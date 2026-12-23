@@ -26,6 +26,7 @@ test('shows an administrator every section', async ({ signIn }) => {
     'Roles',
     'MCP Catalog',
     'Login Sessions',
+    'Agent Profile',
   ])
   await navigation.getByRole('link', { name: 'Roles' }).click()
   await page.getByRole('button', { name: 'Viewer' }).click()

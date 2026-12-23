@@ -115,7 +115,7 @@ function save({ name, command, description, enabled, parameters }: EntryInput) {
         ? 'Changes apply to everyone who selected this entry, from their next prompt.'
         : 'Users can then enable this server in their Agent Profile.'
     "
-    :ui="{ content: 'max-w-xl', footer: 'justify-end' }"
+    :ui="{ content: 'sm:max-w-xl', footer: 'justify-end' }"
   >
     <template #body>
       <UForm

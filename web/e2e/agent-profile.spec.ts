@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page, Response } from '@playwright/test'
+import type { components } from '../app/api/schema.gen'
 import { createAccount, logIn, newAccount } from './support/accounts'
 import type { Account } from './support/accounts'
+import { createCatalogEntry } from './support/mcp-catalog'
 import { expect, test } from './support/test'
+
+type Schemas = components['schemas']
+
+const optionalParameter = { description: '', secret: false, required: false, defaultValue: '' }
 
 /** An Agent Profile belongs to one user, so every test edits that of a new one. */
 function createEngineer(adminApi: APIRequestContext) {
@@ -20,6 +26,11 @@ async function profileApi(request: APIRequestContext, account: Account) {
       return created.json()
     },
   }
+}
+
+function catalogEntry(page: Page, name: string) {
+  const catalog = page.getByRole('list', { name: 'MCP Catalog' })
+  return catalog.getByRole('listitem').filter({ hasText: name })
 }
 
 /** Collects what the API answers from now on, to look for secrets in it. */
@@ -207,6 +218,78 @@ test('keeps saved headers while other values of a server change', async ({
   await page.getByRole('button', { name: 'Delete tickets' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('You have no Remote MCP servers yet')).toBeVisible()
+})
+
+test('opts in to a catalog entry and never shows its secret again', async ({
+  adminApi,
+  signIn,
+}) => {
+  const secret = randomUUID()
+  const { name } = await createCatalogEntry(adminApi, {
+    description: 'Reads and files issues',
+    parameters: [
+      { ...optionalParameter, name: 'API_TOKEN', secret: true, required: true },
+      { ...optionalParameter, name: 'PROJECT', defaultValue: 'QA' },
+    ],
+  })
+  const page = await signIn(await createEngineer(adminApi), '/account/agent-profile/mcp-catalog')
+  const answers = recordAnswers(page)
+  const entry = catalogEntry(page, name)
+  await expect(entry).toContainText('It needs a value for API_TOKEN')
+  await entry.getByRole('switch', { name: `Use ${name}` }).click()
+  const form = page.getByRole('dialog', { name: `Set up ${name}` })
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(form.getByText('Enter a value for API_TOKEN')).toBeVisible()
+  await form.getByLabel('API_TOKEN').fill(secret)
+  await form.getByLabel('PROJECT').fill('WEB')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(entry).toContainText('Runs')
+
+  await page.reload()
+  await entry.getByRole('button', { name: `Set up ${name}` }).click()
+  await expect(form.getByLabel('API_TOKEN')).toHaveValue('')
+  await expect(form.getByText('Value saved')).toBeVisible()
+  await expect(form.getByLabel('PROJECT')).toHaveValue('WEB')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(form).toBeHidden()
+  await expect(entry).toContainText('Runs')
+  expect((await answers()).join('\n')).toContain('API_TOKEN')
+  expect((await answers()).join('\n')).not.toContain(secret)
+})
+
+test('says why a selected catalog entry does not run', async ({ adminApi, signIn }) => {
+  const { id, name } = await createCatalogEntry(adminApi)
+  const engineer = await createEngineer(adminApi)
+  const page = await signIn(engineer, '/account/agent-profile/mcp-catalog')
+  const entry = catalogEntry(page, name)
+  await entry.getByRole('switch', { name: `Use ${name}` }).click()
+  await expect(entry).toContainText('Runs')
+
+  const parameters = [{ ...optionalParameter, name: 'WORKSPACE', required: true }]
+  await adminApi.patch(`/api/v1/mcp-catalog/${id}`, { data: { enabled: false, parameters } })
+  await page.reload()
+  await expect(entry).toContainText('Does not run')
+  await expect(entry).toContainText('An administrator disabled this entry.')
+  await expect(entry).toContainText('It needs a value for WORKSPACE.')
+
+  await entry.getByRole('button', { name: `Remove ${name} from your profile` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(entry).toHaveCount(0)
+})
+
+test('shows no one the Agent Profile of someone else', async ({ adminApi, request, signIn }) => {
+  const owner = await createEngineer(adminApi)
+  const api = await profileApi(request, owner)
+  const skill = await api.create<Schemas['SkillView']>('skills', {
+    name: 'private-skill',
+    content: 'Only for me.',
+  })
+  const admin = await signIn('admin', '/account/agent-profile/skills')
+  await expect(admin.getByRole('link', { name: 'Create Skill' })).toBeVisible()
+  await expect(admin.getByRole('link', { name: 'private-skill' })).toHaveCount(0)
+
+  await admin.goto(`/account/agent-profile/skills/${skill.id}`)
+  await expect(admin.getByText('This no longer exists')).toBeVisible()
 })
 
 test('has no Agent Profile for a viewer', async ({ signIn }) => {

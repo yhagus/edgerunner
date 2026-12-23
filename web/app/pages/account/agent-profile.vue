@@ -6,19 +6,32 @@ definePageMeta({ permission: 'agent_profiles:read' })
 const { data: profile, error, refresh } = useAgentProfile()
 
 const root = '/account/agent-profile'
-const tabs: NavigationMenuItem[] = [
+const route = useRoute()
+const tabs = computed((): NavigationMenuItem[] => [
   { label: 'Instructions', icon: 'i-lucide-text', to: root, exact: true },
-  { label: 'Skills', icon: 'i-lucide-sparkles', to: `${root}/skills` },
-  { label: 'Remote MCP servers', icon: 'i-lucide-cloud', to: `${root}/remote-mcp-servers` },
+  {
+    label: 'Skills',
+    icon: 'i-lucide-sparkles',
+    to: `${root}/skills`,
+    // Stays marked while one Skill is open.
+    active: route.path.startsWith(`${root}/skills`),
+  },
+  { label: 'Remote MCP', icon: 'i-lucide-cloud', to: `${root}/remote-mcp-servers` },
   { label: 'MCP Catalog', icon: 'i-lucide-plug', to: `${root}/mcp-catalog` },
-]
+])
 </script>
 
 <template>
   <AppPage title="Agent Profile">
     <template #toolbar>
       <UDashboardToolbar :ui="{ root: 'min-h-10 py-0' }">
-        <UNavigationMenu aria-label="Agent Profile" :items="tabs" highlight class="-mx-2.5" />
+        <UNavigationMenu
+          aria-label="Agent Profile"
+          :items="tabs"
+          highlight
+          class="-mx-2.5"
+          :ui="{ linkLeadingIcon: 'max-sm:hidden' }"
+        />
       </UDashboardToolbar>
     </template>
 

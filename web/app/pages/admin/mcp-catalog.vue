@@ -108,7 +108,7 @@ function parameterSummary({ parameters }: CatalogEntry): string {
   if (parameters.length === 0) return 'None'
   const requiredCount = parameters.filter((parameter) => parameter.required).length
   return requiredCount > 0
-    ? `${parameters.length}, ${requiredCount} required`
+    ? `${parameters.length} (${requiredCount} required)`
     : `${parameters.length}`
 }
 </script>

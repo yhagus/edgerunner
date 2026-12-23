@@ -74,7 +74,8 @@ const { data, error, status, refresh } = useAsyncData('projects', () =>
 `describeError(error, { PROJECT_NAME_TAKEN: '...' })` words a failure,
 `formErrors(error)` gives `UForm` the field messages, and `<RequestError>`
 replaces content that did not load. `<ConfirmModal>` asks before a destructive
-action. The API refuses unknown fields, so send exactly what the request takes.
+action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
+with unsaved text, and `<MarkdownEditor>` edits Markdown. The API refuses unknown fields, so send exactly what the request takes.
 
 A field that can be null has a wrapper type in the proto, or a comment that
 says "null" when it is a timestamp or message. Without either, its generated
