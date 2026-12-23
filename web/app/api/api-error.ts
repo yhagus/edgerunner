@@ -56,6 +56,12 @@ function isApiFailure(body: unknown): body is ApiFailure {
   )
 }
 
+/** Whether the same request may well succeed in a moment. */
+export function isTemporary(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  return error.status === 0 || error.status === 429 || error.status >= 500
+}
+
 const messages: Record<string, string> = {
   [unreachableCode]: 'The server cannot be reached. Check your connection and try again.',
   AUTH_FORBIDDEN: 'Your role does not allow this.',

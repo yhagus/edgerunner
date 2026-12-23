@@ -150,6 +150,23 @@ const (
 	// GitReadTimedOut reports that a repository is too large to answer within
 	// the request timeout.
 	GitReadTimedOut Failure = "GIT_READ_TIMED_OUT"
+	// TargetEnvironmentNameTaken rejects a name another Target Environment of
+	// the Project uses.
+	TargetEnvironmentNameTaken Failure = "TARGET_ENVIRONMENT_NAME_TAKEN"
+	// InvalidTestTarget rejects a base URL of a Target Environment that a
+	// runner must not call or that carries more than an address.
+	InvalidTestTarget Failure = "TARGET_ENVIRONMENT_INVALID_URL"
+	// InvalidBranch rejects a branch name that Git does not allow.
+	InvalidBranch Failure = "INVALID_BRANCH"
+	// RefsUnresolved reports that a Tracked Repository has no commit for the
+	// ref a run needs. The error is an *UnresolvedRefsError.
+	RefsUnresolved Failure = "REPOSITORY_REFS_UNRESOLVED"
+	// EnvironmentSecretKeyTaken rejects a key another Environment Secret of
+	// the Target Environment has.
+	EnvironmentSecretKeyTaken Failure = "ENVIRONMENT_SECRET_KEY_TAKEN"
+	// EnvironmentSecretKeyReserved rejects a key that would configure the
+	// test process.
+	EnvironmentSecretKeyReserved Failure = "ENVIRONMENT_SECRET_KEY_RESERVED"
 	// UnexpectedGitUsername rejects a user name on an SSH key.
 	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
 	// InvalidAssetPath rejects a path no QA Asset can have.

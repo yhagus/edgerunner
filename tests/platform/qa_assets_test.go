@@ -16,9 +16,9 @@ import (
 // assetChange is the outcome of an edit as the API returns it.
 type assetChange struct{ Path, Version, CommitSHA string }
 
-// createProject creates a Project and returns its API path and the directory
+// createAssetProject creates a Project and returns its API path and the directory
 // of its QA Asset repository.
-func createProject(t *testing.T, stack *support.Stack, srv *support.Server, by support.Account) (path, repository string) {
+func createAssetProject(t *testing.T, stack *support.Stack, srv *support.Server, by support.Account) (path, repository string) {
 	t.Helper()
 	var created project
 	srv.Do(t, "POST", "/api/v1/projects", by.AccessToken, map[string]string{"slug": "rights", "name": "Rights"}).Want(t, 201, &created)
@@ -30,7 +30,7 @@ func TestQAAssetEditing(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	engineer := srv.SignIn(t, biz.RoleQAEngineer)
-	path, repository := createProject(t, stack, srv, engineer)
+	path, repository := createAssetProject(t, stack, srv, engineer)
 	files := path + "/qa-assets/file"
 
 	var created assetChange
@@ -89,7 +89,7 @@ func TestQAAssetPaths(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	engineer := srv.SignIn(t, biz.RoleQAEngineer)
-	path, repository := createProject(t, stack, srv, engineer)
+	path, repository := createAssetProject(t, stack, srv, engineer)
 	create := func(name string) support.Response {
 		return srv.Do(t, "POST", path+"/qa-assets/file", engineer.AccessToken, map[string]string{"path": name, "content": "x"})
 	}
@@ -118,7 +118,7 @@ func TestQAAssetConcurrentEdits(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	servers := []*support.Server{stack.Start(t, "api"), stack.Start(t, "api")}
 	engineer := servers[0].SignIn(t, biz.RoleQAEngineer)
-	path, repository := createProject(t, stack, servers[0], engineer)
+	path, repository := createAssetProject(t, stack, servers[0], engineer)
 	files := path + "/qa-assets/file"
 	var shared assetChange
 	servers[0].Do(t, "POST", files, engineer.AccessToken, map[string]string{"path": "shared.md", "content": "start"}).Want(t, 201, &shared)
@@ -154,7 +154,7 @@ func TestNewProjectHasQAAssets(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	engineer := srv.SignIn(t, biz.RoleQAEngineer)
-	_, repository := createProject(t, stack, srv, engineer)
+	_, repository := createAssetProject(t, stack, srv, engineer)
 	want := []string{"README.md", "fixtures/README.md", "playwright.config.ts", "scenarios/availability.md",
 		"tests/api/availability.spec.ts", "tests/browser/availability.spec.ts"}
 	if got := strings.Fields(support.Git(t, repository, "ls-tree", "-r", "--name-only", "main")); !slices.Equal(got, want) {
@@ -208,7 +208,7 @@ func TestQAAssetRevert(t *testing.T) {
 	srv := stack.Start(t)
 	p := revertProject{srv: srv, by: srv.SignIn(t, biz.RoleQAEngineer)}
 	var path string
-	path, p.repository = createProject(t, stack, srv, p.by)
+	path, p.repository = createAssetProject(t, stack, srv, p.by)
 	p.api = path + "/qa-assets"
 	first := support.Git(t, p.repository, "rev-parse", "main")
 
@@ -273,7 +273,7 @@ func TestQAAssetBrowsing(t *testing.T) {
 	engineer, viewer := srv.SignIn(t, biz.RoleQAEngineer), srv.SignIn(t, biz.RoleViewer)
 	p := revertProject{srv: srv, by: engineer}
 	var path string
-	path, p.repository = createProject(t, stack, srv, engineer)
+	path, p.repository = createAssetProject(t, stack, srv, engineer)
 	p.api = path + "/qa-assets"
 	added := p.edit(t, "POST", "notes/a.md", "one\ntwo\n")
 	changed := p.edit(t, "PUT", "notes/a.md", "one\nzwei\n")

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { createAccount, newAccount } from './support/accounts'
+import { recordApiResponses } from './support/api-responses'
 import { expect, test } from './support/test'
 
 interface AuthProfileValues {
@@ -35,16 +36,6 @@ async function createAuthProfile(page: Page, { name, host, token }: AuthProfileV
 async function openEditForm(page: Page, name: string) {
   await page.getByRole('button', { name: `Actions for ${name}` }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
-}
-
-/** Returns a function that reads the bodies of all API responses since. */
-function recordApiResponses(page: Page): () => Promise<string[]> {
-  const bodies: Promise<string>[] = []
-  page.on('response', (response) => {
-    // A reload can discard a body before it is read.
-    if (response.url().includes('/api/')) bodies.push(response.text().catch(() => ''))
-  })
-  return () => Promise.all(bodies)
 }
 
 test('shares an Auth Profile that engineers can read and viewers cannot', async ({ signIn }) => {

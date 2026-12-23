@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
+import type { NavigationItem } from '~/utils/navigation'
 
+const route = useRoute()
+const router = useRouter()
 const workspace = useNavigation('workspace')
 const administration = useNavigation('administration')
 const account = useNavigation('account')
@@ -12,8 +15,17 @@ const groups = computed(() =>
     { label: 'Account', entries: account.value },
   ]
     .filter(({ entries }) => entries.length > 0)
-    .map(({ label, entries }): NavigationMenuItem[] => [{ label, type: 'label' }, ...entries]),
+    .map(({ label, entries }): NavigationMenuItem[] => [
+      { label, type: 'label' },
+      ...entries.map((entry) => ({ ...entry, active: isOpen(entry) })),
+    ]),
 )
+
+/** Marks an entry also on the pages below it, such as Projects while one is open. */
+function isOpen({ to }: NavigationItem): boolean {
+  const { path } = router.resolve(to)
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
 </script>
 
 <template>

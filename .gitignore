@@ -5,3 +5,4 @@ tmp/
 bin/
 coverage.out
 .data/
+node_modules/

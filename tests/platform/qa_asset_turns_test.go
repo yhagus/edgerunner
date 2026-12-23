@@ -33,7 +33,7 @@ type assetWorkspace struct {
 // Project has and checks them out.
 func startTurn(t *testing.T, stack *support.Stack, srv *support.Server, by support.Account, files map[string]string) *assetWorkspace {
 	t.Helper()
-	path, repository := createProject(t, stack, srv, by)
+	path, repository := createAssetProject(t, stack, srv, by)
 	w := &assetWorkspace{assets: stack.QAAssets(t), projectID: filepath.Base(repository), repository: repository,
 		files: path + "/qa-assets/file", author: biz.AssetAuthor{UserID: by.ID, Name: "Ada", ThreadID: turnThread}, dir: t.TempDir()}
 	for name, content := range files {
