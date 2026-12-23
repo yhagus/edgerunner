@@ -55,7 +55,8 @@ func describe(err error) problem {
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
 		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
-		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached:
+		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached,
+		biz.AssetRevertConflict, biz.AssetNothingToRevert:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:
 		p.Status, p.Message = 413, "Request too large"
@@ -65,6 +66,11 @@ func describe(err error) problem {
 		p.Status, p.Message = 503, "Service unavailable"
 	default:
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
+	}
+	if conflicts, ok := errors.AsType[*biz.AssetConflicts](err); ok {
+		for _, path := range conflicts.Paths {
+			p.Details = append(p.Details, detail{path, []string{"Changed again by a later commit"}})
+		}
 	}
 	return p
 }

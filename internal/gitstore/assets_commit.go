@@ -25,6 +25,9 @@ import (
 const (
 	// maxAssetFiles is how many files the QA Assets of a Project may have.
 	maxAssetFiles = 5000
+	// maxAssetMessage cuts the text of a message, in characters. Reverts of
+	// reverts and turns could make it grow without end.
+	maxAssetMessage = 2000
 
 	platformName  = "QA Web Agent"
 	platformEmail = "platform@users.invalid"
@@ -138,6 +141,9 @@ func (e assetEntry) text() (string, error) {
 		}
 		return r
 	}, strings.ToValidUTF8(e.message, ""))
+	if runes := []rune(message); len(runes) > maxAssetMessage {
+		message = string(runes[:maxAssetMessage])
+	}
 	return strings.TrimSpace(message) + "\n\n" + strings.Join(trailers, "\n") + "\n", nil
 }
 

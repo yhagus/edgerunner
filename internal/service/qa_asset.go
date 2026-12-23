@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	v1 "edgerunner/api/project/v1"
 	"edgerunner/internal/biz"
 )
@@ -31,6 +33,20 @@ func (s *QAAssetService) edit(ctx context.Context, projectID string, edit biz.As
 		return nil, err
 	}
 	return &v1.QaAssetChange{Path: change.Path, Version: change.Version, CommitId: change.CommitID}, nil
+}
+
+func (s *QAAssetService) RevertQaAssetCommit(ctx context.Context, in *v1.RevertQaAssetCommitRequest) (*v1.QaAssetCommit, error) {
+	commit, err := s.Assets.Revert(ctx, in.ProjectId, in.CommitId, currentAuthor(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return assetCommitView(commit), nil
+}
+
+func assetCommitView(c biz.AssetCommit) *v1.QaAssetCommit {
+	return &v1.QaAssetCommit{CommitId: c.ID, ParentCommitId: c.ParentID, Message: c.Message,
+		Author:       &v1.QaAssetCommit_Author{UserId: c.Author.UserID, Name: c.Author.Name},
+		ChatThreadId: c.Author.ThreadID, RevertedCommitId: c.RevertedID, CommittedAt: timestamppb.New(c.Time)}
 }
 
 // currentAuthor attributes a change to the caller.

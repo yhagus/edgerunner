@@ -160,6 +160,11 @@ const (
 	// AssetPathTaken rejects a new QA Asset file whose path is a file or
 	// folder, or lies below a file.
 	AssetPathTaken Failure = "QA_ASSET_PATH_TAKEN"
+	// AssetRevertConflict stops reverting a commit whose changes were changed
+	// again since.
+	AssetRevertConflict Failure = "QA_ASSET_REVERT_CONFLICT"
+	// AssetNothingToRevert stops reverting a commit of which nothing is left.
+	AssetNothingToRevert Failure = "QA_ASSET_NOTHING_TO_REVERT"
 	// AssetLimitReached rejects a change that gives a Project too many QA
 	// Asset files, or that is too large for one commit.
 	AssetLimitReached Failure = "QA_ASSET_LIMIT_REACHED"

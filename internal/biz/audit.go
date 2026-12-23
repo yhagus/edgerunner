@@ -63,6 +63,7 @@ const (
 	AuditAssetCreate AuditAction = "qa_asset.create"
 	AuditAssetUpdate AuditAction = "qa_asset.update"
 	AuditAssetDelete AuditAction = "qa_asset.delete"
+	AuditAssetRevert AuditAction = "qa_asset.revert"
 )
 
 // AuditOutcome says whether an audited operation succeeded.

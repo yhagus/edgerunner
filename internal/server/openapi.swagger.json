@@ -1559,6 +1559,51 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-assets/commits/{commitId}/revert": {
+      "post": {
+        "summary": "RevertQaAssetCommit undoes a commit in a new one and keeps later changes\nof other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit\nchanged the same lines, or removed or replaced the file; the details name\neach such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of\nthe commit is left.",
+        "operationId": "QaAssetService_RevertQaAssetCommit",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaAssetCommit"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "commitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaAssetServiceRevertQaAssetCommitBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/qa-assets/files": {
       "delete": {
         "summary": "DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the\nfile is no longer at the given version.",
@@ -2532,6 +2577,19 @@
         }
       }
     },
+    "QaAssetCommitAuthor": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The user who made the change, or whose prompt made the agent do it.\nEmpty when the platform did not make the commit."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's name at that time."
+        }
+      }
+    },
     "QaAssetServiceCreateQaAssetBody": {
       "type": "object",
       "properties": {
@@ -2548,6 +2606,9 @@
           "description": "Describes the change in the history. A default names the file."
         }
       }
+    },
+    "QaAssetServiceRevertQaAssetCommitBody": {
+      "type": "object"
     },
     "QaAssetServiceUpdateQaAssetBody": {
       "type": "object",
@@ -3446,6 +3507,37 @@
         }
       },
       "description": "QaAssetChange is the outcome of an edit."
+    },
+    "v1QaAssetCommit": {
+      "type": "object",
+      "properties": {
+        "commitId": {
+          "type": "string"
+        },
+        "parentCommitId": {
+          "type": "string",
+          "description": "Empty for the first commit."
+        },
+        "message": {
+          "type": "string"
+        },
+        "author": {
+          "$ref": "#/definitions/QaAssetCommitAuthor"
+        },
+        "chatThreadId": {
+          "type": "string",
+          "description": "The Chat Thread whose turn made the change. Empty for an edit in the\ndashboard."
+        },
+        "revertedCommitId": {
+          "type": "string",
+          "description": "The commit that this one undid. Empty for others."
+        },
+        "committedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "QaAssetCommit is one change in the history of the QA Assets."
     },
     "v1RefreshRequest": {
       "type": "object",

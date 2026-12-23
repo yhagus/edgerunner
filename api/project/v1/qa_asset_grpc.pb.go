@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	QaAssetService_CreateQaAsset_FullMethodName = "/api.project.v1.QaAssetService/CreateQaAsset"
-	QaAssetService_UpdateQaAsset_FullMethodName = "/api.project.v1.QaAssetService/UpdateQaAsset"
-	QaAssetService_DeleteQaAsset_FullMethodName = "/api.project.v1.QaAssetService/DeleteQaAsset"
+	QaAssetService_CreateQaAsset_FullMethodName       = "/api.project.v1.QaAssetService/CreateQaAsset"
+	QaAssetService_UpdateQaAsset_FullMethodName       = "/api.project.v1.QaAssetService/UpdateQaAsset"
+	QaAssetService_DeleteQaAsset_FullMethodName       = "/api.project.v1.QaAssetService/DeleteQaAsset"
+	QaAssetService_RevertQaAssetCommit_FullMethodName = "/api.project.v1.QaAssetService/RevertQaAssetCommit"
 )
 
 // QaAssetServiceClient is the client API for QaAssetService service.
@@ -40,6 +41,12 @@ type QaAssetServiceClient interface {
 	// DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(ctx context.Context, in *DeleteQaAssetRequest, opts ...grpc.CallOption) (*QaAssetChange, error)
+	// RevertQaAssetCommit undoes a commit in a new one and keeps later changes
+	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
+	// changed the same lines, or removed or replaced the file; the details name
+	// each such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of
+	// the commit is left.
+	RevertQaAssetCommit(ctx context.Context, in *RevertQaAssetCommitRequest, opts ...grpc.CallOption) (*QaAssetCommit, error)
 }
 
 type qaAssetServiceClient struct {
@@ -80,6 +87,16 @@ func (c *qaAssetServiceClient) DeleteQaAsset(ctx context.Context, in *DeleteQaAs
 	return out, nil
 }
 
+func (c *qaAssetServiceClient) RevertQaAssetCommit(ctx context.Context, in *RevertQaAssetCommitRequest, opts ...grpc.CallOption) (*QaAssetCommit, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QaAssetCommit)
+	err := c.cc.Invoke(ctx, QaAssetService_RevertQaAssetCommit_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QaAssetServiceServer is the server API for QaAssetService service.
 // All implementations must embed UnimplementedQaAssetServiceServer
 // for forward compatibility.
@@ -96,6 +113,12 @@ type QaAssetServiceServer interface {
 	// DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(context.Context, *DeleteQaAssetRequest) (*QaAssetChange, error)
+	// RevertQaAssetCommit undoes a commit in a new one and keeps later changes
+	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
+	// changed the same lines, or removed or replaced the file; the details name
+	// each such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of
+	// the commit is left.
+	RevertQaAssetCommit(context.Context, *RevertQaAssetCommitRequest) (*QaAssetCommit, error)
 	mustEmbedUnimplementedQaAssetServiceServer()
 }
 
@@ -114,6 +137,9 @@ func (UnimplementedQaAssetServiceServer) UpdateQaAsset(context.Context, *UpdateQ
 }
 func (UnimplementedQaAssetServiceServer) DeleteQaAsset(context.Context, *DeleteQaAssetRequest) (*QaAssetChange, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteQaAsset not implemented")
+}
+func (UnimplementedQaAssetServiceServer) RevertQaAssetCommit(context.Context, *RevertQaAssetCommitRequest) (*QaAssetCommit, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevertQaAssetCommit not implemented")
 }
 func (UnimplementedQaAssetServiceServer) mustEmbedUnimplementedQaAssetServiceServer() {}
 func (UnimplementedQaAssetServiceServer) testEmbeddedByValue()                        {}
@@ -190,6 +216,24 @@ func _QaAssetService_DeleteQaAsset_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _QaAssetService_RevertQaAssetCommit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevertQaAssetCommitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaAssetServiceServer).RevertQaAssetCommit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaAssetService_RevertQaAssetCommit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaAssetServiceServer).RevertQaAssetCommit(ctx, req.(*RevertQaAssetCommitRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // QaAssetService_ServiceDesc is the grpc.ServiceDesc for QaAssetService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -208,6 +252,10 @@ var QaAssetService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteQaAsset",
 			Handler:    _QaAssetService_DeleteQaAsset_Handler,
+		},
+		{
+			MethodName: "RevertQaAssetCommit",
+			Handler:    _QaAssetService_RevertQaAssetCommit_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

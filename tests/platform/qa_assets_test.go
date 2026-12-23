@@ -163,3 +163,103 @@ func TestNewProjectHasQAAssets(t *testing.T) {
 		t.Errorf("history = %q", got)
 	}
 }
+
+// revertProject is a Project to revert commits of.
+type revertProject struct {
+	srv             *support.Server
+	by              support.Account
+	api, repository string
+}
+
+func (p revertProject) edit(t *testing.T, method, name, content string) string {
+	t.Helper()
+	body := map[string]string{"path": name, "content": content}
+	if method == "PUT" {
+		body["version"] = support.Git(t, p.repository, "rev-parse", "main:"+name)
+	}
+	var change assetChange
+	status := map[string]int{"POST": 201, "PUT": 200}[method]
+	p.srv.Do(t, method, p.api+"/files", p.by.AccessToken, body).Want(t, status, &change)
+	return change.CommitID
+}
+
+func (p revertProject) delete(t *testing.T, name string) string {
+	t.Helper()
+	var change assetChange
+	query := "?path=" + name + "&version=" + support.Git(t, p.repository, "rev-parse", "main:"+name)
+	p.srv.Do(t, "DELETE", p.api+"/files"+query, p.by.AccessToken, nil).Want(t, 200, &change)
+	return change.CommitID
+}
+
+func (p revertProject) revert(t *testing.T, commit string) support.Response {
+	t.Helper()
+	return p.srv.Do(t, "POST", p.api+"/commits/"+commit+"/revert", p.by.AccessToken, nil)
+}
+
+func (p revertProject) tree(t *testing.T, commit string) string {
+	t.Helper()
+	return support.Git(t, p.repository, "rev-parse", commit+"^{tree}")
+}
+
+func TestQAAssetRevert(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	p := revertProject{srv: srv, by: srv.SignIn(t, biz.RoleQAEngineer)}
+	var path string
+	path, p.repository = createProject(t, stack, srv, p.by)
+	p.api = path + "/qa-assets"
+	first := support.Git(t, p.repository, "rev-parse", "main")
+
+	added := p.edit(t, "POST", "notes/a.md", "1\n2\n3\n4\n5\n")
+	changed := p.edit(t, "PUT", "notes/a.md", "one\n2\n3\n4\n5\n")
+	p.edit(t, "PUT", "notes/a.md", "one\n2\n3\n4\nfive\n")
+
+	var reverted struct {
+		CommitID, ParentCommitID, Message, ChatThreadID, RevertedCommitID string
+		Author                                                            struct{ UserID, Name string }
+	}
+	before := support.Git(t, p.repository, "rev-parse", "main")
+	p.revert(t, changed).Want(t, 200, &reverted)
+	if head := support.Git(t, p.repository, "rev-parse", "main"); reverted.CommitID != head || reverted.ParentCommitID != before ||
+		reverted.RevertedCommitID != changed || reverted.Message != `Revert "Update notes/a.md"` || reverted.Author.UserID != p.by.ID || reverted.Author.Name != "qa_engineer" {
+		t.Errorf("revert = %+v", reverted)
+	}
+	if got := support.Git(t, p.repository, "show", "main:notes/a.md"); got != "1\n2\n3\n4\nfive" {
+		t.Errorf("after reverting an earlier line = %q, want the later change kept", got)
+	}
+	p.revert(t, changed).WantError(t, 409, "QA_ASSET_NOTHING_TO_REVERT")
+	p.revert(t, reverted.CommitID).Want(t, 200, nil)
+	if got := support.Git(t, p.repository, "show", "main:notes/a.md"); got != "one\n2\n3\n4\nfive" {
+		t.Errorf("after reverting the revert = %q", got)
+	}
+
+	conflict := p.revert(t, added)
+	conflict.WantError(t, 409, "QA_ASSET_REVERT_CONFLICT")
+	if !strings.Contains(string(conflict.Body), `"field":"notes/a.md"`) {
+		t.Errorf("conflict = %s, want it to name the file", conflict.Body)
+	}
+	p.edit(t, "PUT", "notes/a.md", "uno\n2\n3\n4\nfive\n")
+	p.revert(t, changed).WantError(t, 409, "QA_ASSET_REVERT_CONFLICT")
+
+	// A deletion comes back, unless something else took its place.
+	full := p.tree(t, "main")
+	deleted := p.delete(t, "notes/a.md")
+	p.revert(t, deleted).Want(t, 200, nil)
+	if p.tree(t, "main") != full {
+		t.Error("reverting a deletion did not restore the files")
+	}
+	deleted = p.delete(t, "notes/a.md")
+	p.edit(t, "POST", "notes", "a file where the folder was")
+	p.revert(t, deleted).WantError(t, 409, "QA_ASSET_REVERT_CONFLICT")
+
+	// The first commit has no parent; what was added later stays.
+	p.revert(t, first).Want(t, 200, nil)
+	if got := support.Git(t, p.repository, "ls-tree", "-r", "--name-only", "main"); got != "notes" {
+		t.Errorf("files after reverting the first commit = %q, want notes", got)
+	}
+	p.revert(t, strings.Repeat("0", 40)).WantError(t, 404, "NOT_FOUND")
+	p.revert(t, strings.Repeat("a", 40)).WantError(t, 404, "NOT_FOUND")
+	p.revert(t, "main").WantError(t, 400, "VALIDATION_FAILED")
+	support.Git(t, p.repository, "fsck", "--strict")
+}

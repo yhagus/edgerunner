@@ -19,6 +19,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationQaAssetServiceCreateQaAsset = "/api.project.v1.QaAssetService/CreateQaAsset"
 const OperationQaAssetServiceDeleteQaAsset = "/api.project.v1.QaAssetService/DeleteQaAsset"
+const OperationQaAssetServiceRevertQaAssetCommit = "/api.project.v1.QaAssetService/RevertQaAssetCommit"
 const OperationQaAssetServiceUpdateQaAsset = "/api.project.v1.QaAssetService/UpdateQaAsset"
 
 type QaAssetServiceHTTPServer interface {
@@ -28,6 +29,12 @@ type QaAssetServiceHTTPServer interface {
 	// DeleteQaAsset DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(context.Context, *DeleteQaAssetRequest) (*QaAssetChange, error)
+	// RevertQaAssetCommit RevertQaAssetCommit undoes a commit in a new one and keeps later changes
+	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
+	// changed the same lines, or removed or replaced the file; the details name
+	// each such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of
+	// the commit is left.
+	RevertQaAssetCommit(context.Context, *RevertQaAssetCommitRequest) (*QaAssetCommit, error)
 	// UpdateQaAsset UpdateQaAsset replaces the content of a file. It fails with
 	// QA_ASSET_CHANGED when the file is no longer at the given version.
 	UpdateQaAsset(context.Context, *UpdateQaAssetRequest) (*QaAssetChange, error)
@@ -38,6 +45,7 @@ func RegisterQaAssetServiceHTTPServer(s *http.Server, srv QaAssetServiceHTTPServ
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-assets/files", _QaAssetService_CreateQaAsset0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/projects/{project_id}/qa-assets/files", _QaAssetService_UpdateQaAsset0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/qa-assets/files", _QaAssetService_DeleteQaAsset0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/qa-assets/commits/{commit_id}/revert", _QaAssetService_RevertQaAssetCommit0_HTTP_Handler(srv))
 }
 
 func _QaAssetService_CreateQaAsset0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
@@ -106,6 +114,28 @@ func _QaAssetService_DeleteQaAsset0_HTTP_Handler(srv QaAssetServiceHTTPServer) f
 	}
 }
 
+func _QaAssetService_RevertQaAssetCommit0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RevertQaAssetCommitRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaAssetServiceRevertQaAssetCommit)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RevertQaAssetCommit(ctx, req.(*RevertQaAssetCommitRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*QaAssetCommit)
+		return ctx.Result(200, reply)
+	}
+}
+
 type QaAssetServiceHTTPClient interface {
 	// CreateQaAsset CreateQaAsset adds a file. It fails with QA_ASSET_PATH_TAKEN when the
 	// path is a file or folder, or lies below a file.
@@ -113,6 +143,12 @@ type QaAssetServiceHTTPClient interface {
 	// DeleteQaAsset DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(ctx context.Context, req *DeleteQaAssetRequest, opts ...http.CallOption) (rsp *QaAssetChange, err error)
+	// RevertQaAssetCommit RevertQaAssetCommit undoes a commit in a new one and keeps later changes
+	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
+	// changed the same lines, or removed or replaced the file; the details name
+	// each such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of
+	// the commit is left.
+	RevertQaAssetCommit(ctx context.Context, req *RevertQaAssetCommitRequest, opts ...http.CallOption) (rsp *QaAssetCommit, err error)
 	// UpdateQaAsset UpdateQaAsset replaces the content of a file. It fails with
 	// QA_ASSET_CHANGED when the file is no longer at the given version.
 	UpdateQaAsset(ctx context.Context, req *UpdateQaAssetRequest, opts ...http.CallOption) (rsp *QaAssetChange, err error)
@@ -157,6 +193,28 @@ func (c *QaAssetServiceHTTPClientImpl) DeleteQaAsset(ctx context.Context, in *De
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RevertQaAssetCommit RevertQaAssetCommit undoes a commit in a new one and keeps later changes
+// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
+// changed the same lines, or removed or replaced the file; the details name
+// each such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of
+// the commit is left.
+func (c *QaAssetServiceHTTPClientImpl) RevertQaAssetCommit(ctx context.Context, in *RevertQaAssetCommitRequest, opts ...http.CallOption) (*QaAssetCommit, error) {
+	var out QaAssetCommit
+	pattern := "/api/v1/projects/{project_id}/qa-assets/commits/{commit_id}/revert"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationQaAssetServiceRevertQaAssetCommit),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

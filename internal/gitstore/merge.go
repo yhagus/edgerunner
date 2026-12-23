@@ -220,12 +220,3 @@ func lineEdits(base, changed string) (edits []lineEdit, ok bool) {
 	}
 	return edits, true
 }
-
-// splitLines splits text after each line feed.
-func splitLines(text string) []string {
-	lines := strings.SplitAfter(text, "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return lines
-}
