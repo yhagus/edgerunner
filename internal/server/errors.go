@@ -17,12 +17,24 @@ type problem struct {
 	Message string   `json:"message"`
 }
 
+// fieldFailures are the failures that blame one request field, so clients
+// receive them as validation errors.
+var fieldFailures = map[biz.Failure]violations{
+	biz.UnknownRole:           {"roleIds": {"Unknown role"}},
+	biz.UnknownPermission:     {"permissions": {"Unknown permission"}},
+	biz.InvalidGitToken:       {"secret": {"Expected an access token without spaces"}},
+	biz.InvalidSSHKey:         {"secret": {"Expected a private key in PEM format without a passphrase"}},
+	biz.InvalidRemoteURL:      {"remoteUrl": {"Expected https://host/path, ssh://user@host/path or user@host:path without a password"}},
+	biz.UnknownGitCredential:  {"gitCredentialId": {"Unknown Git Credential"}},
+	biz.GitCredentialMismatch: {"gitCredentialId": {"An https remote takes an https_token and an SSH remote needs an ssh_key"}},
+	biz.UnexpectedGitUsername: {"username": {"An SSH key takes its user from the remote URL"}},
+}
+
 func describe(err error) problem {
-	if errors.Is(err, biz.UnknownRole) {
-		err = violations{"roleIds": {"Unknown role"}}
-	}
-	if errors.Is(err, biz.UnknownPermission) {
-		err = violations{"permissions": {"Unknown permission"}}
+	if failure, ok := errors.AsType[biz.Failure](err); ok {
+		if v := fieldFailures[failure]; v != nil {
+			err = v
+		}
 	}
 	var fields violations
 	if errors.As(err, &fields) {
@@ -40,7 +52,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
-	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected:
+	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected, biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

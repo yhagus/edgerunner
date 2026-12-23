@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+service TrackedRepositoryService {
+  rpc ListTrackedRepositories(ListTrackedRepositoriesRequest) returns (ListTrackedRepositoriesResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/tracked-repositories"};
+    option (api.policy.v1.access) = {permission: "tracked_repositories:read"};
+  }
+  rpc GetTrackedRepository(GetTrackedRepositoryRequest) returns (TrackedRepositoryView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/tracked-repositories/{id}"};
+    option (api.policy.v1.access) = {permission: "tracked_repositories:read"};
+  }
+  // CreateTrackedRepository also queues the first sync.
+  rpc CreateTrackedRepository(CreateTrackedRepositoryRequest) returns (TrackedRepositoryView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/tracked-repositories" body: "*"};
+    option (api.policy.v1.access) = {permission: "tracked_repositories:create"};
+  }
+  // UpdateTrackedRepository queues a sync when the remote or the credential
+  // changes. A new remote URL also resets the sync state.
+  rpc UpdateTrackedRepository(UpdateTrackedRepositoryRequest) returns (TrackedRepositoryView) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/tracked-repositories/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "tracked_repositories:update"};
+  }
+  rpc DeleteTrackedRepository(DeleteTrackedRepositoryRequest) returns (DeleteTrackedRepositoryResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/tracked-repositories/{id}"};
+    option (api.policy.v1.access) = {permission: "tracked_repositories:delete"};
+  }
+  // SyncTrackedRepository queues a sync and returns at once: poll the
+  // repository until sync_status is synced or failed.
+  rpc SyncTrackedRepository(SyncTrackedRepositoryRequest) returns (TrackedRepositoryView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/tracked-repositories/{id}/sync" body: "*"};
+    option (api.policy.v1.access) = {permission: "tracked_repositories:sync"};
+    option (api.policy.v1.success_status) = 202;
+  }
+}
+
+message TrackedRepositoryView {
+  message SyncError {
+    // AUTHENTICATION_FAILED, REPOSITORY_NOT_FOUND, REPOSITORY_EMPTY,
+    // REMOTE_UNREACHABLE, REMOTE_FAILED, CERTIFICATE_UNTRUSTED,
+    // SSH_HOST_KEY_CHANGED, SSH_HOST_UNKNOWN, TIMED_OUT or INTERNAL.
+    string code = 1;
+    string message = 2;
+  }
+
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string remote_url = 4;
+  // Empty for a public remote.
+  string git_credential_id = 5;
+  // pending (never synced), queued, syncing, synced or failed.
+  string sync_status = 6;
+  // Why the last finished sync failed. The state below stays readable.
+  SyncError sync_error = 7;
+  // The last successful sync: the remote's default branch, its tip and when
+  // it was fetched. Empty before the first one.
+  string default_branch = 8;
+  string last_synced_commit = 9;
+  google.protobuf.Timestamp last_synced_at = 10;
+  // When the latest sync began, whatever its outcome.
+  google.protobuf.Timestamp last_sync_started_at = 11;
+  // SHA256 fingerprint of the SSH host key the last sync accepted, to compare
+  // with the one the Git host publishes. Empty for other remotes.
+  string ssh_host_key_fingerprint = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message ListTrackedRepositoriesRequest { string project_id = 1; }
+message ListTrackedRepositoriesResponse { repeated TrackedRepositoryView items = 1; }
+message GetTrackedRepositoryRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateTrackedRepositoryRequest {
+  string project_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // https://host/path, ssh://user@host/path or user@host:path, without a
+  // password.
+  string remote_url = 3 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // Required for an SSH remote.
+  string git_credential_id = 4 [(buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).string.uuid = true];
+}
+message UpdateTrackedRepositoryRequest {
+  string project_id = 1;
+  string id = 2;
+  optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string remote_url = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // An empty value detaches the credential.
+  optional string git_credential_id = 5 [(buf.validate.field).cel = {
+    id: "uuid_or_empty"
+    message: "value must be a UUID or empty"
+    expression: "this == '' || this.matches('^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')"
+  }];
+}
+message DeleteTrackedRepositoryRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message DeleteTrackedRepositoryResponse {}
+message SyncTrackedRepositoryRequest {
+  string project_id = 1;
+  string id = 2;
+}

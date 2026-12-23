@@ -39,7 +39,16 @@ METRICS_ALLOWED_NETWORKS: "127.0.0.0/8,::1/128"
 # Production needs absolute paths on persistent storage.
 WORKSPACE_ROOT: .data/workspaces
 GIT_MIRROR_ROOT: .data/mirrors
+QA_ASSET_ROOT: .data/qa-assets
 GIT_SYNC_INTERVAL: 5m
+GIT_SYNC_TIMEOUT: 10m
+# PEM file of private certificate authorities that https remotes may use.
+GIT_CA_FILE: ""
+# known_hosts file of the trusted SSH hosts. Empty trusts the key a host
+# presents on the first sync of a Tracked Repository.
+GIT_SSH_KNOWN_HOSTS: ""
+# Local development only: accept file:// remotes.
+GIT_ALLOW_FILE_REMOTES: false
 # local keeps Test Artifacts in ARTIFACT_ROOT; s3 needs the ARTIFACT_S3_* settings.
 ARTIFACT_DRIVER: local
 ARTIFACT_ROOT: .data/artifacts

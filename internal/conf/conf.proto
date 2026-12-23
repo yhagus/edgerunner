@@ -72,6 +72,19 @@ message Config {
   int32 git_sync_interval_seconds = 64;
   Runner runner = 65;
   Artifacts artifacts = 66;
+  // Absolute directory of the Projects' QA Asset repositories.
+  string qa_asset_root = 67;
+  // Longest sync of one Tracked Repository.
+  int32 git_sync_timeout_seconds = 68;
+  // PEM file of certificate authorities trusted for https remotes besides the
+  // system's. Empty adds none.
+  string git_ca_file = 69;
+  // known_hosts file that decides which SSH hosts are trusted. Empty trusts
+  // the key a host presents first.
+  string git_ssh_known_hosts = 70;
+  // Accepts file:// remotes, which read any repository the server can.
+  // Refused in production.
+  bool git_allow_file_remotes = 71;
 }
 
 // Runner holds the Docker runner settings. Limits and timeouts are the

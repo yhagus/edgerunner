@@ -14,6 +14,7 @@ import (
 	authv1 "edgerunner/api/auth/v1"
 	healthv1 "edgerunner/api/health/v1"
 	policy "edgerunner/api/policy/v1"
+	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -35,6 +36,9 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
+	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
+	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)
+	projectv1.RegisterTrackedRepositoryServiceHTTPServer(srv, services.TrackedRepositories)
 	if docsEnabled {
 		registerDocs(srv)
 	}

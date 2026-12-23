@@ -15,7 +15,7 @@ import (
 	"edgerunner/internal/telemetry"
 )
 
-// Asynq stays inside this file so its pre-v1 API reaches no other package.
+// Asynq stays inside this package so its pre-v1 API reaches no other package.
 
 const (
 	deliverTask = "outbox:deliver"

@@ -10,4 +10,9 @@ type Services struct {
 	Auth   *service.AuthService
 	Users  *service.UserService
 	Roles  *service.RoleService
+
+	Projects       *service.ProjectService
+	GitCredentials *service.GitCredentialService
+
+	TrackedRepositories *service.TrackedRepositoryService
 }

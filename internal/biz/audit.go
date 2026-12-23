@@ -33,6 +33,17 @@ const (
 	AuditUserDeactivate       AuditAction = "user.deactivate"
 	AuditUserReactivate       AuditAction = "user.reactivate"
 	AuditUserDelete           AuditAction = "user.delete"
+	AuditProjectCreate        AuditAction = "project.create"
+	AuditProjectUpdate        AuditAction = "project.update"
+	AuditProjectDelete        AuditAction = "project.delete"
+	AuditGitCredentialCreate  AuditAction = "git_credential.create"
+	AuditGitCredentialUpdate  AuditAction = "git_credential.update"
+	AuditGitCredentialDelete  AuditAction = "git_credential.delete"
+
+	AuditTrackedRepositoryCreate AuditAction = "tracked_repository.create"
+	AuditTrackedRepositoryUpdate AuditAction = "tracked_repository.update"
+	AuditTrackedRepositoryDelete AuditAction = "tracked_repository.delete"
+	AuditTrackedRepositorySync   AuditAction = "tracked_repository.sync"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -48,6 +59,10 @@ const (
 	TargetUser    = "user"
 	TargetRole    = "role"
 	TargetSession = "session"
+	TargetProject = "project"
+
+	TargetGitCredential     = "git_credential"
+	TargetTrackedRepository = "tracked_repository"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

@@ -46,6 +46,32 @@ const (
 	RoleProtected Failure = "ROLE_PROTECTED"
 	// UnknownPermission rejects a grant outside the permission catalog.
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
+	// ProjectSlugTaken rejects a slug another Project uses.
+	ProjectSlugTaken Failure = "PROJECT_SLUG_TAKEN"
+	// GitCredentialNameTaken rejects a name another Git Credential uses.
+	GitCredentialNameTaken Failure = "GIT_CREDENTIAL_NAME_TAKEN"
+	// GitCredentialInUse stops deleting a Git Credential that a Tracked
+	// Repository references.
+	GitCredentialInUse Failure = "GIT_CREDENTIAL_IN_USE"
+	// InvalidGitToken rejects an https token with spaces or control characters.
+	InvalidGitToken Failure = "INVALID_GIT_TOKEN"
+	// InvalidSSHKey rejects a private key that cannot be read without a
+	// passphrase.
+	InvalidSSHKey Failure = "INVALID_SSH_KEY"
+	// InvalidRemoteURL rejects a remote that is neither https nor SSH, or
+	// that carries a password.
+	InvalidRemoteURL Failure = "INVALID_REMOTE_URL"
+	// UnknownGitCredential rejects a reference to a Git Credential that does
+	// not exist.
+	UnknownGitCredential Failure = "UNKNOWN_GIT_CREDENTIAL"
+	// GitCredentialMismatch rejects a remote whose protocol cannot use the
+	// chosen Git Credential, or that needs one.
+	GitCredentialMismatch Failure = "GIT_CREDENTIAL_MISMATCH"
+	// TrackedRepositoryNameTaken rejects a name another Tracked Repository of
+	// the Project uses.
+	TrackedRepositoryNameTaken Failure = "TRACKED_REPOSITORY_NAME_TAKEN"
+	// UnexpectedGitUsername rejects a user name on an SSH key.
+	UnexpectedGitUsername Failure = "UNEXPECTED_GIT_USERNAME"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.

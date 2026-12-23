@@ -102,7 +102,6 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
-	_ = secrets // Pass it to the services that store credentials or secrets.
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -116,7 +115,13 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles}
+	git, err := newGitFeature(cfg, logger, store, secrets, audit, tel.Metrics)
+	if err != nil {
+		return err
+	}
+	defer git.close()
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
+		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
@@ -124,7 +129,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if role != roleAPI {
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics)
 		defer cleanup()
-		servers = append(servers, worker)
+		servers = append(servers, worker, git.worker)
 	}
 	app := kratos.New(
 		kratos.Name(appName),

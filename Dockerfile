@@ -23,6 +23,7 @@ COPY --from=build --chown=nonroot:nonroot /data /data
 ENV APP_ENV=production \
     WORKSPACE_ROOT=/data/workspaces \
     GIT_MIRROR_ROOT=/data/mirrors \
+    QA_ASSET_ROOT=/data/qa-assets \
     ARTIFACT_ROOT=/data/artifacts
 EXPOSE 8000 9000
 USER nonroot:nonroot

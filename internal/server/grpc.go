@@ -13,6 +13,7 @@ import (
 
 	authv1 "edgerunner/api/auth/v1"
 	healthv1 "edgerunner/api/health/v1"
+	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -29,6 +30,9 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	authv1.RegisterUserServiceServer(srv, services.Users)
 	authv1.RegisterSessionServiceServer(srv, &service.SessionService{Auth: auth.Auth})
 	healthv1.RegisterHealthServiceServer(srv, health)
+	projectv1.RegisterProjectServiceServer(srv, services.Projects)
+	projectv1.RegisterGitCredentialServiceServer(srv, services.GitCredentials)
+	projectv1.RegisterTrackedRepositoryServiceServer(srv, services.TrackedRepositories)
 	return srv
 }
 
@@ -44,7 +48,8 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 			404: codes.NotFound, 409: codes.FailedPrecondition, 429: codes.ResourceExhausted,
 			500: codes.Internal, 503: codes.Unavailable,
 		}[p.Status]
-		if p.Code == string(biz.EmailTaken) || p.Code == string(biz.RoleNameTaken) {
+		switch biz.Failure(p.Code) {
+		case biz.EmailTaken, biz.RoleNameTaken, biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)

@@ -277,7 +277,12 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `METRICS_ALLOWED_NETWORKS` | `127.0.0.0/8,::1/128` | CIDR prefixes that may scrape without the token |
 | `WORKSPACE_ROOT` | `.data/workspaces` | Directory of the Workspaces mounted into runners |
 | `GIT_MIRROR_ROOT` | `.data/mirrors` | Directory of the bare Tracked Repository mirrors, outside `WORKSPACE_ROOT` |
+| `QA_ASSET_ROOT` | `.data/qa-assets` | Directory of the Projects' internal QA Asset repositories, separate from the other two |
 | `GIT_SYNC_INTERVAL` | `5m` | How often every Tracked Repository is fetched |
+| `GIT_SYNC_TIMEOUT` | `10m` | Longest sync of one Tracked Repository |
+| `GIT_CA_FILE` | empty | PEM file of private certificate authorities that `https` remotes may use |
+| `GIT_SSH_KNOWN_HOSTS` | empty | `known_hosts` file of the trusted SSH hosts; empty trusts the key a host presents first |
+| `GIT_ALLOW_FILE_REMOTES` | `false` | Accept `file://` remotes; refused in production |
 | `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
 | `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join |
 | `RUNNER_MAX_CONCURRENT` | `2` | Runner containers at once, 1–100 |
@@ -286,7 +291,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm |
 | `RUNNER_MAX_PROMPT_TURNS` | `50` | Most agent turns one prompt may take, 1–1000 |
 | `ARTIFACT_DRIVER` | `local` | Where Test Artifacts are stored: `local` or `s3` |
-| `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other two |
+| `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other three |
 | `ARTIFACT_RETENTION_DAYS` | `30` | Days until a Test Artifact is deleted, 1–3650 |
 | `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_BUCKET` | empty | S3-compatible service and bucket of the `s3` driver |
 | `ARTIFACT_S3_REGION` | `us-east-1` | Region used to sign S3 requests |
@@ -300,14 +305,15 @@ loopback address such as a database proxy, a local or example host
 in `WEB_APP_URL` or `CORS_ORIGINS`, Mailpit on a loopback `SMTP_ADDR`, and
 an example domain (`example.test`, `example.com`, `localhost`) in
 `MAIL_FROM` or `SEED_ADMIN_EMAIL`, and relative storage directories. The
-production image sets the three directories below `/data`; mount a volume
+production image sets the four directories below `/data`; mount a volume
 there.
 
 ## Audit records
 
 Logins, refreshes and refresh-token reuse, denied access, session
-revocations, password changes, reset requests and resets, and every
-role and user change are recorded with their outcome. Each event is a log
+revocations, password changes, reset requests and resets, every role and
+user change, and every change to a Project, Git Credential or Tracked
+Repository are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -337,6 +343,33 @@ implements those ports.
 `internal/server` registers the services on each transport.
 `cmd/server/main.go` wires the layers together explicitly.
 
+
+## Git repositories
+
+The server speaks Git itself through go-git (`internal/gitstore`), so the
+production image needs no `git` command. Only tests run the `git` command,
+as the reference to compare with.
+
+Each Tracked Repository has a bare mirror under `GIT_MIRROR_ROOT`, at
+`<repository ID>/current`. Workers fetch it when it is registered or
+changed, on request and every `GIT_SYNC_INTERVAL`. One worker syncs a
+repository at a time; if that worker crashes, another can take over two
+minutes later. Branches and tags change together at the end of a sync, so a
+failed or interrupted one leaves the previous state readable. The API and
+the workers must share the storage directories.
+
+Remotes use `https` with an access token or SSH with a private key. Tokens
+and keys are encrypted with `SECRETS_ENCRYPTION_KEY`, decrypted only in
+memory during a sync, and never returned. Without `GIT_SSH_KNOWN_HOSTS`, the
+first sync of a Tracked Repository trusts the key its SSH host presents and
+later syncs accept no other. Nobody checks that first key, so compare the
+fingerprint in the API with the one your Git host publishes, or list the
+trusted hosts in a `known_hosts` file. HTTPS connections honour the usual
+`HTTPS_PROXY` and `NO_PROXY` variables; SSH connections are direct.
+
+Each Project also has an internal bare repository for its QA Assets, at
+`<project ID>` under `QA_ASSET_ROOT`. Back this directory up: unlike the
+mirrors, it cannot be fetched again.
 
 ## Mail
 
