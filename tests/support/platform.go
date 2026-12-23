@@ -244,6 +244,14 @@ func NewStack(t *testing.T, overrides map[string]string) *Stack {
 	return s
 }
 
+// Seed runs the application's seed command against the stack.
+func (s *Stack) Seed(t *testing.T) {
+	t.Helper()
+	if out, err := requirePlatform(t).command(t.Context(), s.Env, "seed").CombinedOutput(); err != nil {
+		t.Fatalf("seed: %v\n%s", err, out)
+	}
+}
+
 // OpenDB connects to the stack's database until t ends.
 func (s *Stack) OpenDB(t *testing.T) *sql.DB {
 	t.Helper()
