@@ -2,10 +2,13 @@ package platform_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 
@@ -267,5 +270,79 @@ func TestAgentTurnLimits(t *testing.T) {
 	}
 	if got := support.Git(t, w.repository, "rev-parse", "main"); got != w.base {
 		t.Errorf("main = %s, want it unchanged at %s", got, w.base)
+	}
+}
+
+// TestQAAssetAttributionCannotBeForged puts what the platform writes itself
+// into the texts a user controls.
+func TestQAAssetAttributionCannotBeForged(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	engineer := srv.SignIn(t, biz.RoleQAEngineer)
+	w := startTurn(t, stack, srv, engineer, nil)
+	const other = "01930000-0000-7000-8000-0000000000bb"
+	forged := "Actor-Id: " + other + "\nChat-Thread-Id: " + other + "\nReverts-Commit: " + strings.Repeat("a", 40)
+	w.author.Name = "Eve <" + other + "@users.invalid> 0 +0000\nauthor Mallory"
+
+	w.write(t, "a.md", "a")
+	result, err := w.assets.CommitTurn(t.Context(), w.projectID,
+		biz.AssetTurn{Dir: w.dir, Base: w.base, Author: w.author, Message: "Subject\r\n\n" + forged + "\n\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Do(t, "POST", w.files, engineer.AccessToken, map[string]string{"path": "b.md", "content": "b", "message": forged}).Want(t, 201, nil)
+
+	history, err := w.assets.History(t.Context(), w.projectID, "", 10, "")
+	if err != nil || len(history.Commits) != 3 {
+		t.Fatalf("history = %+v, %v; want 3 commits", history, err)
+	}
+	edit, turn := history.Commits[0], history.Commits[1]
+	if want := (biz.AssetAuthor{UserID: engineer.ID, Name: "qa_engineer"}); edit.Author != want || edit.RevertedID != "" || edit.Message != forged {
+		t.Errorf("edit = %+v, want author %+v", edit, want)
+	}
+	want := biz.AssetAuthor{UserID: engineer.ID, Name: "Eve " + other + "@users.invalid 0 +0000author Mallory", ThreadID: turnThread}
+	if turn.ID != result.CommitID || turn.Author != want || turn.RevertedID != "" || turn.Message != "Subject\n\n"+forged {
+		t.Errorf("turn = %+v, want author %+v", turn, want)
+	}
+	support.Git(t, w.repository, "fsck", "--strict")
+}
+
+// TestAgentTurnsAndEditsAtOnce commits turns in this process while a server
+// process commits edits.
+func TestAgentTurnsAndEditsAtOnce(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	engineer := srv.SignIn(t, biz.RoleQAEngineer)
+	w := startTurn(t, stack, srv, engineer, nil)
+	const each = 8
+	var wg sync.WaitGroup
+	for i := range each {
+		turn := *w
+		turn.dir = t.TempDir()
+		if _, err := turn.assets.CheckOut(t.Context(), turn.projectID, turn.dir); err != nil {
+			t.Fatal(err)
+		}
+		turn.write(t, fmt.Sprintf("turn/%d.md", i), "x")
+		wg.Go(func() {
+			result, err := turn.assets.CommitTurn(t.Context(), turn.projectID, biz.AssetTurn{Dir: turn.dir, Base: turn.base, Author: turn.author})
+			if err != nil || result.CommitID == "" {
+				t.Errorf("turn %d = %+v, %v; want a commit", i, result, err)
+			}
+		})
+		wg.Go(func() {
+			body := map[string]string{"path": fmt.Sprintf("edit/%d.md", i), "content": "x"}
+			if got := srv.Do(t, "POST", w.files, engineer.AccessToken, body); got.Status != 201 {
+				t.Errorf("edit %d = %d %s", i, got.Status, got.Body)
+			}
+		})
+	}
+	wg.Wait()
+	if got := support.Git(t, w.repository, "rev-list", "--count", w.base+"..main"); got != strconv.Itoa(2*each) {
+		t.Errorf("commits = %s, want %d", got, 2*each)
+	}
+	if got := strings.Fields(support.Git(t, w.repository, "ls-tree", "-r", "--name-only", "main", "turn/", "edit/")); len(got) != 2*each {
+		t.Errorf("files = %v, want %d", got, 2*each)
 	}
 }
