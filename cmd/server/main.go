@@ -120,9 +120,15 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
+	git, err := newGitFeature(cfg, logger, store, secrets, audit, tel.Metrics)
+	if err != nil {
+		return err
+	}
+	defer git.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
+		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories,
 		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
 		Raw:       server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
 	var servers []transport.Server
@@ -130,9 +136,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
-		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, []biz.PeriodicJob{artifacts.RetentionJob()})
+		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, []biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue})
 		defer cleanup()
-		servers = append(servers, worker)
+		servers = append(servers, worker, git.worker)
 	}
 	app := kratos.New(
 		kratos.Name(appName),

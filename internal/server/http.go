@@ -18,6 +18,7 @@ import (
 	healthv1 "edgerunner/api/health/v1"
 	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	policy "edgerunner/api/policy/v1"
+	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -45,6 +46,9 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	artifactv1.RegisterArtifactServiceHTTPServer(srv, services.Artifacts)
 	mountRaw(srv, auth.Auth, services.Raw)
+	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
+	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)
+	projectv1.RegisterTrackedRepositoryServiceHTTPServer(srv, services.TrackedRepositories)
 	if docsEnabled {
 		registerDocs(srv)
 	}

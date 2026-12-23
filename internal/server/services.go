@@ -17,6 +17,10 @@ type Services struct {
 	MCPCatalog   *service.MCPCatalogService
 	AgentProfile *service.AgentProfileService
 
+	Projects            *service.ProjectService
+	GitCredentials      *service.GitCredentialService
+	TrackedRepositories *service.TrackedRepositoryService
+
 	Artifacts *service.ArtifactService
 
 	// Raw lists the HTTP routes that are not Protobuf operations.

@@ -1,0 +1,97 @@
+package biz
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Project is the QA scope of one product under test.
+type Project struct {
+	CreatedAt, UpdatedAt    time.Time
+	ID                      string
+	Slug, Name, Description string
+}
+
+// ProjectPatch lists the changes to a Project; nil fields stay as they are.
+type ProjectPatch struct{ Slug, Name, Description *string }
+
+// ProjectRepo stores Projects.
+type ProjectRepo interface {
+	// Projects returns the Project with the given ID, or every Project
+	// ordered by name when id is empty.
+	Projects(ctx context.Context, id string) ([]Project, error)
+	// InsertProject stores p and keeps it only if provision succeeds.
+	InsertProject(ctx context.Context, p Project, provision func() error) (Project, error)
+	UpdateProject(ctx context.Context, id string, patch ProjectPatch) (Project, error)
+	// DeleteProject also deletes the Project's Tracked Repositories and
+	// returns their IDs.
+	DeleteProject(ctx context.Context, id string) (repositoryIDs []string, err error)
+}
+
+// AssetRepositories holds the internal Git repository of each Project's QA
+// Assets.
+type AssetRepositories interface {
+	// Create leaves nothing behind when it fails.
+	Create(projectID string) error
+	Remove(projectID string) error
+}
+
+// ProjectUsecase manages Projects together with their files on disk.
+type ProjectUsecase struct {
+	Repo   ProjectRepo
+	Assets AssetRepositories
+	// Mirrors holds the files of the Projects' Tracked Repositories.
+	Mirrors MirrorRemover
+	Audit   *Auditor
+	Logger  *slog.Logger
+}
+
+// Create stores a new Project and its QA Asset repository. When either
+// fails, neither remains.
+func (uc ProjectUsecase) Create(ctx context.Context, p Project) (_ Project, err error) {
+	event := AuditEvent{Action: AuditProjectCreate, TargetType: TargetProject, Details: map[string]any{"slug": p.Slug, "name": p.Name}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Project{}, err
+	}
+	p.ID, event.TargetID = id.String(), id.String()
+	return uc.Repo.InsertProject(ctx, p, func() error { return uc.Assets.Create(p.ID) })
+}
+
+// Update applies patch to the Project with the given ID.
+func (uc ProjectUsecase) Update(ctx context.Context, id string, patch ProjectPatch) (_ Project, err error) {
+	event := AuditEvent{Action: AuditProjectUpdate, TargetType: TargetProject, TargetID: id, Details: map[string]any{}}
+	if patch.Slug != nil {
+		event.Details["slug"] = *patch.Slug
+	}
+	if patch.Name != nil {
+		event.Details["name"] = *patch.Name
+	}
+	if patch.Description != nil {
+		event.Details["description_changed"] = true
+	}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	return uc.Repo.UpdateProject(ctx, id, patch)
+}
+
+// Delete removes the Project with the given ID and everything it owns. The
+// records go first: files that cannot be removed are logged and unreachable.
+func (uc ProjectUsecase) Delete(ctx context.Context, id string) (err error) {
+	event := AuditEvent{Action: AuditProjectDelete, TargetType: TargetProject, TargetID: id}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	repositoryIDs, err := uc.Repo.DeleteProject(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, repositoryID := range repositoryIDs {
+		removeMirror(ctx, uc.Mirrors, uc.Logger, repositoryID)
+	}
+	if err := uc.Assets.Remove(id); err != nil {
+		uc.Logger.ErrorContext(ctx, "QA Asset repository not removed", "project_id", id, "error", err)
+	}
+	return nil
+}

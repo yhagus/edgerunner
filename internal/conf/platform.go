@@ -29,13 +29,40 @@ func loadPlatform(cfg *Config, lookup func(string) string) error {
 	if overlap(cfg.WorkspaceRoot, cfg.GitMirrorRoot) {
 		return errors.New("GIT_MIRROR_ROOT and WORKSPACE_ROOT must not contain each other")
 	}
-	if cfg.GitSyncIntervalSeconds, err = parseSeconds(lookup("GIT_SYNC_INTERVAL")); err != nil {
-		return errors.New("GIT_SYNC_INTERVAL must be a positive whole-second duration")
+	if cfg.QaAssetRoot, err = storageDir(cfg.AppEnv, "QA_ASSET_ROOT", lookup); err != nil {
+		return err
+	}
+	// Agents write QA Assets through a Workspace, never in their history.
+	if overlap(cfg.QaAssetRoot, cfg.WorkspaceRoot) || overlap(cfg.QaAssetRoot, cfg.GitMirrorRoot) {
+		return errors.New("QA_ASSET_ROOT must be separate from WORKSPACE_ROOT and GIT_MIRROR_ROOT")
+	}
+	if err := loadGit(cfg, lookup); err != nil {
+		return err
 	}
 	if err := loadRunner(cfg, lookup); err != nil {
 		return err
 	}
 	return loadArtifacts(cfg, lookup)
+}
+
+// loadGit reads how Tracked Repositories are fetched.
+func loadGit(cfg *Config, lookup func(string) string) error {
+	var err error
+	for key, target := range map[string]*int32{
+		"GIT_SYNC_INTERVAL": &cfg.GitSyncIntervalSeconds, "GIT_SYNC_TIMEOUT": &cfg.GitSyncTimeoutSeconds,
+	} {
+		if *target, err = parseSeconds(lookup(key)); err != nil {
+			return fmt.Errorf("%s must be a positive whole-second duration", key)
+		}
+	}
+	cfg.GitCaFile, cfg.GitSshKnownHosts = lookup("GIT_CA_FILE"), lookup("GIT_SSH_KNOWN_HOSTS")
+	if cfg.GitAllowLocalRemotes, err = strconv.ParseBool(lookup("GIT_ALLOW_LOCAL_REMOTES")); err != nil {
+		return errors.New("GIT_ALLOW_LOCAL_REMOTES must be true or false")
+	}
+	if cfg.GitAllowLocalRemotes && cfg.AppEnv == "production" {
+		return errors.New("GIT_ALLOW_LOCAL_REMOTES must be false in production")
+	}
+	return nil
 }
 
 func loadRunner(cfg *Config, lookup func(string) string) error {
@@ -79,8 +106,8 @@ func loadArtifacts(cfg *Config, lookup func(string) string) error {
 		if cfg.Artifacts.Root, err = storageDir(cfg.AppEnv, "ARTIFACT_ROOT", lookup); err != nil {
 			return err
 		}
-		if overlap(cfg.Artifacts.Root, cfg.WorkspaceRoot) || overlap(cfg.Artifacts.Root, cfg.GitMirrorRoot) {
-			return errors.New("ARTIFACT_ROOT must be separate from WORKSPACE_ROOT and GIT_MIRROR_ROOT")
+		if overlap(cfg.Artifacts.Root, cfg.WorkspaceRoot) || overlap(cfg.Artifacts.Root, cfg.GitMirrorRoot) || overlap(cfg.Artifacts.Root, cfg.QaAssetRoot) {
+			return errors.New("ARTIFACT_ROOT must be separate from WORKSPACE_ROOT, GIT_MIRROR_ROOT and QA_ASSET_ROOT")
 		}
 		return nil
 	case ArtifactDriverS3:

@@ -38,6 +38,16 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
+      "name": "GitCredentialService",
+      "description": "GitCredentialService manages the credentials Tracked Repositories are\nfetched with. No response ever contains a secret."
+    },
+    {
+      "name": "ProjectService"
+    },
+    {
+      "name": "TrackedRepositoryService"
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -1107,6 +1117,154 @@
         ]
       }
     },
+    "/api/v1/git-credentials": {
+      "get": {
+        "operationId": "GitCredentialService_ListGitCredentials",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListGitCredentialsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "GitCredentialService"
+        ]
+      },
+      "post": {
+        "operationId": "GitCredentialService_CreateGitCredential",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GitCredentialView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateGitCredentialRequest"
+            }
+          }
+        ],
+        "tags": [
+          "GitCredentialService"
+        ]
+      }
+    },
+    "/api/v1/git-credentials/{id}": {
+      "get": {
+        "operationId": "GitCredentialService_GetGitCredential",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GitCredentialView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "GitCredentialService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteGitCredential fails with GIT_CREDENTIAL_IN_USE while a Tracked\nRepository references the credential.",
+        "operationId": "GitCredentialService_DeleteGitCredential",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteGitCredentialResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "GitCredentialService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateGitCredential replaces the secret when one is given.",
+        "operationId": "GitCredentialService_UpdateGitCredential",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GitCredentialView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/GitCredentialServiceUpdateGitCredentialBody"
+            }
+          }
+        ],
+        "tags": [
+          "GitCredentialService"
+        ]
+      }
+    },
     "/api/v1/mcp-catalog": {
       "get": {
         "operationId": "McpCatalogService_ListMcpCatalogEntries",
@@ -1246,6 +1404,379 @@
         },
         "tags": [
           "PermissionService"
+        ]
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "operationId": "ProjectService_ListProjects",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListProjectsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "ProjectService"
+        ]
+      },
+      "post": {
+        "summary": "CreateProject also creates the Project's internal QA Asset repository.",
+        "operationId": "ProjectService_CreateProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateProjectRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}": {
+      "get": {
+        "operationId": "ProjectService_GetProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteProject also deletes the Project's Tracked Repositories, their\nmirrors and its QA Assets.",
+        "operationId": "ProjectService_DeleteProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      },
+      "patch": {
+        "operationId": "ProjectService_UpdateProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceUpdateProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/tracked-repositories": {
+      "get": {
+        "operationId": "TrackedRepositoryService_ListTrackedRepositories",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTrackedRepositoriesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TrackedRepositoryService"
+        ]
+      },
+      "post": {
+        "summary": "CreateTrackedRepository also queues the first sync.",
+        "operationId": "TrackedRepositoryService_CreateTrackedRepository",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrackedRepositoryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TrackedRepositoryServiceCreateTrackedRepositoryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TrackedRepositoryService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/tracked-repositories/{id}": {
+      "get": {
+        "operationId": "TrackedRepositoryService_GetTrackedRepository",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrackedRepositoryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TrackedRepositoryService"
+        ]
+      },
+      "delete": {
+        "operationId": "TrackedRepositoryService_DeleteTrackedRepository",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTrackedRepositoryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TrackedRepositoryService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateTrackedRepository queues a sync when the remote or the credential\nchanges. A new remote URL also resets the sync state.",
+        "operationId": "TrackedRepositoryService_UpdateTrackedRepository",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrackedRepositoryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TrackedRepositoryServiceUpdateTrackedRepositoryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TrackedRepositoryService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/tracked-repositories/{id}/sync": {
+      "post": {
+        "summary": "SyncTrackedRepository queues a sync and returns at once: poll the\nrepository until sync_status is synced or failed.",
+        "operationId": "TrackedRepositoryService_SyncTrackedRepository",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrackedRepositoryView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TrackedRepositoryServiceSyncTrackedRepositoryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TrackedRepositoryService"
         ]
       }
     },
@@ -1831,6 +2362,20 @@
     "ArtifactServiceCreateArtifactLinkBody": {
       "type": "object"
     },
+    "GitCredentialServiceUpdateGitCredentialBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
     "McpCatalogServiceUpdateMcpCatalogEntryBody": {
       "type": "object",
       "properties": {
@@ -1846,6 +2391,20 @@
         }
       }
     },
+    "ProjectServiceUpdateProjectBody": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -1857,6 +2416,52 @@
         },
         "permissions": {
           "$ref": "#/definitions/v1Permissions"
+        }
+      }
+    },
+    "TrackedRepositoryServiceCreateTrackedRepositoryBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string",
+          "description": "https://host/path, ssh://user@host/path or user@host:path, without a\npassword."
+        },
+        "gitCredentialId": {
+          "type": "string",
+          "description": "Required for an SSH remote."
+        }
+      }
+    },
+    "TrackedRepositoryServiceSyncTrackedRepositoryBody": {
+      "type": "object"
+    },
+    "TrackedRepositoryServiceUpdateTrackedRepositoryBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string"
+        },
+        "gitCredentialId": {
+          "type": "string",
+          "description": "An empty value detaches the credential."
+        }
+      }
+    },
+    "TrackedRepositoryViewSyncError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "AUTHENTICATION_FAILED, REPOSITORY_NOT_FOUND, REPOSITORY_EMPTY,\nREMOTE_UNREACHABLE, REMOTE_FORBIDDEN, REMOTE_FAILED,\nCERTIFICATE_UNTRUSTED, SSH_HOST_KEY_CHANGED, SSH_HOST_UNKNOWN, TIMED_OUT or INTERNAL."
+        },
+        "message": {
+          "type": "string"
         }
       }
     },
@@ -2145,6 +2750,29 @@
         }
       }
     },
+    "v1CreateGitCredentialRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string",
+          "description": "An access token, or an unencrypted private key in PEM format."
+        },
+        "username": {
+          "type": "string",
+          "description": "User for an https token, git when empty. An SSH key takes the user of the\nremote URL instead."
+        },
+        "host": {
+          "type": "string",
+          "description": "Host[:port] of the remotes an https token is for, such as github.com.\nRequired for an https token and permanent: nobody can have the token\nsent elsewhere."
+        }
+      }
+    },
     "v1CreateMcpCatalogEntryRequest": {
       "type": "object",
       "properties": {
@@ -2165,6 +2793,21 @@
         "enabled": {
           "type": "boolean",
           "description": "Defaults to true."
+        }
+      }
+    },
+    "v1CreateProjectRequest": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "Unique short name for links, such as rights-engine."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
         }
       }
     },
@@ -2248,7 +2891,13 @@
     "v1DeleteCatalogSelectionResponse": {
       "type": "object"
     },
+    "v1DeleteGitCredentialResponse": {
+      "type": "object"
+    },
     "v1DeleteMcpCatalogEntryResponse": {
+      "type": "object"
+    },
+    "v1DeleteProjectResponse": {
       "type": "object"
     },
     "v1DeleteRemoteMcpServerResponse": {
@@ -2258,6 +2907,9 @@
       "type": "object"
     },
     "v1DeleteSkillResponse": {
+      "type": "object"
+    },
+    "v1DeleteTrackedRepositoryResponse": {
       "type": "object"
     },
     "v1DeleteUserResponse": {
@@ -2274,6 +2926,41 @@
     "v1ForgotPasswordResponse": {
       "type": "object"
     },
+    "v1GitCredentialView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "https_token or ssh_key."
+        },
+        "username": {
+          "type": "string",
+          "description": "User sent along with an https token. Empty for an SSH key."
+        },
+        "host": {
+          "type": "string",
+          "description": "Host[:port] that an https token is sent to, such as github.com. Empty for\nan SSH key."
+        },
+        "createdById": {
+          "type": "string",
+          "description": "User who stored the credential. Empty once that account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1ListAuthProfilesResponse": {
       "type": "object",
       "properties": {
@@ -2282,6 +2969,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1AuthProfileView"
+          }
+        }
+      }
+    },
+    "v1ListGitCredentialsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1GitCredentialView"
           }
         }
       }
@@ -2321,6 +3020,18 @@
         }
       }
     },
+    "v1ListProjectsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ProjectView"
+          }
+        }
+      }
+    },
     "v1ListRolesResponse": {
       "type": "object",
       "properties": {
@@ -2329,6 +3040,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1RoleView"
+          }
+        }
+      }
+    },
+    "v1ListTrackedRepositoriesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TrackedRepositoryView"
           }
         }
       }
@@ -2517,6 +3240,31 @@
         },
         "defaultModel": {
           "type": "string"
+        }
+      }
+    },
+    "v1ProjectView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
@@ -2793,6 +3541,63 @@
         },
         "tokenType": {
           "type": "string"
+        }
+      }
+    },
+    "v1TrackedRepositoryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string"
+        },
+        "gitCredentialId": {
+          "type": "string",
+          "description": "Empty for a public remote."
+        },
+        "syncStatus": {
+          "type": "string",
+          "description": "pending (never synced), queued, syncing, synced or failed."
+        },
+        "syncError": {
+          "$ref": "#/definitions/TrackedRepositoryViewSyncError",
+          "description": "Why the last finished sync failed. The state below stays readable."
+        },
+        "defaultBranch": {
+          "type": "string",
+          "description": "The last successful sync: the remote's default branch, its tip and when\nit was fetched. Empty before the first one."
+        },
+        "lastSyncedCommit": {
+          "type": "string"
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSyncStartedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the latest sync began, whatever its outcome."
+        },
+        "sshHostKeyFingerprint": {
+          "type": "string",
+          "description": "SHA256 fingerprint of the SSH host key the last sync accepted, to compare\nwith the one the Git host publishes. Empty for other remotes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
