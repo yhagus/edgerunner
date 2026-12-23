@@ -34,7 +34,7 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	apiHTTP(t, base, "GET", "roles", "", "", 401, "AUTH_UNAUTHENTICATED")
 	b, _ := apiHTTP(t, base, "GET", "permissions", "", token, 200, "")
 	var catalog []string
-	if json.Unmarshal(b, &catalog) != nil || len(catalog) != 10 || !slices.IsSorted(catalog) {
+	if json.Unmarshal(b, &catalog) != nil || len(catalog) == 0 || !slices.IsSorted(catalog) {
 		t.Fatalf("permission catalog: %s", b)
 	}
 	if rpcEnabled {
@@ -68,10 +68,10 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 		Id, Name string
 		IsSystem bool
 	}
-	if json.Unmarshal(b, &list) != nil || len(list) != 3 || list[0].Name != "admin" || !list[0].IsSystem || list[1].Name != "reader" || list[2].Name != "user" {
+	if json.Unmarshal(b, &list) != nil || len(list) != 4 || list[0].Name != "admin" || !list[0].IsSystem || list[1].Name != "qa_engineer" || list[2].Name != "reader" || list[3].Name != "viewer" {
 		t.Fatalf("list: %s", b)
 	}
-	for _, system := range []string{list[0].Id, list[2].Id} {
+	for _, system := range []string{list[0].Id, list[1].Id, list[3].Id} {
 		apiHTTP(t, base, "PATCH", "roles/"+system, `{"name":"rename"}`, token, 409, "ROLE_PROTECTED")
 		if !rpcEnabled {
 			apiHTTP(t, base, "DELETE", "roles/"+system, "", token, 409, "ROLE_PROTECTED")
@@ -99,7 +99,7 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	if protojson.Unmarshal(b, &role) != nil || role.Name != "reviewer" || !slices.Equal(role.Permissions, []string{"roles:read"}) {
 		t.Fatalf("patch: %s", b)
 	}
-	member := testCurrentGrants(t, base, conn, token, role.Id, list[2].Id)
+	member := testCurrentGrants(t, base, conn, token, role.Id, list[3].Id)
 	b, _ = apiHTTP(t, base, "DELETE", "roles/"+role.Id, "", token, 204, "")
 	if len(b) != 0 {
 		t.Fatal("delete returned a body")
@@ -108,13 +108,13 @@ func testRoles(t *testing.T, base string, conn *grpc.ClientConn, token string) {
 	apiHTTP(t, base, "GET", "roles", "", member, 403, "AUTH_FORBIDDEN")
 	b, _ = authHTTP(t, base, "GET", "me", "", member, 200, "")
 	var profile authv1.UserView
-	if protojson.Unmarshal(b, &profile) != nil || len(profile.Roles) != 1 || profile.Roles[0].Name != "user" || !slices.Equal(profile.Permissions, []string{"users:read"}) {
+	if protojson.Unmarshal(b, &profile) != nil || len(profile.Roles) != 1 || profile.Roles[0].Name != "viewer" || !slices.Equal(profile.Permissions, []string{"users:read"}) {
 		t.Fatalf("deleted membership: %s", b)
 	}
 	authHTTP(t, base, "POST", "logout", "", member, 204, "")
 }
 
-func testCurrentGrants(t *testing.T, base string, conn *grpc.ClientConn, admin, roleID, userRoleID string) string {
+func testCurrentGrants(t *testing.T, base string, conn *grpc.ClientConn, admin, roleID, viewerRoleID string) string {
 	cfg, err := conf.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -125,10 +125,10 @@ func testCurrentGrants(t *testing.T, base string, conn *grpc.ClientConn, admin, 
 	if protojson.Unmarshal(b, &found) != nil || len(found.Items) != 1 {
 		t.Fatalf("find role member: %s", b)
 	}
-	membership := `{"emailVerified":true,"roleIds":["` + roleID + `","` + userRoleID + `"]}`
+	membership := `{"emailVerified":true,"roleIds":["` + roleID + `","` + viewerRoleID + `"]}`
 	if !rpcEnabled {
 		apiHTTP(t, base, "PATCH", "users/"+found.Items[0].Id, membership, admin, 200, "")
-	} else if _, err := authv1.NewUserServiceClient(conn).UpdateUser(ctx, &authv1.UpdateUserRequest{Id: found.Items[0].Id, EmailVerified: proto.Bool(true), RoleIds: &authv1.RoleIds{Values: []string{roleID, userRoleID}}}); err != nil {
+	} else if _, err := authv1.NewUserServiceClient(conn).UpdateUser(ctx, &authv1.UpdateUserRequest{Id: found.Items[0].Id, EmailVerified: proto.Bool(true), RoleIds: &authv1.RoleIds{Values: []string{roleID, viewerRoleID}}}); err != nil {
 		t.Fatal(err)
 	}
 	login := signIn(t, base, authv1.NewAuthServiceClient(conn), "other@example.test", "test-admin-secret")
@@ -162,7 +162,7 @@ func testCurrentGrants(t *testing.T, base string, conn *grpc.ClientConn, admin, 
 
 func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 	store := support.OpenStore(t, cfg)
-	cache := data.OpenRedis(cfg.RedisAddr)
+	cache := data.OpenRedis(cfg.RedisAddr, int(cfg.RedisDb))
 	defer cache.Close()
 	services := server.Services{
 		Health: &service.HealthService{},

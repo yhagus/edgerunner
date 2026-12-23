@@ -76,7 +76,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer pool.Close()
-	cache := data.OpenRedis(cfg.RedisAddr)
+	cache := data.OpenRedis(cfg.RedisAddr, int(cfg.RedisDb))
 	defer cache.Close()
 	health := &service.HealthService{Redis: cache.Ping, Database: pool.PingContext}
 	store, err := data.NewStore(pool)
@@ -94,9 +94,15 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
-	auth.Accounts = biz.AccountUsecase{Repo: store, Outbox: outbox, Auth: auth.Auth, Audit: audit, VerifyOnRegister: cfg.EmailVerificationEnabled,
+	auth.Accounts = biz.AccountUsecase{Repo: store, Outbox: outbox, Auth: auth.Auth, Audit: audit,
+		SelfRegistration: cfg.SelfRegistrationEnabled, VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
+	secrets, err := newSecretCipher(cfg, logger)
+	if err != nil {
+		return err
+	}
+	_ = secrets // Pass it to the services that store credentials or secrets.
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -129,32 +135,52 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	return app.Run()
 }
 
-// newOutbox uses the configured key. Development may run without one; it then
-// gets a key for this process only, so its pending mail is unreadable elsewhere.
+// newOutbox encrypts pending mail with OUTBOX_ENCRYPTION_KEY.
 func newOutbox(cfg *conf.Config, logger *slog.Logger) (*biz.Outbox, error) {
-	key, err := hex.DecodeString(cfg.OutboxEncryptionKey)
+	key, err := encryptionKey("OUTBOX_ENCRYPTION_KEY", cfg.OutboxEncryptionKey, logger)
 	if err != nil {
-		return nil, errors.New("invalid OUTBOX_ENCRYPTION_KEY")
+		return nil, err
+	}
+	return biz.NewOutbox(key)
+}
+
+// newSecretCipher encrypts stored credentials and secrets with
+// SECRETS_ENCRYPTION_KEY.
+func newSecretCipher(cfg *conf.Config, logger *slog.Logger) (*biz.SecretCipher, error) {
+	key, err := encryptionKey("SECRETS_ENCRYPTION_KEY", cfg.SecretsEncryptionKey, logger)
+	if err != nil {
+		return nil, err
+	}
+	return biz.NewSecretCipher(key)
+}
+
+// encryptionKey decodes the hex value of the named setting. Development may
+// run without one; it then gets a key for this process only, so what it
+// encrypts is unreadable elsewhere.
+func encryptionKey(name, value string, logger *slog.Logger) ([]byte, error) {
+	key, err := hex.DecodeString(value)
+	if err != nil {
+		return nil, errors.New("invalid " + name)
 	}
 	if len(key) == 0 {
-		logger.Warn("OUTBOX_ENCRYPTION_KEY unset: pending mail will not survive a restart")
+		logger.Warn("encryption key unset: encrypted data will not survive a restart", "setting", name)
 		key = make([]byte, 32)
 		rand.Read(key)
 	}
-	return biz.NewOutbox(key)
+	return key, nil
 }
 
 // newWorker wires the outbox dispatcher and queue processor. The returned
 // cleanup closes the queue client after the worker stops.
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
-	queue := data.NewQueue(cfg.RedisAddr)
+	queue := data.NewQueue(cfg.RedisAddr, int(cfg.RedisDb))
 	sender := &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
 		From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
 	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Sender: sender, Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, deliveries.Deliver)
+	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.RedisDb), int(cfg.WorkerConcurrency), logger, deliveries.Deliver)
 	return server.NewWorker(dispatcher, processor), func() { queue.Close() }
 }
 

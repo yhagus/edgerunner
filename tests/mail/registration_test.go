@@ -19,7 +19,7 @@ import (
 // through the API while a worker delivers the links to Mailpit.
 func TestRegistration(t *testing.T) {
 	s := setup(t)
-	// Seeding creates the user role that registration assigns.
+	// Seeding creates the viewer role that registration assigns.
 	t.Setenv("SEED_ADMIN_EMAIL", "admin@example.test")
 	t.Setenv("SEED_ADMIN_PASSWORD", "test-admin-secret")
 	if out, err := exec.CommandContext(t.Context(), "make", "db-seed").CombinedOutput(); err != nil {
@@ -42,8 +42,8 @@ func TestRegistration(t *testing.T) {
 			Roles         []struct{ Name string }
 		}
 		call(t, "POST", auth+"/register", `{"email":" Grace@Example.Test ","password":"correct-horse","name":"Grace"}`, 201, "", &user)
-		if user.Email != "grace@example.test" || user.Name != "Grace" || user.EmailVerified || len(user.Roles) != 1 || user.Roles[0].Name != "user" {
-			t.Errorf("registered user = %+v, want unverified grace@example.test with role user", user)
+		if user.Email != "grace@example.test" || user.Name != "Grace" || user.EmailVerified || len(user.Roles) != 1 || user.Roles[0].Name != "viewer" {
+			t.Errorf("registered user = %+v, want unverified grace@example.test with role viewer", user)
 		}
 		call(t, "POST", auth+"/register", `{"email":"grace@example.test","password":"another-horse","name":"Imposter"}`, 409, "USER_EMAIL_TAKEN", nil)
 		call(t, "POST", auth+"/register", `{"email":"short@example.test","password":"short","name":"Short"}`, 400, "VALIDATION_FAILED", nil)

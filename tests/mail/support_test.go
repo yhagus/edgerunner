@@ -80,6 +80,7 @@ func setup(t *testing.T) *suite {
 	for key, value := range map[string]string{
 		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
 		"JWT_SECRET": "test-only-generated-project-outbox-suite", "OUTBOX_ENCRYPTION_KEY": outboxKey,
+		"SECRETS_ENCRYPTION_KEY": hex.EncodeToString(support.SecretsKey()), "SELF_REGISTRATION_ENABLED": "true",
 		"OUTBOX_DISPATCH_INTERVAL": "1s", "SMTP_ADDR": smtpAddr, "WEB_APP_URL": webAppURL, "CORS_ORIGINS": webAppURL,
 		"MAIL_FROM":                  "Starter <no-reply@acme.internal>",
 		"EMAIL_VERIFICATION_ENABLED": "true", "CSRF_ENABLED": "true",
@@ -107,7 +108,7 @@ func setup(t *testing.T) *suite {
 		redis: redis, redisAddr: redisAddr, mailpit: mailpit{url: apiURL}}
 }
 
-// allowAccounts seeds the user role that registration assigns and raises
+// allowAccounts seeds the viewer role that registration assigns and raises
 // the throttles of the mailing endpoints for processes started afterwards,
 // so scenarios that mail many accounts stay clear of them. The migration
 // suite covers the default limits.

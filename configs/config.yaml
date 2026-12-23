@@ -4,6 +4,8 @@ GRPC_ADDR: ":9000"
 LOG_LEVEL: info
 EMAIL_VERIFICATION_ENABLED: false
 CSRF_ENABLED: false
+# Administrators create accounts; true lets anyone register as a viewer.
+SELF_REGISTRATION_ENABLED: false
 EMAIL_VERIFICATION_TTL: 24h
 PASSWORD_RESET_TTL: 1h
 DB_ADDR: "127.0.0.1:5432"
@@ -11,6 +13,7 @@ DB_USER: starter
 DB_NAME: starter
 DB_SSLMODE: disable
 REDIS_ADDR: "127.0.0.1:6379"
+REDIS_DB: 0
 ACCESS_TOKEN_TTL: 15m
 REFRESH_TOKEN_TTL: 30d
 SESSION_ABSOLUTE_TTL: 90d
@@ -32,3 +35,20 @@ AUTH_THROTTLE_RESET: 10/15m
 OTEL_EXPORTER_OTLP_ENDPOINT: ""
 METRICS_ENABLED: false
 METRICS_ALLOWED_NETWORKS: "127.0.0.0/8,::1/128"
+# Local storage of the QA platform, relative to the working directory.
+# Production needs absolute paths on persistent storage.
+WORKSPACE_ROOT: .data/workspaces
+GIT_MIRROR_ROOT: .data/mirrors
+GIT_SYNC_INTERVAL: 5m
+# local keeps Test Artifacts in ARTIFACT_ROOT; s3 needs the ARTIFACT_S3_* settings.
+ARTIFACT_DRIVER: local
+ARTIFACT_ROOT: .data/artifacts
+ARTIFACT_RETENTION_DAYS: 30
+ARTIFACT_S3_REGION: us-east-1
+RUNNER_IMAGE: "qa-web-agent-runner:latest"
+RUNNER_NETWORK: qa-web-agent-runner
+RUNNER_MAX_CONCURRENT: 2
+RUNNER_TURN_TIMEOUT: 15m
+RUNNER_RUN_TIMEOUT: 30m
+RUNNER_IDLE_TIMEOUT: 10m
+RUNNER_MAX_PROMPT_TURNS: 50

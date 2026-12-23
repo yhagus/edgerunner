@@ -85,6 +85,9 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password, agent, ip str
 	if !valid {
 		return Profile{}, Tokens{}, InvalidCredentials
 	}
+	if !user.Active() {
+		return Profile{}, Tokens{}, AccountDeactivated
+	}
 	if uc.RequireVerified && !user.EmailVerified {
 		return Profile{}, Tokens{}, EmailNotVerified
 	}

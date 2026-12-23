@@ -32,7 +32,7 @@ func (row session) entity() biz.Session {
 
 func (row user) entity() biz.User {
 	return biz.User{ID: row.ID, Name: row.Name, Email: row.Email, EmailVerified: row.EmailVerified,
-		PasswordDigest: row.PasswordDigest, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		PasswordDigest: row.PasswordDigest, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeactivatedAt: row.DeactivatedAt}
 }
 
 func (s *Store) Credentials(ctx context.Context, email string) (biz.User, error) {
@@ -54,7 +54,8 @@ func (s *Store) Profile(ctx context.Context, id string) (biz.Profile, error) {
 	return profiles[0], nil
 }
 
-// Recheck credentials after Argon2id, serializing insertion with password changes and deletion.
+// Recheck credentials after Argon2id, serializing insertion with password changes,
+// deactivation and deletion.
 func (s *Store) CreateSession(ctx context.Context, session biz.Session, expected biz.User) (bool, error) {
 	var created bool
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -65,7 +66,7 @@ func (s *Store) CreateSession(ctx context.Context, session biz.Session, expected
 		}
 		// Verifying the email meanwhile cannot invalidate the checked credentials.
 		unverified := expected.EmailVerified && !current.EmailVerified
-		if result.RowsAffected == 0 || current.PasswordDigest != expected.PasswordDigest || current.Email != expected.Email || unverified {
+		if result.RowsAffected == 0 || current.DeactivatedAt != nil || current.PasswordDigest != expected.PasswordDigest || current.Email != expected.Email || unverified {
 			return nil
 		}
 		row := sessionRow(session)

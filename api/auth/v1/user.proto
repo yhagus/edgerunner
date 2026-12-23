@@ -26,6 +26,17 @@ service UserService {
     option (google.api.http) = {patch: "/api/v1/users/{id}" body: "*"};
     option (api.policy.v1.access) = {permission: "users:update"};
   }
+  // Ends every Login Session of the user and refuses new ones until the user
+  // is reactivated. Repeating it changes nothing.
+  rpc DeactivateUser(DeactivateUserRequest) returns (UserView) {
+    option (google.api.http) = {post: "/api/v1/users/{id}/deactivate" body: "*"};
+    option (api.policy.v1.access) = {permission: "users:update"};
+  }
+  // Lets a deactivated user sign in again. Ended sessions stay ended.
+  rpc ReactivateUser(ReactivateUserRequest) returns (UserView) {
+    option (google.api.http) = {post: "/api/v1/users/{id}/reactivate" body: "*"};
+    option (api.policy.v1.access) = {permission: "users:update"};
+  }
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {
     option (google.api.http) = {delete: "/api/v1/users/{id}"};
     option (api.policy.v1.access) = {permission: "users:delete"};
@@ -62,5 +73,7 @@ message UpdateUserRequest {
   RoleIds role_ids = 5;
   optional bool email_verified = 6;
 }
+message DeactivateUserRequest { string id = 1; }
+message ReactivateUserRequest { string id = 1; }
 message DeleteUserRequest { string id = 1; }
 message DeleteUserResponse {}

@@ -26,16 +26,17 @@ const (
 	queueTaskTimeout = 2 * time.Minute
 )
 
-func queueRedis(addr string) asynq.RedisClientOpt {
-	return asynq.RedisClientOpt{Addr: addr, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
+func queueRedis(addr string, db int) asynq.RedisClientOpt {
+	return asynq.RedisClientOpt{Addr: addr, DB: db, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
 }
 
 // Queue hands outbox event IDs to workers through Redis.
 type Queue struct{ client *asynq.Client }
 
-// NewQueue connects lazily to Redis at addr. Close releases the connection.
-func NewQueue(addr string) *Queue {
-	return &Queue{client: asynq.NewClient(queueRedis(addr))}
+// NewQueue connects lazily to logical database db of Redis at addr. Close
+// releases the connection.
+func NewQueue(addr string, db int) *Queue {
+	return &Queue{client: asynq.NewClient(queueRedis(addr, db))}
 }
 
 func (q *Queue) Close() error { return q.client.Close() }
@@ -58,9 +59,9 @@ type QueueServer struct {
 }
 
 // NewQueueServer prepares a server that passes each queued event ID to deliver.
-func NewQueueServer(addr string, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error) *QueueServer {
+func NewQueueServer(addr string, db, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error) *QueueServer {
 	logger = logger.With("component", "queue")
-	return &QueueServer{deliver: deliver, server: asynq.NewServer(queueRedis(addr), asynq.Config{
+	return &QueueServer{deliver: deliver, server: asynq.NewServer(queueRedis(addr, db), asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{"default": 1},
 		ShutdownTimeout: 10 * time.Second,

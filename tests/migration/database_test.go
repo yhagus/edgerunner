@@ -3,6 +3,7 @@ package migration_test
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -36,6 +37,8 @@ func TestDatabase(t *testing.T) {
 	t.Setenv("CSRF_ENABLED", "true")
 	t.Setenv("JWT_SECRET", "test-only-generated-project-migration-suite")
 	t.Setenv("OUTBOX_ENCRYPTION_KEY", "fff80767a763047985c08028be3f4c7a488a049aee555e67d098934c15933163")
+	t.Setenv("SECRETS_ENCRYPTION_KEY", hex.EncodeToString(support.SecretsKey()))
+	t.Setenv("SELF_REGISTRATION_ENABLED", "true")
 	t.Chdir("../..")
 	run := func(target string) string {
 		t.Helper()
@@ -66,7 +69,7 @@ func TestDatabase(t *testing.T) {
 	t.Setenv("DOCS_ENABLED", "true")
 	checkServer(t, db.Container, redis, false)
 	t.Run("explicit cache", func(t *testing.T) {
-		r := data.OpenRedis(redisAddr)
+		r := data.OpenRedis(redisAddr, 0)
 		defer r.Close()
 		testCache(t, r)
 	})

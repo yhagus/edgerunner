@@ -9,7 +9,7 @@ import (
 )
 
 // DefaultRole is the system role every self-registered account receives.
-const DefaultRole = "user"
+const DefaultRole = RoleViewer
 
 // AccountRepo runs self-service account changes in one transaction each.
 type AccountRepo interface {
@@ -47,6 +47,8 @@ type AccountWriter interface {
 type AccountUsecase struct {
 	Repo   AccountRepo
 	Outbox *Outbox
+	// SelfRegistration lets anyone create an account with Register.
+	SelfRegistration bool
 	// Auth denies revoked sessions' access tokens.
 	Auth *AuthUsecase
 	// VerifyOnRegister mails a verification link to every new account.
@@ -58,8 +60,12 @@ type AccountUsecase struct {
 }
 
 // Register creates an unverified account with the default role and, when
-// VerifyOnRegister is set, its verification mail, all in one transaction.
+// VerifyOnRegister is set, its verification mail, all in one transaction. It
+// returns RegistrationDisabled unless SelfRegistration is set.
 func (uc AccountUsecase) Register(ctx context.Context, email, password, name string) (Profile, error) {
+	if !uc.SelfRegistration {
+		return Profile{}, RegistrationDisabled
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Profile{}, err
@@ -87,12 +93,12 @@ func (uc AccountUsecase) Register(ctx context.Context, email, password, name str
 }
 
 // ResendVerification mails a new verification link, voiding earlier ones,
-// when email belongs to an unverified account, and silently does nothing
+// when email belongs to an active unverified account, and silently does nothing
 // otherwise so callers cannot probe for accounts.
 func (uc AccountUsecase) ResendVerification(ctx context.Context, email string) error {
 	return uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
 		u, found, err := w.LockUserByEmail(ctx, NormalizeEmail(email))
-		if err != nil || !found || u.EmailVerified {
+		if err != nil || !found || !u.Active() || u.EmailVerified {
 			return err
 		}
 		return uc.mailVerification(ctx, w, u)
@@ -112,14 +118,14 @@ func (uc AccountUsecase) VerifyEmail(ctx context.Context, token string) error {
 }
 
 // ForgotPassword mails a password reset link, voiding earlier ones, when
-// email belongs to an account, and silently does nothing otherwise so callers
+// email belongs to an active account, and silently does nothing otherwise so callers
 // cannot probe for accounts.
 func (uc AccountUsecase) ForgotPassword(ctx context.Context, email string) (err error) {
 	event := AuditEvent{Action: AuditPasswordResetRequest}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.WithAccountTransaction(ctx, func(w AccountWriter) error {
 		u, found, err := w.LockUserByEmail(ctx, NormalizeEmail(email))
-		if err != nil || !found {
+		if err != nil || !found || !u.Active() {
 			return err
 		}
 		event.TargetType, event.TargetID = TargetUser, u.ID

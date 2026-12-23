@@ -129,12 +129,28 @@ var file_api_policy_v1_policy_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "bytes,51001,opt,name=access",
 		Filename:      "api/policy/v1/policy.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*int32)(nil),
+		Field:         51002,
+		Name:          "api.policy.v1.success_status",
+		Tag:           "varint,51002,opt,name=success_status",
+		Filename:      "api/policy/v1/policy.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
 var (
+	// Who may call the operation. Operations without it deny every caller.
+	//
 	// optional api.policy.v1.Access access = 51001;
 	E_Access = &file_api_policy_v1_policy_proto_extTypes[0]
+	// HTTP status of a success. Declare it only when the default is wrong: 201
+	// for a POST operation named Create..., 204 for a response message without
+	// fields and 200 for the rest.
+	//
+	// optional int32 success_status = 51002;
+	E_SuccessStatus = &file_api_policy_v1_policy_proto_extTypes[1]
 )
 
 var File_api_policy_v1_policy_proto protoreflect.FileDescriptor
@@ -149,7 +165,8 @@ const file_api_policy_v1_policy_proto_rawDesc = "" +
 	"permission\x18\x03 \x01(\tH\x00R\n" +
 	"permissionB\r\n" +
 	"\vrequirement:O\n" +
-	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\v2\x15.api.policy.v1.AccessR\x06accessB\x18Z\x16api/policy/v1;policyv1b\x06proto3"
+	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\v2\x15.api.policy.v1.AccessR\x06access:G\n" +
+	"\x0esuccess_status\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\x05R\rsuccessStatusB\x18Z\x16api/policy/v1;policyv1b\x06proto3"
 
 var (
 	file_api_policy_v1_policy_proto_rawDescOnce sync.Once
@@ -170,11 +187,12 @@ var file_api_policy_v1_policy_proto_goTypes = []any{
 }
 var file_api_policy_v1_policy_proto_depIdxs = []int32{
 	1, // 0: api.policy.v1.access:extendee -> google.protobuf.MethodOptions
-	0, // 1: api.policy.v1.access:type_name -> api.policy.v1.Access
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	1, // [1:2] is the sub-list for extension type_name
-	0, // [0:1] is the sub-list for extension extendee
+	1, // 1: api.policy.v1.success_status:extendee -> google.protobuf.MethodOptions
+	0, // 2: api.policy.v1.access:type_name -> api.policy.v1.Access
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	2, // [2:3] is the sub-list for extension type_name
+	0, // [0:2] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -195,7 +213,7 @@ func file_api_policy_v1_policy_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_policy_v1_policy_proto_rawDesc), len(file_api_policy_v1_policy_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   1,
-			NumExtensions: 1,
+			NumExtensions: 2,
 			NumServices:   0,
 		},
 		GoTypes:           file_api_policy_v1_policy_proto_goTypes,

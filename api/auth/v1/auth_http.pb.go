@@ -19,6 +19,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationAuthServiceChangePassword = "/api.auth.v1.AuthService/ChangePassword"
 const OperationAuthServiceForgotPassword = "/api.auth.v1.AuthService/ForgotPassword"
+const OperationAuthServiceGetAuthSettings = "/api.auth.v1.AuthService/GetAuthSettings"
 const OperationAuthServiceGetProfile = "/api.auth.v1.AuthService/GetProfile"
 const OperationAuthServiceLogin = "/api.auth.v1.AuthService/Login"
 const OperationAuthServiceLogout = "/api.auth.v1.AuthService/Logout"
@@ -32,10 +33,13 @@ const OperationAuthServiceVerifyEmail = "/api.auth.v1.AuthService/VerifyEmail"
 type AuthServiceHTTPServer interface {
 	ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error)
 	ForgotPassword(context.Context, *ForgotPasswordRequest) (*ForgotPasswordResponse, error)
+	// GetAuthSettings Tells signed-out clients which account features this installation offers.
+	GetAuthSettings(context.Context, *GetAuthSettingsRequest) (*AuthSettings, error)
 	GetProfile(context.Context, *GetProfileRequest) (*UserView, error)
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 	Refresh(context.Context, *RefreshRequest) (*TokenPair, error)
+	// Register Creates a viewer account. Denied unless self-registration is enabled.
 	Register(context.Context, *RegisterRequest) (*UserView, error)
 	ResendVerification(context.Context, *ResendVerificationRequest) (*ResendVerificationResponse, error)
 	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
@@ -45,6 +49,7 @@ type AuthServiceHTTPServer interface {
 
 func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/auth/settings", _AuthService_GetAuthSettings0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/register", _AuthService_Register0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/email/verify", _AuthService_VerifyEmail0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/email/resend", _AuthService_ResendVerification0_HTTP_Handler(srv))
@@ -56,6 +61,25 @@ func RegisterAuthServiceHTTPServer(s *http.Server, srv AuthServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/auth/login", _AuthService_Login0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/auth/me", _AuthService_GetProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/auth/logout", _AuthService_Logout0_HTTP_Handler(srv))
+}
+
+func _AuthService_GetAuthSettings0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetAuthSettingsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthServiceGetAuthSettings)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetAuthSettings(ctx, req.(*GetAuthSettingsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AuthSettings)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _AuthService_Register0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.Context) error {
@@ -270,10 +294,13 @@ func _AuthService_Logout0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.
 type AuthServiceHTTPClient interface {
 	ChangePassword(ctx context.Context, req *ChangePasswordRequest, opts ...http.CallOption) (rsp *ChangePasswordResponse, err error)
 	ForgotPassword(ctx context.Context, req *ForgotPasswordRequest, opts ...http.CallOption) (rsp *ForgotPasswordResponse, err error)
+	// GetAuthSettings Tells signed-out clients which account features this installation offers.
+	GetAuthSettings(ctx context.Context, req *GetAuthSettingsRequest, opts ...http.CallOption) (rsp *AuthSettings, err error)
 	GetProfile(ctx context.Context, req *GetProfileRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	Login(ctx context.Context, req *LoginRequest, opts ...http.CallOption) (rsp *LoginResponse, err error)
 	Logout(ctx context.Context, req *LogoutRequest, opts ...http.CallOption) (rsp *LogoutResponse, err error)
 	Refresh(ctx context.Context, req *RefreshRequest, opts ...http.CallOption) (rsp *TokenPair, err error)
+	// Register Creates a viewer account. Denied unless self-registration is enabled.
 	Register(ctx context.Context, req *RegisterRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	ResendVerification(ctx context.Context, req *ResendVerificationRequest, opts ...http.CallOption) (rsp *ResendVerificationResponse, err error)
 	ResetPassword(ctx context.Context, req *ResetPasswordRequest, opts ...http.CallOption) (rsp *ResetPasswordResponse, err error)
@@ -317,6 +344,23 @@ func (c *AuthServiceHTTPClientImpl) ForgotPassword(ctx context.Context, in *Forg
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetAuthSettings Tells signed-out clients which account features this installation offers.
+func (c *AuthServiceHTTPClientImpl) GetAuthSettings(ctx context.Context, in *GetAuthSettingsRequest, opts ...http.CallOption) (*AuthSettings, error) {
+	var out AuthSettings
+	pattern := "/api/v1/auth/settings"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAuthServiceGetAuthSettings),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -390,6 +434,7 @@ func (c *AuthServiceHTTPClientImpl) Refresh(ctx context.Context, in *RefreshRequ
 	return &out, nil
 }
 
+// Register Creates a viewer account. Denied unless self-registration is enabled.
 func (c *AuthServiceHTTPClientImpl) Register(ctx context.Context, in *RegisterRequest, opts ...http.CallOption) (*UserView, error) {
 	var out UserView
 	pattern := "/api/v1/auth/register"

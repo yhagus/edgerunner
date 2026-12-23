@@ -35,6 +35,30 @@ func (uc UserUsecase) Update(ctx context.Context, id string, patch UserPatch, pa
 	return p, denySessions(ctx, uc.Auth, ids)
 }
 
+// Deactivate ends every session of the user and refuses new ones until
+// Reactivate. It returns CannotDeactivateSelf when actor names the same user.
+func (uc UserUsecase) Deactivate(ctx context.Context, actor, id string) (_ Profile, err error) {
+	event := AuditEvent{Action: AuditUserDeactivate, TargetType: TargetUser, TargetID: id}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	if strings.EqualFold(actor, id) {
+		return Profile{}, CannotDeactivateSelf
+	}
+	p, ids, err := uc.Repo.SetUserActive(ctx, id, false)
+	if err != nil {
+		return Profile{}, err
+	}
+	event.Details = map[string]any{"revoked_sessions": len(ids)}
+	return p, denySessions(ctx, uc.Auth, ids)
+}
+
+// Reactivate lets a deactivated user sign in again.
+func (uc UserUsecase) Reactivate(ctx context.Context, id string) (_ Profile, err error) {
+	event := AuditEvent{Action: AuditUserReactivate, TargetType: TargetUser, TargetID: id}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	p, _, err := uc.Repo.SetUserActive(ctx, id, true)
+	return p, err
+}
+
 func (uc UserUsecase) Delete(ctx context.Context, actor, id string) (err error) {
 	event := AuditEvent{Action: AuditUserDelete, TargetType: TargetUser, TargetID: id}
 	defer func() { uc.Audit.Result(ctx, event, err) }()

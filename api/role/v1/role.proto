@@ -57,13 +57,13 @@ message ListRolesRequest {}
 message ListRolesResponse { repeated RoleView items = 1; }
 message GetRoleRequest { string id = 1; }
 message CreateRoleRequest {
-  string name = 1 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{1,48}$"];
+  string name = 1 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9_-]{1,48}$"];
   string description = 2;
   Permissions permissions = 3 [(buf.validate.field).required = true];
 }
 message UpdateRoleRequest {
   string id = 1;
-  optional string name = 2 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{1,48}$"];
+  optional string name = 2 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9_-]{1,48}$"];
   optional string description = 3;
   Permissions permissions = 4;
 }

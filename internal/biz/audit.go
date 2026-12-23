@@ -30,6 +30,8 @@ const (
 	AuditRoleDelete           AuditAction = "role.delete"
 	AuditUserCreate           AuditAction = "user.create"
 	AuditUserUpdate           AuditAction = "user.update"
+	AuditUserDeactivate       AuditAction = "user.deactivate"
+	AuditUserReactivate       AuditAction = "user.reactivate"
 	AuditUserDelete           AuditAction = "user.delete"
 )
 

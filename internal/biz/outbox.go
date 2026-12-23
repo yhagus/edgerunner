@@ -2,10 +2,6 @@ package biz
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"errors"
 	"fmt"
 	"time"
 
@@ -52,22 +48,15 @@ type OutboxWriter interface {
 
 // Outbox encrypts delivery requests for storage with a key kept apart from
 // token signing secrets.
-type Outbox struct{ aead cipher.AEAD }
+type Outbox struct{ cipher *SecretCipher }
 
-// NewOutbox returns an Outbox using AES-256-GCM with a 32-byte key.
+// NewOutbox returns an Outbox encrypting with a 32-byte key.
 func NewOutbox(key []byte) (*Outbox, error) {
-	if len(key) != 32 {
-		return nil, errors.New("outbox encryption key must be 32 bytes")
-	}
-	block, err := aes.NewCipher(key)
+	c, err := NewSecretCipher(key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("outbox: %w", err)
 	}
-	aead, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-	return &Outbox{aead: aead}, nil
+	return &Outbox{cipher: c}, nil
 }
 
 // Record encrypts m and writes it as a pending event through w, returning its ID.
@@ -78,28 +67,9 @@ func (o *Outbox) Record(ctx context.Context, w OutboxWriter, m OutboxMessage) (s
 		return "", err
 	}
 	r := OutboxRecord{ID: id.String(), Kind: m.Kind, ExpiresAt: m.ExpiresAt, CreatedAt: time.Now().UTC()}
-	r.Ciphertext = o.seal(r.ID, m.Payload)
+	r.Ciphertext = o.cipher.Seal(r.ID, m.Payload)
 	if err := w.InsertOutboxEvent(ctx, r); err != nil {
 		return "", err
 	}
 	return r.ID, nil
-}
-
-// seal binds the ciphertext to the event ID so it cannot be moved to another row.
-func (o *Outbox) seal(id string, plaintext []byte) []byte {
-	nonce := make([]byte, o.aead.NonceSize(), o.aead.NonceSize()+len(plaintext)+o.aead.Overhead())
-	rand.Read(nonce) // Never returns an error.
-	return o.aead.Seal(nonce, nonce, plaintext, []byte(id))
-}
-
-func (o *Outbox) open(id string, sealed []byte) ([]byte, error) {
-	n := o.aead.NonceSize()
-	if len(sealed) < n {
-		return nil, errors.New("outbox payload too short")
-	}
-	plaintext, err := o.aead.Open(nil, sealed[:n], sealed[n:], []byte(id))
-	if err != nil {
-		return nil, fmt.Errorf("decrypt outbox payload: %w", err)
-	}
-	return plaintext, nil
 }

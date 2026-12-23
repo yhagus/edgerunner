@@ -594,14 +594,14 @@ const file_api_role_v1_role_proto_rawDesc = "" +
 	"\x11ListRolesResponse\x12+\n" +
 	"\x05items\x18\x01 \x03(\v2\x15.api.role.v1.RoleViewR\x05items\" \n" +
 	"\x0eGetRoleRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xac\x01\n" +
-	"\x11CreateRoleRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x16^[a-z][a-z0-9-]{1,48}$R\x04name\x12 \n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xad\x01\n" +
+	"\x11CreateRoleRequest\x122\n" +
+	"\x04name\x18\x01 \x01(\tB\x1e\xbaH\x1br\x192\x17^[a-z][a-z0-9_-]{1,48}$R\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12B\n" +
-	"\vpermissions\x18\x03 \x01(\v2\x18.api.role.v1.PermissionsB\x06\xbaH\x03\xc8\x01\x01R\vpermissions\"\xd7\x01\n" +
+	"\vpermissions\x18\x03 \x01(\v2\x18.api.role.v1.PermissionsB\x06\xbaH\x03\xc8\x01\x01R\vpermissions\"\xd8\x01\n" +
 	"\x11UpdateRoleRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
-	"\x04name\x18\x02 \x01(\tB\x1d\xbaH\x1ar\x182\x16^[a-z][a-z0-9-]{1,48}$H\x00R\x04name\x88\x01\x01\x12%\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
+	"\x04name\x18\x02 \x01(\tB\x1e\xbaH\x1br\x192\x17^[a-z][a-z0-9_-]{1,48}$H\x00R\x04name\x88\x01\x01\x12%\n" +
 	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12:\n" +
 	"\vpermissions\x18\x04 \x01(\v2\x18.api.role.v1.PermissionsR\vpermissionsB\a\n" +
 	"\x05_nameB\x0e\n" +

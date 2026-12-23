@@ -259,6 +259,7 @@ func setup(t *testing.T) *suite {
 		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
 		"EMAIL_VERIFICATION_ENABLED": "true",
 		"JWT_SECRET":                 "test-only-generated-project-observability-suite", "OUTBOX_ENCRYPTION_KEY": outboxKey,
+		"SECRETS_ENCRYPTION_KEY": hex.EncodeToString(support.SecretsKey()), "SELF_REGISTRATION_ENABLED": "true",
 		"OUTBOX_DISPATCH_INTERVAL": "1s", "SMTP_ADDR": closedAddr(t), "LOG_LEVEL": "debug",
 	} {
 		t.Setenv(key, value)
@@ -267,7 +268,7 @@ func setup(t *testing.T) *suite {
 	if out, err := exec.CommandContext(ctx, "make", "db-migrate").CombinedOutput(); err != nil {
 		t.Fatalf("migrate: %v %s", err, out)
 	}
-	// Seeding creates the user role that registration assigns.
+	// Seeding creates the viewer role that registration assigns.
 	seed := exec.CommandContext(ctx, "make", "db-seed")
 	seed.Env = append(seed.Environ(), "SEED_ADMIN_EMAIL=admin@acme.internal", "SEED_ADMIN_PASSWORD=test-admin-secret")
 	if out, err := seed.CombinedOutput(); err != nil {
