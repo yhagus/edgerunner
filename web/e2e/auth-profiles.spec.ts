@@ -164,10 +164,11 @@ test('offers only the allowed models as the default', async ({ signIn }) => {
   await allowedModels.fill('claude-opus')
   await allowedModels.press('Enter')
   await expect(defaultModel).toHaveText('claude-opus')
-  await allowedModels.fill('claude-sonnet')
-  await allowedModels.press('Enter')
-  await allowedModels.fill('claude-haiku')
-  await allowedModels.press('Enter')
+  await allowedModels.evaluate((field) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text', 'claude-sonnet, claude-haiku\n')
+    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
+  })
   await expect(defaultModel).toHaveText('claude-opus')
 
   await form.getByRole('button', { name: 'claude-opus' }).click()
