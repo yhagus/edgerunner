@@ -47,6 +47,8 @@ type AccountWriter interface {
 type AccountUsecase struct {
 	Repo   AccountRepo
 	Outbox *Outbox
+	// SelfRegistration lets anyone create an account with Register.
+	SelfRegistration bool
 	// Auth denies revoked sessions' access tokens.
 	Auth *AuthUsecase
 	// VerifyOnRegister mails a verification link to every new account.
@@ -58,8 +60,12 @@ type AccountUsecase struct {
 }
 
 // Register creates an unverified account with the default role and, when
-// VerifyOnRegister is set, its verification mail, all in one transaction.
+// VerifyOnRegister is set, its verification mail, all in one transaction. It
+// returns RegistrationDisabled unless SelfRegistration is set.
 func (uc AccountUsecase) Register(ctx context.Context, email, password, name string) (Profile, error) {
+	if !uc.SelfRegistration {
+		return Profile{}, RegistrationDisabled
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Profile{}, err

@@ -24,6 +24,11 @@ func (s *AuthService) refreshCookie(ctx context.Context, value string, seconds i
 	khttp.SetCookie(ctx, &http.Cookie{Name: "refresh_token", Value: value, Path: "/api/v1/auth", HttpOnly: true, Secure: s.SecureCookies, SameSite: http.SameSiteStrictMode, MaxAge: seconds})
 }
 
+// GetAuthSettings tells signed-out clients which account features to offer.
+func (s *AuthService) GetAuthSettings(context.Context, *v1.GetAuthSettingsRequest) (*v1.AuthSettings, error) {
+	return &v1.AuthSettings{SelfRegistrationEnabled: s.Accounts.SelfRegistration}, nil
+}
+
 func (s *AuthService) Register(ctx context.Context, in *v1.RegisterRequest) (*v1.UserView, error) {
 	p, err := s.Accounts.Register(ctx, in.Email, in.Password, in.Name)
 	if err != nil {

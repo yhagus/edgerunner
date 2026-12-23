@@ -341,6 +341,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
+        "summary": "Creates a viewer account. Denied unless self-registration is enabled.",
         "operationId": "AuthService_Register",
         "responses": {
           "200": {
@@ -440,6 +441,29 @@
         ],
         "tags": [
           "SessionService"
+        ]
+      }
+    },
+    "/api/v1/auth/settings": {
+      "get": {
+        "summary": "Tells signed-out clients which account features this installation offers.",
+        "operationId": "AuthService_GetAuthSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthSettings"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "AuthService"
         ]
       }
     },
@@ -779,6 +803,84 @@
         ]
       }
     },
+    "/api/v1/users/{id}/deactivate": {
+      "post": {
+        "summary": "Ends every Login Session of the user and refuses new ones until the user\nis reactivated. Repeating it changes nothing.",
+        "operationId": "UserService_DeactivateUser",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UserView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserServiceDeactivateUserBody"
+            }
+          }
+        ],
+        "tags": [
+          "UserService"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/reactivate": {
+      "post": {
+        "summary": "Lets a deactivated user sign in again. Ended sessions stay ended.",
+        "operationId": "UserService_ReactivateUser",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UserView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserServiceReactivateUserBody"
+            }
+          }
+        ],
+        "tags": [
+          "UserService"
+        ]
+      }
+    },
     "/api/v1/users/{id}/sessions": {
       "get": {
         "operationId": "SessionService_ListUserSessions",
@@ -927,6 +1029,12 @@
         }
       }
     },
+    "UserServiceDeactivateUserBody": {
+      "type": "object"
+    },
+    "UserServiceReactivateUserBody": {
+      "type": "object"
+    },
     "UserServiceUpdateUserBody": {
       "type": "object",
       "properties": {
@@ -983,6 +1091,15 @@
             "type": "object",
             "$ref": "#/definitions/protobufAny"
           }
+        }
+      }
+    },
+    "v1AuthSettings": {
+      "type": "object",
+      "properties": {
+        "selfRegistrationEnabled": {
+          "type": "boolean",
+          "description": "Whether Register accepts new accounts."
         }
       }
     },
@@ -1375,6 +1492,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "False after an administrator deactivated the account."
         }
       }
     },

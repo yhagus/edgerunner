@@ -18,16 +18,23 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationUserServiceCreateUser = "/api.auth.v1.UserService/CreateUser"
+const OperationUserServiceDeactivateUser = "/api.auth.v1.UserService/DeactivateUser"
 const OperationUserServiceDeleteUser = "/api.auth.v1.UserService/DeleteUser"
 const OperationUserServiceGetUser = "/api.auth.v1.UserService/GetUser"
 const OperationUserServiceListUsers = "/api.auth.v1.UserService/ListUsers"
+const OperationUserServiceReactivateUser = "/api.auth.v1.UserService/ReactivateUser"
 const OperationUserServiceUpdateUser = "/api.auth.v1.UserService/UpdateUser"
 
 type UserServiceHTTPServer interface {
 	CreateUser(context.Context, *CreateUserRequest) (*UserView, error)
+	// DeactivateUser Ends every Login Session of the user and refuses new ones until the user
+	// is reactivated. Repeating it changes nothing.
+	DeactivateUser(context.Context, *DeactivateUserRequest) (*UserView, error)
 	DeleteUser(context.Context, *DeleteUserRequest) (*DeleteUserResponse, error)
 	GetUser(context.Context, *GetUserRequest) (*UserView, error)
 	ListUsers(context.Context, *ListUsersRequest) (*ListUsersResponse, error)
+	// ReactivateUser Lets a deactivated user sign in again. Ended sessions stay ended.
+	ReactivateUser(context.Context, *ReactivateUserRequest) (*UserView, error)
 	UpdateUser(context.Context, *UpdateUserRequest) (*UserView, error)
 }
 
@@ -37,6 +44,8 @@ func RegisterUserServiceHTTPServer(s *http.Server, srv UserServiceHTTPServer) {
 	r.Handle("GET", "/api/v1/users/{id}", _UserService_GetUser0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/users", _UserService_CreateUser0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/users/{id}", _UserService_UpdateUser0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/users/{id}/deactivate", _UserService_DeactivateUser0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/users/{id}/reactivate", _UserService_ReactivateUser0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/users/{id}", _UserService_DeleteUser0_HTTP_Handler(srv))
 }
 
@@ -122,6 +131,50 @@ func _UserService_UpdateUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx h
 	}
 }
 
+func _UserService_DeactivateUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DeactivateUserRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationUserServiceDeactivateUser)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DeactivateUser(ctx, req.(*DeactivateUserRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*UserView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _UserService_ReactivateUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ReactivateUserRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationUserServiceReactivateUser)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ReactivateUser(ctx, req.(*ReactivateUserRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*UserView)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _UserService_DeleteUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in DeleteUserRequest
@@ -146,9 +199,14 @@ func _UserService_DeleteUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx h
 
 type UserServiceHTTPClient interface {
 	CreateUser(ctx context.Context, req *CreateUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
+	// DeactivateUser Ends every Login Session of the user and refuses new ones until the user
+	// is reactivated. Repeating it changes nothing.
+	DeactivateUser(ctx context.Context, req *DeactivateUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	DeleteUser(ctx context.Context, req *DeleteUserRequest, opts ...http.CallOption) (rsp *DeleteUserResponse, err error)
 	GetUser(ctx context.Context, req *GetUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	ListUsers(ctx context.Context, req *ListUsersRequest, opts ...http.CallOption) (rsp *ListUsersResponse, err error)
+	// ReactivateUser Lets a deactivated user sign in again. Ended sessions stay ended.
+	ReactivateUser(ctx context.Context, req *ReactivateUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
 	UpdateUser(ctx context.Context, req *UpdateUserRequest, opts ...http.CallOption) (rsp *UserView, err error)
 }
 
@@ -168,6 +226,25 @@ func (c *UserServiceHTTPClientImpl) CreateUser(ctx context.Context, in *CreateUs
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationUserServiceCreateUser),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeactivateUser Ends every Login Session of the user and refuses new ones until the user
+// is reactivated. Repeating it changes nothing.
+func (c *UserServiceHTTPClientImpl) DeactivateUser(ctx context.Context, in *DeactivateUserRequest, opts ...http.CallOption) (*UserView, error) {
+	var out UserView
+	pattern := "/api/v1/users/{id}/deactivate"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationUserServiceDeactivateUser),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
@@ -219,6 +296,24 @@ func (c *UserServiceHTTPClientImpl) ListUsers(ctx context.Context, in *ListUsers
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ReactivateUser Lets a deactivated user sign in again. Ended sessions stay ended.
+func (c *UserServiceHTTPClientImpl) ReactivateUser(ctx context.Context, in *ReactivateUserRequest, opts ...http.CallOption) (*UserView, error) {
+	var out UserView
+	pattern := "/api/v1/users/{id}/reactivate"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationUserServiceReactivateUser),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

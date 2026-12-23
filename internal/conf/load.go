@@ -104,6 +104,10 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, errors.New("CSRF_ENABLED must be true or false")
 	}
+	cfg.SelfRegistrationEnabled, err = strconv.ParseBool(lookup("SELF_REGISTRATION_ENABLED"))
+	if err != nil {
+		return nil, errors.New("SELF_REGISTRATION_ENABLED must be true or false")
+	}
 	if err := loadSecurity(cfg, lookup); err != nil {
 		return nil, err
 	}

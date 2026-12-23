@@ -15,6 +15,9 @@ const (
 	Unauthenticated Failure = "AUTH_UNAUTHENTICATED"
 	// Forbidden rejects a request the caller may not make.
 	Forbidden Failure = "AUTH_FORBIDDEN"
+	// RegistrationDisabled rejects a self-registration when only
+	// administrators create accounts.
+	RegistrationDisabled Failure = "AUTH_REGISTRATION_DISABLED"
 	// InvalidCredentials rejects a sign-in with an unknown email or wrong password.
 	InvalidCredentials Failure = "AUTH_INVALID_CREDENTIALS"
 	// EmailNotVerified rejects a sign-in before the account proved its email

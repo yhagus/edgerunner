@@ -4,6 +4,8 @@ GRPC_ADDR: ":9000"
 LOG_LEVEL: info
 EMAIL_VERIFICATION_ENABLED: false
 CSRF_ENABLED: false
+# Administrators create accounts; true lets anyone register as a viewer.
+SELF_REGISTRATION_ENABLED: false
 EMAIL_VERIFICATION_TTL: 24h
 PASSWORD_RESET_TTL: 1h
 DB_ADDR: "127.0.0.1:5432"

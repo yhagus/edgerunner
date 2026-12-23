@@ -400,6 +400,94 @@ func (x *UpdateUserRequest) GetEmailVerified() bool {
 	return false
 }
 
+type DeactivateUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeactivateUserRequest) Reset() {
+	*x = DeactivateUserRequest{}
+	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeactivateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeactivateUserRequest) ProtoMessage() {}
+
+func (x *DeactivateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeactivateUserRequest.ProtoReflect.Descriptor instead.
+func (*DeactivateUserRequest) Descriptor() ([]byte, []int) {
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DeactivateUserRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ReactivateUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReactivateUserRequest) Reset() {
+	*x = ReactivateUserRequest{}
+	mi := &file_api_auth_v1_user_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReactivateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReactivateUserRequest) ProtoMessage() {}
+
+func (x *ReactivateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_auth_v1_user_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReactivateUserRequest.ProtoReflect.Descriptor instead.
+func (*ReactivateUserRequest) Descriptor() ([]byte, []int) {
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ReactivateUserRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
 type DeleteUserRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -409,7 +497,7 @@ type DeleteUserRequest struct {
 
 func (x *DeleteUserRequest) Reset() {
 	*x = DeleteUserRequest{}
-	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	mi := &file_api_auth_v1_user_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +509,7 @@ func (x *DeleteUserRequest) String() string {
 func (*DeleteUserRequest) ProtoMessage() {}
 
 func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_user_proto_msgTypes[6]
+	mi := &file_api_auth_v1_user_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +522,7 @@ func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserRequest) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{6}
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DeleteUserRequest) GetId() string {
@@ -452,7 +540,7 @@ type DeleteUserResponse struct {
 
 func (x *DeleteUserResponse) Reset() {
 	*x = DeleteUserResponse{}
-	mi := &file_api_auth_v1_user_proto_msgTypes[7]
+	mi := &file_api_auth_v1_user_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +552,7 @@ func (x *DeleteUserResponse) String() string {
 func (*DeleteUserResponse) ProtoMessage() {}
 
 func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_auth_v1_user_proto_msgTypes[7]
+	mi := &file_api_auth_v1_user_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +565,7 @@ func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
-	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{7}
+	return file_api_auth_v1_user_proto_rawDescGZIP(), []int{9}
 }
 
 var File_api_auth_v1_user_proto protoreflect.FileDescriptor
@@ -518,10 +606,14 @@ const file_api_auth_v1_user_proto_rawDesc = "" +
 	"\x06_emailB\a\n" +
 	"\x05_nameB\v\n" +
 	"\t_passwordB\x11\n" +
-	"\x0f_email_verified\"#\n" +
+	"\x0f_email_verified\"'\n" +
+	"\x15DeactivateUserRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"'\n" +
+	"\x15ReactivateUserRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"#\n" +
 	"\x11DeleteUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
-	"\x12DeleteUserResponse2\xcf\x04\n" +
+	"\x12DeleteUserResponse2\xe3\x06\n" +
 	"\vUserService\x12q\n" +
 	"\tListUsers\x12\x1d.api.auth.v1.ListUsersRequest\x1a\x1e.api.auth.v1.ListUsersResponse\"%\xca\xf3\x18\f\x1a\n" +
 	"users:read\x82\xd3\xe4\x93\x02\x0f\x12\r/api/v1/users\x12i\n" +
@@ -530,7 +622,9 @@ const file_api_auth_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"CreateUser\x12\x1e.api.auth.v1.CreateUserRequest\x1a\x15.api.auth.v1.UserView\"*\xca\xf3\x18\x0e\x1a\fusers:create\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/v1/users\x12t\n" +
 	"\n" +
-	"UpdateUser\x12\x1e.api.auth.v1.UpdateUserRequest\x1a\x15.api.auth.v1.UserView\"/\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x02\x17:\x01*2\x12/api/v1/users/{id}\x12{\n" +
+	"UpdateUser\x12\x1e.api.auth.v1.UpdateUserRequest\x1a\x15.api.auth.v1.UserView\"/\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x02\x17:\x01*2\x12/api/v1/users/{id}\x12\x87\x01\n" +
+	"\x0eDeactivateUser\x12\".api.auth.v1.DeactivateUserRequest\x1a\x15.api.auth.v1.UserView\":\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/api/v1/users/{id}/deactivate\x12\x87\x01\n" +
+	"\x0eReactivateUser\x12\".api.auth.v1.ReactivateUserRequest\x1a\x15.api.auth.v1.UserView\":\xca\xf3\x18\x0e\x1a\fusers:update\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/api/v1/users/{id}/reactivate\x12{\n" +
 	"\n" +
 	"DeleteUser\x12\x1e.api.auth.v1.DeleteUserRequest\x1a\x1f.api.auth.v1.DeleteUserResponse\",\xca\xf3\x18\x0e\x1a\fusers:delete\x82\xd3\xe4\x93\x02\x14*\x12/api/v1/users/{id}B\x14Z\x12api/auth/v1;authv1b\x06proto3"
 
@@ -546,37 +640,43 @@ func file_api_auth_v1_user_proto_rawDescGZIP() []byte {
 	return file_api_auth_v1_user_proto_rawDescData
 }
 
-var file_api_auth_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_api_auth_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_api_auth_v1_user_proto_goTypes = []any{
-	(*ListUsersRequest)(nil),   // 0: api.auth.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),  // 1: api.auth.v1.ListUsersResponse
-	(*RoleIds)(nil),            // 2: api.auth.v1.RoleIds
-	(*GetUserRequest)(nil),     // 3: api.auth.v1.GetUserRequest
-	(*CreateUserRequest)(nil),  // 4: api.auth.v1.CreateUserRequest
-	(*UpdateUserRequest)(nil),  // 5: api.auth.v1.UpdateUserRequest
-	(*DeleteUserRequest)(nil),  // 6: api.auth.v1.DeleteUserRequest
-	(*DeleteUserResponse)(nil), // 7: api.auth.v1.DeleteUserResponse
-	(*UserView)(nil),           // 8: api.auth.v1.UserView
+	(*ListUsersRequest)(nil),      // 0: api.auth.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),     // 1: api.auth.v1.ListUsersResponse
+	(*RoleIds)(nil),               // 2: api.auth.v1.RoleIds
+	(*GetUserRequest)(nil),        // 3: api.auth.v1.GetUserRequest
+	(*CreateUserRequest)(nil),     // 4: api.auth.v1.CreateUserRequest
+	(*UpdateUserRequest)(nil),     // 5: api.auth.v1.UpdateUserRequest
+	(*DeactivateUserRequest)(nil), // 6: api.auth.v1.DeactivateUserRequest
+	(*ReactivateUserRequest)(nil), // 7: api.auth.v1.ReactivateUserRequest
+	(*DeleteUserRequest)(nil),     // 8: api.auth.v1.DeleteUserRequest
+	(*DeleteUserResponse)(nil),    // 9: api.auth.v1.DeleteUserResponse
+	(*UserView)(nil),              // 10: api.auth.v1.UserView
 }
 var file_api_auth_v1_user_proto_depIdxs = []int32{
-	8, // 0: api.auth.v1.ListUsersResponse.items:type_name -> api.auth.v1.UserView
-	2, // 1: api.auth.v1.CreateUserRequest.role_ids:type_name -> api.auth.v1.RoleIds
-	2, // 2: api.auth.v1.UpdateUserRequest.role_ids:type_name -> api.auth.v1.RoleIds
-	0, // 3: api.auth.v1.UserService.ListUsers:input_type -> api.auth.v1.ListUsersRequest
-	3, // 4: api.auth.v1.UserService.GetUser:input_type -> api.auth.v1.GetUserRequest
-	4, // 5: api.auth.v1.UserService.CreateUser:input_type -> api.auth.v1.CreateUserRequest
-	5, // 6: api.auth.v1.UserService.UpdateUser:input_type -> api.auth.v1.UpdateUserRequest
-	6, // 7: api.auth.v1.UserService.DeleteUser:input_type -> api.auth.v1.DeleteUserRequest
-	1, // 8: api.auth.v1.UserService.ListUsers:output_type -> api.auth.v1.ListUsersResponse
-	8, // 9: api.auth.v1.UserService.GetUser:output_type -> api.auth.v1.UserView
-	8, // 10: api.auth.v1.UserService.CreateUser:output_type -> api.auth.v1.UserView
-	8, // 11: api.auth.v1.UserService.UpdateUser:output_type -> api.auth.v1.UserView
-	7, // 12: api.auth.v1.UserService.DeleteUser:output_type -> api.auth.v1.DeleteUserResponse
-	8, // [8:13] is the sub-list for method output_type
-	3, // [3:8] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	10, // 0: api.auth.v1.ListUsersResponse.items:type_name -> api.auth.v1.UserView
+	2,  // 1: api.auth.v1.CreateUserRequest.role_ids:type_name -> api.auth.v1.RoleIds
+	2,  // 2: api.auth.v1.UpdateUserRequest.role_ids:type_name -> api.auth.v1.RoleIds
+	0,  // 3: api.auth.v1.UserService.ListUsers:input_type -> api.auth.v1.ListUsersRequest
+	3,  // 4: api.auth.v1.UserService.GetUser:input_type -> api.auth.v1.GetUserRequest
+	4,  // 5: api.auth.v1.UserService.CreateUser:input_type -> api.auth.v1.CreateUserRequest
+	5,  // 6: api.auth.v1.UserService.UpdateUser:input_type -> api.auth.v1.UpdateUserRequest
+	6,  // 7: api.auth.v1.UserService.DeactivateUser:input_type -> api.auth.v1.DeactivateUserRequest
+	7,  // 8: api.auth.v1.UserService.ReactivateUser:input_type -> api.auth.v1.ReactivateUserRequest
+	8,  // 9: api.auth.v1.UserService.DeleteUser:input_type -> api.auth.v1.DeleteUserRequest
+	1,  // 10: api.auth.v1.UserService.ListUsers:output_type -> api.auth.v1.ListUsersResponse
+	10, // 11: api.auth.v1.UserService.GetUser:output_type -> api.auth.v1.UserView
+	10, // 12: api.auth.v1.UserService.CreateUser:output_type -> api.auth.v1.UserView
+	10, // 13: api.auth.v1.UserService.UpdateUser:output_type -> api.auth.v1.UserView
+	10, // 14: api.auth.v1.UserService.DeactivateUser:output_type -> api.auth.v1.UserView
+	10, // 15: api.auth.v1.UserService.ReactivateUser:output_type -> api.auth.v1.UserView
+	9,  // 16: api.auth.v1.UserService.DeleteUser:output_type -> api.auth.v1.DeleteUserResponse
+	10, // [10:17] is the sub-list for method output_type
+	3,  // [3:10] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_api_auth_v1_user_proto_init() }
@@ -593,7 +693,7 @@ func file_api_auth_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_auth_v1_user_proto_rawDesc), len(file_api_auth_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

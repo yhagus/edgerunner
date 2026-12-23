@@ -15,5 +15,10 @@ message Access {
 }
 
 extend google.protobuf.MethodOptions {
+  // Who may call the operation. Operations without it deny every caller.
   Access access = 51001;
+  // HTTP status of a success. Declare it only when the default is wrong: 201
+  // for a POST operation named Create..., 204 for a response message without
+  // fields and 200 for the rest.
+  int32 success_status = 51002;
 }

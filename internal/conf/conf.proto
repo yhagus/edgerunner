@@ -58,6 +58,56 @@ message Config {
   bool metrics_enabled = 51;
   string metrics_token = 52;
   repeated string metrics_allowed_networks = 53; // CIDR prefixes.
+
+  // QA platform. Numbered from 60 to leave room for other settings.
+  bool self_registration_enabled = 60;
+  // Encrypts stored credentials and secrets: 32 bytes as hex.
+  string secrets_encryption_key = 61;
+  // Absolute directory of the Workspaces mounted into runners.
+  string workspace_root = 62;
+  // Absolute directory of the bare Tracked Repository mirrors. Never inside
+  // workspace_root, so runners cannot reach a mirror.
+  string git_mirror_root = 63;
+  // How often every Tracked Repository is fetched.
+  int32 git_sync_interval_seconds = 64;
+  Runner runner = 65;
+  Artifacts artifacts = 66;
+}
+
+// Runner holds the Docker runner settings. Limits and timeouts are the
+// defaults until an administrator changes them in the application.
+message Runner {
+  string image = 1;
+  // Private Docker network that runners join.
+  string network = 2;
+  int32 max_concurrent = 3;
+  // Longest Chat Thread turn.
+  int32 turn_timeout_seconds = 4;
+  // Longest Test Run.
+  int32 run_timeout_seconds = 5;
+  // How long an unused runner stays warm.
+  int32 idle_timeout_seconds = 6;
+  // Most agent turns that one prompt may take.
+  int32 max_prompt_turns = 7;
+}
+
+// Artifacts selects where Test Artifacts are stored and for how long.
+message Artifacts {
+  string driver = 1; // local or s3.
+  // Absolute directory of the local driver.
+  string root = 2;
+  int32 retention_days = 3;
+  // Set when driver is s3.
+  S3 s3 = 4;
+}
+
+// S3 names a bucket of an S3-compatible service.
+message S3 {
+  string endpoint = 1;
+  string region = 2;
+  string bucket = 3;
+  string access_key_id = 4;
+  string secret_access_key = 5;
 }
 
 // Throttle holds per-client-IP request limits. Endpoint limits replace the

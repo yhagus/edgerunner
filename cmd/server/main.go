@@ -94,7 +94,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
-	auth.Accounts = biz.AccountUsecase{Repo: store, Outbox: outbox, Auth: auth.Auth, Audit: audit, VerifyOnRegister: cfg.EmailVerificationEnabled,
+	auth.Accounts = biz.AccountUsecase{Repo: store, Outbox: outbox, Auth: auth.Auth, Audit: audit,
+		SelfRegistration: cfg.SelfRegistrationEnabled, VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
 	guard := server.NewGuard(cfg, cache)

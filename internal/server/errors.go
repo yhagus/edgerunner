@@ -36,7 +36,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 400, "Bad request"
 	case biz.Unauthenticated, biz.InvalidCredentials, biz.InvalidRefresh:
 		p.Status, p.Message = 401, "Unauthorized"
-	case biz.Forbidden, biz.EmailNotVerified:
+	case biz.Forbidden, biz.EmailNotVerified, biz.RegistrationDisabled:
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"

@@ -69,6 +69,19 @@ type Config struct {
 	MetricsEnabled         bool     `protobuf:"varint,51,opt,name=metrics_enabled,json=metricsEnabled,proto3" json:"metrics_enabled,omitempty"`
 	MetricsToken           string   `protobuf:"bytes,52,opt,name=metrics_token,json=metricsToken,proto3" json:"metrics_token,omitempty"`
 	MetricsAllowedNetworks []string `protobuf:"bytes,53,rep,name=metrics_allowed_networks,json=metricsAllowedNetworks,proto3" json:"metrics_allowed_networks,omitempty"` // CIDR prefixes.
+	// QA platform. Numbered from 60 to leave room for other settings.
+	SelfRegistrationEnabled bool `protobuf:"varint,60,opt,name=self_registration_enabled,json=selfRegistrationEnabled,proto3" json:"self_registration_enabled,omitempty"`
+	// Encrypts stored credentials and secrets: 32 bytes as hex.
+	SecretsEncryptionKey string `protobuf:"bytes,61,opt,name=secrets_encryption_key,json=secretsEncryptionKey,proto3" json:"secrets_encryption_key,omitempty"`
+	// Absolute directory of the Workspaces mounted into runners.
+	WorkspaceRoot string `protobuf:"bytes,62,opt,name=workspace_root,json=workspaceRoot,proto3" json:"workspace_root,omitempty"`
+	// Absolute directory of the bare Tracked Repository mirrors. Never inside
+	// workspace_root, so runners cannot reach a mirror.
+	GitMirrorRoot string `protobuf:"bytes,63,opt,name=git_mirror_root,json=gitMirrorRoot,proto3" json:"git_mirror_root,omitempty"`
+	// How often every Tracked Repository is fetched.
+	GitSyncIntervalSeconds int32      `protobuf:"varint,64,opt,name=git_sync_interval_seconds,json=gitSyncIntervalSeconds,proto3" json:"git_sync_interval_seconds,omitempty"`
+	Runner                 *Runner    `protobuf:"bytes,65,opt,name=runner,proto3" json:"runner,omitempty"`
+	Artifacts              *Artifacts `protobuf:"bytes,66,opt,name=artifacts,proto3" json:"artifacts,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -369,6 +382,302 @@ func (x *Config) GetMetricsAllowedNetworks() []string {
 	return nil
 }
 
+func (x *Config) GetSelfRegistrationEnabled() bool {
+	if x != nil {
+		return x.SelfRegistrationEnabled
+	}
+	return false
+}
+
+func (x *Config) GetSecretsEncryptionKey() string {
+	if x != nil {
+		return x.SecretsEncryptionKey
+	}
+	return ""
+}
+
+func (x *Config) GetWorkspaceRoot() string {
+	if x != nil {
+		return x.WorkspaceRoot
+	}
+	return ""
+}
+
+func (x *Config) GetGitMirrorRoot() string {
+	if x != nil {
+		return x.GitMirrorRoot
+	}
+	return ""
+}
+
+func (x *Config) GetGitSyncIntervalSeconds() int32 {
+	if x != nil {
+		return x.GitSyncIntervalSeconds
+	}
+	return 0
+}
+
+func (x *Config) GetRunner() *Runner {
+	if x != nil {
+		return x.Runner
+	}
+	return nil
+}
+
+func (x *Config) GetArtifacts() *Artifacts {
+	if x != nil {
+		return x.Artifacts
+	}
+	return nil
+}
+
+// Runner holds the Docker runner settings. Limits and timeouts are the
+// defaults until an administrator changes them in the application.
+type Runner struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Image string                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
+	// Private Docker network that runners join.
+	Network       string `protobuf:"bytes,2,opt,name=network,proto3" json:"network,omitempty"`
+	MaxConcurrent int32  `protobuf:"varint,3,opt,name=max_concurrent,json=maxConcurrent,proto3" json:"max_concurrent,omitempty"`
+	// Longest Chat Thread turn.
+	TurnTimeoutSeconds int32 `protobuf:"varint,4,opt,name=turn_timeout_seconds,json=turnTimeoutSeconds,proto3" json:"turn_timeout_seconds,omitempty"`
+	// Longest Test Run.
+	RunTimeoutSeconds int32 `protobuf:"varint,5,opt,name=run_timeout_seconds,json=runTimeoutSeconds,proto3" json:"run_timeout_seconds,omitempty"`
+	// How long an unused runner stays warm.
+	IdleTimeoutSeconds int32 `protobuf:"varint,6,opt,name=idle_timeout_seconds,json=idleTimeoutSeconds,proto3" json:"idle_timeout_seconds,omitempty"`
+	// Most agent turns that one prompt may take.
+	MaxPromptTurns int32 `protobuf:"varint,7,opt,name=max_prompt_turns,json=maxPromptTurns,proto3" json:"max_prompt_turns,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *Runner) Reset() {
+	*x = Runner{}
+	mi := &file_internal_conf_conf_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Runner) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Runner) ProtoMessage() {}
+
+func (x *Runner) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_conf_conf_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Runner.ProtoReflect.Descriptor instead.
+func (*Runner) Descriptor() ([]byte, []int) {
+	return file_internal_conf_conf_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Runner) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
+}
+
+func (x *Runner) GetNetwork() string {
+	if x != nil {
+		return x.Network
+	}
+	return ""
+}
+
+func (x *Runner) GetMaxConcurrent() int32 {
+	if x != nil {
+		return x.MaxConcurrent
+	}
+	return 0
+}
+
+func (x *Runner) GetTurnTimeoutSeconds() int32 {
+	if x != nil {
+		return x.TurnTimeoutSeconds
+	}
+	return 0
+}
+
+func (x *Runner) GetRunTimeoutSeconds() int32 {
+	if x != nil {
+		return x.RunTimeoutSeconds
+	}
+	return 0
+}
+
+func (x *Runner) GetIdleTimeoutSeconds() int32 {
+	if x != nil {
+		return x.IdleTimeoutSeconds
+	}
+	return 0
+}
+
+func (x *Runner) GetMaxPromptTurns() int32 {
+	if x != nil {
+		return x.MaxPromptTurns
+	}
+	return 0
+}
+
+// Artifacts selects where Test Artifacts are stored and for how long.
+type Artifacts struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Driver string                 `protobuf:"bytes,1,opt,name=driver,proto3" json:"driver,omitempty"` // local or s3.
+	// Absolute directory of the local driver.
+	Root          string `protobuf:"bytes,2,opt,name=root,proto3" json:"root,omitempty"`
+	RetentionDays int32  `protobuf:"varint,3,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	// Set when driver is s3.
+	S3            *S3 `protobuf:"bytes,4,opt,name=s3,proto3" json:"s3,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Artifacts) Reset() {
+	*x = Artifacts{}
+	mi := &file_internal_conf_conf_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Artifacts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Artifacts) ProtoMessage() {}
+
+func (x *Artifacts) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_conf_conf_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Artifacts.ProtoReflect.Descriptor instead.
+func (*Artifacts) Descriptor() ([]byte, []int) {
+	return file_internal_conf_conf_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Artifacts) GetDriver() string {
+	if x != nil {
+		return x.Driver
+	}
+	return ""
+}
+
+func (x *Artifacts) GetRoot() string {
+	if x != nil {
+		return x.Root
+	}
+	return ""
+}
+
+func (x *Artifacts) GetRetentionDays() int32 {
+	if x != nil {
+		return x.RetentionDays
+	}
+	return 0
+}
+
+func (x *Artifacts) GetS3() *S3 {
+	if x != nil {
+		return x.S3
+	}
+	return nil
+}
+
+// S3 names a bucket of an S3-compatible service.
+type S3 struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Endpoint        string                 `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Region          string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Bucket          string                 `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
+	AccessKeyId     string                 `protobuf:"bytes,4,opt,name=access_key_id,json=accessKeyId,proto3" json:"access_key_id,omitempty"`
+	SecretAccessKey string                 `protobuf:"bytes,5,opt,name=secret_access_key,json=secretAccessKey,proto3" json:"secret_access_key,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *S3) Reset() {
+	*x = S3{}
+	mi := &file_internal_conf_conf_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *S3) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*S3) ProtoMessage() {}
+
+func (x *S3) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_conf_conf_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use S3.ProtoReflect.Descriptor instead.
+func (*S3) Descriptor() ([]byte, []int) {
+	return file_internal_conf_conf_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *S3) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *S3) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *S3) GetBucket() string {
+	if x != nil {
+		return x.Bucket
+	}
+	return ""
+}
+
+func (x *S3) GetAccessKeyId() string {
+	if x != nil {
+		return x.AccessKeyId
+	}
+	return ""
+}
+
+func (x *S3) GetSecretAccessKey() string {
+	if x != nil {
+		return x.SecretAccessKey
+	}
+	return ""
+}
+
 // Throttle holds per-client-IP request limits. Endpoint limits replace the
 // global limit for their operations.
 type Throttle struct {
@@ -384,7 +693,7 @@ type Throttle struct {
 
 func (x *Throttle) Reset() {
 	*x = Throttle{}
-	mi := &file_internal_conf_conf_proto_msgTypes[1]
+	mi := &file_internal_conf_conf_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -396,7 +705,7 @@ func (x *Throttle) String() string {
 func (*Throttle) ProtoMessage() {}
 
 func (x *Throttle) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_conf_conf_proto_msgTypes[1]
+	mi := &file_internal_conf_conf_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -409,7 +718,7 @@ func (x *Throttle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Throttle.ProtoReflect.Descriptor instead.
 func (*Throttle) Descriptor() ([]byte, []int) {
-	return file_internal_conf_conf_proto_rawDescGZIP(), []int{1}
+	return file_internal_conf_conf_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Throttle) GetGlobal() *Limit {
@@ -458,7 +767,7 @@ type Limit struct {
 
 func (x *Limit) Reset() {
 	*x = Limit{}
-	mi := &file_internal_conf_conf_proto_msgTypes[2]
+	mi := &file_internal_conf_conf_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +779,7 @@ func (x *Limit) String() string {
 func (*Limit) ProtoMessage() {}
 
 func (x *Limit) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_conf_conf_proto_msgTypes[2]
+	mi := &file_internal_conf_conf_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +792,7 @@ func (x *Limit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Limit.ProtoReflect.Descriptor instead.
 func (*Limit) Descriptor() ([]byte, []int) {
-	return file_internal_conf_conf_proto_rawDescGZIP(), []int{2}
+	return file_internal_conf_conf_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Limit) GetCount() int32 {
@@ -504,7 +813,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xf3\v\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xc4\x0e\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -549,7 +858,33 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\rotlp_endpoint\x182 \x01(\tR\fotlpEndpoint\x12'\n" +
 	"\x0fmetrics_enabled\x183 \x01(\bR\x0emetricsEnabled\x12#\n" +
 	"\rmetrics_token\x184 \x01(\tR\fmetricsToken\x128\n" +
-	"\x18metrics_allowed_networks\x185 \x03(\tR\x16metricsAllowedNetworks\"\xd0\x01\n" +
+	"\x18metrics_allowed_networks\x185 \x03(\tR\x16metricsAllowedNetworks\x12:\n" +
+	"\x19self_registration_enabled\x18< \x01(\bR\x17selfRegistrationEnabled\x124\n" +
+	"\x16secrets_encryption_key\x18= \x01(\tR\x14secretsEncryptionKey\x12%\n" +
+	"\x0eworkspace_root\x18> \x01(\tR\rworkspaceRoot\x12&\n" +
+	"\x0fgit_mirror_root\x18? \x01(\tR\rgitMirrorRoot\x129\n" +
+	"\x19git_sync_interval_seconds\x18@ \x01(\x05R\x16gitSyncIntervalSeconds\x12$\n" +
+	"\x06runner\x18A \x01(\v2\f.conf.RunnerR\x06runner\x12-\n" +
+	"\tartifacts\x18B \x01(\v2\x0f.conf.ArtifactsR\tartifacts\"\x9d\x02\n" +
+	"\x06Runner\x12\x14\n" +
+	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
+	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +
+	"\x0emax_concurrent\x18\x03 \x01(\x05R\rmaxConcurrent\x120\n" +
+	"\x14turn_timeout_seconds\x18\x04 \x01(\x05R\x12turnTimeoutSeconds\x12.\n" +
+	"\x13run_timeout_seconds\x18\x05 \x01(\x05R\x11runTimeoutSeconds\x120\n" +
+	"\x14idle_timeout_seconds\x18\x06 \x01(\x05R\x12idleTimeoutSeconds\x12(\n" +
+	"\x10max_prompt_turns\x18\a \x01(\x05R\x0emaxPromptTurns\"x\n" +
+	"\tArtifacts\x12\x16\n" +
+	"\x06driver\x18\x01 \x01(\tR\x06driver\x12\x12\n" +
+	"\x04root\x18\x02 \x01(\tR\x04root\x12%\n" +
+	"\x0eretention_days\x18\x03 \x01(\x05R\rretentionDays\x12\x18\n" +
+	"\x02s3\x18\x04 \x01(\v2\b.conf.S3R\x02s3\"\xa0\x01\n" +
+	"\x02S3\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
+	"\x06bucket\x18\x03 \x01(\tR\x06bucket\x12\"\n" +
+	"\raccess_key_id\x18\x04 \x01(\tR\vaccessKeyId\x12*\n" +
+	"\x11secret_access_key\x18\x05 \x01(\tR\x0fsecretAccessKey\"\xd0\x01\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +
@@ -572,24 +907,30 @@ func file_internal_conf_conf_proto_rawDescGZIP() []byte {
 	return file_internal_conf_conf_proto_rawDescData
 }
 
-var file_internal_conf_conf_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_internal_conf_conf_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_internal_conf_conf_proto_goTypes = []any{
-	(*Config)(nil),   // 0: conf.Config
-	(*Throttle)(nil), // 1: conf.Throttle
-	(*Limit)(nil),    // 2: conf.Limit
+	(*Config)(nil),    // 0: conf.Config
+	(*Runner)(nil),    // 1: conf.Runner
+	(*Artifacts)(nil), // 2: conf.Artifacts
+	(*S3)(nil),        // 3: conf.S3
+	(*Throttle)(nil),  // 4: conf.Throttle
+	(*Limit)(nil),     // 5: conf.Limit
 }
 var file_internal_conf_conf_proto_depIdxs = []int32{
-	1, // 0: conf.Config.throttle:type_name -> conf.Throttle
-	2, // 1: conf.Throttle.global:type_name -> conf.Limit
-	2, // 2: conf.Throttle.register:type_name -> conf.Limit
-	2, // 3: conf.Throttle.login:type_name -> conf.Limit
-	2, // 4: conf.Throttle.mail:type_name -> conf.Limit
-	2, // 5: conf.Throttle.password_reset:type_name -> conf.Limit
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	4, // 0: conf.Config.throttle:type_name -> conf.Throttle
+	1, // 1: conf.Config.runner:type_name -> conf.Runner
+	2, // 2: conf.Config.artifacts:type_name -> conf.Artifacts
+	3, // 3: conf.Artifacts.s3:type_name -> conf.S3
+	5, // 4: conf.Throttle.global:type_name -> conf.Limit
+	5, // 5: conf.Throttle.register:type_name -> conf.Limit
+	5, // 6: conf.Throttle.login:type_name -> conf.Limit
+	5, // 7: conf.Throttle.mail:type_name -> conf.Limit
+	5, // 8: conf.Throttle.password_reset:type_name -> conf.Limit
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_internal_conf_conf_proto_init() }
@@ -603,7 +944,7 @@ func file_internal_conf_conf_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_conf_conf_proto_rawDesc), len(file_internal_conf_conf_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
