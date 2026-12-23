@@ -44,23 +44,24 @@ func describe(err error) problem {
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
 	switch failure {
-	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword, biz.ModelNotAllowed:
+	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword, biz.ModelNotAllowed, biz.GitPathNotFile, biz.GitPathNotDirectory:
 		p.Status, p.Message = 400, "Bad request"
 	case biz.Unauthenticated, biz.InvalidCredentials, biz.InvalidRefresh:
 		p.Status, p.Message = 401, "Unauthorized"
 	case biz.Forbidden, biz.EmailNotVerified, biz.RegistrationDisabled, biz.AccountDeactivated:
 		p.Status, p.Message = 403, "Forbidden"
-	case biz.NotFound:
+	case biz.NotFound, biz.GitRefNotFound, biz.GitPathNotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
-		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken:
+		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
+		biz.TrackedRepositoryNotSynced:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:
 		p.Status, p.Message = 413, "Request too large"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
-	case biz.Unavailable:
+	case biz.Unavailable, biz.GitReadTimedOut:
 		p.Status, p.Message = 503, "Service unavailable"
 	default:
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
