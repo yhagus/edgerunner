@@ -82,3 +82,23 @@ func TestSeededRoles(t *testing.T) {
 		}
 	}
 }
+
+// TestAdministratorAdjustsSystemRole edits a system role the way a form does,
+// sending its unchanged name along.
+func TestAdministratorAdjustsSystemRole(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	admin, engineer := srv.SignIn(t, biz.RoleAdmin), srv.SignIn(t, biz.RoleQAEngineer)
+	srv.Do(t, "GET", "/api/v1/users", engineer.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
+
+	path := "/api/v1/roles/" + roleIDs(t, srv, admin)["qa_engineer"]
+	edit := map[string]any{"name": "qa_engineer", "description": "Leads", "permissions": []string{"users:read"}}
+	srv.Do(t, "PATCH", path, admin.AccessToken, edit).Want(t, 200, nil)
+	srv.Do(t, "GET", "/api/v1/users", engineer.AccessToken, nil).Want(t, 200, nil)
+
+	stack.Seed(t)
+	if role, _ := stack.State.Role(t, "qa_engineer"); !slices.Equal(role.Permissions, []string{"users:read"}) {
+		t.Errorf("grants after another seed = %q, want the administrator's choice", role.Permissions)
+	}
+}
