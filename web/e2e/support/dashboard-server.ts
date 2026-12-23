@@ -1,0 +1,83 @@
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { createServer, request } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { webDirectory } from './run'
+
+const publicDirectory = join(webDirectory, '.output/public')
+const contentTypes: Record<string, string> = {
+  '.css': 'text/css',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+}
+
+export interface DashboardServer {
+  url: string
+  /** Holds back the API's answers on one path, as a slow network does. */
+  delayAnswers: (path: string, milliseconds: number) => void
+  close: () => Promise<void>
+}
+
+/**
+ * Serves the built dashboard and passes /api on, as a reverse proxy in
+ * production does. `apiAddress` is read per request, because the control
+ * plane starts later: it has to know the dashboard's URL.
+ */
+export async function startDashboardServer(apiAddress: () => string): Promise<DashboardServer> {
+  const answerDelays = new Map<string, number>()
+  const server = createServer((incoming, outgoing) => {
+    const { pathname } = new URL(incoming.url ?? '/', 'http://localhost')
+    if (pathname.startsWith('/api/')) {
+      forward(incoming, outgoing, apiAddress(), answerDelays.get(pathname))
+    } else void serveFile(pathname, outgoing)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (typeof address !== 'object' || !address) throw new Error('the dashboard has no port')
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    delayAnswers: (path, milliseconds) => void answerDelays.set(path, milliseconds),
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve())
+        server.closeAllConnections()
+      }),
+  }
+}
+
+function forward(
+  incoming: IncomingMessage,
+  outgoing: ServerResponse,
+  address: string,
+  answerDelay = 0,
+) {
+  const { method, headers, url } = incoming
+  const upstream = request(`http://${address}${url}`, { method, headers }, async (answer) => {
+    if (answerDelay > 0) await sleep(answerDelay)
+    outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
+    answer.pipe(outgoing)
+  })
+  upstream.on('error', () => {
+    if (!outgoing.headersSent) outgoing.writeHead(502)
+    outgoing.end()
+  })
+  // Ends streaming answers when the browser leaves.
+  outgoing.on('close', () => upstream.destroy())
+  incoming.pipe(upstream)
+}
+
+async function serveFile(pathname: string, outgoing: ServerResponse) {
+  const file = join(publicDirectory, normalize(pathname))
+  const isFile = await stat(file).then(
+    (entry) => entry.isFile(),
+    () => false,
+  )
+  // Every other path is a route of the single-page app.
+  const served = isFile ? file : join(publicDirectory, '200.html')
+  outgoing.setHeader('Content-Type', contentTypes[extname(served)] ?? 'application/octet-stream')
+  createReadStream(served).pipe(outgoing)
+}

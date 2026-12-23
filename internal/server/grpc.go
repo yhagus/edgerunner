@@ -11,10 +11,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	agentprofilev1 "edgerunner/api/agentprofile/v1"
 	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
+	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -32,6 +34,8 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	authv1.RegisterSessionServiceServer(srv, &service.SessionService{Auth: auth.Auth})
 	authprofilev1.RegisterSharedAuthProfileServiceServer(srv, services.SharedAuthProfiles)
 	authprofilev1.RegisterPersonalAuthProfileServiceServer(srv, services.PersonalAuthProfiles)
+	agentprofilev1.RegisterAgentProfileServiceServer(srv, services.AgentProfile)
+	mcpcatalogv1.RegisterMcpCatalogServiceServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceServer(srv, health)
 	artifactv1.RegisterArtifactServiceServer(srv, services.Artifacts)
 	return srv
@@ -49,7 +53,8 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 			404: codes.NotFound, 409: codes.FailedPrecondition, 429: codes.ResourceExhausted,
 			500: codes.Internal, 503: codes.Unavailable,
 		}[p.Status]
-		if p.Code == string(biz.EmailTaken) || p.Code == string(biz.RoleNameTaken) || p.Code == string(biz.AuthProfileNameTaken) {
+		switch biz.Failure(p.Code) {
+		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)

@@ -25,13 +25,16 @@ func describe(err error) problem {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
 	if errors.Is(err, biz.InvalidEndpoint) {
-		err = violations{"baseUrl": {"Must be an https URL, or an http URL to a private address or internal name, without credentials, query or fragment. Loopback and link-local addresses are not reachable"}}
+		err = violations{"baseUrl": {biz.EndpointRules}}
 	}
 	if errors.Is(err, biz.AuthTokenRequired) {
 		err = violations{"authToken": {"Enter the token again to change the base URL"}}
 	}
 	if errors.Is(err, biz.DefaultModelNotAllowed) {
 		err = violations{"defaultModel": {"Must be one of the allowed models"}}
+	}
+	if invalid, ok := errors.AsType[*biz.InvalidField](err); ok {
+		err = violations{invalid.Field: {invalid.Reason}}
 	}
 	var fields violations
 	if errors.As(err, &fields) {
@@ -50,8 +53,10 @@ func describe(err error) problem {
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
-		biz.AuthProfileNameTaken:
+		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled:
 		p.Status, p.Message = 409, "Conflict"
+	case requestTooLarge:
+		p.Status, p.Message = 413, "Request too large"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
 	case biz.Unavailable:

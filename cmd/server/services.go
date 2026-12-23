@@ -32,3 +32,15 @@ func newAuthProfileServices(store *data.Store, secrets *biz.SecretCipher, audit 
 	profiles := biz.AuthProfileUsecase{Repo: store, Secrets: secrets, Audit: audit}
 	return &service.SharedAuthProfileService{Profiles: profiles}, &service.PersonalAuthProfileService{Profiles: profiles}
 }
+
+// newMCPCatalogService builds the service administrators manage the MCP
+// Catalog with.
+func newMCPCatalogService(store *data.Store, audit *biz.Auditor) *service.MCPCatalogService {
+	return &service.MCPCatalogService{Catalog: biz.MCPCatalogUsecase{Repo: store, Audit: audit}}
+}
+
+// newAgentProfileService builds the service users manage their own Agent
+// Profile with.
+func newAgentProfileService(store *data.Store, secrets *biz.SecretCipher, audit *biz.Auditor) *service.AgentProfileService {
+	return &service.AgentProfileService{Profiles: biz.AgentProfileUsecase{Repo: store, Secrets: secrets, Audit: audit}}
+}

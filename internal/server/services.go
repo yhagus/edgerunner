@@ -14,6 +14,9 @@ type Services struct {
 	SharedAuthProfiles   *service.SharedAuthProfileService
 	PersonalAuthProfiles *service.PersonalAuthProfileService
 
+	MCPCatalog   *service.MCPCatalogService
+	AgentProfile *service.AgentProfileService
+
 	Artifacts *service.ArtifactService
 
 	// Raw lists the HTTP routes that are not Protobuf operations.
