@@ -128,7 +128,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
-		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics)
+		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, []biz.PeriodicJob{artifacts.RetentionJob()})
 		defer cleanup()
 		servers = append(servers, worker)
 	}
@@ -176,18 +176,19 @@ func encryptionKey(name, value string, logger *slog.Logger) ([]byte, error) {
 	return key, nil
 }
 
-// newWorker wires the outbox dispatcher and queue processor. The returned
-// cleanup closes the queue client after the worker stops.
-func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, jobs biz.JobRecorder) (*server.Worker, func()) {
+// newWorker wires the outbox dispatcher, the scheduler of the periodic jobs
+// and the queue processor. The returned cleanup closes the queue client after the worker stops.
+func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, recorder biz.JobRecorder, periodic []biz.PeriodicJob) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr, int(cfg.RedisDb))
 	sender := &mail.SMTPSender{Addr: cfg.SmtpAddr, Username: cfg.SmtpUsername, Password: cfg.SmtpPassword,
 		From: cfg.MailFrom, WebAppURL: cfg.WebAppUrl, Links: biz.TokenLinks{Store: store}}
-	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Sender: sender, Logger: logger, Jobs: jobs}
+	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Sender: sender, Logger: logger, Jobs: recorder}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.RedisDb), int(cfg.WorkerConcurrency), logger, deliveries.Deliver)
-	return server.NewWorker(dispatcher, processor), func() { queue.Close() }
+	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.RedisDb), int(cfg.WorkerConcurrency), logger, deliveries.Deliver, periodic, recorder)
+	scheduler := &data.PeriodicScheduler{Queue: queue, Jobs: periodic, Logger: logger}
+	return server.NewWorker(processor, dispatcher, scheduler), func() { queue.Close() }
 }
 
 func newLogger(mode string, level slog.Level) *slog.Logger {

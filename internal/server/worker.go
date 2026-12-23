@@ -5,22 +5,23 @@ import (
 	"sync"
 )
 
-// Dispatcher hands committed outbox events to the queue until its context ends.
+// Dispatcher hands due work, such as committed outbox events or periodic
+// jobs, to the queue until its context ends.
 type Dispatcher interface {
 	Run(ctx context.Context) error
 }
 
-// QueueProcessor runs queued deliveries in the background.
+// QueueProcessor runs queued work in the background.
 type QueueProcessor interface {
 	Start() error
 	Shutdown()
 }
 
-// Worker runs background processing as a Kratos server: the outbox
-// dispatcher and the queue processor start and stop together.
+// Worker runs background processing as a Kratos server: the dispatchers and
+// the queue processor start and stop together.
 type Worker struct {
-	dispatcher Dispatcher
-	queue      QueueProcessor
+	queue       QueueProcessor
+	dispatchers []Dispatcher
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -29,8 +30,8 @@ type Worker struct {
 }
 
 // NewWorker returns a Worker for app.Run.
-func NewWorker(dispatcher Dispatcher, queue QueueProcessor) *Worker {
-	return &Worker{dispatcher: dispatcher, queue: queue, stopped: make(chan struct{})}
+func NewWorker(queue QueueProcessor, dispatchers ...Dispatcher) *Worker {
+	return &Worker{queue: queue, dispatchers: dispatchers, stopped: make(chan struct{})}
 }
 
 // Start blocks until Stop, as Kratos expects of a server.
@@ -42,8 +43,10 @@ func (w *Worker) Start(ctx context.Context) error {
 	w.mu.Lock()
 	w.cancel = cancel
 	w.mu.Unlock()
-	// Run logs failed rounds itself and returns only once ctx is cancelled.
-	w.done.Go(func() { _ = w.dispatcher.Run(ctx) })
+	for _, d := range w.dispatchers {
+		// Run logs failed rounds itself and returns only once ctx is cancelled.
+		w.done.Go(func() { _ = d.Run(ctx) })
+	}
 	<-w.stopped
 	return nil
 }

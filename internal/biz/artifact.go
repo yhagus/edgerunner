@@ -52,6 +52,7 @@ const (
 	// discardTimeout bounds the cleanup after a failed upload.
 	discardTimeout = 30 * time.Second
 
+	retentionBatch  = 100
 	maxArtifactName = 512
 	// reportPage is the file of a report that shows it.
 	reportPage = "index.html"
@@ -342,6 +343,51 @@ func (s *ArtifactStore) Delete(ctx context.Context, id string) error {
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// DeleteExpired removes every artifact whose retention ended and every upload
+// that was abandoned, and returns how many. It goes on after a failure and
+// leaves that artifact's record for the next call.
+func (s *ArtifactStore) DeleteExpired(ctx context.Context) (int, error) {
+	now := time.Now().UTC()
+	var last Artifact
+	var failed error
+	deleted, failures := 0, 0
+	for {
+		batch, err := s.Repo.ExpiredArtifacts(ctx, s.Driver, now, last, retentionBatch)
+		if err != nil {
+			return deleted, errors.Join(failed, fmt.Errorf("list expired artifacts: %w", err))
+		}
+		for _, a := range batch {
+			if err := s.remove(ctx, a); err != nil {
+				failures++
+				if failures == 1 {
+					failed = err // One cause is enough: an outage fails them all.
+				}
+				continue
+			}
+			deleted++
+		}
+		if len(batch) < retentionBatch || ctx.Err() != nil {
+			break
+		}
+		last = batch[len(batch)-1]
+	}
+	if failures > 0 {
+		return deleted, fmt.Errorf("%d expired artifacts not deleted: %w", failures, failed)
+	}
+	return deleted, nil
+}
+
+// RetentionJob deletes expired artifacts every hour.
+func (s *ArtifactStore) RetentionJob() PeriodicJob {
+	return PeriodicJob{Name: "artifact_retention", Every: time.Hour, Run: func(ctx context.Context) error {
+		deleted, err := s.DeleteExpired(ctx)
+		if deleted > 0 {
+			slog.InfoContext(ctx, "expired artifacts deleted", "count", deleted)
+		}
+		return err
+	}}
 }
 
 // remove deletes the bytes first: their record must survive a failure.
