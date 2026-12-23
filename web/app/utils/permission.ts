@@ -2,7 +2,7 @@
 export type Permission = `${string}:${string}`
 
 export interface ResourcePermissions {
-  /** Readable name of what the actions apply to, such as "git credentials". */
+  /** Readable name of what the actions apply to, such as "Git credentials". */
   resource: string
   actions: string[]
 }
@@ -11,7 +11,14 @@ export interface ResourcePermissions {
 export function groupPermissions(permissions: string[]): ResourcePermissions[] {
   const byResource = Map.groupBy(permissions, (name) => name.split(':')[0] ?? name)
   return [...byResource].map(([resource, names]) => ({
-    resource: resource.replaceAll('_', ' '),
+    resource: sentenceCase(resource),
     actions: names.map((name) => name.slice(resource.length + 1)),
   }))
+}
+
+function sentenceCase(name: string): string {
+  const words = name
+    .replaceAll('_', ' ')
+    .replace(/\b(?:qa|mcp)\b/g, (abbreviation) => abbreviation.toUpperCase())
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }

@@ -118,7 +118,7 @@ describe('access tokens', () => {
       // is gone: nobody releases its marker.
       requestRefresh: () => {
         void browser.requestRefresh()
-        return Promise.reject(unreachable('page closed'))
+        return Promise.reject(unreachable())
       },
     })
     await expect(closedPage.current()).rejects.toMatchObject({ status: 0 })

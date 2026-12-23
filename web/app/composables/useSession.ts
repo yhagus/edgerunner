@@ -22,8 +22,9 @@ export function useSession() {
     }
   }
 
-  async function signIn(credentials: { email: string; password: string }) {
-    const login = await unwrap($publicApi.POST('/api/v1/auth/login', { body: credentials }))
+  async function signIn({ email, password }: { email: string; password: string }) {
+    const body = { email, password }
+    const login = await unwrap($publicApi.POST('/api/v1/auth/login', { body }))
     $accessTokens.accept(login)
     profile.value = login.user
   }

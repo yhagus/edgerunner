@@ -28,7 +28,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return await sendRequest(request)
     } catch (error) {
       if (request.signal.aborted) throw error
-      throw unreachable(error)
+      throw unreachable()
     }
   }
 

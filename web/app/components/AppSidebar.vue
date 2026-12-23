@@ -36,15 +36,14 @@ const groups = computed(() =>
     </template>
 
     <template #default="{ collapsed }">
-      <nav aria-label="Main">
-        <UNavigationMenu
-          :items="groups"
-          :collapsed="collapsed"
-          orientation="vertical"
-          tooltip
-          :ui="{ label: 'text-muted font-medium' }"
-        />
-      </nav>
+      <UNavigationMenu
+        aria-label="Main"
+        :items="groups"
+        :collapsed="collapsed"
+        orientation="vertical"
+        tooltip
+        :ui="{ label: 'text-muted font-medium' }"
+      />
     </template>
 
     <template #footer="{ collapsed }">

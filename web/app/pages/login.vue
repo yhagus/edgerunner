@@ -58,7 +58,15 @@ function describeSignInError(error: unknown): string {
     />
     <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
 
-    <UForm :schema="schema" :state="credentials" class="space-y-4" @submit="handleSubmit">
+    <!-- Validates on submit only: a message that appears on blur would move the
+         button or link that is being clicked. -->
+    <UForm
+      :schema="schema"
+      :state="credentials"
+      :validate-on="[]"
+      class="space-y-4"
+      @submit="handleSubmit"
+    >
       <UFormField label="Email" name="email">
         <UInput
           v-model="credentials.email"

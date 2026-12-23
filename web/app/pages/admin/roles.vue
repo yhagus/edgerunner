@@ -69,7 +69,7 @@ const items = computed(
       <template #body="{ item }">
         <dl class="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
           <div v-for="{ resource, actions } in item.resources" :key="resource">
-            <dt class="text-default first-letter:uppercase">{{ resource }}</dt>
+            <dt class="text-default">{{ resource }}</dt>
             <dd class="text-muted">{{ actions.join(', ') }}</dd>
           </div>
         </dl>

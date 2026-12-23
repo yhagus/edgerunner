@@ -44,7 +44,7 @@ const { data, error, status, refresh } = useAsyncData(
 
 const wideOnly = { class: { th: 'hidden md:table-cell', td: 'hidden md:table-cell' } }
 const columns: TableColumn<User>[] = [
-  { accessorKey: 'name', header: 'Name' },
+  { accessorKey: 'name', header: 'Name', meta: { class: { td: 'whitespace-normal' } } },
   { accessorKey: 'roles', header: 'Roles', meta: wideOnly },
   { accessorKey: 'active', header: 'Status' },
   { accessorKey: 'createdAt', header: 'Created', meta: wideOnly },
@@ -141,6 +141,7 @@ function rowActions(user: User): DropdownMenuItem[] {
         :data="data?.items ?? []"
         :columns="columns"
         :loading="status === 'pending'"
+        sticky="header"
         :get-row-id="(user) => user.id"
         caption="Users"
         class="rounded-md border border-default"

@@ -27,7 +27,7 @@ const otherSessions = computed(() => data.value.filter((session) => !session.cur
 
 const wideOnly = { class: { th: 'hidden md:table-cell', td: 'hidden md:table-cell' } }
 const columns: TableColumn<LoginSession>[] = [
-  { id: 'device', header: 'Device' },
+  { id: 'device', header: 'Device', meta: { class: { td: 'whitespace-normal' } } },
   { accessorKey: 'ip', header: 'IP address', meta: wideOnly },
   { accessorKey: 'lastUsedAt', header: 'Last used' },
   { accessorKey: 'createdAt', header: 'Signed in', meta: wideOnly },
@@ -103,7 +103,7 @@ async function revokeOthers() {
         <span class="font-mono text-xs">{{ session.ip ?? 'Unknown' }}</span>
       </template>
       <template #lastUsedAt-cell="{ row: { original: session } }">
-        <NuxtTime :datetime="session.lastUsedAt" relative title />
+        <NuxtTime :datetime="session.lastUsedAt" relative numeric="auto" title />
       </template>
       <template #createdAt-cell="{ row: { original: session } }">
         <NuxtTime :datetime="session.createdAt" date-style="medium" time-style="short" />

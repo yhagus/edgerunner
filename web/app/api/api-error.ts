@@ -11,8 +11,8 @@ export class ApiError extends Error {
   /** Validation messages by request field. */
   readonly fields: ReadonlyArray<{ field: string; errors: string[] }>
 
-  constructor(failure: ApiFailure, options?: ErrorOptions) {
-    super(failure.message, options)
+  constructor(failure: ApiFailure) {
+    super(failure.message)
     this.name = 'ApiError'
     this.status = failure.statusCode
     this.code = failure.errorCode
@@ -22,11 +22,14 @@ export class ApiError extends Error {
 
 export const unreachableCode = 'UNREACHABLE'
 
-export function unreachable(cause: unknown): ApiError {
-  return new ApiError(
-    { statusCode: 0, errorCode: unreachableCode, message: 'No answer from the server' },
-    { cause },
-  )
+/** The failure of a request that got no answer. */
+export function unreachable(): ApiError {
+  // Has no `cause`: Nuxt's createError would keep that and drop this error.
+  return new ApiError({
+    statusCode: 0,
+    errorCode: unreachableCode,
+    message: 'No answer from the server',
+  })
 }
 
 /** Reads the failure body, or describes an answer that is not the API's. */
@@ -69,8 +72,15 @@ const messages: Record<string, string> = {
  */
 export function describeError(error: unknown, messagesByCode: Record<string, string> = {}): string {
   const fallback = 'Something went wrong. Try again.'
-  if (!(error instanceof ApiError)) return fallback
-  return messagesByCode[error.code] ?? messages[error.code] ?? fallback
+  const failure = apiErrorOf(error)
+  if (!failure) return fallback
+  return messagesByCode[failure.code] ?? messages[failure.code] ?? fallback
+}
+
+/** Finds the ApiError in what `useAsyncData` and `createError` wrap. */
+function apiErrorOf(error: unknown): ApiError | undefined {
+  if (error instanceof ApiError) return error
+  return error instanceof Error && error.cause !== undefined ? apiErrorOf(error.cause) : undefined
 }
 
 /** Validation failures in the form that UForm's `setErrors` takes. */

@@ -9,8 +9,6 @@ const tabs = useNavigation('project')
 
 <template>
   <UDashboardToolbar v-if="tabs.length > 0" :ui="{ root: 'min-h-10 py-0' }">
-    <nav aria-label="Project">
-      <UNavigationMenu :items="tabs" highlight class="-mx-2.5" />
-    </nav>
+    <UNavigationMenu aria-label="Project" :items="tabs" highlight class="-mx-2.5" />
   </UDashboardToolbar>
 </template>

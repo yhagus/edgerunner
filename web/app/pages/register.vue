@@ -67,7 +67,16 @@ async function handleSubmit({ data }: FormSubmitEvent<v.InferOutput<typeof schem
         New accounts start read-only. An administrator can change your role.
       </p>
       <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
-      <UForm ref="form" :schema="schema" :state="account" class="space-y-4" @submit="handleSubmit">
+      <!-- Validates on submit only: a message that appears on blur would move the
+         button or link that is being clicked. -->
+      <UForm
+        ref="form"
+        :schema="schema"
+        :state="account"
+        :validate-on="[]"
+        class="space-y-4"
+        @submit="handleSubmit"
+      >
         <UFormField label="Name" name="name">
           <UInput v-model="account.name" autocomplete="name" autofocus class="w-full" size="md" />
         </UFormField>
