@@ -1,12 +1,14 @@
 package platform_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/gitstore"
@@ -156,6 +158,11 @@ func TestReadingDuringSyncs(t *testing.T) {
 		}
 	}
 	update(0)
+	expired, cancel := context.WithDeadline(t.Context(), time.Now())
+	defer cancel()
+	if _, err := reader.Commits(expired, biz.CommitQuery{Limit: 1}); !errors.Is(err, biz.GitReadTimedOut) {
+		t.Errorf("reading past the deadline = %v, want GitReadTimedOut", err)
+	}
 
 	var readers sync.WaitGroup
 	var mu sync.Mutex
@@ -196,7 +203,7 @@ func TestReadingDuringSyncs(t *testing.T) {
 			}
 		})
 	}
-	for i := range 8 {
+	for i := range 15 {
 		if i%4 != 0 {
 			// Enough packs to make the next sync download everything again.
 			for n := range 50 {
