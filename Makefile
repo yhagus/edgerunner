@@ -5,8 +5,8 @@ AGAINST ?= .git\#branch=main
 GOIMPORTS := go run golang.org/x/tools/cmd/goimports@v0.54.0
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
-# Go files outside hidden directories (.git, CI caches) and Air's tmp/.
-GO_FILES := find . \( -path './.*' -o -path ./tmp \) -prune -o -type f -name '*.go' -print
+# Go files outside hidden directories (.git, CI caches), Air's tmp/ and web/.
+GO_FILES := find . \( -path './.*' -o -path ./tmp -o -path ./web \) -prune -o -type f -name '*.go' -print
 # Hand-written Go files: generated bindings keep their generators' imports.
 EDITED_GO_FILES := $(GO_FILES) | xargs grep -L '^// Code generated .* DO NOT EDIT\.$$'
 
