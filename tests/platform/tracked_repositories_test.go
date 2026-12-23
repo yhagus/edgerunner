@@ -289,6 +289,16 @@ func TestStalledRemote(t *testing.T) {
 	}
 	tr.await(t, stalled.ID, func(r trackedRepository) bool { return r.SyncStatus == "syncing" })
 
+	// The outcome for a replaced remote is dropped, and the new one follows.
+	moved := tr.register(t, "Moved", silent.URL+"/old.git", "")
+	tr.await(t, moved.ID, func(r trackedRepository) bool { return r.SyncStatus == "syncing" })
+	tr.do(t, "PATCH", "/"+moved.ID, map[string]string{"remoteUrl": remote.URL}).Want(t, 200, nil)
+	if r := tr.await(t, moved.ID, func(r trackedRepository) bool { return r.SyncError != nil || r.SyncStatus == "synced" }); r.SyncError != nil {
+		t.Errorf("error of the replaced remote is recorded: %+v", r.SyncError)
+	}
+
+	tr.sync(t, stalled.ID)
+	tr.await(t, stalled.ID, func(r trackedRepository) bool { return r.SyncStatus == "syncing" })
 	started := time.Now()
 	srv.Stop(t)
 	if elapsed := time.Since(started); elapsed > 2500*time.Millisecond {
