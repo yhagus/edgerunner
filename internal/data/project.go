@@ -98,3 +98,33 @@ func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) 
 	})
 	return repositoryIDs, err
 }
+
+// projectLockTimeout bounds how long one change may hold a Project.
+const projectLockTimeout = time.Minute
+
+// LockProject runs critical while no other process changes the QA Assets of
+// the Project or deletes it. It returns NotFound when the Project is gone.
+// Once started, critical gets a context that outlives ctx, because its work
+// must not go on after the lock is lost.
+func (s *Store) LockProject(ctx context.Context, id string, critical func(ctx context.Context) error) error {
+	held, cancel := context.WithTimeout(context.WithoutCancel(ctx), projectLockTimeout)
+	defer cancel()
+	finished := false
+	err := s.db.WithContext(held).Transaction(func(tx *gorm.DB) error {
+		// This strength lets others add records that reference the Project.
+		var row project
+		err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error
+		if err != nil {
+			return projectError(err)
+		}
+		if err := critical(held); err != nil {
+			return err
+		}
+		finished = true
+		return nil
+	})
+	if finished {
+		return nil // The transaction wrote nothing, so its end cannot undo critical.
+	}
+	return err
+}
