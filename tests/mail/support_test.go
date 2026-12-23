@@ -81,7 +81,8 @@ func setup(t *testing.T) *suite {
 		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
 		"JWT_SECRET": "test-only-generated-project-outbox-suite", "OUTBOX_ENCRYPTION_KEY": outboxKey,
 		"OUTBOX_DISPATCH_INTERVAL": "1s", "SMTP_ADDR": smtpAddr, "WEB_APP_URL": webAppURL, "CORS_ORIGINS": webAppURL,
-		"MAIL_FROM": "Starter <no-reply@acme.internal>",
+		"MAIL_FROM":                  "Starter <no-reply@acme.internal>",
+		"EMAIL_VERIFICATION_ENABLED": "true", "CSRF_ENABLED": "true",
 	} {
 		t.Setenv(key, value)
 	}

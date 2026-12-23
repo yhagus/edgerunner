@@ -257,7 +257,8 @@ func setup(t *testing.T) *suite {
 	}
 	for key, value := range map[string]string{
 		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
-		"JWT_SECRET": "test-only-generated-project-observability-suite", "OUTBOX_ENCRYPTION_KEY": outboxKey,
+		"EMAIL_VERIFICATION_ENABLED": "true",
+		"JWT_SECRET":                 "test-only-generated-project-observability-suite", "OUTBOX_ENCRYPTION_KEY": outboxKey,
 		"OUTBOX_DISPATCH_INTERVAL": "1s", "SMTP_ADDR": closedAddr(t), "LOG_LEVEL": "debug",
 	} {
 		t.Setenv(key, value)
