@@ -26,6 +26,8 @@ type AgentProfileRepo interface {
 	// writer for it. Changes to one profile wait for each other, and nothing
 	// is saved when change fails.
 	ChangeAgentProfile(ctx context.Context, userID string, change func(AgentProfile, AgentProfileWriter) error) error
+	// Profile returns the user with their current permissions.
+	Profile(ctx context.Context, userID string) (Profile, error)
 }
 
 // AgentProfileWriter saves parts of one user's Agent Profile. The caller has
@@ -52,7 +54,10 @@ type AgentProfileUsecase struct {
 }
 
 // SetInstructions replaces the user's extra instructions.
-func (uc AgentProfileUsecase) SetInstructions(ctx context.Context, userID, instructions string) error {
+func (uc AgentProfileUsecase) SetInstructions(ctx context.Context, userID, instructions string) (err error) {
+	event := AuditEvent{Action: AuditAgentProfileUpdate, TargetType: TargetAgentProfile, TargetID: userID,
+		Details: map[string]any{"changed": []string{"instructions"}}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.ChangeAgentProfile(ctx, userID, func(_ AgentProfile, w AgentProfileWriter) error {
 		return w.SaveInstructions(instructions)
 	})

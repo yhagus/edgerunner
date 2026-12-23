@@ -91,6 +91,15 @@ type CatalogValuePatch struct {
 	Value *string
 }
 
+// names lists the parameters patch mentions.
+func (patch CatalogSelectionPatch) names() []string {
+	names := make([]string, len(patch.Values))
+	for i, v := range patch.Values {
+		names[i] = v.Name
+	}
+	return names
+}
+
 // CatalogServers lists the entries p's user may enable, and the disabled
 // ones they selected before.
 func (uc AgentProfileUsecase) CatalogServers(p AgentProfile) ([]CatalogServer, error) {
@@ -116,6 +125,14 @@ func (uc AgentProfileUsecase) CatalogServers(p AgentProfile) ([]CatalogServer, e
 // name, and an InvalidField for invalid values or an enabled selection that
 // lacks a required one.
 func (uc AgentProfileUsecase) UpdateSelection(ctx context.Context, userID, entryID string, patch CatalogSelectionPatch) (saved CatalogServer, err error) {
+	event := AuditEvent{Action: AuditMCPSelectionUpdate, TargetType: TargetMCPCatalog, TargetID: entryID, Details: map[string]any{}}
+	defer func() {
+		// Until the names are validated they may be anything, a secret included.
+		if err == nil {
+			event.Details["enabled"], event.Details["parameters"] = saved.Enabled, patch.names()
+		}
+		uc.Audit.Result(ctx, event, err)
+	}()
 	id, err := uuid.NewV7()
 	if err != nil {
 		return CatalogServer{}, err
@@ -166,7 +183,10 @@ func (uc AgentProfileUsecase) UpdateSelection(ctx context.Context, userID, entry
 
 // DeleteSelection removes the user's selection of the entry with its values,
 // or returns NotFound.
-func (uc AgentProfileUsecase) DeleteSelection(ctx context.Context, userID, entryID string) error {
+func (uc AgentProfileUsecase) DeleteSelection(ctx context.Context, userID, entryID string) (err error) {
+	defer func() {
+		uc.Audit.Result(ctx, AuditEvent{Action: AuditMCPSelectionDelete, TargetType: TargetMCPCatalog, TargetID: entryID}, err)
+	}()
 	return uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
 		selection, selected := p.selection(entryID)
 		if !selected {

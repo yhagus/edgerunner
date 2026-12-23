@@ -69,12 +69,15 @@ type MCPCatalogUsecase struct {
 }
 
 // Create adds e, whose ID and times it sets.
-func (uc MCPCatalogUsecase) Create(ctx context.Context, e MCPCatalogEntry) (MCPCatalogEntry, error) {
+func (uc MCPCatalogUsecase) Create(ctx context.Context, e MCPCatalogEntry) (_ MCPCatalogEntry, err error) {
+	event := AuditEvent{Action: AuditMCPCatalogCreate, TargetType: TargetMCPCatalog, Details: map[string]any{
+		"name": e.Name, "command": e.Command, "parameters": parameterNames(e.Parameters), "enabled": e.Enabled}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
 	if err != nil {
 		return MCPCatalogEntry{}, err
 	}
-	e.ID = id.String()
+	e.ID, event.TargetID = id.String(), id.String()
 	if err := checkMCPServerName(e.Name); err != nil {
 		return MCPCatalogEntry{}, err
 	}
@@ -86,12 +89,24 @@ func (uc MCPCatalogUsecase) Create(ctx context.Context, e MCPCatalogEntry) (MCPC
 
 // Update applies patch to the entry. Users' selections stay as they are and
 // follow the new definition, see CatalogServer.
-func (uc MCPCatalogUsecase) Update(ctx context.Context, id string, patch MCPCatalogPatch) (MCPCatalogEntry, error) {
+func (uc MCPCatalogUsecase) Update(ctx context.Context, id string, patch MCPCatalogPatch) (_ MCPCatalogEntry, err error) {
+	event := AuditEvent{Action: AuditMCPCatalogUpdate, TargetType: TargetMCPCatalog, TargetID: id, Details: map[string]any{
+		"changed": setFields(patchField{"description", patch.Description != nil}, patchField{"parameters", patch.Parameters != nil}, patchField{"enabled", patch.Enabled != nil})}}
+	if patch.Parameters != nil {
+		event.Details["parameters"] = parameterNames(*patch.Parameters)
+	}
+	if patch.Enabled != nil {
+		event.Details["enabled"] = *patch.Enabled
+	}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.UpdateCatalogEntry(ctx, id, patch.apply)
 }
 
 // Delete removes the entry and all selections of it.
-func (uc MCPCatalogUsecase) Delete(ctx context.Context, id string) error {
+func (uc MCPCatalogUsecase) Delete(ctx context.Context, id string) (err error) {
+	defer func() {
+		uc.Audit.Result(ctx, AuditEvent{Action: AuditMCPCatalogDelete, TargetType: TargetMCPCatalog, TargetID: id}, err)
+	}()
 	return uc.Repo.DeleteCatalogEntry(ctx, id)
 }
 
@@ -106,6 +121,14 @@ func (patch MCPCatalogPatch) apply(e *MCPCatalogEntry) error {
 		e.Parameters = *patch.Parameters
 	}
 	return checkMCPParameters(e.Parameters)
+}
+
+func parameterNames(parameters []MCPParameter) []string {
+	names := make([]string, len(parameters))
+	for i, p := range parameters {
+		names[i] = p.Name
+	}
+	return names
 }
 
 func checkMCPParameters(parameters []MCPParameter) error {

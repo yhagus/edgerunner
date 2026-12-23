@@ -1,9 +1,11 @@
 package platform_test
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"edgerunner/internal/biz"
@@ -147,6 +149,35 @@ func TestSkills(t *testing.T) {
 	srv.Do(t, "GET", path, owner.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 	if left := readProfile(t, srv, owner).Skills; len(left) != 1 || left[0].ID != plain.ID {
 		t.Errorf("skills after deletion = %+v", left)
+	}
+}
+
+// TestConcurrentAgentProfileChanges requires that changes to one profile see
+// each other, also the first ones, which create it.
+func TestConcurrentAgentProfileChanges(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	owner := stack.Start(t).SignIn(t, biz.RoleQAEngineer)
+	profiles := newAgentResolver(t, stack)
+
+	errs := make([]error, 8)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Go(func() {
+			_, errs[i] = profiles.CreateSkill(t.Context(), owner.ID, biz.Skill{Name: "triage", Content: "Body"})
+		})
+	}
+	wg.Wait()
+	created := 0
+	for _, err := range errs {
+		if err == nil {
+			created++
+		} else if !errors.Is(err, biz.SkillNameTaken) {
+			t.Errorf("CreateSkill = %v, want SkillNameTaken", err)
+		}
+	}
+	if created != 1 {
+		t.Errorf("%d Skills got the same name, want 1", created)
 	}
 }
 

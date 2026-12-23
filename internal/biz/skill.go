@@ -46,11 +46,13 @@ func (uc AgentProfileUsecase) Skill(ctx context.Context, userID, id string) (Ski
 // CreateSkill adds s, whose ID and times it sets, to the user's profile. It
 // returns SkillNameTaken, AgentProfileLimitReached or an InvalidField.
 func (uc AgentProfileUsecase) CreateSkill(ctx context.Context, userID string, s Skill) (saved Skill, err error) {
+	event := AuditEvent{Action: AuditSkillCreate, TargetType: TargetSkill, Details: map[string]any{"name": s.Name}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Skill{}, err
 	}
-	s.ID = id.String()
+	s.ID, event.TargetID = id.String(), id.String()
 	err = uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
 		if len(p.Skills) >= maxSkills {
 			return AgentProfileLimitReached
@@ -64,6 +66,9 @@ func (uc AgentProfileUsecase) CreateSkill(ctx context.Context, userID string, s 
 // UpdateSkill applies patch to the user's Skill. Besides the failures of
 // CreateSkill it returns NotFound.
 func (uc AgentProfileUsecase) UpdateSkill(ctx context.Context, userID, id string, patch SkillPatch) (saved Skill, err error) {
+	event := AuditEvent{Action: AuditSkillUpdate, TargetType: TargetSkill, TargetID: id, Details: map[string]any{
+		"changed": setFields(patchField{"name", patch.Name != nil}, patchField{"content", patch.Content != nil}, patchField{"enabled", patch.Enabled != nil})}}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
 	err = uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
 		s, err := p.skill(id)
 		if err != nil {
@@ -85,7 +90,10 @@ func (uc AgentProfileUsecase) UpdateSkill(ctx context.Context, userID, id string
 }
 
 // DeleteSkill removes the user's Skill, or returns NotFound.
-func (uc AgentProfileUsecase) DeleteSkill(ctx context.Context, userID, id string) error {
+func (uc AgentProfileUsecase) DeleteSkill(ctx context.Context, userID, id string) (err error) {
+	defer func() {
+		uc.Audit.Result(ctx, AuditEvent{Action: AuditSkillDelete, TargetType: TargetSkill, TargetID: id}, err)
+	}()
 	return uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
 		if _, err := p.skill(id); err != nil {
 			return err

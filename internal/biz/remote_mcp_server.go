@@ -67,10 +67,13 @@ type RemoteMCPServerPatch struct {
 // CreateRemoteServer adds a Remote MCP server to the user's profile. It
 // returns MCPServerNameTaken, AgentProfileLimitReached or an InvalidField.
 func (uc AgentProfileUsecase) CreateRemoteServer(ctx context.Context, userID string, in NewRemoteMCPServer) (saved RemoteMCPServer, err error) {
+	event := AuditEvent{Action: AuditRemoteServerCreate, TargetType: TargetRemoteServer, Details: map[string]any{"name": in.Name}}
+	defer func() { uc.auditRemoteServer(ctx, event, saved, err) }()
 	id, err := uuid.NewV7()
 	if err != nil {
 		return RemoteMCPServer{}, err
 	}
+	event.TargetID = id.String()
 	created := RemoteMCPServer{ID: id.String()}
 	patch := RemoteMCPServerPatch{Name: &in.Name, Transport: &in.Transport, URL: &in.URL, Headers: &in.Headers, Enabled: &in.Enabled}
 	err = uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
@@ -88,6 +91,10 @@ func (uc AgentProfileUsecase) CreateRemoteServer(ctx context.Context, userID str
 // InvalidField when patch moves the server to another URL and leaves its
 // stored headers unmentioned.
 func (uc AgentProfileUsecase) UpdateRemoteServer(ctx context.Context, userID, id string, patch RemoteMCPServerPatch) (saved RemoteMCPServer, err error) {
+	event := AuditEvent{Action: AuditRemoteServerUpdate, TargetType: TargetRemoteServer, TargetID: id, Details: map[string]any{
+		"changed": setFields(patchField{"name", patch.Name != nil}, patchField{"transport", patch.Transport != nil}, patchField{"url", patch.URL != nil},
+			patchField{"headers", patch.Headers != nil}, patchField{"enabled", patch.Enabled != nil})}}
+	defer func() { uc.auditRemoteServer(ctx, event, saved, err) }()
 	err = uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
 		r, err := p.remoteServer(id)
 		if err != nil {
@@ -101,13 +108,28 @@ func (uc AgentProfileUsecase) UpdateRemoteServer(ctx context.Context, userID, id
 
 // DeleteRemoteServer removes the user's Remote MCP server with its headers,
 // or returns NotFound.
-func (uc AgentProfileUsecase) DeleteRemoteServer(ctx context.Context, userID, id string) error {
+func (uc AgentProfileUsecase) DeleteRemoteServer(ctx context.Context, userID, id string) (err error) {
+	defer func() {
+		uc.Audit.Result(ctx, AuditEvent{Action: AuditRemoteServerDelete, TargetType: TargetRemoteServer, TargetID: id}, err)
+	}()
 	return uc.Repo.ChangeAgentProfile(ctx, userID, func(p AgentProfile, w AgentProfileWriter) error {
 		if _, err := p.remoteServer(id); err != nil {
 			return err
 		}
 		return w.DeleteRemoteServer(id)
 	})
+}
+
+// auditRemoteServer records event with what was saved unless it failed. The
+// URL is reduced to its host because some services put a key in the path.
+func (uc AgentProfileUsecase) auditRemoteServer(ctx context.Context, event AuditEvent, saved RemoteMCPServer, err error) {
+	if err == nil {
+		event.Details["name"], event.Details["header_names"] = saved.Name, saved.HeaderNames
+		if u, ok := parseEndpoint(saved.URL); ok {
+			event.Details["host"] = u.Host
+		}
+	}
+	uc.Audit.Result(ctx, event, err)
 }
 
 func (p AgentProfile) remoteServer(id string) (RemoteMCPServer, error) {
