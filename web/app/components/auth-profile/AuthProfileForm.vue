@@ -55,8 +55,6 @@ watch(open, (isOpen) => {
   // Also on closing, so that the page does not hold on to a token.
   input.authToken = ''
   if (!isOpen) return
-  // The toast of the last save would cover the buttons of this form.
-  toast.clear()
   failure.value = undefined
   Object.assign(input, {
     name: props.authProfile?.name ?? '',

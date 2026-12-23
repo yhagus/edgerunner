@@ -7,7 +7,8 @@ useHead({
 </script>
 
 <template>
-  <UApp>
+  <!-- At the top, toasts stay clear of the buttons at the bottom of slideovers. -->
+  <UApp :toaster="{ position: 'top-center' }">
     <NuxtLoadingIndicator />
     <NuxtLayout>
       <NuxtPage />
