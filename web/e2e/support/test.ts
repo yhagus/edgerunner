@@ -60,6 +60,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         REDIS_DB: String(workerIndex + 1),
         WORKSPACE_ROOT: join(storage, 'workspaces'),
         GIT_MIRROR_ROOT: join(storage, 'mirrors'),
+        QA_ASSET_ROOT: join(storage, 'qa-assets'),
         ARTIFACT_ROOT: join(storage, 'artifacts'),
         WEB_APP_URL: dashboard.url,
         CORS_ORIGINS: dashboard.url,
