@@ -153,7 +153,8 @@ type AgentTool struct {
 	InputSchema json.RawMessage
 	// Run does the work. The input is untrusted: it is a JSON object, but not
 	// validated against the schema. ctx ends with the turn, or when the agent
-	// gives up on the call. Calls may run at the same time.
+	// gives up on the call, and Run must return soon after that, because the
+	// turn waits for it. Calls may run at the same time.
 	//
 	// The agent reads the text, and a *ToolError as an answer that says what
 	// was wrong. Other errors are logged, and the agent learns only that the
