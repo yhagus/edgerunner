@@ -1,0 +1,1 @@
+{"root":["./vitest.config.ts","./scripts/generate-api-types.ts","./test/unit/access-tokens.test.ts","./test/unit/api-client.test.ts","./test/unit/device-name.test.ts","./test/unit/navigation.test.ts"],"version":"5.9.3+3.4.4:792e6724a04c8718"}
