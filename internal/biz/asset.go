@@ -96,6 +96,9 @@ type AssetUsecase struct {
 
 // Edit applies one edit and records it in the audit trail.
 func (uc AssetUsecase) Edit(ctx context.Context, projectID string, edit AssetEdit, author AssetAuthor) (change AssetChange, err error) {
+	if err := CheckAssetPath(edit.Path); err != nil {
+		return AssetChange{}, err
+	}
 	event := AuditEvent{Action: AuditAssetUpdate, TargetType: TargetProject, TargetID: projectID, Details: map[string]any{"path": edit.Path}}
 	switch {
 	case edit.Content == nil:
@@ -107,9 +110,6 @@ func (uc AssetUsecase) Edit(ctx context.Context, projectID string, edit AssetEdi
 		event.Details["commit"] = change.CommitID
 		uc.Audit.Result(ctx, event, err)
 	}()
-	if err := CheckAssetPath(edit.Path); err != nil {
-		return AssetChange{}, err
-	}
 	return uc.Writer.EditFile(ctx, projectID, edit, author)
 }
 

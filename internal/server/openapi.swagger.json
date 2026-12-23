@@ -45,12 +45,12 @@
       "name": "ProjectService"
     },
     {
-      "name": "QaAssetService",
-      "description": "QaAssetService edits the QA Asset files of a Project. Every change is a\ncommit in the Project's internal Git repository, attributed to the caller."
-    },
-    {
       "name": "RepositoryExplorerService",
       "description": "RepositoryExplorerService reads the synced mirror of a Tracked Repository.\n\nref, base and head accept a branch, a tag, a full refs/heads/ or refs/tags/\nname, or a commit SHA of at least 7 digits; empty means the default branch.\npath is relative to the repository's root; empty is the root. Answers name\nthe commit SHA they were read from, which stays valid as a ref when the\nbranch moves on.\n\nErrors: 400 VALIDATION_FAILED for a malformed ref, path or page token, 404\nGIT_REF_NOT_FOUND and GIT_PATH_NOT_FOUND, 409 TRACKED_REPOSITORY_NOT_SYNCED\nbefore the first successful sync, and 503 GIT_READ_TIMED_OUT when the\nrepository is too large to answer in time."
+    },
+    {
+      "name": "QaAssetService",
+      "description": "QaAssetService reads and edits the QA Asset files of a Project. Every\nchange is a commit in the Project's internal Git repository, attributed to\nthe caller.\n\nReads work as in RepositoryExplorerService. ref is a commit SHA, for looking\nat the past; empty means the latest commit."
     },
     {
       "name": "TrackedRepositoryService"
@@ -1563,7 +1563,103 @@
         ]
       }
     },
-    "/api/v1/projects/{projectId}/qa-assets/commits/{commitId}/revert": {
+    "/api/v1/projects/{projectId}/qa-assets/commits": {
+      "get": {
+        "summary": "ListQaAssetCommits returns the history, newest first.",
+        "operationId": "QaAssetService_ListQaAssetCommits",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListQaAssetCommitsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "path",
+            "description": "Only commits that changed this file or folder. Renames are not followed.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageToken",
+            "description": "next_page_token of the previous page, sent with the same path.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-assets/commits/{commitSha}": {
+      "get": {
+        "summary": "GetQaAssetCommitDiff returns a commit and what it changed.",
+        "operationId": "QaAssetService_GetQaAssetCommitDiff",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetQaAssetCommitDiffResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "commitSha",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "path",
+            "description": "Only this file, by its old or new path, or the files in this folder.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-assets/commits/{commitSha}/revert": {
       "post": {
         "summary": "RevertQaAssetCommit undoes a commit in a new one and keeps later changes\nof other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit\nchanged the same lines, or removed or replaced the file; the details name\neach such path. It fails with QA_ASSET_NOTHING_TO_REVERT when nothing of\nthe commit is left.",
         "operationId": "QaAssetService_RevertQaAssetCommit",
@@ -1589,7 +1685,7 @@
             "type": "string"
           },
           {
-            "name": "commitId",
+            "name": "commitSha",
             "in": "path",
             "required": true,
             "type": "string"
@@ -1608,7 +1704,48 @@
         ]
       }
     },
-    "/api/v1/projects/{projectId}/qa-assets/files": {
+    "/api/v1/projects/{projectId}/qa-assets/file": {
+      "get": {
+        "summary": "GetQaAsset returns a file. Its sha is the version to send with an edit.\nDon't offer editing when it is binary or truncated: the content is not\ncomplete then.",
+        "operationId": "QaAssetService_GetQaAsset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetFileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      },
       "delete": {
         "summary": "DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the\nfile is no longer at the given version.",
         "operationId": "QaAssetService_DeleteQaAsset",
@@ -1724,6 +1861,49 @@
             "schema": {
               "$ref": "#/definitions/QaAssetServiceUpdateQaAssetBody"
             }
+          }
+        ],
+        "tags": [
+          "QaAssetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-assets/tree": {
+      "get": {
+        "summary": "GetQaAssetTree lists one folder. An empty path is the root.",
+        "operationId": "QaAssetService_GetQaAssetTree",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTreeResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -3576,6 +3756,17 @@
         }
       }
     },
+    "v1GetQaAssetCommitDiffResponse": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "$ref": "#/definitions/v1QaAssetCommit"
+        },
+        "diff": {
+          "$ref": "#/definitions/v1GitDiff"
+        }
+      }
+    },
     "v1GetTreeResponse": {
       "type": "object",
       "properties": {
@@ -3951,6 +4142,22 @@
         }
       }
     },
+    "v1ListQaAssetCommitsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaAssetCommit"
+          }
+        },
+        "nextPageToken": {
+          "type": "string",
+          "description": "Empty on the last page. With a path, a page can have fewer commits than\nthe limit, or none, and still not be the last."
+        }
+      }
+    },
     "v1ListRolesResponse": {
       "type": "object",
       "properties": {
@@ -4213,7 +4420,7 @@
           "type": "string",
           "description": "The version to send with the next edit of the file. Empty after a\ndeletion."
         },
-        "commitId": {
+        "commitSha": {
           "type": "string",
           "description": "The commit that holds the change. Saving unchanged content makes no new\ncommit and returns the latest one."
         }
@@ -4223,10 +4430,10 @@
     "v1QaAssetCommit": {
       "type": "object",
       "properties": {
-        "commitId": {
+        "sha": {
           "type": "string"
         },
-        "parentCommitId": {
+        "parentSha": {
           "type": "string",
           "description": "Empty for the first commit."
         },
@@ -4240,7 +4447,7 @@
           "type": "string",
           "description": "The Chat Thread whose turn made the change. Empty for an edit in the\ndashboard."
         },
-        "revertedCommitId": {
+        "revertedSha": {
           "type": "string",
           "description": "The commit that this one undid. Empty for others."
         },

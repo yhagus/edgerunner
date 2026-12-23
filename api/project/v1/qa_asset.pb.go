@@ -34,7 +34,7 @@ type QaAssetChange struct {
 	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	// The commit that holds the change. Saving unchanged content makes no new
 	// commit and returns the latest one.
-	CommitId      string `protobuf:"bytes,3,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	CommitSha     string `protobuf:"bytes,3,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -83,29 +83,29 @@ func (x *QaAssetChange) GetVersion() string {
 	return ""
 }
 
-func (x *QaAssetChange) GetCommitId() string {
+func (x *QaAssetChange) GetCommitSha() string {
 	if x != nil {
-		return x.CommitId
+		return x.CommitSha
 	}
 	return ""
 }
 
 // QaAssetCommit is one change in the history of the QA Assets.
 type QaAssetCommit struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	CommitId string                 `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Sha   string                 `protobuf:"bytes,1,opt,name=sha,proto3" json:"sha,omitempty"`
 	// Empty for the first commit.
-	ParentCommitId string                `protobuf:"bytes,2,opt,name=parent_commit_id,json=parentCommitId,proto3" json:"parent_commit_id,omitempty"`
-	Message        string                `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	Author         *QaAssetCommit_Author `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
+	ParentSha string                `protobuf:"bytes,2,opt,name=parent_sha,json=parentSha,proto3" json:"parent_sha,omitempty"`
+	Message   string                `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	Author    *QaAssetCommit_Author `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
 	// The Chat Thread whose turn made the change. Empty for an edit in the
 	// dashboard.
 	ChatThreadId string `protobuf:"bytes,5,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
 	// The commit that this one undid. Empty for others.
-	RevertedCommitId string                 `protobuf:"bytes,6,opt,name=reverted_commit_id,json=revertedCommitId,proto3" json:"reverted_commit_id,omitempty"`
-	CommittedAt      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=committed_at,json=committedAt,proto3" json:"committed_at,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	RevertedSha   string                 `protobuf:"bytes,6,opt,name=reverted_sha,json=revertedSha,proto3" json:"reverted_sha,omitempty"`
+	CommittedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=committed_at,json=committedAt,proto3" json:"committed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *QaAssetCommit) Reset() {
@@ -138,16 +138,16 @@ func (*QaAssetCommit) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *QaAssetCommit) GetCommitId() string {
+func (x *QaAssetCommit) GetSha() string {
 	if x != nil {
-		return x.CommitId
+		return x.Sha
 	}
 	return ""
 }
 
-func (x *QaAssetCommit) GetParentCommitId() string {
+func (x *QaAssetCommit) GetParentSha() string {
 	if x != nil {
-		return x.ParentCommitId
+		return x.ParentSha
 	}
 	return ""
 }
@@ -173,9 +173,9 @@ func (x *QaAssetCommit) GetChatThreadId() string {
 	return ""
 }
 
-func (x *QaAssetCommit) GetRevertedCommitId() string {
+func (x *QaAssetCommit) GetRevertedSha() string {
 	if x != nil {
-		return x.RevertedCommitId
+		return x.RevertedSha
 	}
 	return ""
 }
@@ -183,6 +183,363 @@ func (x *QaAssetCommit) GetRevertedCommitId() string {
 func (x *QaAssetCommit) GetCommittedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CommittedAt
+	}
+	return nil
+}
+
+type GetQaAssetTreeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Ref           string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQaAssetTreeRequest) Reset() {
+	*x = GetQaAssetTreeRequest{}
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQaAssetTreeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQaAssetTreeRequest) ProtoMessage() {}
+
+func (x *GetQaAssetTreeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQaAssetTreeRequest.ProtoReflect.Descriptor instead.
+func (*GetQaAssetTreeRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetQaAssetTreeRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *GetQaAssetTreeRequest) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *GetQaAssetTreeRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type GetQaAssetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Ref           string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQaAssetRequest) Reset() {
+	*x = GetQaAssetRequest{}
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQaAssetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQaAssetRequest) ProtoMessage() {}
+
+func (x *GetQaAssetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQaAssetRequest.ProtoReflect.Descriptor instead.
+func (*GetQaAssetRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetQaAssetRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *GetQaAssetRequest) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *GetQaAssetRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListQaAssetCommitsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// Only commits that changed this file or folder. Renames are not followed.
+	Path  string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Limit *int32 `protobuf:"varint,3,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	// next_page_token of the previous page, sent with the same path.
+	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListQaAssetCommitsRequest) Reset() {
+	*x = ListQaAssetCommitsRequest{}
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListQaAssetCommitsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListQaAssetCommitsRequest) ProtoMessage() {}
+
+func (x *ListQaAssetCommitsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListQaAssetCommitsRequest.ProtoReflect.Descriptor instead.
+func (*ListQaAssetCommitsRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListQaAssetCommitsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListQaAssetCommitsRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ListQaAssetCommitsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ListQaAssetCommitsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListQaAssetCommitsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*QaAssetCommit       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// Empty on the last page. With a path, a page can have fewer commits than
+	// the limit, or none, and still not be the last.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListQaAssetCommitsResponse) Reset() {
+	*x = ListQaAssetCommitsResponse{}
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListQaAssetCommitsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListQaAssetCommitsResponse) ProtoMessage() {}
+
+func (x *ListQaAssetCommitsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListQaAssetCommitsResponse.ProtoReflect.Descriptor instead.
+func (*ListQaAssetCommitsResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListQaAssetCommitsResponse) GetItems() []*QaAssetCommit {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListQaAssetCommitsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type GetQaAssetCommitDiffRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	CommitSha string                 `protobuf:"bytes,2,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
+	// Only this file, by its old or new path, or the files in this folder.
+	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQaAssetCommitDiffRequest) Reset() {
+	*x = GetQaAssetCommitDiffRequest{}
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQaAssetCommitDiffRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQaAssetCommitDiffRequest) ProtoMessage() {}
+
+func (x *GetQaAssetCommitDiffRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQaAssetCommitDiffRequest.ProtoReflect.Descriptor instead.
+func (*GetQaAssetCommitDiffRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetQaAssetCommitDiffRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *GetQaAssetCommitDiffRequest) GetCommitSha() string {
+	if x != nil {
+		return x.CommitSha
+	}
+	return ""
+}
+
+func (x *GetQaAssetCommitDiffRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type GetQaAssetCommitDiffResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Commit        *QaAssetCommit         `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
+	Diff          *GitDiff               `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetQaAssetCommitDiffResponse) Reset() {
+	*x = GetQaAssetCommitDiffResponse{}
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetQaAssetCommitDiffResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetQaAssetCommitDiffResponse) ProtoMessage() {}
+
+func (x *GetQaAssetCommitDiffResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetQaAssetCommitDiffResponse.ProtoReflect.Descriptor instead.
+func (*GetQaAssetCommitDiffResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetQaAssetCommitDiffResponse) GetCommit() *QaAssetCommit {
+	if x != nil {
+		return x.Commit
+	}
+	return nil
+}
+
+func (x *GetQaAssetCommitDiffResponse) GetDiff() *GitDiff {
+	if x != nil {
+		return x.Diff
 	}
 	return nil
 }
@@ -202,7 +559,7 @@ type CreateQaAssetRequest struct {
 
 func (x *CreateQaAssetRequest) Reset() {
 	*x = CreateQaAssetRequest{}
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[2]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -214,7 +571,7 @@ func (x *CreateQaAssetRequest) String() string {
 func (*CreateQaAssetRequest) ProtoMessage() {}
 
 func (x *CreateQaAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[2]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -227,7 +584,7 @@ func (x *CreateQaAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateQaAssetRequest.ProtoReflect.Descriptor instead.
 func (*CreateQaAssetRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateQaAssetRequest) GetProjectId() string {
@@ -272,7 +629,7 @@ type UpdateQaAssetRequest struct {
 
 func (x *UpdateQaAssetRequest) Reset() {
 	*x = UpdateQaAssetRequest{}
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[3]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -284,7 +641,7 @@ func (x *UpdateQaAssetRequest) String() string {
 func (*UpdateQaAssetRequest) ProtoMessage() {}
 
 func (x *UpdateQaAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[3]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -297,7 +654,7 @@ func (x *UpdateQaAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateQaAssetRequest.ProtoReflect.Descriptor instead.
 func (*UpdateQaAssetRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateQaAssetRequest) GetProjectId() string {
@@ -347,7 +704,7 @@ type DeleteQaAssetRequest struct {
 
 func (x *DeleteQaAssetRequest) Reset() {
 	*x = DeleteQaAssetRequest{}
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[4]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +716,7 @@ func (x *DeleteQaAssetRequest) String() string {
 func (*DeleteQaAssetRequest) ProtoMessage() {}
 
 func (x *DeleteQaAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[4]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +729,7 @@ func (x *DeleteQaAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteQaAssetRequest.ProtoReflect.Descriptor instead.
 func (*DeleteQaAssetRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteQaAssetRequest) GetProjectId() string {
@@ -406,14 +763,14 @@ func (x *DeleteQaAssetRequest) GetMessage() string {
 type RevertQaAssetCommitRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	CommitId      string                 `protobuf:"bytes,2,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	CommitSha     string                 `protobuf:"bytes,2,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RevertQaAssetCommitRequest) Reset() {
 	*x = RevertQaAssetCommitRequest{}
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[5]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +782,7 @@ func (x *RevertQaAssetCommitRequest) String() string {
 func (*RevertQaAssetCommitRequest) ProtoMessage() {}
 
 func (x *RevertQaAssetCommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[5]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +795,7 @@ func (x *RevertQaAssetCommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertQaAssetCommitRequest.ProtoReflect.Descriptor instead.
 func (*RevertQaAssetCommitRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RevertQaAssetCommitRequest) GetProjectId() string {
@@ -448,9 +805,9 @@ func (x *RevertQaAssetCommitRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *RevertQaAssetCommitRequest) GetCommitId() string {
+func (x *RevertQaAssetCommitRequest) GetCommitSha() string {
 	if x != nil {
-		return x.CommitId
+		return x.CommitSha
 	}
 	return ""
 }
@@ -468,7 +825,7 @@ type QaAssetCommit_Author struct {
 
 func (x *QaAssetCommit_Author) Reset() {
 	*x = QaAssetCommit_Author{}
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[6]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +837,7 @@ func (x *QaAssetCommit_Author) String() string {
 func (*QaAssetCommit_Author) ProtoMessage() {}
 
 func (x *QaAssetCommit_Author) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[6]
+	mi := &file_api_project_v1_qa_asset_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -514,52 +871,93 @@ var File_api_project_v1_qa_asset_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_qa_asset_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/project/v1/qa_asset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Z\n" +
+	"\x1dapi/project/v1/qa_asset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a(api/project/v1/repository_explorer.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\\\n" +
 	"\rQaAssetChange\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1b\n" +
-	"\tcommit_id\x18\x03 \x01(\tR\bcommitId\"\xf8\x02\n" +
-	"\rQaAssetCommit\x12\x1b\n" +
-	"\tcommit_id\x18\x01 \x01(\tR\bcommitId\x12(\n" +
-	"\x10parent_commit_id\x18\x02 \x01(\tR\x0eparentCommitId\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1d\n" +
+	"\n" +
+	"commit_sha\x18\x03 \x01(\tR\tcommitSha\"\xd7\x02\n" +
+	"\rQaAssetCommit\x12\x10\n" +
+	"\x03sha\x18\x01 \x01(\tR\x03sha\x12\x1d\n" +
+	"\n" +
+	"parent_sha\x18\x02 \x01(\tR\tparentSha\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12<\n" +
 	"\x06author\x18\x04 \x01(\v2$.api.project.v1.QaAssetCommit.AuthorR\x06author\x12$\n" +
-	"\x0echat_thread_id\x18\x05 \x01(\tR\fchatThreadId\x12,\n" +
-	"\x12reverted_commit_id\x18\x06 \x01(\tR\x10revertedCommitId\x12=\n" +
+	"\x0echat_thread_id\x18\x05 \x01(\tR\fchatThreadId\x12!\n" +
+	"\freverted_sha\x18\x06 \x01(\tR\vrevertedSha\x12=\n" +
 	"\fcommitted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vcommittedAt\x1a5\n" +
 	"\x06Author\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xa7\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\\\n" +
+	"\x15GetQaAssetTreeRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x10\n" +
+	"\x03ref\x18\x02 \x01(\tR\x03ref\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"X\n" +
+	"\x11GetQaAssetRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x10\n" +
+	"\x03ref\x18\x02 \x01(\tR\x03ref\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\x9d\x01\n" +
+	"\x19ListQaAssetCommitsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12$\n" +
+	"\x05limit\x18\x03 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x00R\x05limit\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageTokenB\b\n" +
+	"\x06_limit\"y\n" +
+	"\x1aListQaAssetCommitsResponse\x123\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.QaAssetCommitR\x05items\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x86\x01\n" +
+	"\x1bGetQaAssetCommitDiffRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x124\n" +
+	"\n" +
+	"commit_sha\x18\x02 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{40}$R\tcommitSha\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\x82\x01\n" +
+	"\x1cGetQaAssetCommitDiffResponse\x125\n" +
+	"\x06commit\x18\x01 \x01(\v2\x1d.api.project.v1.QaAssetCommitR\x06commit\x12+\n" +
+	"\x04diff\x18\x02 \x01(\v2\x17.api.project.v1.GitDiffR\x04diff\"\xaa\x01\n" +
 	"\x14CreateQaAssetRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1b\n" +
-	"\x04path\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04path\x12/\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1e\n" +
+	"\x04path\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80\x04R\x04path\x12/\n" +
 	"\acontent\x18\x03 \x01(\tB\x15\xbaH\x12r\x10(\x80\x80@2\n" +
 	"^[^\\x00]*$R\acontent\x12\"\n" +
-	"\amessage\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\amessage\"\xca\x01\n" +
+	"\amessage\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\amessage\"\xcf\x01\n" +
 	"\x14UpdateQaAssetRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1b\n" +
-	"\x04path\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04path\x12!\n" +
-	"\aversion\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aversion\x12/\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1e\n" +
+	"\x04path\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80\x04R\x04path\x12#\n" +
+	"\aversion\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\aversion\x12/\n" +
 	"\acontent\x18\x04 \x01(\tB\x15\xbaH\x12r\x10(\x80\x80@2\n" +
 	"^[^\\x00]*$R\acontent\x12\"\n" +
-	"\amessage\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\amessage\"\x99\x01\n" +
+	"\amessage\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\amessage\"\x9e\x01\n" +
 	"\x14DeleteQaAssetRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1b\n" +
-	"\x04path\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04path\x12!\n" +
-	"\aversion\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aversion\x12\"\n" +
-	"\amessage\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\amessage\"o\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1e\n" +
+	"\x04path\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80\x04R\x04path\x12#\n" +
+	"\aversion\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\aversion\x12\"\n" +
+	"\amessage\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\amessage\"q\n" +
 	"\x1aRevertQaAssetCommitRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\tcommit_id\x18\x02 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{40}$R\bcommitId2\xca\x05\n" +
-	"\x0eQaAssetService\x12\xa4\x01\n" +
-	"\rCreateQaAsset\x12$.api.project.v1.CreateQaAssetRequest\x1a\x1d.api.project.v1.QaAssetChange\"N\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x022:\x01*\"-/api/v1/projects/{project_id}/qa-assets/files\x12\xa4\x01\n" +
-	"\rUpdateQaAsset\x12$.api.project.v1.UpdateQaAssetRequest\x1a\x1d.api.project.v1.QaAssetChange\"N\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x022:\x01*\x1a-/api/v1/projects/{project_id}/qa-assets/files\x12\xa1\x01\n" +
-	"\rDeleteQaAsset\x12$.api.project.v1.DeleteQaAssetRequest\x1a\x1d.api.project.v1.QaAssetChange\"K\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x02/*-/api/v1/projects/{project_id}/qa-assets/files\x12\xc5\x01\n" +
-	"\x13RevertQaAssetCommit\x12*.api.project.v1.RevertQaAssetCommitRequest\x1a\x1d.api.project.v1.QaAssetCommit\"c\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x02G:\x01*\"B/api/v1/projects/{project_id}/qa-assets/commits/{commit_id}/revertB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"project_id\x18\x01 \x01(\tR\tprojectId\x124\n" +
+	"\n" +
+	"commit_sha\x18\x02 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{40}$R\tcommitSha2\x93\v\n" +
+	"\x0eQaAssetService\x12\xa2\x01\n" +
+	"\x0eGetQaAssetTree\x12%.api.project.v1.GetQaAssetTreeRequest\x1a\x1f.api.project.v1.GetTreeResponse\"H\xca\xf3\x18\x10\x1a\x0eqa_assets:read\x82\xd3\xe4\x93\x02.\x12,/api/v1/projects/{project_id}/qa-assets/tree\x12\x9a\x01\n" +
+	"\n" +
+	"GetQaAsset\x12!.api.project.v1.GetQaAssetRequest\x1a\x1f.api.project.v1.GetFileResponse\"H\xca\xf3\x18\x10\x1a\x0eqa_assets:read\x82\xd3\xe4\x93\x02.\x12,/api/v1/projects/{project_id}/qa-assets/file\x12\xa3\x01\n" +
+	"\rCreateQaAsset\x12$.api.project.v1.CreateQaAssetRequest\x1a\x1d.api.project.v1.QaAssetChange\"M\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x021:\x01*\",/api/v1/projects/{project_id}/qa-assets/file\x12\xa3\x01\n" +
+	"\rUpdateQaAsset\x12$.api.project.v1.UpdateQaAssetRequest\x1a\x1d.api.project.v1.QaAssetChange\"M\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x021:\x01*\x1a,/api/v1/projects/{project_id}/qa-assets/file\x12\xa0\x01\n" +
+	"\rDeleteQaAsset\x12$.api.project.v1.DeleteQaAssetRequest\x1a\x1d.api.project.v1.QaAssetChange\"J\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x02.*,/api/v1/projects/{project_id}/qa-assets/file\x12\xb8\x01\n" +
+	"\x12ListQaAssetCommits\x12).api.project.v1.ListQaAssetCommitsRequest\x1a*.api.project.v1.ListQaAssetCommitsResponse\"K\xca\xf3\x18\x10\x1a\x0eqa_assets:read\x82\xd3\xe4\x93\x021\x12//api/v1/projects/{project_id}/qa-assets/commits\x12\xcb\x01\n" +
+	"\x14GetQaAssetCommitDiff\x12+.api.project.v1.GetQaAssetCommitDiffRequest\x1a,.api.project.v1.GetQaAssetCommitDiffResponse\"X\xca\xf3\x18\x10\x1a\x0eqa_assets:read\x82\xd3\xe4\x93\x02>\x12</api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}\x12\xc6\x01\n" +
+	"\x13RevertQaAssetCommit\x12*.api.project.v1.RevertQaAssetCommitRequest\x1a\x1d.api.project.v1.QaAssetCommit\"d\xca\xf3\x18\x12\x1a\x10qa_assets:update\x82\xd3\xe4\x93\x02H:\x01*\"C/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}/revertB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_qa_asset_proto_rawDescOnce sync.Once
@@ -573,33 +971,53 @@ func file_api_project_v1_qa_asset_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_qa_asset_proto_rawDescData
 }
 
-var file_api_project_v1_qa_asset_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_api_project_v1_qa_asset_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_api_project_v1_qa_asset_proto_goTypes = []any{
-	(*QaAssetChange)(nil),              // 0: api.project.v1.QaAssetChange
-	(*QaAssetCommit)(nil),              // 1: api.project.v1.QaAssetCommit
-	(*CreateQaAssetRequest)(nil),       // 2: api.project.v1.CreateQaAssetRequest
-	(*UpdateQaAssetRequest)(nil),       // 3: api.project.v1.UpdateQaAssetRequest
-	(*DeleteQaAssetRequest)(nil),       // 4: api.project.v1.DeleteQaAssetRequest
-	(*RevertQaAssetCommitRequest)(nil), // 5: api.project.v1.RevertQaAssetCommitRequest
-	(*QaAssetCommit_Author)(nil),       // 6: api.project.v1.QaAssetCommit.Author
-	(*timestamppb.Timestamp)(nil),      // 7: google.protobuf.Timestamp
+	(*QaAssetChange)(nil),                // 0: api.project.v1.QaAssetChange
+	(*QaAssetCommit)(nil),                // 1: api.project.v1.QaAssetCommit
+	(*GetQaAssetTreeRequest)(nil),        // 2: api.project.v1.GetQaAssetTreeRequest
+	(*GetQaAssetRequest)(nil),            // 3: api.project.v1.GetQaAssetRequest
+	(*ListQaAssetCommitsRequest)(nil),    // 4: api.project.v1.ListQaAssetCommitsRequest
+	(*ListQaAssetCommitsResponse)(nil),   // 5: api.project.v1.ListQaAssetCommitsResponse
+	(*GetQaAssetCommitDiffRequest)(nil),  // 6: api.project.v1.GetQaAssetCommitDiffRequest
+	(*GetQaAssetCommitDiffResponse)(nil), // 7: api.project.v1.GetQaAssetCommitDiffResponse
+	(*CreateQaAssetRequest)(nil),         // 8: api.project.v1.CreateQaAssetRequest
+	(*UpdateQaAssetRequest)(nil),         // 9: api.project.v1.UpdateQaAssetRequest
+	(*DeleteQaAssetRequest)(nil),         // 10: api.project.v1.DeleteQaAssetRequest
+	(*RevertQaAssetCommitRequest)(nil),   // 11: api.project.v1.RevertQaAssetCommitRequest
+	(*QaAssetCommit_Author)(nil),         // 12: api.project.v1.QaAssetCommit.Author
+	(*timestamppb.Timestamp)(nil),        // 13: google.protobuf.Timestamp
+	(*GitDiff)(nil),                      // 14: api.project.v1.GitDiff
+	(*GetTreeResponse)(nil),              // 15: api.project.v1.GetTreeResponse
+	(*GetFileResponse)(nil),              // 16: api.project.v1.GetFileResponse
 }
 var file_api_project_v1_qa_asset_proto_depIdxs = []int32{
-	6, // 0: api.project.v1.QaAssetCommit.author:type_name -> api.project.v1.QaAssetCommit.Author
-	7, // 1: api.project.v1.QaAssetCommit.committed_at:type_name -> google.protobuf.Timestamp
-	2, // 2: api.project.v1.QaAssetService.CreateQaAsset:input_type -> api.project.v1.CreateQaAssetRequest
-	3, // 3: api.project.v1.QaAssetService.UpdateQaAsset:input_type -> api.project.v1.UpdateQaAssetRequest
-	4, // 4: api.project.v1.QaAssetService.DeleteQaAsset:input_type -> api.project.v1.DeleteQaAssetRequest
-	5, // 5: api.project.v1.QaAssetService.RevertQaAssetCommit:input_type -> api.project.v1.RevertQaAssetCommitRequest
-	0, // 6: api.project.v1.QaAssetService.CreateQaAsset:output_type -> api.project.v1.QaAssetChange
-	0, // 7: api.project.v1.QaAssetService.UpdateQaAsset:output_type -> api.project.v1.QaAssetChange
-	0, // 8: api.project.v1.QaAssetService.DeleteQaAsset:output_type -> api.project.v1.QaAssetChange
-	1, // 9: api.project.v1.QaAssetService.RevertQaAssetCommit:output_type -> api.project.v1.QaAssetCommit
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	12, // 0: api.project.v1.QaAssetCommit.author:type_name -> api.project.v1.QaAssetCommit.Author
+	13, // 1: api.project.v1.QaAssetCommit.committed_at:type_name -> google.protobuf.Timestamp
+	1,  // 2: api.project.v1.ListQaAssetCommitsResponse.items:type_name -> api.project.v1.QaAssetCommit
+	1,  // 3: api.project.v1.GetQaAssetCommitDiffResponse.commit:type_name -> api.project.v1.QaAssetCommit
+	14, // 4: api.project.v1.GetQaAssetCommitDiffResponse.diff:type_name -> api.project.v1.GitDiff
+	2,  // 5: api.project.v1.QaAssetService.GetQaAssetTree:input_type -> api.project.v1.GetQaAssetTreeRequest
+	3,  // 6: api.project.v1.QaAssetService.GetQaAsset:input_type -> api.project.v1.GetQaAssetRequest
+	8,  // 7: api.project.v1.QaAssetService.CreateQaAsset:input_type -> api.project.v1.CreateQaAssetRequest
+	9,  // 8: api.project.v1.QaAssetService.UpdateQaAsset:input_type -> api.project.v1.UpdateQaAssetRequest
+	10, // 9: api.project.v1.QaAssetService.DeleteQaAsset:input_type -> api.project.v1.DeleteQaAssetRequest
+	4,  // 10: api.project.v1.QaAssetService.ListQaAssetCommits:input_type -> api.project.v1.ListQaAssetCommitsRequest
+	6,  // 11: api.project.v1.QaAssetService.GetQaAssetCommitDiff:input_type -> api.project.v1.GetQaAssetCommitDiffRequest
+	11, // 12: api.project.v1.QaAssetService.RevertQaAssetCommit:input_type -> api.project.v1.RevertQaAssetCommitRequest
+	15, // 13: api.project.v1.QaAssetService.GetQaAssetTree:output_type -> api.project.v1.GetTreeResponse
+	16, // 14: api.project.v1.QaAssetService.GetQaAsset:output_type -> api.project.v1.GetFileResponse
+	0,  // 15: api.project.v1.QaAssetService.CreateQaAsset:output_type -> api.project.v1.QaAssetChange
+	0,  // 16: api.project.v1.QaAssetService.UpdateQaAsset:output_type -> api.project.v1.QaAssetChange
+	0,  // 17: api.project.v1.QaAssetService.DeleteQaAsset:output_type -> api.project.v1.QaAssetChange
+	5,  // 18: api.project.v1.QaAssetService.ListQaAssetCommits:output_type -> api.project.v1.ListQaAssetCommitsResponse
+	7,  // 19: api.project.v1.QaAssetService.GetQaAssetCommitDiff:output_type -> api.project.v1.GetQaAssetCommitDiffResponse
+	1,  // 20: api.project.v1.QaAssetService.RevertQaAssetCommit:output_type -> api.project.v1.QaAssetCommit
+	13, // [13:21] is the sub-list for method output_type
+	5,  // [5:13] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_qa_asset_proto_init() }
@@ -607,13 +1025,15 @@ func file_api_project_v1_qa_asset_proto_init() {
 	if File_api_project_v1_qa_asset_proto != nil {
 		return
 	}
+	file_api_project_v1_repository_explorer_proto_init()
+	file_api_project_v1_qa_asset_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_qa_asset_proto_rawDesc), len(file_api_project_v1_qa_asset_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -19,19 +19,33 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	QaAssetService_CreateQaAsset_FullMethodName       = "/api.project.v1.QaAssetService/CreateQaAsset"
-	QaAssetService_UpdateQaAsset_FullMethodName       = "/api.project.v1.QaAssetService/UpdateQaAsset"
-	QaAssetService_DeleteQaAsset_FullMethodName       = "/api.project.v1.QaAssetService/DeleteQaAsset"
-	QaAssetService_RevertQaAssetCommit_FullMethodName = "/api.project.v1.QaAssetService/RevertQaAssetCommit"
+	QaAssetService_GetQaAssetTree_FullMethodName       = "/api.project.v1.QaAssetService/GetQaAssetTree"
+	QaAssetService_GetQaAsset_FullMethodName           = "/api.project.v1.QaAssetService/GetQaAsset"
+	QaAssetService_CreateQaAsset_FullMethodName        = "/api.project.v1.QaAssetService/CreateQaAsset"
+	QaAssetService_UpdateQaAsset_FullMethodName        = "/api.project.v1.QaAssetService/UpdateQaAsset"
+	QaAssetService_DeleteQaAsset_FullMethodName        = "/api.project.v1.QaAssetService/DeleteQaAsset"
+	QaAssetService_ListQaAssetCommits_FullMethodName   = "/api.project.v1.QaAssetService/ListQaAssetCommits"
+	QaAssetService_GetQaAssetCommitDiff_FullMethodName = "/api.project.v1.QaAssetService/GetQaAssetCommitDiff"
+	QaAssetService_RevertQaAssetCommit_FullMethodName  = "/api.project.v1.QaAssetService/RevertQaAssetCommit"
 )
 
 // QaAssetServiceClient is the client API for QaAssetService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// QaAssetService edits the QA Asset files of a Project. Every change is a
-// commit in the Project's internal Git repository, attributed to the caller.
+// QaAssetService reads and edits the QA Asset files of a Project. Every
+// change is a commit in the Project's internal Git repository, attributed to
+// the caller.
+//
+// Reads work as in RepositoryExplorerService. ref is a commit SHA, for looking
+// at the past; empty means the latest commit.
 type QaAssetServiceClient interface {
+	// GetQaAssetTree lists one folder. An empty path is the root.
+	GetQaAssetTree(ctx context.Context, in *GetQaAssetTreeRequest, opts ...grpc.CallOption) (*GetTreeResponse, error)
+	// GetQaAsset returns a file. Its sha is the version to send with an edit.
+	// Don't offer editing when it is binary or truncated: the content is not
+	// complete then.
+	GetQaAsset(ctx context.Context, in *GetQaAssetRequest, opts ...grpc.CallOption) (*GetFileResponse, error)
 	// CreateQaAsset adds a file. It fails with QA_ASSET_PATH_TAKEN when the
 	// path is a file or folder, or lies below a file.
 	CreateQaAsset(ctx context.Context, in *CreateQaAssetRequest, opts ...grpc.CallOption) (*QaAssetChange, error)
@@ -41,6 +55,10 @@ type QaAssetServiceClient interface {
 	// DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(ctx context.Context, in *DeleteQaAssetRequest, opts ...grpc.CallOption) (*QaAssetChange, error)
+	// ListQaAssetCommits returns the history, newest first.
+	ListQaAssetCommits(ctx context.Context, in *ListQaAssetCommitsRequest, opts ...grpc.CallOption) (*ListQaAssetCommitsResponse, error)
+	// GetQaAssetCommitDiff returns a commit and what it changed.
+	GetQaAssetCommitDiff(ctx context.Context, in *GetQaAssetCommitDiffRequest, opts ...grpc.CallOption) (*GetQaAssetCommitDiffResponse, error)
 	// RevertQaAssetCommit undoes a commit in a new one and keeps later changes
 	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
 	// changed the same lines, or removed or replaced the file; the details name
@@ -55,6 +73,26 @@ type qaAssetServiceClient struct {
 
 func NewQaAssetServiceClient(cc grpc.ClientConnInterface) QaAssetServiceClient {
 	return &qaAssetServiceClient{cc}
+}
+
+func (c *qaAssetServiceClient) GetQaAssetTree(ctx context.Context, in *GetQaAssetTreeRequest, opts ...grpc.CallOption) (*GetTreeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTreeResponse)
+	err := c.cc.Invoke(ctx, QaAssetService_GetQaAssetTree_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *qaAssetServiceClient) GetQaAsset(ctx context.Context, in *GetQaAssetRequest, opts ...grpc.CallOption) (*GetFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFileResponse)
+	err := c.cc.Invoke(ctx, QaAssetService_GetQaAsset_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *qaAssetServiceClient) CreateQaAsset(ctx context.Context, in *CreateQaAssetRequest, opts ...grpc.CallOption) (*QaAssetChange, error) {
@@ -87,6 +125,26 @@ func (c *qaAssetServiceClient) DeleteQaAsset(ctx context.Context, in *DeleteQaAs
 	return out, nil
 }
 
+func (c *qaAssetServiceClient) ListQaAssetCommits(ctx context.Context, in *ListQaAssetCommitsRequest, opts ...grpc.CallOption) (*ListQaAssetCommitsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListQaAssetCommitsResponse)
+	err := c.cc.Invoke(ctx, QaAssetService_ListQaAssetCommits_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *qaAssetServiceClient) GetQaAssetCommitDiff(ctx context.Context, in *GetQaAssetCommitDiffRequest, opts ...grpc.CallOption) (*GetQaAssetCommitDiffResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetQaAssetCommitDiffResponse)
+	err := c.cc.Invoke(ctx, QaAssetService_GetQaAssetCommitDiff_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *qaAssetServiceClient) RevertQaAssetCommit(ctx context.Context, in *RevertQaAssetCommitRequest, opts ...grpc.CallOption) (*QaAssetCommit, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QaAssetCommit)
@@ -101,9 +159,19 @@ func (c *qaAssetServiceClient) RevertQaAssetCommit(ctx context.Context, in *Reve
 // All implementations must embed UnimplementedQaAssetServiceServer
 // for forward compatibility.
 //
-// QaAssetService edits the QA Asset files of a Project. Every change is a
-// commit in the Project's internal Git repository, attributed to the caller.
+// QaAssetService reads and edits the QA Asset files of a Project. Every
+// change is a commit in the Project's internal Git repository, attributed to
+// the caller.
+//
+// Reads work as in RepositoryExplorerService. ref is a commit SHA, for looking
+// at the past; empty means the latest commit.
 type QaAssetServiceServer interface {
+	// GetQaAssetTree lists one folder. An empty path is the root.
+	GetQaAssetTree(context.Context, *GetQaAssetTreeRequest) (*GetTreeResponse, error)
+	// GetQaAsset returns a file. Its sha is the version to send with an edit.
+	// Don't offer editing when it is binary or truncated: the content is not
+	// complete then.
+	GetQaAsset(context.Context, *GetQaAssetRequest) (*GetFileResponse, error)
 	// CreateQaAsset adds a file. It fails with QA_ASSET_PATH_TAKEN when the
 	// path is a file or folder, or lies below a file.
 	CreateQaAsset(context.Context, *CreateQaAssetRequest) (*QaAssetChange, error)
@@ -113,6 +181,10 @@ type QaAssetServiceServer interface {
 	// DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(context.Context, *DeleteQaAssetRequest) (*QaAssetChange, error)
+	// ListQaAssetCommits returns the history, newest first.
+	ListQaAssetCommits(context.Context, *ListQaAssetCommitsRequest) (*ListQaAssetCommitsResponse, error)
+	// GetQaAssetCommitDiff returns a commit and what it changed.
+	GetQaAssetCommitDiff(context.Context, *GetQaAssetCommitDiffRequest) (*GetQaAssetCommitDiffResponse, error)
 	// RevertQaAssetCommit undoes a commit in a new one and keeps later changes
 	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
 	// changed the same lines, or removed or replaced the file; the details name
@@ -129,6 +201,12 @@ type QaAssetServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedQaAssetServiceServer struct{}
 
+func (UnimplementedQaAssetServiceServer) GetQaAssetTree(context.Context, *GetQaAssetTreeRequest) (*GetTreeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetQaAssetTree not implemented")
+}
+func (UnimplementedQaAssetServiceServer) GetQaAsset(context.Context, *GetQaAssetRequest) (*GetFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetQaAsset not implemented")
+}
 func (UnimplementedQaAssetServiceServer) CreateQaAsset(context.Context, *CreateQaAssetRequest) (*QaAssetChange, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateQaAsset not implemented")
 }
@@ -137,6 +215,12 @@ func (UnimplementedQaAssetServiceServer) UpdateQaAsset(context.Context, *UpdateQ
 }
 func (UnimplementedQaAssetServiceServer) DeleteQaAsset(context.Context, *DeleteQaAssetRequest) (*QaAssetChange, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteQaAsset not implemented")
+}
+func (UnimplementedQaAssetServiceServer) ListQaAssetCommits(context.Context, *ListQaAssetCommitsRequest) (*ListQaAssetCommitsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListQaAssetCommits not implemented")
+}
+func (UnimplementedQaAssetServiceServer) GetQaAssetCommitDiff(context.Context, *GetQaAssetCommitDiffRequest) (*GetQaAssetCommitDiffResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetQaAssetCommitDiff not implemented")
 }
 func (UnimplementedQaAssetServiceServer) RevertQaAssetCommit(context.Context, *RevertQaAssetCommitRequest) (*QaAssetCommit, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevertQaAssetCommit not implemented")
@@ -160,6 +244,42 @@ func RegisterQaAssetServiceServer(s grpc.ServiceRegistrar, srv QaAssetServiceSer
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&QaAssetService_ServiceDesc, srv)
+}
+
+func _QaAssetService_GetQaAssetTree_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetQaAssetTreeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaAssetServiceServer).GetQaAssetTree(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaAssetService_GetQaAssetTree_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaAssetServiceServer).GetQaAssetTree(ctx, req.(*GetQaAssetTreeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _QaAssetService_GetQaAsset_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetQaAssetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaAssetServiceServer).GetQaAsset(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaAssetService_GetQaAsset_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaAssetServiceServer).GetQaAsset(ctx, req.(*GetQaAssetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _QaAssetService_CreateQaAsset_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -216,6 +336,42 @@ func _QaAssetService_DeleteQaAsset_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _QaAssetService_ListQaAssetCommits_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListQaAssetCommitsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaAssetServiceServer).ListQaAssetCommits(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaAssetService_ListQaAssetCommits_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaAssetServiceServer).ListQaAssetCommits(ctx, req.(*ListQaAssetCommitsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _QaAssetService_GetQaAssetCommitDiff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetQaAssetCommitDiffRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaAssetServiceServer).GetQaAssetCommitDiff(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaAssetService_GetQaAssetCommitDiff_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaAssetServiceServer).GetQaAssetCommitDiff(ctx, req.(*GetQaAssetCommitDiffRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _QaAssetService_RevertQaAssetCommit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RevertQaAssetCommitRequest)
 	if err := dec(in); err != nil {
@@ -242,6 +398,14 @@ var QaAssetService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*QaAssetServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
+			MethodName: "GetQaAssetTree",
+			Handler:    _QaAssetService_GetQaAssetTree_Handler,
+		},
+		{
+			MethodName: "GetQaAsset",
+			Handler:    _QaAssetService_GetQaAsset_Handler,
+		},
+		{
 			MethodName: "CreateQaAsset",
 			Handler:    _QaAssetService_CreateQaAsset_Handler,
 		},
@@ -252,6 +416,14 @@ var QaAssetService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteQaAsset",
 			Handler:    _QaAssetService_DeleteQaAsset_Handler,
+		},
+		{
+			MethodName: "ListQaAssetCommits",
+			Handler:    _QaAssetService_ListQaAssetCommits_Handler,
+		},
+		{
+			MethodName: "GetQaAssetCommitDiff",
+			Handler:    _QaAssetService_GetQaAssetCommitDiff_Handler,
 		},
 		{
 			MethodName: "RevertQaAssetCommit",

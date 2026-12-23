@@ -19,6 +19,10 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationQaAssetServiceCreateQaAsset = "/api.project.v1.QaAssetService/CreateQaAsset"
 const OperationQaAssetServiceDeleteQaAsset = "/api.project.v1.QaAssetService/DeleteQaAsset"
+const OperationQaAssetServiceGetQaAsset = "/api.project.v1.QaAssetService/GetQaAsset"
+const OperationQaAssetServiceGetQaAssetCommitDiff = "/api.project.v1.QaAssetService/GetQaAssetCommitDiff"
+const OperationQaAssetServiceGetQaAssetTree = "/api.project.v1.QaAssetService/GetQaAssetTree"
+const OperationQaAssetServiceListQaAssetCommits = "/api.project.v1.QaAssetService/ListQaAssetCommits"
 const OperationQaAssetServiceRevertQaAssetCommit = "/api.project.v1.QaAssetService/RevertQaAssetCommit"
 const OperationQaAssetServiceUpdateQaAsset = "/api.project.v1.QaAssetService/UpdateQaAsset"
 
@@ -29,6 +33,16 @@ type QaAssetServiceHTTPServer interface {
 	// DeleteQaAsset DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(context.Context, *DeleteQaAssetRequest) (*QaAssetChange, error)
+	// GetQaAsset GetQaAsset returns a file. Its sha is the version to send with an edit.
+	// Don't offer editing when it is binary or truncated: the content is not
+	// complete then.
+	GetQaAsset(context.Context, *GetQaAssetRequest) (*GetFileResponse, error)
+	// GetQaAssetCommitDiff GetQaAssetCommitDiff returns a commit and what it changed.
+	GetQaAssetCommitDiff(context.Context, *GetQaAssetCommitDiffRequest) (*GetQaAssetCommitDiffResponse, error)
+	// GetQaAssetTree GetQaAssetTree lists one folder. An empty path is the root.
+	GetQaAssetTree(context.Context, *GetQaAssetTreeRequest) (*GetTreeResponse, error)
+	// ListQaAssetCommits ListQaAssetCommits returns the history, newest first.
+	ListQaAssetCommits(context.Context, *ListQaAssetCommitsRequest) (*ListQaAssetCommitsResponse, error)
 	// RevertQaAssetCommit RevertQaAssetCommit undoes a commit in a new one and keeps later changes
 	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
 	// changed the same lines, or removed or replaced the file; the details name
@@ -42,10 +56,58 @@ type QaAssetServiceHTTPServer interface {
 
 func RegisterQaAssetServiceHTTPServer(s *http.Server, srv QaAssetServiceHTTPServer) {
 	r := s.Route("/")
-	r.Handle("POST", "/api/v1/projects/{project_id}/qa-assets/files", _QaAssetService_CreateQaAsset0_HTTP_Handler(srv))
-	r.Handle("PUT", "/api/v1/projects/{project_id}/qa-assets/files", _QaAssetService_UpdateQaAsset0_HTTP_Handler(srv))
-	r.Handle("DELETE", "/api/v1/projects/{project_id}/qa-assets/files", _QaAssetService_DeleteQaAsset0_HTTP_Handler(srv))
-	r.Handle("POST", "/api/v1/projects/{project_id}/qa-assets/commits/{commit_id}/revert", _QaAssetService_RevertQaAssetCommit0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/qa-assets/tree", _QaAssetService_GetQaAssetTree0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/qa-assets/file", _QaAssetService_GetQaAsset0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/qa-assets/file", _QaAssetService_CreateQaAsset0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/projects/{project_id}/qa-assets/file", _QaAssetService_UpdateQaAsset0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/projects/{project_id}/qa-assets/file", _QaAssetService_DeleteQaAsset0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/qa-assets/commits", _QaAssetService_ListQaAssetCommits0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}", _QaAssetService_GetQaAssetCommitDiff0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}/revert", _QaAssetService_RevertQaAssetCommit0_HTTP_Handler(srv))
+}
+
+func _QaAssetService_GetQaAssetTree0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetQaAssetTreeRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaAssetServiceGetQaAssetTree)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetQaAssetTree(ctx, req.(*GetQaAssetTreeRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetTreeResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _QaAssetService_GetQaAsset0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetQaAssetRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaAssetServiceGetQaAsset)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetQaAsset(ctx, req.(*GetQaAssetRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetFileResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _QaAssetService_CreateQaAsset0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
@@ -114,6 +176,50 @@ func _QaAssetService_DeleteQaAsset0_HTTP_Handler(srv QaAssetServiceHTTPServer) f
 	}
 }
 
+func _QaAssetService_ListQaAssetCommits0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListQaAssetCommitsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaAssetServiceListQaAssetCommits)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListQaAssetCommits(ctx, req.(*ListQaAssetCommitsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListQaAssetCommitsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _QaAssetService_GetQaAssetCommitDiff0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetQaAssetCommitDiffRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaAssetServiceGetQaAssetCommitDiff)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetQaAssetCommitDiff(ctx, req.(*GetQaAssetCommitDiffRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetQaAssetCommitDiffResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _QaAssetService_RevertQaAssetCommit0_HTTP_Handler(srv QaAssetServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in RevertQaAssetCommitRequest
@@ -143,6 +249,16 @@ type QaAssetServiceHTTPClient interface {
 	// DeleteQaAsset DeleteQaAsset removes a file. It fails with QA_ASSET_CHANGED when the
 	// file is no longer at the given version.
 	DeleteQaAsset(ctx context.Context, req *DeleteQaAssetRequest, opts ...http.CallOption) (rsp *QaAssetChange, err error)
+	// GetQaAsset GetQaAsset returns a file. Its sha is the version to send with an edit.
+	// Don't offer editing when it is binary or truncated: the content is not
+	// complete then.
+	GetQaAsset(ctx context.Context, req *GetQaAssetRequest, opts ...http.CallOption) (rsp *GetFileResponse, err error)
+	// GetQaAssetCommitDiff GetQaAssetCommitDiff returns a commit and what it changed.
+	GetQaAssetCommitDiff(ctx context.Context, req *GetQaAssetCommitDiffRequest, opts ...http.CallOption) (rsp *GetQaAssetCommitDiffResponse, err error)
+	// GetQaAssetTree GetQaAssetTree lists one folder. An empty path is the root.
+	GetQaAssetTree(ctx context.Context, req *GetQaAssetTreeRequest, opts ...http.CallOption) (rsp *GetTreeResponse, err error)
+	// ListQaAssetCommits ListQaAssetCommits returns the history, newest first.
+	ListQaAssetCommits(ctx context.Context, req *ListQaAssetCommitsRequest, opts ...http.CallOption) (rsp *ListQaAssetCommitsResponse, err error)
 	// RevertQaAssetCommit RevertQaAssetCommit undoes a commit in a new one and keeps later changes
 	// of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
 	// changed the same lines, or removed or replaced the file; the details name
@@ -166,7 +282,7 @@ func NewQaAssetServiceHTTPClient(client *http.Client) QaAssetServiceHTTPClient {
 // path is a file or folder, or lies below a file.
 func (c *QaAssetServiceHTTPClientImpl) CreateQaAsset(ctx context.Context, in *CreateQaAssetRequest, opts ...http.CallOption) (*QaAssetChange, error) {
 	var out QaAssetChange
-	pattern := "/api/v1/projects/{project_id}/qa-assets/files"
+	pattern := "/api/v1/projects/{project_id}/qa-assets/file"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -185,7 +301,7 @@ func (c *QaAssetServiceHTTPClientImpl) CreateQaAsset(ctx context.Context, in *Cr
 // file is no longer at the given version.
 func (c *QaAssetServiceHTTPClientImpl) DeleteQaAsset(ctx context.Context, in *DeleteQaAssetRequest, opts ...http.CallOption) (*QaAssetChange, error) {
 	var out QaAssetChange
-	pattern := "/api/v1/projects/{project_id}/qa-assets/files"
+	pattern := "/api/v1/projects/{project_id}/qa-assets/file"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -199,6 +315,76 @@ func (c *QaAssetServiceHTTPClientImpl) DeleteQaAsset(ctx context.Context, in *De
 	return &out, nil
 }
 
+// GetQaAsset GetQaAsset returns a file. Its sha is the version to send with an edit.
+// Don't offer editing when it is binary or truncated: the content is not
+// complete then.
+func (c *QaAssetServiceHTTPClientImpl) GetQaAsset(ctx context.Context, in *GetQaAssetRequest, opts ...http.CallOption) (*GetFileResponse, error) {
+	var out GetFileResponse
+	pattern := "/api/v1/projects/{project_id}/qa-assets/file"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationQaAssetServiceGetQaAsset),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetQaAssetCommitDiff GetQaAssetCommitDiff returns a commit and what it changed.
+func (c *QaAssetServiceHTTPClientImpl) GetQaAssetCommitDiff(ctx context.Context, in *GetQaAssetCommitDiffRequest, opts ...http.CallOption) (*GetQaAssetCommitDiffResponse, error) {
+	var out GetQaAssetCommitDiffResponse
+	pattern := "/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationQaAssetServiceGetQaAssetCommitDiff),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetQaAssetTree GetQaAssetTree lists one folder. An empty path is the root.
+func (c *QaAssetServiceHTTPClientImpl) GetQaAssetTree(ctx context.Context, in *GetQaAssetTreeRequest, opts ...http.CallOption) (*GetTreeResponse, error) {
+	var out GetTreeResponse
+	pattern := "/api/v1/projects/{project_id}/qa-assets/tree"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationQaAssetServiceGetQaAssetTree),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListQaAssetCommits ListQaAssetCommits returns the history, newest first.
+func (c *QaAssetServiceHTTPClientImpl) ListQaAssetCommits(ctx context.Context, in *ListQaAssetCommitsRequest, opts ...http.CallOption) (*ListQaAssetCommitsResponse, error) {
+	var out ListQaAssetCommitsResponse
+	pattern := "/api/v1/projects/{project_id}/qa-assets/commits"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationQaAssetServiceListQaAssetCommits),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RevertQaAssetCommit RevertQaAssetCommit undoes a commit in a new one and keeps later changes
 // of other lines. It fails with QA_ASSET_REVERT_CONFLICT when a later commit
 // changed the same lines, or removed or replaced the file; the details name
@@ -206,7 +392,7 @@ func (c *QaAssetServiceHTTPClientImpl) DeleteQaAsset(ctx context.Context, in *De
 // the commit is left.
 func (c *QaAssetServiceHTTPClientImpl) RevertQaAssetCommit(ctx context.Context, in *RevertQaAssetCommitRequest, opts ...http.CallOption) (*QaAssetCommit, error) {
 	var out QaAssetCommit
-	pattern := "/api/v1/projects/{project_id}/qa-assets/commits/{commit_id}/revert"
+	pattern := "/api/v1/projects/{project_id}/qa-assets/commits/{commit_sha}/revert"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -225,7 +411,7 @@ func (c *QaAssetServiceHTTPClientImpl) RevertQaAssetCommit(ctx context.Context, 
 // QA_ASSET_CHANGED when the file is no longer at the given version.
 func (c *QaAssetServiceHTTPClientImpl) UpdateQaAsset(ctx context.Context, in *UpdateQaAssetRequest, opts ...http.CallOption) (*QaAssetChange, error) {
 	var out QaAssetChange
-	pattern := "/api/v1/projects/{project_id}/qa-assets/files"
+	pattern := "/api/v1/projects/{project_id}/qa-assets/file"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),

@@ -35,7 +35,7 @@ func startTurn(t *testing.T, stack *support.Stack, srv *support.Server, by suppo
 	t.Helper()
 	path, repository := createProject(t, stack, srv, by)
 	w := &assetWorkspace{assets: stack.QAAssets(t), projectID: filepath.Base(repository), repository: repository,
-		files: path + "/qa-assets/files", author: biz.AssetAuthor{UserID: by.ID, Name: "Ada", ThreadID: turnThread}, dir: t.TempDir()}
+		files: path + "/qa-assets/file", author: biz.AssetAuthor{UserID: by.ID, Name: "Ada", ThreadID: turnThread}, dir: t.TempDir()}
 	for name, content := range files {
 		srv.Do(t, "POST", w.files, by.AccessToken, map[string]string{"path": name, "content": content}).Want(t, 201, nil)
 	}

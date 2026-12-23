@@ -89,11 +89,7 @@ func (s *RepositoryExplorerService) GetTree(ctx context.Context, in *v1.GetTreeR
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.GetTreeResponse{CommitSha: tree.Commit, Path: tree.Path, TotalEntries: int32(tree.Total), Truncated: tree.Truncated}
-	for _, e := range tree.Entries {
-		out.Entries = append(out.Entries, &v1.GitTreeEntry{Name: e.Name, Path: e.Path, Kind: string(e.Kind), Sha: e.SHA, Size: float64(e.Size)})
-	}
-	return out, nil
+	return gitTreeView(tree), nil
 }
 
 func (s *RepositoryExplorerService) GetFile(ctx context.Context, in *v1.GetFileRequest) (*v1.GetFileResponse, error) {
@@ -105,8 +101,20 @@ func (s *RepositoryExplorerService) GetFile(ctx context.Context, in *v1.GetFileR
 	if err != nil {
 		return nil, err
 	}
+	return gitFileView(file), nil
+}
+
+func gitTreeView(tree biz.GitTree) *v1.GetTreeResponse {
+	out := &v1.GetTreeResponse{CommitSha: tree.Commit, Path: tree.Path, TotalEntries: int32(tree.Total), Truncated: tree.Truncated}
+	for _, e := range tree.Entries {
+		out.Entries = append(out.Entries, &v1.GitTreeEntry{Name: e.Name, Path: e.Path, Kind: string(e.Kind), Sha: e.SHA, Size: float64(e.Size)})
+	}
+	return out
+}
+
+func gitFileView(file biz.GitFile) *v1.GetFileResponse {
 	return &v1.GetFileResponse{CommitSha: file.Commit, Path: file.Path, Kind: string(file.Kind), Sha: file.SHA, Size: float64(file.Size),
-		Content: strings.ToValidUTF8(string(file.Content), "\uFFFD"), Binary: file.Binary, Truncated: file.Truncated}, nil
+		Content: strings.ToValidUTF8(string(file.Content), "\uFFFD"), Binary: file.Binary, Truncated: file.Truncated}
 }
 
 func gitRefViews(refs []biz.GitRef) []*v1.GitRef {

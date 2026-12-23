@@ -144,7 +144,10 @@ func (e assetEntry) text() (string, error) {
 	if runes := []rune(message); len(runes) > maxAssetMessage {
 		message = string(runes[:maxAssetMessage])
 	}
-	return strings.TrimSpace(message) + "\n\n" + strings.Join(trailers, "\n") + "\n", nil
+	if message = strings.TrimSpace(message); message == "" {
+		message = "Change QA Assets"
+	}
+	return message + "\n\n" + strings.Join(trailers, "\n") + "\n", nil
 }
 
 // signatureName removes what could end the name inside a commit header.
@@ -161,7 +164,7 @@ func signatureName(name string) string {
 	return name
 }
 
-// moveHead makes commit to the latest one. The caller holds the lock; the
+// moveHead makes the commit to the latest one, if from still is. The caller holds the lock; the
 // comparison still catches a lock that was lost. Readers see the old or the
 // new commit, also when the process dies half-way.
 func (a Assets) moveHead(ctx context.Context, projectID string, from, to plumbing.Hash) (err error) {
