@@ -30,6 +30,26 @@ func (r skill) entity() biz.Skill {
 	return biz.Skill{ID: r.ID, Name: r.Name, Content: r.Content, Enabled: r.Enabled, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
+type remoteMCPServer struct {
+	CreatedAt, UpdatedAt time.Time
+	ID                   string
+	UserID               string
+	Name                 string
+	Transport            string
+	URL                  string
+	HeaderNames          []string `gorm:"serializer:json"`
+	Headers              []byte
+	Enabled              bool
+}
+
+// TableName overrides the name GORM derives from the type.
+func (remoteMCPServer) TableName() string { return "remote_mcp_servers" }
+
+func (r remoteMCPServer) entity() biz.RemoteMCPServer {
+	return biz.RemoteMCPServer{ID: r.ID, Name: r.Name, Transport: biz.MCPTransport(r.Transport), URL: r.URL,
+		HeaderNames: r.HeaderNames, SealedHeaders: r.Headers, Enabled: r.Enabled, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+}
+
 // AgentProfile returns the profile of the user as of one moment.
 func (s *Store) AgentProfile(ctx context.Context, userID string) (biz.AgentProfile, error) {
 	var p biz.AgentProfile
@@ -62,6 +82,10 @@ func (s *Store) ChangeAgentProfile(ctx context.Context, userID string, change fu
 
 func readAgentProfile(tx *gorm.DB, userID string) (biz.AgentProfile, error) {
 	p := biz.AgentProfile{UserID: userID}
+	var err error
+	if p.Catalog, err = readMCPCatalog(tx); err != nil {
+		return p, err
+	}
 	var profiles []agentProfile // One, or none before the first change.
 	if err := tx.Where("user_id = ?", userID).Find(&profiles).Error; err != nil {
 		return p, err
@@ -77,6 +101,13 @@ func readAgentProfile(tx *gorm.DB, userID string) (biz.AgentProfile, error) {
 	}
 	for _, row := range skills {
 		p.Skills = append(p.Skills, row.entity())
+	}
+	var servers []remoteMCPServer
+	if err := tx.Where("user_id = ?", userID).Order("name").Find(&servers).Error; err != nil {
+		return p, err
+	}
+	for _, row := range servers {
+		p.RemoteServers = append(p.RemoteServers, row.entity())
 	}
 	return p, nil
 }
@@ -98,6 +129,17 @@ func (w agentProfileWriter) SaveSkill(s biz.Skill) (biz.Skill, error) {
 }
 
 func (w agentProfileWriter) DeleteSkill(id string) error { return w.delete(&skill{}, id) }
+
+func (w agentProfileWriter) SaveRemoteServer(r biz.RemoteMCPServer) (biz.RemoteMCPServer, error) {
+	row := remoteMCPServer{ID: r.ID, UserID: w.userID, Name: r.Name, Transport: string(r.Transport), URL: r.URL,
+		HeaderNames: r.HeaderNames, Headers: r.SealedHeaders, Enabled: r.Enabled, CreatedAt: r.CreatedAt}
+	err := w.save(&row)
+	return row.entity(), err
+}
+
+func (w agentProfileWriter) DeleteRemoteServer(id string) error {
+	return w.delete(&remoteMCPServer{}, id)
+}
 
 // save inserts row, or replaces the one with its ID, and reads the stored
 // times back.

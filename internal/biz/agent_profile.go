@@ -10,6 +10,11 @@ type AgentProfile struct {
 	Instructions string
 	// Skills are in name order.
 	Skills []Skill
+	// RemoteServers are in name order.
+	RemoteServers []RemoteMCPServer
+
+	// Catalog is the whole MCP Catalog in name order.
+	Catalog []MCPCatalogEntry
 }
 
 // AgentProfileRepo stores Agent Profiles.
@@ -29,14 +34,17 @@ type AgentProfileWriter interface {
 	SaveInstructions(instructions string) error
 	SaveSkill(s Skill) (Skill, error)
 	DeleteSkill(id string) error
+	SaveRemoteServer(r RemoteMCPServer) (RemoteMCPServer, error)
+	DeleteRemoteServer(id string) error
 }
 
 // AgentProfileUsecase manages the Agent Profile of the user each operation
 // names. The caller passes the signed-in user, so nobody reaches the profile
 // of someone else.
 type AgentProfileUsecase struct {
-	Repo  AgentProfileRepo
-	Audit *Auditor
+	Repo    AgentProfileRepo
+	Secrets *SecretCipher
+	Audit   *Auditor
 }
 
 // SetInstructions replaces the user's extra instructions.

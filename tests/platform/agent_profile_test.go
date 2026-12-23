@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -218,4 +219,170 @@ func TestInvalidSkills(t *testing.T) {
 	}
 	srv.Do(t, "POST", skillsPath, owner.AccessToken, map[string]any{"name": "one-more", "content": "Body"}).
 		WantError(t, 409, "AGENT_PROFILE_LIMIT_REACHED")
+}
+
+const remoteServersPath = agentProfilePath + "/remote-mcp-servers"
+
+type mcpHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// remoteInput returns a valid request to add a Remote MCP server. The server
+// must never print the token.
+func remoteInput(stack *support.Stack, name, token string) map[string]any {
+	stack.KeepSecret(token)
+	return map[string]any{"name": name, "transport": "http", "url": "https://mcp.example.com/tenant/",
+		"headers": []mcpHeader{{"Authorization", "Bearer " + token}, {"X-Workspace", "qa"}}}
+}
+
+func createRemote(t *testing.T, srv *support.Server, user support.Account, input map[string]any) remoteServer {
+	t.Helper()
+	var created remoteServer
+	srv.Do(t, "POST", remoteServersPath, user.AccessToken, input).Want(t, 201, &created)
+	return created
+}
+
+// requireHidden requires that a response repeats none of the secrets.
+func requireHidden(t *testing.T, res support.Response, secrets ...string) {
+	t.Helper()
+	for _, secret := range secrets {
+		if strings.Contains(string(res.Body), secret) {
+			t.Errorf("response reveals %q: %s", secret, res.Body)
+		}
+	}
+}
+
+func TestRemoteMCPServers(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	owner := srv.SignIn(t, biz.RoleQAEngineer)
+
+	const token, rotated = "remote-first-value", "remote-second-value"
+	stack.KeepSecret(rotated)
+	created := createRemote(t, srv, owner, remoteInput(stack, "issues", token))
+	if created.ID == "" || created.Name != "issues" || created.Transport != "http" || !created.Enabled ||
+		created.URL != "https://mcp.example.com/tenant/" || !slices.Equal(created.HeaderNames, []string{"Authorization", "X-Workspace"}) {
+		t.Errorf("created server = %+v", created)
+	}
+	srv.Do(t, "POST", remoteServersPath, owner.AccessToken, remoteInput(stack, "issues", token)).WantError(t, 409, "MCP_SERVER_NAME_TAKEN")
+	res := srv.Do(t, "GET", agentProfilePath, owner.AccessToken, nil)
+	requireHidden(t, res, token)
+	var profile agentProfile
+	res.Want(t, 200, &profile)
+	if len(profile.RemoteMCPServers) != 1 || !reflect.DeepEqual(profile.RemoteMCPServers[0], created) {
+		t.Errorf("profile lists %+v, want %+v", profile.RemoteMCPServers, created)
+	}
+
+	path := remoteServersPath + "/" + created.ID
+	change := func(input map[string]any) remoteServer {
+		t.Helper()
+		res := srv.Do(t, "PATCH", path, owner.AccessToken, input)
+		var updated remoteServer
+		res.Want(t, 200, &updated)
+		requireHidden(t, res, token, rotated)
+		return updated
+	}
+	if got := change(map[string]any{"enabled": false, "name": "tracker", "transport": "sse"}); got.Enabled || got.Name != "tracker" ||
+		got.Transport != "sse" || len(got.HeaderNames) != 2 || got.CreatedAt != created.CreatedAt || got.UpdatedAt == created.UpdatedAt {
+		t.Errorf("updated server = %+v, was %+v", got, created)
+	}
+
+	// Stored headers never follow the server to another URL.
+	for _, moved := range []string{"https://attacker.example.net/tenant/", "https://mcp.example.com/another", "https://mcp.example.com/tenant"} {
+		wantViolation(t, srv.Do(t, "PATCH", path, owner.AccessToken, map[string]any{"url": moved}), "headers")
+	}
+	change(map[string]any{"url": "HTTPS://MCP.example.com/tenant/"}) // The same URL in another spelling.
+	if got := change(map[string]any{"url": "https://new.example.com/mcp", "headers": []mcpHeader{{"X-Api-Key", rotated}}}); got.URL != "https://new.example.com/mcp" || !slices.Equal(got.HeaderNames, []string{"X-Api-Key"}) {
+		t.Errorf("moved server = %+v", got)
+	}
+	if got := change(map[string]any{"headers": []mcpHeader{}}); len(got.HeaderNames) != 0 {
+		t.Errorf("headers after removal = %q", got.HeaderNames)
+	}
+	change(map[string]any{"url": "https://other.example.com/mcp"}) // Nothing to enter again.
+
+	srv.Do(t, "DELETE", path, owner.AccessToken, nil).Want(t, 204, nil)
+	srv.Do(t, "DELETE", path, owner.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+	srv.Do(t, "PATCH", path, owner.AccessToken, map[string]any{"enabled": true}).WantError(t, 404, "NOT_FOUND")
+	if left := readProfile(t, srv, owner).RemoteMCPServers; len(left) != 0 {
+		t.Errorf("servers after deletion = %+v", left)
+	}
+}
+
+func TestInvalidRemoteMCPServers(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	admin, owner := srv.SignIn(t, biz.RoleAdmin), srv.SignIn(t, biz.RoleQAEngineer)
+	const secret = "refused-header-value"
+	header := func(name, value string) []mcpHeader { return []mcpHeader{{name, value}} }
+
+	for _, tc := range []struct {
+		name, field string
+		value       any
+	}{
+		{"local command", "transport", "stdio"},
+		{"WebSocket", "transport", "ws"},
+		{"no transport", "transport", ""},
+		{"command", "command", "npx"},
+
+		{"built-in Platform server", "name", "platform"},
+		{"separator of tool names", "name", "a__b"},
+		{"no name", "name", ""},
+
+		{"no URL", "url", ""},
+		{"file", "url", "file:///etc/passwd"},
+		{"loopback", "url", "http://127.0.0.1:9000/mcp"},
+		{"cloud metadata", "url", "http://169.254.169.254/latest"},
+		{"http to a public name", "url", "http://mcp.example.com"},
+		{"credentials", "url", "https://user:" + secret + "@mcp.example.com"},
+		{"query", "url", "https://mcp.example.com/mcp?key=" + secret},
+
+		{"header after a line break", "headers", header("X-Key", secret+"\r\nX-Admin: 1")},
+		{"header after a line feed", "headers", header("X-Key", secret+"\nX-Admin: 1")},
+		{"trailing line feed", "headers", header("X-Key", secret+"\n")},
+		{"line break in the name", "headers", header("X-Key\r\nX-Admin", secret)},
+		{"colon in the name", "headers", header("X-Key: a", secret)},
+		{"no header name", "headers", header("", secret)},
+		{"no header value", "headers", header("X-Key", "")},
+		{"value beyond ASCII", "headers", header("X-Key", secret+"é")},
+		{"header of the HTTP client", "headers", header("host", secret)},
+		{"framing header", "headers", header("Transfer-Encoding", secret)},
+		{"proxy header", "headers", header("Proxy-Authorization", secret)},
+		{"header of the MCP protocol", "headers", header("Mcp-Session-Id", secret)},
+		{"repeated header", "headers", []mcpHeader{{"X-Key", secret}, {"x-key", secret}}},
+		{"value the agent runtime would expand", "headers", header("X-Key", secret+"${ANTHROPIC_BASE_URL}")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := remoteInput(stack, "valid-name", secret)
+			input[tc.field] = tc.value
+			wantViolation(t, srv.Do(t, "POST", remoteServersPath, owner.AccessToken, input), tc.field, secret)
+		})
+	}
+	// Names of the catalog are taken, even while the entry is disabled.
+	entry := issueTracker("issue-tracker")
+	entry["enabled"] = false
+	createEntry(t, srv, admin, entry)
+	srv.Do(t, "POST", remoteServersPath, owner.AccessToken, remoteInput(stack, "issue-tracker", secret)).WantError(t, 409, "MCP_SERVER_NAME_TAKEN")
+	if stored := readProfile(t, srv, owner).RemoteMCPServers; len(stored) != 0 {
+		t.Fatalf("stored invalid servers: %+v", stored)
+	}
+
+	// A path is no place for the expansion either.
+	expanding := remoteInput(stack, "expanding", secret)
+	expanding["url"] = "https://mcp.example.com/${HOME}"
+	if got := createRemote(t, srv, owner, expanding); strings.Contains(got.URL, "${") {
+		t.Errorf("stored URL = %q", got.URL)
+	}
+
+	path := remoteServersPath + "/" + createRemote(t, srv, owner, remoteInput(stack, "valid-name", secret)).ID
+	srv.Do(t, "PATCH", path, owner.AccessToken, map[string]any{"name": "issue-tracker"}).WantError(t, 409, "MCP_SERVER_NAME_TAKEN")
+	for field, value := range map[string]any{"transport": "stdio", "name": "platform", "url": "http://localhost/mcp", "headers": header("Host", secret)} {
+		wantViolation(t, srv.Do(t, "PATCH", path, owner.AccessToken, map[string]any{field: value}), field, secret)
+	}
+	for i := 2; i < 20; i++ {
+		createRemote(t, srv, owner, remoteInput(stack, "server-"+strings.Repeat("x", i), secret))
+	}
+	srv.Do(t, "POST", remoteServersPath, owner.AccessToken, remoteInput(stack, "one-more", secret)).WantError(t, 409, "AGENT_PROFILE_LIMIT_REACHED")
 }

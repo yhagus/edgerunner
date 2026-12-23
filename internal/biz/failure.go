@@ -86,6 +86,14 @@ const (
 	MCPServerNameTaken Failure = "MCP_SERVER_NAME_TAKEN"
 	// MCPServerNameReserved rejects the name of a built-in MCP server.
 	MCPServerNameReserved Failure = "MCP_SERVER_NAME_RESERVED"
+	// InvalidRemoteMCPURL rejects the URL of a Remote MCP server that a runner
+	// must not call or that carries more than an address.
+	InvalidRemoteMCPURL Failure = "REMOTE_MCP_SERVER_INVALID_URL"
+	// InvalidRemoteMCPHeaders rejects headers a Remote MCP server cannot have.
+	InvalidRemoteMCPHeaders Failure = "REMOTE_MCP_SERVER_INVALID_HEADERS"
+	// RemoteMCPHeadersRequired rejects moving a Remote MCP server to another
+	// URL without entering its headers again.
+	RemoteMCPHeadersRequired Failure = "REMOTE_MCP_SERVER_HEADERS_REQUIRED"
 	// InvalidMCPParameters rejects a parameter list of an MCP Catalog entry,
 	// or the values a user gives for one.
 	InvalidMCPParameters Failure = "MCP_PARAMETERS_INVALID"

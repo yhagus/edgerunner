@@ -19,13 +19,14 @@ CREATE TABLE skills (
     UNIQUE (user_id, name)
 );
 
--- headers is an encrypted JSON object bound to the row ID.
+-- headers holds the names and values encrypted and bound to the row ID.
 CREATE TABLE remote_mcp_servers (
     id uuid PRIMARY KEY,
     user_id uuid NOT NULL REFERENCES agent_profiles(user_id) ON DELETE CASCADE,
     name text NOT NULL,
     transport text NOT NULL CHECK (transport IN ('http', 'sse')),
     url text NOT NULL,
+    header_names jsonb NOT NULL,
     headers bytea NOT NULL,
     enabled boolean NOT NULL,
     created_at timestamptz NOT NULL,

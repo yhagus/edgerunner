@@ -25,7 +25,7 @@ func describe(err error) problem {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
 	if errors.Is(err, biz.InvalidEndpoint) {
-		err = violations{"baseUrl": {"Must be an https URL, or an http URL to a private address or internal name, without credentials, query or fragment. Loopback and link-local addresses are not reachable"}}
+		err = violations{"baseUrl": {biz.EndpointRules}}
 	}
 	if errors.Is(err, biz.AuthTokenRequired) {
 		err = violations{"authToken": {"Enter the token again to change the base URL"}}

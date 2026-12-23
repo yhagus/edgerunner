@@ -25,6 +25,9 @@ func (s *AgentProfileService) GetAgentProfile(ctx context.Context, _ *v1.GetAgen
 		out.Skills = append(out.Skills, &v1.SkillSummary{Id: k.ID, Name: k.Name, Enabled: k.Enabled,
 			CreatedAt: timestamppb.New(k.CreatedAt), UpdatedAt: timestamppb.New(k.UpdatedAt)})
 	}
+	for _, r := range profile.RemoteServers {
+		out.RemoteMcpServers = append(out.RemoteMcpServers, remoteMCPServerView(r))
+	}
 	return out, nil
 }
 
@@ -58,6 +61,35 @@ func (s *AgentProfileService) DeleteSkill(ctx context.Context, in *v1.DeleteSkil
 	return &v1.DeleteSkillResponse{}, nil
 }
 
+func (s *AgentProfileService) CreateRemoteMcpServer(ctx context.Context, in *v1.CreateRemoteMcpServerRequest) (*v1.RemoteMcpServerView, error) {
+	server, err := s.Profiles.CreateRemoteServer(ctx, currentUserID(ctx), biz.NewRemoteMCPServer{Name: in.Name,
+		Transport: biz.MCPTransport(in.Transport), URL: in.Url, Headers: remoteMCPHeaders(in.Headers), Enabled: enabledByDefault(in.Enabled)})
+	if err != nil {
+		return nil, err
+	}
+	return remoteMCPServerView(server), nil
+}
+
+func (s *AgentProfileService) UpdateRemoteMcpServer(ctx context.Context, in *v1.UpdateRemoteMcpServerRequest) (*v1.RemoteMcpServerView, error) {
+	patch := biz.RemoteMCPServerPatch{Name: in.Name, Transport: (*biz.MCPTransport)(in.Transport), URL: in.Url, Enabled: in.Enabled}
+	if in.Headers != nil {
+		headers := remoteMCPHeaders(in.Headers)
+		patch.Headers = &headers
+	}
+	server, err := s.Profiles.UpdateRemoteServer(ctx, currentUserID(ctx), in.Id, patch)
+	if err != nil {
+		return nil, err
+	}
+	return remoteMCPServerView(server), nil
+}
+
+func (s *AgentProfileService) DeleteRemoteMcpServer(ctx context.Context, in *v1.DeleteRemoteMcpServerRequest) (*v1.DeleteRemoteMcpServerResponse, error) {
+	if err := s.Profiles.DeleteRemoteServer(ctx, currentUserID(ctx), in.Id); err != nil {
+		return nil, err
+	}
+	return &v1.DeleteRemoteMcpServerResponse{}, nil
+}
+
 func currentUserID(ctx context.Context) string { return Current(ctx).Profile.ID }
 
 func skillView(k biz.Skill, err error) (*v1.SkillView, error) {
@@ -66,4 +98,17 @@ func skillView(k biz.Skill, err error) (*v1.SkillView, error) {
 	}
 	return &v1.SkillView{Id: k.ID, Name: k.Name, Content: k.Content, Enabled: k.Enabled,
 		CreatedAt: timestamppb.New(k.CreatedAt), UpdatedAt: timestamppb.New(k.UpdatedAt)}, nil
+}
+
+func remoteMCPHeaders(in *v1.RemoteMcpHeaders) []biz.RemoteMCPHeader {
+	headers := make([]biz.RemoteMCPHeader, len(in.GetValues()))
+	for i, h := range in.GetValues() {
+		headers[i] = biz.RemoteMCPHeader{Name: h.Name, Value: h.Value}
+	}
+	return headers
+}
+
+func remoteMCPServerView(r biz.RemoteMCPServer) *v1.RemoteMcpServerView {
+	return &v1.RemoteMcpServerView{Id: r.ID, Name: r.Name, Transport: string(r.Transport), Url: r.URL, HeaderNames: r.HeaderNames,
+		Enabled: r.Enabled, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
 }
