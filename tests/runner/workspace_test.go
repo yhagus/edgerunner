@@ -17,6 +17,7 @@ import (
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/gitstore"
+	"edgerunner/internal/runner/fake"
 	"edgerunner/internal/workspace"
 	"edgerunner/tests/support"
 )
@@ -278,5 +279,34 @@ func TestWorkspaceCleanUp(t *testing.T) {
 		if got := exists(tc.path); got != tc.want {
 			t.Errorf("%s exists = %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// TestTurnBecomesACommit follows the QA Assets of a turn from the Project's
+// repository to the runner and back.
+func TestTurnBecomesACommit(t *testing.T) {
+	w := newWorkshop(t)
+	store := gitstore.Assets{Root: t.TempDir(), Lock: func(ctx context.Context, _ string, critical func(context.Context) error) error { return critical(ctx) }}
+	projectID, author := uuid.NewString(), biz.AssetAuthor{UserID: uuid.NewString(), Name: "Ana"}
+	if err := store.Create(projectID, author); err != nil {
+		t.Fatal(err)
+	}
+	w.Workspaces.Assets = store
+	prepared, err := w.Prepare(t.Context(), projectID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := newLab(t)
+	l.script(t, fake.Script{Turn: []fake.Step{{Write: &fake.File{Path: "tests/api/login.spec.ts", Content: "// from the agent\n"}}}})
+	if _, err := l.create(t, prepared).Turn(t.Context(), newTurn("write a test"), (&events{}).add); err != nil {
+		t.Fatal(err)
+	}
+	result, err := store.CommitTurn(t.Context(), projectID, biz.AssetTurn{Dir: prepared.AssetsDir, Base: prepared.AssetsCommit, Author: author})
+	if err != nil || result.CommitID == "" || len(result.Skipped)+len(result.Conflicts) > 0 {
+		t.Fatalf("CommitTurn = %+v, %v", result, err)
+	}
+	file, err := store.File(t.Context(), projectID, result.CommitID, "tests/api/login.spec.ts")
+	if err != nil || string(file.Content) != "// from the agent\n" {
+		t.Errorf("committed Test Spec = %q, %v", file.Content, err)
 	}
 }

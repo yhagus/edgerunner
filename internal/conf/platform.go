@@ -16,6 +16,12 @@ const (
 	ArtifactDriverS3    = "s3"
 )
 
+// Runner executors.
+const (
+	RunnerExecutorDocker = "docker"
+	RunnerExecutorFake   = "fake"
+)
+
 // loadPlatform reads the storage, Git and runner settings into cfg.
 func loadPlatform(cfg *Config, lookup func(string) string) error {
 	var err error
@@ -84,6 +90,17 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 		}
 	}
 	var err error
+	switch cfg.Runner.Executor = lookup("RUNNER_EXECUTOR"); {
+	case cfg.Runner.Executor == RunnerExecutorDocker:
+	case cfg.Runner.Executor != RunnerExecutorFake:
+		return errors.New("RUNNER_EXECUTOR must be docker")
+	case cfg.AppEnv != "test":
+		return errors.New("RUNNER_EXECUTOR must be docker outside APP_ENV=test: the fake one isolates nothing and records credentials")
+	default:
+		if cfg.Runner.FakeDir, err = storageDir(cfg.AppEnv, "RUNNER_FAKE_DIR", lookup); err != nil {
+			return err
+		}
+	}
 	if cfg.Runner.MaxConcurrent, err = parseCount(lookup("RUNNER_MAX_CONCURRENT"), 100); err != nil {
 		return fmt.Errorf("RUNNER_MAX_CONCURRENT %w", err)
 	}

@@ -16,7 +16,7 @@ import (
 // production holds the settings a deployment needs beyond the test defaults.
 var production = map[string]string{
 	"APP_ENV": "production", "WEB_APP_URL": "https://qa.acme.internal", "CORS_ORIGINS": "https://qa.acme.internal",
-	"SMTP_ADDR": "mail.acme.internal:587", "MAIL_FROM": "QA <qa@acme.internal>", "SEED_ADMIN_EMAIL": "admin@acme.internal",
+	"RUNNER_EXECUTOR": "docker", "SMTP_ADDR": "mail.acme.internal:587", "MAIL_FROM": "QA <qa@acme.internal>", "SEED_ADMIN_EMAIL": "admin@acme.internal",
 }
 
 func TestServerRefusesInvalidSettings(t *testing.T) {
@@ -53,6 +53,10 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		{"sync interval", map[string]string{"GIT_SYNC_INTERVAL": "0s"}, "GIT_SYNC_INTERVAL"},
 		{"runner image", map[string]string{"RUNNER_IMAGE": ""}, "RUNNER_IMAGE"},
 		{"runner network", map[string]string{"RUNNER_NETWORK": "two words"}, "RUNNER_NETWORK"},
+		{"unknown runner executor", map[string]string{"RUNNER_EXECUTOR": "podman"}, "RUNNER_EXECUTOR"},
+		{"fake runners in production", with(production, map[string]string{"RUNNER_EXECUTOR": "fake"}), "RUNNER_EXECUTOR"},
+		{"fake runners in development", map[string]string{"APP_ENV": "development", "RUNNER_EXECUTOR": "fake"}, "RUNNER_EXECUTOR"},
+		{"fake runners without a directory", map[string]string{"RUNNER_FAKE_DIR": ""}, "RUNNER_FAKE_DIR"},
 		{"no runners", map[string]string{"RUNNER_MAX_CONCURRENT": "0"}, "RUNNER_MAX_CONCURRENT"},
 		{"turn timeout", map[string]string{"RUNNER_TURN_TIMEOUT": "soon"}, "RUNNER_TURN_TIMEOUT"},
 		{"run timeout", map[string]string{"RUNNER_RUN_TIMEOUT": "-1m"}, "RUNNER_RUN_TIMEOUT"},
@@ -116,7 +120,7 @@ func TestPlatformSettings(t *testing.T) {
 	want := &conf.Config{
 		WorkspaceRoot: filepath.Join(root, ".data/workspaces"), GitMirrorRoot: filepath.Join(root, ".data/mirrors"),
 		QaAssetRoot: filepath.Join(root, ".data/qa-assets"), GitSyncIntervalSeconds: 300, GitSyncTimeoutSeconds: 600,
-		Runner: &conf.Runner{Image: "qa-web-agent-runner:latest", Network: "qa-web-agent-runner", MaxConcurrent: 2,
+		Runner: &conf.Runner{Executor: "docker", Image: "qa-web-agent-runner:latest", Network: "qa-web-agent-runner", MaxConcurrent: 2,
 			TurnTimeoutSeconds: 900, RunTimeoutSeconds: 1800, IdleTimeoutSeconds: 600, MaxPromptTurns: 50},
 		Artifacts: &conf.Artifacts{Driver: "local", Root: filepath.Join(root, ".data/artifacts"), RetentionDays: 30},
 	}
@@ -127,6 +131,7 @@ func TestPlatformSettings(t *testing.T) {
 	for key, value := range map[string]string{
 		"WORKSPACE_ROOT": "/srv/qa/workspaces", "GIT_MIRROR_ROOT": "/srv/qa/mirrors/", "GIT_SYNC_INTERVAL": "90s",
 		"QA_ASSET_ROOT": "/srv/qa/assets", "GIT_SYNC_TIMEOUT": "30m", "GIT_CA_FILE": "/etc/qa/ca.pem", "GIT_SSH_KNOWN_HOSTS": "/etc/qa/known_hosts", "GIT_ALLOW_LOCAL_REMOTES": "true",
+		"RUNNER_EXECUTOR": "fake", "RUNNER_FAKE_DIR": "/srv/qa/fake",
 		"RUNNER_IMAGE": "registry.acme.internal/runner:2", "RUNNER_NETWORK": "qa", "RUNNER_MAX_CONCURRENT": "8",
 		"RUNNER_TURN_TIMEOUT": "20m", "RUNNER_RUN_TIMEOUT": "1h", "RUNNER_IDLE_TIMEOUT": "2m", "RUNNER_MAX_PROMPT_TURNS": "12",
 		"ARTIFACT_DRIVER": "s3", "ARTIFACT_RETENTION_DAYS": "7", "ARTIFACT_S3_ENDPOINT": "https://s3.acme.internal/", "ARTIFACT_S3_REGION": "auto",
@@ -138,7 +143,7 @@ func TestPlatformSettings(t *testing.T) {
 		WorkspaceRoot: "/srv/qa/workspaces", GitMirrorRoot: "/srv/qa/mirrors",
 		QaAssetRoot: "/srv/qa/assets", GitSyncIntervalSeconds: 90, GitSyncTimeoutSeconds: 1800,
 		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowLocalRemotes: true,
-		Runner: &conf.Runner{Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
+		Runner: &conf.Runner{Executor: "fake", FakeDir: "/srv/qa/fake", Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
 			TurnTimeoutSeconds: 1200, RunTimeoutSeconds: 3600, IdleTimeoutSeconds: 120, MaxPromptTurns: 12},
 		Artifacts: &conf.Artifacts{Driver: "s3", RetentionDays: 7, S3: &conf.S3{Endpoint: "https://s3.acme.internal", Region: "auto",
 			Bucket: "qa-artifacts", AccessKeyId: "qa-writer", SecretAccessKey: "s3-signing-value"}},

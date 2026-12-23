@@ -85,6 +85,11 @@ type snapshotDetails struct {
 // biz.TrackedRepositoryNotSynced, biz.ErrUnknownRevision when a commit has
 // vanished since it was resolved, and biz.ErrRepositoryTooLarge.
 func (w *Workspaces) Prepare(ctx context.Context, projectID string, refs []biz.RepositoryRef) (_ biz.Workspace, err error) {
+	// Product code is not for other users of the host. Mounting a directory
+	// below does not depend on this one's mode.
+	if err := os.MkdirAll(w.Root, 0o700); err != nil {
+		return biz.Workspace{}, err
+	}
 	id := uuid.NewString()
 	dir := filepath.Join(w.Root, executionsDir, id)
 	out := biz.Workspace{ID: id, AssetsDir: filepath.Join(dir, "qa"), ArtifactsDir: filepath.Join(dir, "artifacts")}

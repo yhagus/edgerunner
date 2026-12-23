@@ -448,6 +448,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `GIT_CA_FILE` | empty | PEM file of private certificate authorities that `https` remotes may use |
 | `GIT_SSH_KNOWN_HOSTS` | empty | `known_hosts` file of the trusted SSH hosts; empty trusts the key a host presents first |
 | `GIT_ALLOW_LOCAL_REMOTES` | `false` | Accept `file://` remotes and hosts on loopback or link-local addresses; refused in production |
+| `RUNNER_EXECUTOR` | `docker` | What runs agent turns and Test Runs. `fake` follows test scripts instead and is accepted under `APP_ENV=test` only |
+| `RUNNER_FAKE_DIR` | empty | Directory that tests share with the fake runners |
 | `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
 | `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join |
 | `RUNNER_MAX_CONCURRENT` | `2` | Runner containers at once, 1–100 |
@@ -558,6 +560,36 @@ row, so don't commit to the repository by other means.
 
 A Project has at most 5000 QA Asset files. The dashboard saves text up to
 1 MiB, and an agent turn commits files up to 5 MiB and 50 MiB together.
+
+## Runners
+
+Agent turns and Test Runs happen in ephemeral runner containers (ADR-0001).
+`biz.RunnerExecutor` is the only way to one: create a runner on a Workspace,
+run a turn or Playwright in it, destroy it. `internal/runner` implements it on
+top of a `Launcher`, which supplies the container, and talks to the daemon
+inside over the container's standard streams. That works without a route
+between the two, so no port is published and the runner cannot call the
+control plane. `internal/runner/protocol` documents the protocol. The Docker
+launcher, the image and the daemon do not exist yet: until then a server with
+`RUNNER_EXECUTOR=docker` starts, but cannot create a runner.
+
+- `internal/workspace` prepares what a runner sees: the QA Assets to edit, a
+  directory for artifacts and a snapshot of each Tracked Repository at a
+  commit, without Git data, links or executable files. Snapshots live under
+  `WORKSPACE_ROOT` and are shared between runs; a periodic job deletes them a
+  day after their last use, together with Workspaces that a crash left. The
+  mirrors and the QA Asset history are never mounted.
+- The token of the Auth Profile is only in the environment of Claude Code, and
+  the headers and parameters of MCP servers only in a file on a tmpfs.
+  Environment Secrets go to the Playwright process alone.
+- The tools of the built-in Platform MCP server are Go functions of the control
+  plane (`biz.AgentTool`). `biz.PlatformTools` makes those that read Git history
+  and the names of Environment Secrets. To add a tool, append it to
+  `biz.AgentTurn.Tools`; the runner image does not change.
+
+Tests use fake runners that speak the real protocol and follow scripts, also
+in the compiled server: see `internal/runner/fake`, and `ScriptRunner` and
+`RunnerRequests` in `tests/support`.
 
 ## Mail
 

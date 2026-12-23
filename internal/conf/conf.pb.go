@@ -495,8 +495,13 @@ type Runner struct {
 	IdleTimeoutSeconds int32 `protobuf:"varint,6,opt,name=idle_timeout_seconds,json=idleTimeoutSeconds,proto3" json:"idle_timeout_seconds,omitempty"`
 	// Most agent turns that one prompt may take.
 	MaxPromptTurns int32 `protobuf:"varint,7,opt,name=max_prompt_turns,json=maxPromptTurns,proto3" json:"max_prompt_turns,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// docker or fake. The fake one runs scripts of tests instead of containers
+	// and is refused outside the test mode.
+	Executor string `protobuf:"bytes,8,opt,name=executor,proto3" json:"executor,omitempty"`
+	// Absolute directory that tests share with the fake executor.
+	FakeDir       string `protobuf:"bytes,9,opt,name=fake_dir,json=fakeDir,proto3" json:"fake_dir,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Runner) Reset() {
@@ -576,6 +581,20 @@ func (x *Runner) GetMaxPromptTurns() int32 {
 		return x.MaxPromptTurns
 	}
 	return 0
+}
+
+func (x *Runner) GetExecutor() string {
+	if x != nil {
+		return x.Executor
+	}
+	return ""
+}
+
+func (x *Runner) GetFakeDir() string {
+	if x != nil {
+		return x.FakeDir
+	}
+	return ""
 }
 
 // Artifacts selects where Test Artifacts are stored and for how long.
@@ -918,7 +937,7 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x18git_sync_timeout_seconds\x18D \x01(\x05R\x15gitSyncTimeoutSeconds\x12\x1e\n" +
 	"\vgit_ca_file\x18E \x01(\tR\tgitCaFile\x12-\n" +
 	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x125\n" +
-	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\x9d\x02\n" +
+	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\xd4\x02\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +
@@ -926,7 +945,9 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x14turn_timeout_seconds\x18\x04 \x01(\x05R\x12turnTimeoutSeconds\x12.\n" +
 	"\x13run_timeout_seconds\x18\x05 \x01(\x05R\x11runTimeoutSeconds\x120\n" +
 	"\x14idle_timeout_seconds\x18\x06 \x01(\x05R\x12idleTimeoutSeconds\x12(\n" +
-	"\x10max_prompt_turns\x18\a \x01(\x05R\x0emaxPromptTurns\"x\n" +
+	"\x10max_prompt_turns\x18\a \x01(\x05R\x0emaxPromptTurns\x12\x1a\n" +
+	"\bexecutor\x18\b \x01(\tR\bexecutor\x12\x19\n" +
+	"\bfake_dir\x18\t \x01(\tR\afakeDir\"x\n" +
 	"\tArtifacts\x12\x16\n" +
 	"\x06driver\x18\x01 \x01(\tR\x06driver\x12\x12\n" +
 	"\x04root\x18\x02 \x01(\tR\x04root\x12%\n" +

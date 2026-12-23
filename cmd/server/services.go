@@ -62,7 +62,10 @@ type gitFeature struct {
 	assets       *service.QAAssetService
 	explorer     *service.RepositoryExplorerService
 	environments *service.TargetEnvironmentService
-	worker       *data.GitSyncWorker
+	// mirrors and assetStore are what Workspaces are made of.
+	mirrors    *gitstore.Mirrors
+	assetStore gitstore.Assets
+	worker     *data.GitSyncWorker
 	// syncDue queues the syncs that worker runs.
 	syncDue biz.PeriodicJob
 	// close releases the queue connection after the servers stop.
@@ -94,6 +97,7 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		environments: &service.TargetEnvironmentService{
 			Environments: biz.TargetEnvironmentUsecase{Repo: store, Audit: audit},
 			Branches:     biz.BranchMappingUsecase{Repo: store, Commits: mirrors, Audit: audit}},
+		mirrors: mirrors, assetStore: assets,
 		worker:  data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
 		syncDue: syncs.DueJob(),
 		close:   func() { queue.Close() },
