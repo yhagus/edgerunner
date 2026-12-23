@@ -83,6 +83,11 @@ export function describeError(error: unknown, messagesByCode: Record<string, str
   return messagesByCode[failure.code] ?? messages[failure.code] ?? fallback
 }
 
+/** The code of a failed call, to branch on. */
+export function errorCodeOf(error: unknown): string | undefined {
+  return apiErrorOf(error)?.code
+}
+
 /** Finds the ApiError in what `useAsyncData` and `createError` wrap. */
 function apiErrorOf(error: unknown): ApiError | undefined {
   if (error instanceof ApiError) return error
