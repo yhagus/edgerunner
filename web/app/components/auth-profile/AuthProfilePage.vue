@@ -12,8 +12,7 @@ const props = defineProps<{ scope: AuthProfileScope }>()
 const textsByScope = {
   shared: {
     title: 'Shared Auth Profiles',
-    description:
-      'LLM gateways that the whole team can use. Everyone sees the endpoint and models, and nobody sees the token.',
+    description: 'LLM gateways that the team can use without seeing their tokens.',
     empty: 'No shared Auth Profiles yet',
     deletion: 'The whole team loses access to it, and its token is deleted. This cannot be undone.',
   },
@@ -108,7 +107,8 @@ function rowActions(authProfile: AuthProfile): DropdownMenuItem[] {
     <template #actions>
       <UButton
         v-if="mayCreate"
-        label="Create Auth Profile"
+        label="Create"
+        aria-label="Create Auth Profile"
         icon="i-lucide-plus"
         @click="handleCreate"
       />

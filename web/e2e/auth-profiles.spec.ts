@@ -97,7 +97,7 @@ test('keeps, protects and replaces the saved token without ever showing it', asy
   await openEditForm(page, name)
   await expect(form.getByText('requires the auth token again')).toBeVisible()
   await form.getByLabel('Base URL').fill(`https://new.${host}`)
-  await expect(form.getByText('The saved token only works with the old base URL')).toBeVisible()
+  await expect(form.getByText('The saved token is never sent to a new base URL')).toBeVisible()
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(form.getByText('Enter the auth token', { exact: true })).toBeVisible()
   await form.getByLabel('Auth token').fill(newToken)

@@ -46,7 +46,7 @@ const baseUrlDescription = computed(() => {
 const tokenDescription = computed(() => {
   if (!props.authProfile) return 'It is encrypted when you save, and nobody can see it again.'
   if (baseUrlChanged.value) {
-    return 'The saved token only works with the old base URL. Enter the token for the new one.'
+    return 'The saved token is never sent to a new base URL. Enter the token for this one.'
   }
   return 'A token is saved and cannot be shown. Leave this empty to keep it, or enter a new one to replace it.'
 })
