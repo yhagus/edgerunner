@@ -120,8 +120,8 @@ func TestTurnSetup(t *testing.T) {
 	}
 	for secret, want := range map[string]string{authToken: "variable ANTHROPIC_AUTH_TOKEN", headerSecret: "file mcp.json", parameterSecret: "file mcp.json"} {
 		for place, content := range places {
-			if strings.Contains(content, secret) != (place == want) {
-				t.Errorf("%s: contains %q = %v, want it in %s only", place, secret, !(place == want), want)
+			if found := strings.Contains(content, secret); found != (place == want) {
+				t.Errorf("%s: contains %q = %v, want it in %s only", place, secret, found, want)
 			}
 		}
 		if strings.Contains(l.logs.String(), secret) {

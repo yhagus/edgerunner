@@ -291,7 +291,7 @@ func TestTurnBecomesACommit(t *testing.T) {
 	if err := store.Create(projectID, author); err != nil {
 		t.Fatal(err)
 	}
-	w.Workspaces.Assets = store
+	w.Assets = store
 	prepared, err := w.Prepare(t.Context(), projectID, nil)
 	if err != nil {
 		t.Fatal(err)
