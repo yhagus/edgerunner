@@ -33,6 +33,9 @@ const (
 	AuditUserDeactivate       AuditAction = "user.deactivate"
 	AuditUserReactivate       AuditAction = "user.reactivate"
 	AuditUserDelete           AuditAction = "user.delete"
+	AuditAuthProfileCreate    AuditAction = "auth_profile.create"
+	AuditAuthProfileUpdate    AuditAction = "auth_profile.update"
+	AuditAuthProfileDelete    AuditAction = "auth_profile.delete"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -45,9 +48,10 @@ const (
 
 // Kinds of audit event targets.
 const (
-	TargetUser    = "user"
-	TargetRole    = "role"
-	TargetSession = "session"
+	TargetUser        = "user"
+	TargetRole        = "role"
+	TargetSession     = "session"
+	TargetAuthProfile = "auth_profile"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

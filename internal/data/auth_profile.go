@@ -70,6 +70,15 @@ func (s *Store) AuthProfiles(ctx context.Context, scope biz.AuthProfileScope) ([
 	return profiles, nil
 }
 
+// AuthProfile returns the profile with the given ID in any scope.
+func (s *Store) AuthProfile(ctx context.Context, id string) (biz.AuthProfile, error) {
+	var row authProfile
+	if err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error; err != nil {
+		return biz.AuthProfile{}, authProfileError(err)
+	}
+	return row.entity(), nil
+}
+
 // InsertAuthProfile stores p and returns it as saved.
 func (s *Store) InsertAuthProfile(ctx context.Context, p biz.AuthProfile) (biz.AuthProfile, error) {
 	row := authProfileRow(p)

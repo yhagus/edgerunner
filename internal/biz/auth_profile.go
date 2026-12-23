@@ -48,6 +48,12 @@ type AuthProfileRepo interface {
 	// result, or nothing when change fails.
 	UpdateAuthProfile(ctx context.Context, scope AuthProfileScope, id string, change func(*AuthProfile) error) (AuthProfile, error)
 	DeleteAuthProfile(ctx context.Context, scope AuthProfileScope, id string) error
+
+	// AuthProfile returns the profile whatever its scope. The caller decides
+	// whether the user may know about it.
+	AuthProfile(ctx context.Context, id string) (AuthProfile, error)
+	// Profile returns the user with their current permissions.
+	Profile(ctx context.Context, userID string) (Profile, error)
 }
 
 // NewAuthProfile holds the values of an Auth Profile to create.
@@ -81,6 +87,23 @@ func newAuthProfile(secrets *SecretCipher, scope AuthProfileScope, in NewAuthPro
 	return p, checkDefaultModel(p)
 }
 
+// fields names the values patch sets, for the audit trail.
+func (patch AuthProfilePatch) fields() []string {
+	fields := []string{}
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{
+		{"name", patch.Name != nil}, {"base_url", patch.BaseURL != nil}, {"auth_token", patch.AuthToken != nil},
+		{"allowed_models", patch.AllowedModels != nil}, {"default_model", patch.DefaultModel != nil},
+	} {
+		if f.set {
+			fields = append(fields, f.name)
+		}
+	}
+	return fields
+}
+
 // apply edits p as patch asks.
 func (patch AuthProfilePatch) apply(secrets *SecretCipher, p *AuthProfile) error {
 	if patch.Name != nil {
@@ -90,6 +113,12 @@ func (patch AuthProfilePatch) apply(secrets *SecretCipher, p *AuthProfile) error
 		baseURL, err := normalizeEndpoint(*patch.BaseURL)
 		if err != nil {
 			return err
+		}
+		// Whoever may edit a profile must not be able to send its stored
+		// token to a server of their own. The path counts too: gateways
+		// tell tenants apart by it.
+		if baseURL != p.BaseURL && patch.AuthToken == nil {
+			return AuthTokenRequired
 		}
 		p.BaseURL = baseURL
 	}

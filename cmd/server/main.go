@@ -102,7 +102,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
-	sharedAuthProfiles, personalAuthProfiles := newAuthProfileServices(store, secrets)
+	sharedAuthProfiles, personalAuthProfiles := newAuthProfileServices(store, secrets, audit)
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
