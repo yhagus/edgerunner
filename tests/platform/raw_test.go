@@ -144,12 +144,11 @@ func TestRawRouteStreamsPastTheRequestDeadline(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	viewer := stack.Start(t).SignIn(t, biz.RoleViewer)
-	ended := make(chan error, 1)
+	ended := make(chan struct{})
 	route := liveRoute()
 	route.Serve = func(w http.ResponseWriter, r *http.Request) error {
-		err := ticks(w, r)
-		ended <- err
-		return err
+		defer close(ended)
+		return ticks(w, r)
 	}
 	srv := startRaw(t, stack, 1000, route)
 	res := srv.get(t, rawBase+"/events", viewer.AccessToken)
@@ -199,8 +198,11 @@ func TestLiveRouteEndsWhenTheUserIsDeactivated(t *testing.T) {
 	}
 	api.Do(t, "POST", "/api/v1/users/"+viewer.ID+"/deactivate", admin.AccessToken, nil).Want(t, 200, nil)
 	srv.wantError(t, path, "", 401, "AUTH_UNAUTHENTICATED")
-	ended := make(chan error, 1)
-	go func() { _, err := io.Copy(io.Discard, res.Body); ended <- err }()
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		_, _ = io.Copy(io.Discard, res.Body) // Any end will do.
+	}()
 	select {
 	case <-ended:
 	case <-time.After(20 * time.Second):
