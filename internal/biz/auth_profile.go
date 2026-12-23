@@ -89,19 +89,10 @@ func newAuthProfile(secrets *SecretCipher, scope AuthProfileScope, in NewAuthPro
 
 // fields names the values patch sets, for the audit trail.
 func (patch AuthProfilePatch) fields() []string {
-	fields := []string{}
-	for _, f := range []struct {
-		name string
-		set  bool
-	}{
-		{"name", patch.Name != nil}, {"base_url", patch.BaseURL != nil}, {"auth_token", patch.AuthToken != nil},
-		{"allowed_models", patch.AllowedModels != nil}, {"default_model", patch.DefaultModel != nil},
-	} {
-		if f.set {
-			fields = append(fields, f.name)
-		}
-	}
-	return fields
+	return setFields(
+		patchField{"name", patch.Name != nil}, patchField{"base_url", patch.BaseURL != nil}, patchField{"auth_token", patch.AuthToken != nil},
+		patchField{"allowed_models", patch.AllowedModels != nil}, patchField{"default_model", patch.DefaultModel != nil},
+	)
 }
 
 // apply edits p as patch asks.

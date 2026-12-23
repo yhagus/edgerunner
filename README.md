@@ -163,6 +163,56 @@ checked: restrict what runners can reach with network rules.
 `biz.AuthProfileUsecase.Resolve` turns a user's choice of profile and model
 into the credential for one agent turn.
 
+### Agent Profiles and the MCP Catalog
+
+`/api/v1/agent-profile` is the caller's own Agent Profile: extra
+instructions, Skills, Remote MCP servers and the MCP Catalog entries they
+enabled. No route names a user, and parts of someone else's profile answer
+404 to everyone.
+
+**Skills** are named like folders: lower-case letters, digits and hyphens.
+Their frontmatter may only describe the Skill or narrow it. Fields that give
+the agent more rights (`hooks`, `allowed-tools`, `shell`, `model`, `context`,
+`agent`, `background`) and unknown ones are refused with their names, never
+removed silently.
+
+**Remote MCP servers** use `http` (Streamable HTTP) or `sse` and follow the
+`baseUrl` rules above. The API returns header names, never values. Changing
+the URL of a server with headers requires `headers` in the same `PATCH`. A
+URL is readable by its owner and stored in clear text, so secrets belong in
+headers.
+
+**The MCP Catalog** (`/api/v1/mcp-catalog`) is the only source of local
+`stdio` servers. Administrators name a command that is installed in the
+runner image, never a command line, and describe its parameters. The name
+and the command of an entry are final, because users gave their secrets to
+that server.
+
+| When an entry | users' selections |
+| --- | --- |
+| is disabled | stay, but the server does not run until the entry is enabled again; nobody can opt in meanwhile |
+| loses a parameter | ignore its value, and drop it when next saved |
+| gains a required parameter without a default | do not run until the user fills it in (`missingParameters`) |
+| is deleted | are deleted with their values |
+
+The runner starts a catalog server under this contract:
+
+- The executable is `/opt/runner/mcp/<command>`, started directly: no shell,
+  no arguments.
+- Each parameter with a value arrives as the environment variable
+  `MCP_PARAM_<name>`. The fixed prefix keeps an entry from setting variables
+  such as `NODE_OPTIONS`. A launcher that turns one into an argument passes
+  `--option=value` as a single argument, so a value never reads as an option.
+- Nothing else of the runner's environment reaches the server, in particular
+  not `ANTHROPIC_AUTH_TOKEN`.
+
+Claude Code replaces `${NAME}` in its MCP configuration with variables of its
+own environment. Header and parameter values that contain `${` are therefore
+refused.
+
+`biz.AgentProfileUsecase.Resolve` returns what a user's profile adds to one
+agent turn, with decrypted values as `biz.Secret`.
+
 ## Health and caching
 
 Use `/livez` to check the process and `/readyz` to route traffic.
@@ -328,12 +378,13 @@ there.
 
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user and Auth Profile change are recorded with their outcome. Each event is a log
+role, user, Auth Profile, Agent Profile and MCP Catalog change are recorded
+with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
-changed field names, never passwords, tokens or links. A failed write is
+changed field names, never passwords, tokens, links or Skill contents. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
 prune old rows to suit your retention policy.

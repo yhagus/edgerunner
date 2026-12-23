@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package api.agentprofile.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/agentprofile/v1;agentprofilev1";
+
+// AgentProfileService manages the caller's own Agent Profile: extra
+// instructions, Skills, Remote MCP servers and the MCP Catalog entries they
+// enabled. No request names a user, and parts of another user's profile are
+// NOT_FOUND for every caller, administrators included.
+service AgentProfileService {
+  rpc GetAgentProfile(GetAgentProfileRequest) returns (AgentProfileView) {
+    option (google.api.http) = {get: "/api/v1/agent-profile"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:read"};
+  }
+  rpc UpdateAgentProfile(UpdateAgentProfileRequest) returns (AgentProfileView) {
+    option (google.api.http) = {patch: "/api/v1/agent-profile" body: "*"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+
+  rpc GetSkill(GetSkillRequest) returns (SkillView) {
+    option (google.api.http) = {get: "/api/v1/agent-profile/skills/{id}"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:read"};
+  }
+  rpc CreateSkill(CreateSkillRequest) returns (SkillView) {
+    option (google.api.http) = {post: "/api/v1/agent-profile/skills" body: "*"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+  rpc UpdateSkill(UpdateSkillRequest) returns (SkillView) {
+    option (google.api.http) = {patch: "/api/v1/agent-profile/skills/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+  rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse) {
+    option (google.api.http) = {delete: "/api/v1/agent-profile/skills/{id}"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+
+  rpc CreateRemoteMcpServer(CreateRemoteMcpServerRequest) returns (RemoteMcpServerView) {
+    option (google.api.http) = {post: "/api/v1/agent-profile/remote-mcp-servers" body: "*"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+  rpc UpdateRemoteMcpServer(UpdateRemoteMcpServerRequest) returns (RemoteMcpServerView) {
+    option (google.api.http) = {patch: "/api/v1/agent-profile/remote-mcp-servers/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+  rpc DeleteRemoteMcpServer(DeleteRemoteMcpServerRequest) returns (DeleteRemoteMcpServerResponse) {
+    option (google.api.http) = {delete: "/api/v1/agent-profile/remote-mcp-servers/{id}"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+
+  // UpdateCatalogSelection selects a catalog entry, or changes the caller's
+  // selection of it. The ID is that of the catalog entry.
+  rpc UpdateCatalogSelection(UpdateCatalogSelectionRequest) returns (CatalogServerView) {
+    option (google.api.http) = {patch: "/api/v1/agent-profile/catalog-servers/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+  // DeleteCatalogSelection also deletes the values the caller entered.
+  rpc DeleteCatalogSelection(DeleteCatalogSelectionRequest) returns (DeleteCatalogSelectionResponse) {
+    option (google.api.http) = {delete: "/api/v1/agent-profile/catalog-servers/{id}"};
+    option (api.policy.v1.access) = {permission: "agent_profiles:update"};
+  }
+}
+
+// AgentProfileView is empty for a user who never saved anything.
+message AgentProfileView {
+  string instructions = 1;
+  repeated SkillSummary skills = 2;
+  repeated RemoteMcpServerView remote_mcp_servers = 3;
+  // The enabled catalog entries, and the disabled ones the user selected
+  // while they were enabled.
+  repeated CatalogServerView catalog_servers = 4;
+}
+
+// SkillSummary is a Skill without its content, which GetSkill returns.
+message SkillSummary {
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+message SkillView {
+  string id = 1;
+  string name = 2;
+  // The Markdown of SKILL.md.
+  string content = 3;
+  bool enabled = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// RemoteMcpServerView never carries header values, which are write-only.
+message RemoteMcpServerView {
+  string id = 1;
+  string name = 2;
+  // http (Streamable HTTP) or sse.
+  string transport = 3;
+  string url = 4;
+  repeated string header_names = 5;
+  bool enabled = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// CatalogServerView is an MCP Catalog entry with the user's choice.
+message CatalogServerView {
+  // The ID of the catalog entry.
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  // False when an administrator disabled the entry. The server does not run
+  // then, whatever the user chose.
+  bool available = 4;
+  // Whether the user enabled the server.
+  bool enabled = 5;
+  repeated CatalogParameterView parameters = 6;
+  // Required parameters without a value. The server does not run while there
+  // are any.
+  repeated string missing_parameters = 7;
+}
+message CatalogParameterView {
+  string name = 1;
+  string description = 2;
+  bool secret = 3;
+  bool required = 4;
+  string default_value = 5;
+  // Whether the user entered a value of their own.
+  bool has_value = 6;
+  // That value, empty for one that is secret or was when it was entered.
+  string value = 7;
+}
+
+message GetAgentProfileRequest {}
+message UpdateAgentProfileRequest {
+  // Markdown added to the agent's instructions.
+  optional string instructions = 1 [(buf.validate.field).string = {max_bytes: 16384 pattern: "^[^\\x00]*$"}];
+}
+
+message GetSkillRequest { string id = 1; }
+message CreateSkillRequest {
+  // The Skill's folder name, which is also its command.
+  string name = 1 [(buf.validate.field).string = {max_len: 64 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  // Frontmatter fields that give the agent more rights, such as hooks and
+  // allowed-tools, are refused with their names.
+  string content = 2 [(buf.validate.field).string = {min_len: 1 max_bytes: 65536 pattern: "^[^\\x00]*$"}];
+  // Defaults to true.
+  optional bool enabled = 3;
+}
+message UpdateSkillRequest {
+  string id = 1;
+  optional string name = 2 [(buf.validate.field).string = {max_len: 64 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  optional string content = 3 [(buf.validate.field).string = {min_len: 1 max_bytes: 65536 pattern: "^[^\\x00]*$"}];
+  optional bool enabled = 4;
+}
+message DeleteSkillRequest { string id = 1; }
+message DeleteSkillResponse {}
+
+message RemoteMcpHeader {
+  string name = 1 [(buf.validate.field).string = {max_len: 100 pattern: "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"}];
+  // Visible ASCII, with spaces only between other characters.
+  string value = 2 [(buf.validate.field).string = {max_len: 8192 pattern: "^[!-~]([ -~]*[!-~])?$"}];
+}
+message RemoteMcpHeaders {
+  repeated RemoteMcpHeader values = 1 [(buf.validate.field).repeated.max_items = 20];
+}
+message CreateRemoteMcpServerRequest {
+  // The name the agent sees, as in the tool mcp__<name>__<tool>.
+  string name = 1 [(buf.validate.field).string = {max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  string transport = 2 [(buf.validate.field).string = {in: ["http", "sse"]}];
+  // Must be https, or http when the host is a private IP address or an
+  // internal name. It is stored and returned in clear text: secrets belong
+  // in headers.
+  string url = 3 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  RemoteMcpHeaders headers = 4;
+  // Defaults to true.
+  optional bool enabled = 5;
+}
+message UpdateRemoteMcpServerRequest {
+  string id = 1;
+  optional string name = 2 [(buf.validate.field).string = {max_len: 40 pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}];
+  optional string transport = 3 [(buf.validate.field).string = {in: ["http", "sse"]}];
+  // Changing it requires headers in the same request when some are stored,
+  // so that they never reach a server they were not entered for.
+  optional string url = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // Replaces all stored headers; an empty list removes them. Omit it to keep
+  // the stored ones.
+  RemoteMcpHeaders headers = 5;
+  optional bool enabled = 6;
+}
+message DeleteRemoteMcpServerRequest { string id = 1; }
+message DeleteRemoteMcpServerResponse {}
+
+message CatalogParameterValue {
+  string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  // Replaces the stored value. Omit it to delete the stored one.
+  optional string value = 2 [(buf.validate.field).string = {min_len: 1 max_len: 8192 pattern: "^[^\\x00]*$"}];
+}
+message UpdateCatalogSelectionRequest {
+  // The ID of the catalog entry.
+  string id = 1;
+  // A new selection is disabled unless this is true.
+  optional bool enabled = 2;
+  // Changes these values and keeps the others.
+  repeated CatalogParameterValue parameters = 3 [(buf.validate.field).repeated.max_items = 30];
+}
+message DeleteCatalogSelectionRequest { string id = 1; }
+message DeleteCatalogSelectionResponse {}

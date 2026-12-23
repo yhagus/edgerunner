@@ -6,6 +6,21 @@ type Failure string
 
 func (f Failure) Error() string { return string(f) }
 
+// InvalidField rejects one value of a request when the reason depends on the
+// request, such as the name of an unknown parameter. It matches Code.
+type InvalidField struct {
+	Code Failure
+	// Field is the JSON name of the request field.
+	Field string
+	// Reason is shown to the user. It never repeats a secret value.
+	Reason string
+}
+
+func (e *InvalidField) Error() string { return string(e.Code) }
+
+// Unwrap returns the failure code.
+func (e *InvalidField) Unwrap() error { return e.Code }
+
 // The failures the business and data layers report. internal/server maps
 // each to a response status; any other error is an internal error.
 const (
@@ -58,6 +73,33 @@ const (
 	DefaultModelNotAllowed Failure = "AUTH_PROFILE_DEFAULT_MODEL_NOT_ALLOWED"
 	// ModelNotAllowed rejects a model the chosen Auth Profile does not offer.
 	ModelNotAllowed Failure = "AUTH_PROFILE_MODEL_NOT_ALLOWED"
+	// SkillNameTaken rejects a name another Skill of the same user has.
+	SkillNameTaken Failure = "SKILL_NAME_TAKEN"
+	// InvalidSkillContent rejects a Skill with frontmatter that is malformed
+	// or holds fields that are not allowed.
+	InvalidSkillContent Failure = "SKILL_CONTENT_INVALID"
+	// AgentProfileLimitReached rejects adding more to an Agent Profile than a
+	// turn can carry.
+	AgentProfileLimitReached Failure = "AGENT_PROFILE_LIMIT_REACHED"
+	// MCPServerNameTaken rejects an MCP server name that another server of the
+	// same user or of the MCP Catalog has.
+	MCPServerNameTaken Failure = "MCP_SERVER_NAME_TAKEN"
+	// MCPServerNameReserved rejects the name of a built-in MCP server.
+	MCPServerNameReserved Failure = "MCP_SERVER_NAME_RESERVED"
+	// InvalidRemoteMCPURL rejects the URL of a Remote MCP server that a runner
+	// must not call or that carries more than an address.
+	InvalidRemoteMCPURL Failure = "REMOTE_MCP_SERVER_INVALID_URL"
+	// InvalidRemoteMCPHeaders rejects headers a Remote MCP server cannot have.
+	InvalidRemoteMCPHeaders Failure = "REMOTE_MCP_SERVER_INVALID_HEADERS"
+	// RemoteMCPHeadersRequired rejects moving a Remote MCP server to another
+	// URL without entering its headers again.
+	RemoteMCPHeadersRequired Failure = "REMOTE_MCP_SERVER_HEADERS_REQUIRED"
+	// MCPCatalogEntryDisabled rejects opting in to an MCP Catalog entry an
+	// administrator disabled.
+	MCPCatalogEntryDisabled Failure = "MCP_CATALOG_ENTRY_DISABLED"
+	// InvalidMCPParameters rejects a parameter list of an MCP Catalog entry,
+	// or the values a user gives for one.
+	InvalidMCPParameters Failure = "MCP_PARAMETERS_INVALID"
 	// UnknownPermission rejects a grant outside the permission catalog.
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.
