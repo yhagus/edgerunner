@@ -147,3 +147,19 @@ func TestQAAssetConcurrentEdits(t *testing.T) {
 	}
 	support.Git(t, repository, "fsck", "--strict")
 }
+
+func TestNewProjectHasQAAssets(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	engineer := srv.SignIn(t, biz.RoleQAEngineer)
+	_, repository := createProject(t, stack, srv, engineer)
+	want := []string{"README.md", "fixtures/README.md", "playwright.config.ts", "scenarios/availability.md",
+		"tests/api/availability.spec.ts", "tests/browser/availability.spec.ts"}
+	if got := strings.Fields(support.Git(t, repository, "ls-tree", "-r", "--name-only", "main")); !slices.Equal(got, want) {
+		t.Errorf("files = %v, want %v", got, want)
+	}
+	if got := support.Git(t, repository, "log", "--format=%an|%ae|%s", "main"); got != "qa_engineer|"+engineer.ID+"@users.invalid|Create QA Assets" {
+		t.Errorf("history = %q", got)
+	}
+}

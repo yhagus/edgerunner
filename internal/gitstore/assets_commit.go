@@ -51,55 +51,64 @@ type assetEntry struct {
 	reverts plumbing.Hash
 }
 
-// commit makes a commit of what change returns for the latest files, which
-// it may modify and which are empty in a repository without commits. It
-// returns the latest commit when the files stay the same.
-func (a Assets) commit(ctx context.Context, projectID string, entry assetEntry, change func(repo *git.Repository, files assetFiles) (assetFiles, error)) (commitID plumbing.Hash, err error) {
+// assetEdit returns what becomes of files, which it may modify. Contents go
+// into repo. Without commits there are no files yet.
+type assetEdit func(repo *git.Repository, files assetFiles) (assetFiles, error)
+
+// commit applies edit to the latest files of the Project and commits the
+// result. It returns the latest commit when the files stay the same.
+func (a Assets) commit(ctx context.Context, projectID string, entry assetEntry, edit assetEdit) (commitID plumbing.Hash, err error) {
+	err = a.Lock(ctx, projectID, func(ctx context.Context) (err error) {
+		commitID, err = a.commitLocked(ctx, projectID, entry, edit)
+		return err
+	})
+	return commitID, err
+}
+
+// commitLocked is commit for a caller that holds the lock.
+func (a Assets) commitLocked(ctx context.Context, projectID string, entry assetEntry, edit assetEdit) (plumbing.Hash, error) {
 	message, err := entry.text()
 	if err != nil {
 		return plumbing.ZeroHash, err
 	}
-	err = a.Lock(ctx, projectID, func(ctx context.Context) error {
-		repo, err := a.Open(projectID)
-		if err != nil {
-			return err
-		}
-		head, err := headCommit(repo)
-		if err != nil {
-			return err
-		}
-		files, err := readFiles(repo, head)
-		if err != nil {
-			return err
-		}
-		count := len(files)
-		if files, err = change(repo, files); err != nil {
-			return err
-		}
-		if len(files) > maxAssetFiles && len(files) > count {
-			return biz.AssetLimitReached
-		}
-		tree, err := writeTree(repo.Storer, files)
-		if err != nil {
-			return fmt.Errorf("write QA Asset tree: %w", err)
-		}
-		if same, err := hasTree(repo, head, tree); err != nil || same {
-			commitID = head
-			return err
-		}
-		now := time.Now().UTC()
-		c := object.Commit{TreeHash: tree, Message: message,
-			Author:    object.Signature{Name: signatureName(entry.author.Name), Email: entry.author.UserID + authorDomain, When: now},
-			Committer: object.Signature{Name: platformName, Email: platformEmail, When: now}}
-		if !head.IsZero() {
-			c.ParentHashes = []plumbing.Hash{head}
-		}
-		if commitID, err = writeObject(repo.Storer, &c); err != nil {
-			return fmt.Errorf("write QA Asset commit: %w", err)
-		}
-		return a.moveHead(ctx, projectID, head, commitID)
-	})
-	return commitID, err
+	repo, err := a.Open(projectID)
+	if err != nil {
+		return plumbing.ZeroHash, err
+	}
+	head, err := headCommit(repo)
+	if err != nil {
+		return plumbing.ZeroHash, err
+	}
+	files, err := readFiles(repo, head)
+	if err != nil {
+		return plumbing.ZeroHash, err
+	}
+	count := len(files)
+	if files, err = edit(repo, files); err != nil {
+		return plumbing.ZeroHash, err
+	}
+	if len(files) > maxAssetFiles && len(files) > count {
+		return plumbing.ZeroHash, biz.AssetLimitReached
+	}
+	tree, err := writeTree(repo.Storer, files)
+	if err != nil {
+		return plumbing.ZeroHash, fmt.Errorf("write QA Asset tree: %w", err)
+	}
+	if same, err := hasTree(repo, head, tree); err != nil || same {
+		return head, err
+	}
+	now := time.Now().UTC()
+	c := object.Commit{TreeHash: tree, Message: message,
+		Author:    object.Signature{Name: signatureName(entry.author.Name), Email: entry.author.UserID + authorDomain, When: now},
+		Committer: object.Signature{Name: platformName, Email: platformEmail, When: now}}
+	if !head.IsZero() {
+		c.ParentHashes = []plumbing.Hash{head}
+	}
+	commitID, err := writeObject(repo.Storer, &c)
+	if err != nil {
+		return plumbing.ZeroHash, fmt.Errorf("write QA Asset commit: %w", err)
+	}
+	return commitID, a.moveHead(ctx, projectID, head, commitID)
 }
 
 // text returns the commit message. Its last paragraph is always written
