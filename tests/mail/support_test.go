@@ -107,7 +107,7 @@ func setup(t *testing.T) *suite {
 		redis: redis, redisAddr: redisAddr, mailpit: mailpit{url: apiURL}}
 }
 
-// allowAccounts seeds the user role that registration assigns and raises
+// allowAccounts seeds the viewer role that registration assigns and raises
 // the throttles of the mailing endpoints for processes started afterwards,
 // so scenarios that mail many accounts stay clear of them. The migration
 // suite covers the default limits.

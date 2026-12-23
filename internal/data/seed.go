@@ -27,19 +27,19 @@ func (s *Store) WithSeedTransaction(ctx context.Context, fn func(biz.SeedWriter)
 	})
 }
 
-func (w seedWriter) EnsureSystemRole(r biz.Role) (string, error) {
-	row := role{ID: r.ID, Name: r.Name, IsSystem: r.IsSystem}
+func (w seedWriter) EnsureSystemRole(r biz.Role) (string, bool, error) {
+	row := role{ID: r.ID, Name: r.Name, Description: r.Description, IsSystem: r.IsSystem}
 	result := w.tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "name"}},
 		DoNothing: true,
 	}).Create(&row)
 	if result.Error != nil || result.RowsAffected == 1 {
-		return row.ID, result.Error
+		return row.ID, true, result.Error
 	}
 	var existing role
 	err := w.tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("name = ? AND is_system", r.Name).Take(&existing).Error
-	return existing.ID, err
+	return existing.ID, false, err
 }
 
 func (w roleWriter) ReplaceGrants(id string, permissions []string) error {

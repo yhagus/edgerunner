@@ -11,12 +11,19 @@ type SeedRepo interface {
 	WithSeedTransaction(context.Context, func(SeedWriter) error) error
 }
 
+// SeedWriter changes roles and the administrator inside one transaction.
 type SeedWriter interface {
-	EnsureSystemRole(Role) (string, error)
+	// EnsureSystemRole stores the role without its grants unless a system
+	// role with its name exists. It returns the stored role's ID and whether
+	// it was created, and fails when a custom role has the name.
+	EnsureSystemRole(Role) (id string, created bool, err error)
 	ReplaceGrants(string, []string) error
 	EnsureAdministrator(User, string) error
 }
 
+// Seed ensures that the system roles and an administrator exist. Running it
+// again restores every permission of the admin role and keeps the grants
+// administrators chose for the other roles.
 func Seed(ctx context.Context, repo SeedRepo, email, password string) error {
 	digest, err := argon2id.CreateHash(password, argon2id.DefaultParams)
 	if err != nil {
@@ -28,22 +35,26 @@ func Seed(ctx context.Context, repo SeedRepo, email, password string) error {
 	}
 	admin := User{ID: id.String(), Email: NormalizeEmail(email), Name: "Administrator", PasswordDigest: digest, EmailVerified: true}
 	return repo.WithSeedTransaction(ctx, func(tx SeedWriter) error {
-		for _, name := range []string{"user", "admin"} {
-			roleID, err := uuid.NewV7()
+		var adminRoleID string
+		for _, role := range SystemRoles() {
+			newID, err := uuid.NewV7()
 			if err != nil {
 				return err
 			}
-			existingID, err := tx.EnsureSystemRole(Role{ID: roleID.String(), Name: name, IsSystem: true})
+			role.ID = newID.String()
+			id, created, err := tx.EnsureSystemRole(role)
 			if err != nil {
 				return err
 			}
-			if name == "admin" {
-				if err := tx.ReplaceGrants(existingID, Permissions()); err != nil {
+			if role.Name == RoleAdmin {
+				adminRoleID = id
+			}
+			if created || role.Name == RoleAdmin {
+				if err := tx.ReplaceGrants(id, role.Permissions); err != nil {
 					return err
 				}
-				return tx.EnsureAdministrator(admin, existingID)
 			}
 		}
-		return nil
+		return tx.EnsureAdministrator(admin, adminRoleID)
 	})
 }

@@ -267,7 +267,7 @@ func setup(t *testing.T) *suite {
 	if out, err := exec.CommandContext(ctx, "make", "db-migrate").CombinedOutput(); err != nil {
 		t.Fatalf("migrate: %v %s", err, out)
 	}
-	// Seeding creates the user role that registration assigns.
+	// Seeding creates the viewer role that registration assigns.
 	seed := exec.CommandContext(ctx, "make", "db-seed")
 	seed.Env = append(seed.Environ(), "SEED_ADMIN_EMAIL=admin@acme.internal", "SEED_ADMIN_PASSWORD=test-admin-secret")
 	if out, err := seed.CombinedOutput(); err != nil {

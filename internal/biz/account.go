@@ -9,7 +9,7 @@ import (
 )
 
 // DefaultRole is the system role every self-registered account receives.
-const DefaultRole = "user"
+const DefaultRole = RoleViewer
 
 // AccountRepo runs self-service account changes in one transaction each.
 type AccountRepo interface {
