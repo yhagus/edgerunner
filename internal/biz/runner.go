@@ -107,6 +107,20 @@ type WorkspaceRepository struct {
 	Omitted int
 }
 
+// SnapshotLimits bounds the snapshot of one Tracked Repository. Zero values
+// select defaults.
+type SnapshotLimits struct {
+	// Bytes and Entries bound the whole snapshot. Entries counts files and
+	// folders.
+	Bytes   int64
+	Entries int
+	// FileBytes is the largest file a snapshot includes.
+	FileBytes int64
+}
+
+// ErrRepositoryTooLarge reports a Tracked Repository over a SnapshotLimits.
+var ErrRepositoryTooLarge = errors.New("the repository is too large for a snapshot")
+
 // AgentTurn is one prompt to Claude Code. Resolve the profiles right before
 // the turn and never store them.
 type AgentTurn struct {
