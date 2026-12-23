@@ -47,10 +47,14 @@ const failureSchema: SchemaObject = {
 
 type Schema = SchemaObject | ReferenceObject
 type Schemas = Record<string, Schema>
+interface SwaggerDefinitions {
+  definitions: Record<string, { properties?: Record<string, { description?: string }> }>
+}
 /** Message name to the JSON names of its fields. */
 type MessageFields = Map<string, Set<string>>
 
 const document = await readSpecification()
+const fieldComments = await readFieldComments()
 const { wrapperFields, optionalFields } = await readFieldPresence()
 
 const schemas: Schemas = document.components?.schemas ?? {}
@@ -67,6 +71,23 @@ async function readSpecification(): Promise<OpenAPI3> {
   const { openapi } = await convertFile(specificationPath, { patch: true })
   // The libraries describe the same document with types of their own.
   return JSON.parse(JSON.stringify(openapi))
+}
+
+/**
+ * Reads the proto comments of all fields by message and field name. They come
+ * from the original specification, because the conversion drops the comments of
+ * message fields.
+ */
+async function readFieldComments(): Promise<Map<string, string>> {
+  const { definitions }: SwaggerDefinitions = JSON.parse(await readFile(specificationPath, 'utf8'))
+  return new Map(
+    Object.entries(definitions).flatMap(([message, { properties = {} }]) =>
+      Object.entries(properties).map(([field, { description = '' }]) => [
+        `${message}.${field}`,
+        description,
+      ]),
+    ),
+  )
 }
 
 /** Finds the wrapper and `optional` fields, which the specification does not mark. */
@@ -148,7 +169,7 @@ function requireFields(schema: Schema) {
     const target = schemas[name]
     if (!target || describedMessages.has(name)) return
     describedMessages.add(name)
-    markPresence(target, withoutVersion(name))
+    markPresence(target, name)
     requireFields(target)
     return
   }
@@ -158,16 +179,18 @@ function requireFields(schema: Schema) {
   for (const property of Object.values(propertiesOf(schema))) requireFields(property)
 }
 
-function markPresence(schema: Schema, message: string) {
+function markPresence(schema: Schema, schemaName: string) {
   if ('$ref' in schema || isArray(schema)) return
+  const message = withoutVersion(schemaName)
   const properties = propertiesOf(schema)
   const optional = optionalFields.get(message)
   schema.required = Object.keys(properties).filter((name) => !optional?.has(name))
   const wrappers = wrapperFields.get(message)
   for (const [name, property] of Object.entries(properties)) {
-    if (wrappers?.has(name) || /\bnull\b/i.test(property.description ?? '')) {
+    const description = fieldComments.get(`${schemaName}.${name}`)
+    if (wrappers?.has(name) || /\bnull\b/i.test(description ?? '')) {
       // @ts-expect-error The library reads a bare oneOf, but its types want a `type`.
-      properties[name] = { oneOf: [property, { type: 'null' }], description: property.description }
+      properties[name] = { oneOf: [property, { type: 'null' }], description }
     }
   }
 }
