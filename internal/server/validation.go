@@ -67,7 +67,10 @@ func recordFailures(r *http.Request, v violations) error {
 
 func validate(next middleware.Handler) middleware.Handler {
 	return func(ctx context.Context, req any) (any, error) {
-		msg := req.(proto.Message)
+		msg, ok := req.(proto.Message)
+		if !ok {
+			return next(ctx, req) // A raw route has no request message.
+		}
 		failures, _ := ctx.Value(bindingKey{}).(violations)
 		if failures == nil {
 			failures = violations{}

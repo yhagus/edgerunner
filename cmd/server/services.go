@@ -1,10 +1,23 @@
 package main
 
 import (
+	"time"
+
 	"edgerunner/internal/biz"
+	"edgerunner/internal/conf"
 	"edgerunner/internal/data"
 	"edgerunner/internal/service"
 )
+
+// newArtifactStore opens the storage of the configured driver.
+func newArtifactStore(cfg *conf.Artifacts, store *data.Store) (*biz.ArtifactStore, error) {
+	blobs, err := data.OpenBlobs(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &biz.ArtifactStore{Repo: store, Blobs: blobs, Driver: cfg.Driver,
+		Retention: time.Duration(cfg.RetentionDays) * 24 * time.Hour}, nil
+}
 
 // newUserServices builds the user and role services on the Standard use
 // cases. Ending sessions goes through auth.

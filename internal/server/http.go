@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	healthv1 "edgerunner/api/health/v1"
 	policy "edgerunner/api/policy/v1"
@@ -25,7 +26,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	health, auth, roles := services.Health, services.Auth, services.Roles
 	missing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { encodeError(w, r, biz.NotFound) })
 	srv := khttp.NewServer(
-		khttp.Address(addr), khttp.Timeout(timeout), khttp.Filter(append([]khttp.FilterFunc{observer.http}, guard.filters()...)...), khttp.Middleware(observer.operation, guard.clientAddress, guard.throttle, authorize(auth.Auth), validate), khttp.ErrorEncoder(encodeError), khttp.ResponseEncoder(encodeResponse),
+		khttp.Address(addr), khttp.Timeout(timeout), khttp.Filter(append([]khttp.FilterFunc{observer.http}, append(guard.filters(), rawRequests)...)...), khttp.Middleware(observer.operation, guard.clientAddress, guard.throttle, authorize(auth.Auth), validate), khttp.ErrorEncoder(encodeError), khttp.ResponseEncoder(encodeResponse),
 		khttp.RequestDecoder(decodeBody), khttp.RequestVarsDecoder(decodeVars), khttp.RequestQueryDecoder(decodeQuery),
 		khttp.NotFoundHandler(missing), khttp.MethodNotAllowedHandler(missing),
 	)
@@ -35,6 +36,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
+	artifactv1.RegisterArtifactServiceHTTPServer(srv, services.Artifacts)
+	mountRaw(srv, auth.Auth, services.Raw)
 	if docsEnabled {
 		registerDocs(srv)
 	}

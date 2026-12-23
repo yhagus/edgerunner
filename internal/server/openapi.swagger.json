@@ -9,6 +9,10 @@
       "name": "HealthService"
     },
     {
+      "name": "ArtifactService",
+      "description": "ArtifactService gives access to stored Test Artifacts. Their content is\nserved at GET /api/v1/artifacts/{id}/files/{name}, outside Protobuf."
+    },
+    {
       "name": "AuthService"
     },
     {
@@ -31,6 +35,45 @@
     "application/json"
   ],
   "paths": {
+    "/api/v1/artifacts/{id}/links": {
+      "post": {
+        "summary": "CreateArtifactLink returns a short-lived URL for a browser element that\ncannot send an Authorization header, such as a video or a report frame.",
+        "operationId": "ArtifactService_CreateArtifactLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateArtifactLinkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ArtifactServiceCreateArtifactLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "ArtifactService"
+        ]
+      }
+    },
     "/api/v1/auth/email/resend": {
       "post": {
         "operationId": "AuthService_ResendVerification",
@@ -1015,6 +1058,9 @@
     }
   },
   "definitions": {
+    "ArtifactServiceCreateArtifactLinkBody": {
+      "type": "object"
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -1122,6 +1168,19 @@
       "properties": {
         "status": {
           "type": "string"
+        }
+      }
+    },
+    "v1CreateArtifactLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Path and token, relative to the origin of the API."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },

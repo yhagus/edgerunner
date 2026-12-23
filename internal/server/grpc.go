@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	healthv1 "edgerunner/api/health/v1"
 	rolev1 "edgerunner/api/role/v1"
@@ -29,6 +30,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	authv1.RegisterUserServiceServer(srv, services.Users)
 	authv1.RegisterSessionServiceServer(srv, &service.SessionService{Auth: auth.Auth})
 	healthv1.RegisterHealthServiceServer(srv, health)
+	artifactv1.RegisterArtifactServiceServer(srv, services.Artifacts)
 	return srv
 }
 

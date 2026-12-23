@@ -1,9 +1,11 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"crypto/subtle"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -72,7 +74,7 @@ func (o Observer) http(next http.Handler) http.Handler {
 		ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
 		ctx = telemetry.WithRequestID(context.WithValue(ctx, requestInfoKey{}, info), id)
 		ctx, span := telemetry.Tracer().Start(ctx, "HTTP "+r.Method, trace.WithSpanKind(trace.SpanKindServer),
-			trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("url.path", r.URL.Path),
+			trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("url.path", loggedPath(r.URL.Path)),
 				attribute.String("request.id", id)))
 		defer span.End()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -99,7 +101,7 @@ func (o Observer) http(next http.Handler) http.Handler {
 		elapsed := time.Since(started)
 		o.Metrics.RecordRequest("http", operation, strconv.Itoa(rec.status), outcome, elapsed)
 		slog.Log(ctx, accessLevel(operation, outcome), "request", "transport", "http", "operation", operation,
-			"method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", elapsed)
+			"method", r.Method, "path", loggedPath(r.URL.Path), "status", rec.status, "duration", elapsed)
 	})
 }
 
@@ -179,6 +181,16 @@ func (r *statusRecorder) WriteHeader(code int) {
 func (r *statusRecorder) Write(b []byte) (int, error) {
 	r.wroteHeader = true
 	return r.ResponseWriter.Write(b)
+}
+
+// Hijack implements http.Hijacker, which WebSocket libraries look for. The
+// handler then answers on the connection itself.
+func (r *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, rw, err := http.NewResponseController(r.ResponseWriter).Hijack()
+	if err == nil {
+		r.status, r.wroteHeader = http.StatusSwitchingProtocols, true
+	}
+	return conn, rw, err
 }
 
 // Unwrap lets http.ResponseController reach the underlying writer.
