@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -351,5 +352,279 @@ func TestGitTreeIsBounded(t *testing.T) {
 	tree, err := gitstore.ReadTree(t.Context(), openRepository(t, remote.Dir), "", "")
 	if err != nil || len(tree.Entries) != 5000 || tree.Total != 5001 || !tree.Truncated {
 		t.Errorf("tree has %d of %d entries, %v; want 5000 of 5001", len(tree.Entries), tree.Total, err)
+	}
+}
+
+func numbered(from, to int) string {
+	var out strings.Builder
+	for i := from; i <= to; i++ {
+		fmt.Fprintf(&out, "line %d\n", i)
+	}
+	return out.String()
+}
+
+// summary describes a file of a diff in one line.
+func summary(f biz.GitFileDiff) string {
+	out := fmt.Sprintf("%s %s>%s %s>%s +%d -%d", f.Change, f.OldMode, f.NewMode, f.OldPath, f.Path, f.Additions, f.Deletions)
+	if f.Binary {
+		out += " binary"
+	}
+	if f.Truncated {
+		out += " truncated"
+	}
+	return out
+}
+
+func summaries(d biz.GitDiff) []string {
+	out := []string{}
+	for _, f := range d.Files {
+		out = append(out, summary(f))
+	}
+	return out
+}
+
+func TestGitCommitDiff(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	const module = "1234567890123456789012345678901234567890"
+	root := commitFiles(t, remote.Dir, "main",
+		change{"100644", "a.txt", numbered(1, 30)}, change{"100644", "end.txt", "same\nlast"}, change{"100644", "gone.txt", "bye\n"},
+		change{"100644", "old/name.txt", numbered(1, 9)}, change{"100644", "old/edited.txt", numbered(100, 130)}, change{"100644", "run.sh", "exit\n"},
+		change{"100644", "logo.png", "\x00\x01"}, change{"120000", "link", "a.txt"}, change{"160000", "vendor", module},
+		change{"100644", "big.txt", strings.Repeat("x", 1<<20+1)}, change{"100644", "latin.txt", "caf\xe9\n"})
+	edited := strings.Replace(strings.Replace(numbered(1, 30), "line 5\n", "line five\n", 1), "line 25\n", "", 1)
+	next := commitFiles(t, remote.Dir, "main",
+		change{"100644", "a.txt", edited}, change{"100644", "end.txt", "same\nlast\n"}, change{"100644", "fresh/new.txt", "one\ntwo"},
+		change{"100644", "new/name.txt", numbered(1, 9)}, change{"100644", "new/edited.txt", numbered(100, 131)}, change{"100755", "run.sh", "exit\n"},
+		change{"100644", "logo.png", "\x00\x02"}, change{"120000", "link", "end.txt"}, change{"160000", "vendor", root},
+		change{"100644", "big.txt", strings.Repeat("y", 1<<20+1)}, change{"100644", "latin.txt", "caf\xe8\n"})
+	repo := openRepository(t, remote.Dir)
+
+	got, err := gitstore.DiffCommit(t.Context(), repo, "main", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Commit.SHA != next || got.Base != root || got.Diff.Total != 12 || got.Diff.Truncated {
+		t.Errorf("diff of %s against %s with %d files, want %s, %s and 12", got.Commit.SHA, got.Base, got.Diff.Total, next, root)
+	}
+	if files := summaries(got.Diff); !equal(files,
+		"modified 100644>100644 >a.txt +1 -2",
+		"modified 100644>100644 >big.txt +0 -0 truncated",
+		"modified 100644>100644 >end.txt +1 -1",
+		"added >100644 >fresh/new.txt +2 -0",
+		"deleted 100644> >gone.txt +0 -1",
+		"modified 100644>100644 >latin.txt +1 -1",
+		"modified 120000>120000 >link +1 -1",
+		"modified 100644>100644 >logo.png +0 -0 binary",
+		"renamed 100644>100644 old/edited.txt>new/edited.txt +1 -0",
+		"renamed 100644>100644 old/name.txt>new/name.txt +0 -0",
+		"modified 100644>100755 >run.sh +0 -0",
+		"modified 160000>160000 >vendor +1 -1",
+	) {
+		t.Errorf("files:\n%s", strings.Join(files, "\n"))
+	}
+	byPath := map[string][]biz.GitHunk{}
+	for _, f := range got.Diff.Files {
+		byPath[f.Path] = f.Hunks
+	}
+	context := func(old, now int) biz.GitDiffLine {
+		return biz.GitDiffLine{Kind: biz.GitLineContext, OldNumber: old, NewNumber: now, Text: fmt.Sprintf("line %d", old)}
+	}
+	for path, want := range map[string][]biz.GitHunk{
+		"a.txt": {
+			{OldStart: 2, OldLines: 7, NewStart: 2, NewLines: 7, Lines: []biz.GitDiffLine{context(2, 2), context(3, 3), context(4, 4),
+				{Kind: biz.GitLineDeleted, OldNumber: 5, Text: "line 5"}, {Kind: biz.GitLineAdded, NewNumber: 5, Text: "line five"},
+				context(6, 6), context(7, 7), context(8, 8)}},
+			{OldStart: 22, OldLines: 7, NewStart: 22, NewLines: 6, Lines: []biz.GitDiffLine{context(22, 22), context(23, 23), context(24, 24),
+				{Kind: biz.GitLineDeleted, OldNumber: 25, Text: "line 25"}, context(26, 25), context(27, 26), context(28, 27)}},
+		},
+		"end.txt": {{OldStart: 1, OldLines: 2, NewStart: 1, NewLines: 2, Lines: []biz.GitDiffLine{
+			{Kind: biz.GitLineContext, OldNumber: 1, NewNumber: 1, Text: "same"},
+			{Kind: biz.GitLineDeleted, OldNumber: 2, Text: "last", NoNewline: true}, {Kind: biz.GitLineAdded, NewNumber: 2, Text: "last"}}}},
+		"fresh/new.txt": {{OldStart: 0, OldLines: 0, NewStart: 1, NewLines: 2, Lines: []biz.GitDiffLine{
+			{Kind: biz.GitLineAdded, NewNumber: 1, Text: "one"}, {Kind: biz.GitLineAdded, NewNumber: 2, Text: "two", NoNewline: true}}}},
+		"latin.txt": {{OldStart: 1, OldLines: 1, NewStart: 1, NewLines: 1, Lines: []biz.GitDiffLine{
+			{Kind: biz.GitLineDeleted, OldNumber: 1, Text: "caf\uFFFD"}, {Kind: biz.GitLineAdded, NewNumber: 1, Text: "caf\uFFFD"}}}},
+		"link": {{OldStart: 1, OldLines: 1, NewStart: 1, NewLines: 1, Lines: []biz.GitDiffLine{
+			{Kind: biz.GitLineDeleted, OldNumber: 1, Text: "a.txt", NoNewline: true}, {Kind: biz.GitLineAdded, NewNumber: 1, Text: "end.txt", NoNewline: true}}}},
+		"vendor": {{OldStart: 1, OldLines: 1, NewStart: 1, NewLines: 1, Lines: []biz.GitDiffLine{
+			{Kind: biz.GitLineDeleted, OldNumber: 1, Text: "Subproject commit " + module}, {Kind: biz.GitLineAdded, NewNumber: 1, Text: "Subproject commit " + root}}}},
+		"new/name.txt": nil, "run.sh": nil, "logo.png": nil, "big.txt": nil,
+	} {
+		if !reflect.DeepEqual(byPath[path], want) {
+			t.Errorf("hunks of %s = %+v\nwant %+v", path, byPath[path], want)
+		}
+	}
+
+	first, err := gitstore.DiffCommit(t.Context(), repo, root, "old")
+	if err != nil || first.Base != "" || !equal(summaries(first.Diff), "added >100644 >old/edited.txt +31 -0", "added >100644 >old/name.txt +9 -0") {
+		t.Errorf("old/ in the root commit = %v against %q, %v", summaries(first.Diff), first.Base, err)
+	}
+	for path, want := range map[string]int{"a.txt": 1, "old/name.txt": 1, "new": 2, "a": 0, "untouched": 0} {
+		if d, err := gitstore.DiffCommit(t.Context(), repo, next, path); err != nil || len(d.Diff.Files) != want {
+			t.Errorf("diff of %s = %v, %v; want %d files", path, summaries(d.Diff), err, want)
+		}
+	}
+	if _, err := gitstore.DiffCommit(t.Context(), repo, next, "../a.txt"); !errors.Is(err, biz.InvalidGitPath) {
+		t.Errorf("traversal = %v", err)
+	}
+}
+
+func TestGitCompare(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	fork := remote.Commit(t, "main", "a.txt", "1\n")
+	feature := remote.Commit(t, "feature/login", "login.txt", "form\n")
+	ahead := remote.Commit(t, "main", "main.txt", "news\n")
+	repo := func() *git.Repository { return openRepository(t, remote.Dir) }
+
+	got, err := gitstore.Compare(t.Context(), repo(), "main", "feature/login", "")
+	if err != nil || got.Base != ahead || got.Head != feature || got.MergeBase != fork || !equal(summaries(got.Diff), "added >100644 >login.txt +1 -0") {
+		t.Errorf("feature against main = %+v, %v; want only login.txt since %s", got, err, fork)
+	}
+	if same, err := gitstore.Compare(t.Context(), repo(), "main", "", ""); err != nil || same.MergeBase != ahead || len(same.Diff.Files) != 0 {
+		t.Errorf("main against itself = %+v, %v", same, err)
+	}
+
+	// After main is merged into the feature, the merge base moves on, and the
+	// merge commit shows what it brought to its first parent.
+	merge := support.Git(t, remote.Dir, "commit-tree", "-m", "Merge", "-p", feature, "-p", ahead, support.Git(t, remote.Dir, "merge-tree", "--write-tree", feature, ahead))
+	support.Git(t, remote.Dir, "update-ref", "refs/heads/feature/login", merge)
+	if got, err = gitstore.Compare(t.Context(), repo(), "main", "feature/login", ""); err != nil || got.MergeBase != ahead || !equal(summaries(got.Diff), "added >100644 >login.txt +1 -0") {
+		t.Errorf("merged feature against main = %+v, %v", got, err)
+	}
+	if merged, err := gitstore.DiffCommit(t.Context(), repo(), merge, ""); err != nil || merged.Base != feature || !equal(summaries(merged.Diff), "added >100644 >main.txt +1 -0") {
+		t.Errorf("merge commit = %+v, %v; want main.txt against %s", merged, err, feature)
+	}
+
+	commitFiles(t, remote.Dir, "orphan", change{"100644", "other.txt", "x\n"})
+	if got, err = gitstore.Compare(t.Context(), repo(), fork, "orphan", ""); err != nil || got.MergeBase != "" || !equal(summaries(got.Diff), "deleted 100644> >a.txt +0 -1", "added >100644 >other.txt +1 -0") {
+		t.Errorf("unrelated history = %+v, %v", got, err)
+	}
+	for field, refs := range map[string][2]string{"base": {"a..b", "main"}, "head": {"main", "a..b"}} {
+		_, err := gitstore.Compare(t.Context(), repo(), refs[0], refs[1], "")
+		if invalid, ok := errors.AsType[*biz.InvalidField](err); !ok || invalid.Field != field {
+			t.Errorf("malformed %s = %v", field, err)
+		}
+	}
+}
+
+func TestGitMergeBase(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	longHistory(t, remote.Dir)
+	repo := openRepository(t, remote.Dir)
+	support.Git(t, remote.Dir, "branch", "old", "main~900")
+	fork := remote.Commit(t, "fork", "f.txt", "f")
+	support.Git(t, remote.Dir, "update-ref", "refs/heads/fork", support.Git(t, remote.Dir, "commit-tree", "-m", "Fork", "-p", "main~1500", fork+"^{tree}"))
+	for _, refs := range [][2]string{{"main", "side"}, {"side", "main"}, {"main", "old"}, {"old", "side"}, {"main", "fork"}, {"fork", "side"}, {"main~100^2", "main~101"}} {
+		base, head := support.Git(t, remote.Dir, "rev-parse", refs[0]), support.Git(t, remote.Dir, "rev-parse", refs[1])
+		got, err := gitstore.Compare(t.Context(), repo, base, head, "none")
+		if want := support.Git(t, remote.Dir, "merge-base", base, head); err != nil || got.MergeBase != want {
+			t.Errorf("merge base of %v = %s, %v; want %s", refs, got.MergeBase, err, want)
+		}
+	}
+}
+
+// patch writes a diff the way Git does, so that git apply can judge it.
+func patch(d biz.GitDiff) string {
+	var out strings.Builder
+	for _, f := range d.Files {
+		fmt.Fprintf(&out, "diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n", f.Path, f.Path, f.Path, f.Path)
+		for _, h := range f.Hunks {
+			fmt.Fprintf(&out, "@@ -%d,%d +%d,%d @@\n", h.OldStart, h.OldLines, h.NewStart, h.NewLines)
+			for _, line := range h.Lines {
+				out.WriteString(map[biz.GitLineKind]string{biz.GitLineContext: " ", biz.GitLineAdded: "+", biz.GitLineDeleted: "-"}[line.Kind] + line.Text + "\n")
+				if line.NoNewline {
+					out.WriteString("\\ No newline at end of file\n")
+				}
+			}
+		}
+	}
+	return out.String()
+}
+
+// TestGitDiffApplies rebuilds the new version of randomly edited files from
+// their diff.
+func TestGitDiffApplies(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	rng := rand.New(rand.NewPCG(8, 8))
+	version := func(edits int) []change {
+		var files []change
+		for i := range 20 {
+			lines := strings.SplitAfter(strings.TrimSuffix(numbered(1, 60+i), "\n"), "\n")
+			for range edits {
+				at := rng.IntN(len(lines))
+				switch rng.IntN(3) {
+				case 0:
+					lines = slices.Delete(lines, at, at+1)
+				case 1:
+					lines = slices.Insert(lines, at, fmt.Sprintf("new %d\n", rng.IntN(5)))
+				default:
+					lines[at] = "\n"
+				}
+			}
+			files = append(files, change{"100644", fmt.Sprintf("%02d.txt", i), strings.Join(lines, "")})
+		}
+		return files
+	}
+	commitFiles(t, remote.Dir, "main", version(0)...)
+	for edits := 1; edits <= 32; edits *= 2 {
+		commitFiles(t, remote.Dir, "main", version(edits)...)
+		got, err := gitstore.DiffCommit(t.Context(), openRepository(t, remote.Dir), "main", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		work := t.TempDir()
+		support.Git(t, work, "clone", "--quiet", remote.Dir, ".")
+		support.Git(t, work, "checkout", "--quiet", "HEAD~1")
+		file := filepath.Join(t.TempDir(), "patch")
+		if err := os.WriteFile(file, []byte(patch(got.Diff)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		support.Git(t, work, "apply", "--index", file)
+		if tree, want := support.Git(t, work, "write-tree"), support.Git(t, remote.Dir, "rev-parse", "main^{tree}"); tree != want {
+			t.Errorf("%d edits: the patch leads to another tree:\n%s", edits, support.Git(t, work, "diff", "origin/main"))
+		}
+	}
+}
+
+func TestGitDiffIsBounded(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	files := []change{{"100644", "0.txt", numbered(1, 3000)}, {"100644", "1.txt", strings.Repeat("x", 300<<10)}}
+	for i := range 1010 {
+		files = append(files, change{"100644", fmt.Sprintf("many/%04d.txt", i), numbered(1, 10)})
+	}
+	head := commitFiles(t, remote.Dir, "main", files...)
+	repo := openRepository(t, remote.Dir)
+	got, err := gitstore.DiffCommit(t.Context(), repo, head, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, whole := 0, 0
+	for _, f := range got.Diff.Files {
+		for _, h := range f.Hunks {
+			lines += len(h.Lines)
+		}
+		if !f.Truncated {
+			whole++
+		}
+	}
+	if len(got.Diff.Files) != 1000 || got.Diff.Total != 1012 || !got.Diff.Truncated || lines != 10000 || whole != 800 {
+		t.Errorf("%d of %d files, %d whole, %d lines; want 1000 of 1012, 800 whole and 10000 lines", len(got.Diff.Files), got.Diff.Total, whole, lines)
+	}
+	if f := got.Diff.Files[0]; !f.Truncated || f.Additions != 3000 || len(f.Hunks) != 1 || f.Hunks[0].NewLines != 2000 {
+		t.Errorf("long file = %s", summary(f))
+	}
+	if f := got.Diff.Files[1]; !f.Truncated || f.Additions != 1 || len(f.Hunks) != 0 {
+		t.Errorf("file with a long line = %s with %d hunks", summary(f), len(f.Hunks))
+	}
+	// Asking for one file shows more of it.
+	for _, name := range []string{"0.txt", "1.txt"} {
+		if one, err := gitstore.DiffCommit(t.Context(), repo, head, name); err != nil || len(one.Diff.Files) != 1 || one.Diff.Files[0].Truncated {
+			t.Errorf("%s alone = %v, %v", name, summaries(one.Diff), err)
+		}
 	}
 }
