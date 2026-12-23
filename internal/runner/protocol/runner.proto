@@ -56,8 +56,9 @@ message Start {
   Program program = 1;
   // Arguments without the program name.
   repeated string args = 2;
-  // The whole environment of the program. The daemon adds nothing to it and
-  // passes on nothing of its own.
+  // The environment of the program. The daemon passes on nothing of its own
+  // environment. It may add settings of the image that are the same for every
+  // run, such as PLAYWRIGHT_BROWSERS_PATH.
   map<string, string> env = 3;
   // Standard input, closed at its end.
   bytes stdin = 4;

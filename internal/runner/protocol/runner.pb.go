@@ -293,8 +293,9 @@ type Start struct {
 	Program Program                `protobuf:"varint,1,opt,name=program,proto3,enum=runner.protocol.Program" json:"program,omitempty"`
 	// Arguments without the program name.
 	Args []string `protobuf:"bytes,2,rep,name=args,proto3" json:"args,omitempty"`
-	// The whole environment of the program. The daemon adds nothing to it and
-	// passes on nothing of its own.
+	// The environment of the program. The daemon passes on nothing of its own
+	// environment. It may add settings of the image that are the same for every
+	// run, such as PLAYWRIGHT_BROWSERS_PATH.
 	Env map[string]string `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Standard input, closed at its end.
 	Stdin []byte `protobuf:"bytes,4,opt,name=stdin,proto3" json:"stdin,omitempty"`

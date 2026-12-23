@@ -331,8 +331,9 @@ type TestFinished struct {
 	Final bool
 }
 
-// RunLog is output of Playwright or of the tests.
+// RunLog is a line of output of Playwright or of the tests.
 type RunLog struct {
+	// Text has no line feed. The end of a very long line is missing.
 	Text string
 	// Stderr says which stream it came from.
 	Stderr bool

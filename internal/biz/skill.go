@@ -171,6 +171,19 @@ func checkSkillContent(name, content string) error {
 	return nil
 }
 
+// HardenedContent returns the Skill's text for SKILL.md with nothing but
+// skillFields in its frontmatter. Saving a Skill already refuses other
+// fields; this also covers one that was saved under older rules or changed in
+// the database.
+func (s ResolvedSkill) HardenedContent() string {
+	content := normalizeText(s.Content)
+	if checkSkillContent(s.Name, content) == nil {
+		return content
+	}
+	// An empty frontmatter of our own turns the refused one into text.
+	return frontmatterMarker + "\n" + frontmatterMarker + "\n\n" + content
+}
+
 // cutFrontmatter returns the lines between the frontmatter markers of
 // content, which must be normalized text.
 func cutFrontmatter(content string) (string, bool) {
