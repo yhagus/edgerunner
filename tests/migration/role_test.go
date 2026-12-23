@@ -175,6 +175,7 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 
 		MCPCatalog:   &service.MCPCatalogService{},
 		AgentProfile: &service.AgentProfileService{},
+		Artifacts:    &service.ArtifactService{},
 
 		Projects:            &service.ProjectService{},
 		GitCredentials:      &service.GitCredentialService{},

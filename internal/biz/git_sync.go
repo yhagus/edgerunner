@@ -150,14 +150,18 @@ type GitSyncUsecase struct {
 	Logger  *slog.Logger
 	// Timeout is the longest a sync may take.
 	Timeout time.Duration
-	// Interval is how often SyncDue runs.
+	// Interval is how often every repository is synced.
 	Interval time.Duration
 	Jobs     JobRecorder // Optional.
 }
 
-// SyncDue queues every Tracked Repository that was not synced within the
-// interval. Several workers may call it: a repository is queued once.
-func (uc GitSyncUsecase) SyncDue(ctx context.Context) error {
+// DueJob queues every Tracked Repository that was not synced within the
+// interval.
+func (uc GitSyncUsecase) DueJob() PeriodicJob {
+	return PeriodicJob{Name: "git_sync_due", Every: uc.Interval, Run: uc.queueDue}
+}
+
+func (uc GitSyncUsecase) queueDue(ctx context.Context) error {
 	now := time.Now().UTC()
 	// The margin keeps a sync that started shortly after the previous round
 	// from missing this one.

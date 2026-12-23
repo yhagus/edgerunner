@@ -15,12 +15,8 @@ import (
 	"edgerunner/internal/telemetry"
 )
 
-// Everything Asynq knows about Git syncs is in this file: the queue, its
-// workers and the periodic job.
-
 const (
-	gitSyncTask    = "git:sync"
-	gitSyncDueTask = "git:sync-due"
+	gitSyncTask = "git:sync"
 	// gitQueue has its own workers, so slow remotes never delay other jobs.
 	gitQueue = "git"
 	// gitSyncConcurrency bounds the memory and bandwidth a worker process
@@ -58,31 +54,22 @@ func (q *GitSyncQueue) EnqueueSync(ctx context.Context, repositoryID string) err
 	return nil
 }
 
-// GitSyncJobs are the jobs a GitSyncWorker runs.
-type GitSyncJobs interface {
-	// Sync syncs one Tracked Repository.
-	Sync(ctx context.Context, repositoryID string) error
-	// SyncDue queues the Tracked Repositories that are due.
-	SyncDue(ctx context.Context) error
-}
-
-// GitSyncWorker syncs queued Tracked Repositories and periodically queues
-// the due ones. It runs as a Kratos server.
+// GitSyncWorker syncs queued Tracked Repositories. It runs as a Kratos
+// server.
 type GitSyncWorker struct {
-	jobs      GitSyncJobs
-	server    *asynq.Server
-	scheduler *asynq.Scheduler
-	interval  time.Duration
+	server *asynq.Server
+	sync   func(ctx context.Context, repositoryID string) error
 
 	// ctx ends when the worker stops, which interrupts running syncs.
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 }
 
-// NewGitSyncWorker prepares a worker that calls jobs.SyncDue every interval.
-func NewGitSyncWorker(addr string, db int, interval time.Duration, logger *slog.Logger, jobs GitSyncJobs) *GitSyncWorker {
+// NewGitSyncWorker prepares a worker that passes each queued repository ID
+// to sync.
+func NewGitSyncWorker(addr string, db int, logger *slog.Logger, sync func(context.Context, string) error) *GitSyncWorker {
 	logger = logger.With("component", "git-sync")
-	w := &GitSyncWorker{jobs: jobs, interval: interval}
+	w := &GitSyncWorker{sync: sync}
 	w.ctx, w.cancel = context.WithCancelCause(context.Background())
 	w.server = asynq.NewServer(queueRedis(addr, db), asynq.Config{
 		Concurrency:     gitSyncConcurrency,
@@ -92,34 +79,16 @@ func NewGitSyncWorker(addr string, db int, interval time.Duration, logger *slog.
 		RetryDelayFunc:  func(int, error, *asynq.Task) time.Duration { return gitSyncRetryDelay },
 		Logger:          queueLogger{logger},
 		LogLevel:        asynq.WarnLevel,
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, t *asynq.Task, err error) {
-			logger.Warn("git sync job failed", "job", t.Type(), "error", err)
+		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
+			logger.Warn("git sync not finished", "error", err)
 		}),
-	})
-	w.scheduler = asynq.NewScheduler(queueRedis(addr, db), &asynq.SchedulerOpts{
-		Logger: queueLogger{logger}, LogLevel: asynq.WarnLevel,
-		PostEnqueueFunc: func(_ *asynq.TaskInfo, err error) {
-			if err != nil {
-				logger.Warn("periodic git sync not queued", "error", err)
-			}
-		},
 	})
 	return w
 }
 
 // Start blocks until Stop, as Kratos expects of a server.
 func (w *GitSyncWorker) Start(context.Context) error {
-	due := asynq.NewTask(gitSyncDueTask, nil, asynq.Queue(gitQueue), asynq.MaxRetry(0), asynq.Timeout(gitTaskMargin))
-	if _, err := w.scheduler.Register("@every "+w.interval.String(), due); err != nil {
-		return fmt.Errorf("schedule git syncs: %w", err)
-	}
-	mux := asynq.NewServeMux()
-	mux.HandleFunc(gitSyncTask, w.sync)
-	mux.HandleFunc(gitSyncDueTask, func(ctx context.Context, _ *asynq.Task) error { return w.jobs.SyncDue(ctx) })
-	if err := w.server.Start(mux); err != nil {
-		return err
-	}
-	if err := w.scheduler.Start(); err != nil {
+	if err := w.server.Start(asynq.HandlerFunc(w.process)); err != nil {
 		return err
 	}
 	<-w.ctx.Done()
@@ -133,7 +102,6 @@ func (w *GitSyncWorker) Stop(ctx context.Context) error {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		w.scheduler.Shutdown()
 		w.server.Shutdown()
 	}()
 	select {
@@ -144,12 +112,12 @@ func (w *GitSyncWorker) Stop(ctx context.Context) error {
 	}
 }
 
-func (w *GitSyncWorker) sync(ctx context.Context, t *asynq.Task) error {
+func (w *GitSyncWorker) process(ctx context.Context, t *asynq.Task) error {
 	id := string(t.Payload())
 	ctx, span := telemetry.Tracer().Start(ctx, "git.sync", trace.WithSpanKind(trace.SpanKindConsumer),
 		trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("tracked_repository.id", id)))
 	defer span.End()
-	err := w.jobs.Sync(ctx, id)
+	err := w.sync(ctx, id)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "sync not finished")

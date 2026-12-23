@@ -218,6 +218,52 @@ refused.
 `biz.AgentProfileUsecase.Resolve` returns what a user's profile adds to one
 agent turn, with decrypted values as `biz.Secret`.
 
+## Test Artifacts
+
+`biz.ArtifactStore` keeps reports, traces, videos, screenshots, logs and
+agent transcripts: `Put`, `PutReport` (a directory with an `index.html`),
+`Open`, `Delete` and `DeleteExpired`. The bytes go to `ARTIFACT_ROOT` or, with
+`ARTIFACT_DRIVER=s3`, to a bucket of AWS S3, Cloudflare R2, MinIO, Garage or a
+similar service; the `artifacts` table says what they are. Create the bucket
+first: the credentials need to read, write and delete its objects and list
+its multipart uploads. API and worker processes must share the storage.
+Switching the driver moves nothing. Artifacts of the other driver stay
+recorded but are neither served nor deleted until you switch back.
+
+An artifact names its owner by type and ID (`owner_type`, `owner_id`), for
+example `test_run`. That is not a foreign key, because the record must
+outlive the owner until the bytes are gone, so whoever deletes an owner calls
+`Delete` for its artifacts. Workers delete artifacts older than
+`ARTIFACT_RETENTION_DAYS` every hour. `Keep` exempts one, such as the
+transcript a Chat Thread resumes from.
+
+`GET /api/v1/artifacts/{id}/files/{name}` serves a file with
+`test_runs:read`, including byte ranges; `?download=true` saves it instead of
+showing it. The files a report refers to are below the same path. Elements
+that cannot send an `Authorization` header, such as `<video>` and `<iframe>`,
+use the `url` from `POST /api/v1/artifacts/{id}/links`. It works for ten
+minutes for that artifact only, and stops when the user signs out, is
+deactivated or loses the permission.
+
+Tests write these files, so nothing in them is trusted. Every file is served
+with a sandboxing `Content-Security-Policy`: only reports run scripts, in an
+origin of their own, and only `CORS_ORIGINS` may frame them. The Playwright
+report works this way, but the trace viewer bundled with it does not, because
+browsers give sandboxed pages no service worker.
+
+## Streaming routes
+
+Downloads, server-sent events and WebSockets are not Protobuf operations.
+Describe them with a `server.RawRoute` and add it to `server.Services.Raw` in
+`cmd/server/main.go`. The route gets the throttling, authentication,
+permission check, audit, error format, logs and metrics of an operation, but
+its handler runs without `REQUEST_TIMEOUT`. Set `Live` on a connection that
+stays open: it then ends on shutdown and within seconds of the user losing
+access. `service.SignedURL` makes a link for browsers, where `EventSource` and
+`WebSocket` cannot send the header. The application's logs, traces and audit
+records leave the token out; have a proxy in front do the same for paths
+below `/api/v1/signed/`.
+
 ## Health and caching
 
 Use `/livez` to check the process and `/readyz` to route traffic.
@@ -530,4 +576,9 @@ and delivers them, so a Redis outage only delays mail. Keep
 OUTBOX_ENCRYPTION_KEY stable: pending mail encrypted with an old key is
 unreadable. Tune WORKER_CONCURRENCY and OUTBOX_DISPATCH_INTERVAL in
 configs/config.yaml. Finished events are deleted after seven days.
+
+Repeating work is a `biz.PeriodicJob` in the list that `cmd/server/main.go`
+passes to `newWorker`. However many workers run, each interval of the wall
+clock gets one run, whose context ends with the interval. A failed run is
+logged, counted in `jobs_total` and left to the next interval.
 

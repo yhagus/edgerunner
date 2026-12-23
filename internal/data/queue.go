@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	"edgerunner/internal/biz"
 	"edgerunner/internal/telemetry"
 )
 
@@ -52,23 +53,32 @@ func (q *Queue) Enqueue(ctx context.Context, id string) error {
 	return nil
 }
 
-// QueueServer runs queued deliveries with bounded concurrency.
+// QueueServer runs queued deliveries and periodic jobs with bounded
+// concurrency.
 type QueueServer struct {
-	server  *asynq.Server
-	deliver func(context.Context, string) error
+	server   *asynq.Server
+	deliver  func(context.Context, string) error
+	jobs     map[string]biz.PeriodicJob
+	recorder biz.JobRecorder
 }
 
-// NewQueueServer prepares a server that passes each queued event ID to deliver.
-func NewQueueServer(addr string, db, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error) *QueueServer {
+// NewQueueServer prepares a server that passes each queued event ID to
+// deliver and runs jobs when a PeriodicScheduler queues them. recorder
+// measures the jobs; it may be nil.
+func NewQueueServer(addr string, db, concurrency int, logger *slog.Logger, deliver func(context.Context, string) error, jobs []biz.PeriodicJob, recorder biz.JobRecorder) *QueueServer {
 	logger = logger.With("component", "queue")
-	return &QueueServer{deliver: deliver, server: asynq.NewServer(queueRedis(addr, db), asynq.Config{
+	byName := make(map[string]biz.PeriodicJob, len(jobs))
+	for _, job := range jobs {
+		byName[job.Name] = job
+	}
+	return &QueueServer{deliver: deliver, jobs: byName, recorder: recorder, server: asynq.NewServer(queueRedis(addr, db), asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{"default": 1},
 		ShutdownTimeout: 10 * time.Second,
 		Logger:          queueLogger{logger},
 		LogLevel:        asynq.WarnLevel,
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
-			logger.Warn("queued delivery failed", "error", err)
+		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, task *asynq.Task, err error) {
+			logger.Warn("queued task failed", "task", task.Type(), "error", err)
 		}),
 	})}
 }
@@ -77,6 +87,9 @@ func NewQueueServer(addr string, db, concurrency int, logger *slog.Logger, deliv
 // internally, so Start does not wait for Redis.
 func (s *QueueServer) Start() error {
 	return s.server.Start(asynq.HandlerFunc(func(ctx context.Context, t *asynq.Task) error {
+		if t.Type() != deliverTask {
+			return s.runPeriodic(ctx, t)
+		}
 		id := string(t.Payload())
 		ctx, span := telemetry.Tracer().Start(ctx, "outbox.deliver", trace.WithSpanKind(trace.SpanKindConsumer),
 			trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("outbox.event_id", id)))

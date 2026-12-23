@@ -11,6 +11,16 @@ import (
 	"edgerunner/internal/service"
 )
 
+// newArtifactStore opens the storage of the configured driver.
+func newArtifactStore(cfg *conf.Artifacts, store *data.Store) (*biz.ArtifactStore, error) {
+	blobs, err := data.OpenBlobs(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &biz.ArtifactStore{Repo: store, Blobs: blobs, Driver: cfg.Driver,
+		Retention: time.Duration(cfg.RetentionDays) * 24 * time.Hour}, nil
+}
+
 // newUserServices builds the user and role services on the Standard use
 // cases. Ending sessions goes through auth.
 func newUserServices(store *data.Store, auth *biz.AuthUsecase, audit *biz.Auditor) (*service.UserService, *service.RoleService) {
@@ -44,10 +54,14 @@ type gitFeature struct {
 	credentials  *service.GitCredentialService
 	repositories *service.TrackedRepositoryService
 	worker       *data.GitSyncWorker
+	// syncDue queues the syncs that worker runs.
+	syncDue biz.PeriodicJob
 	// close releases the queue connection after the servers stop.
 	close func()
 }
 
+// newGitFeature wires everything that touches Git repositories. The caller
+// closes the result after the servers stop.
 func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, secrets *biz.SecretCipher, audit *biz.Auditor, jobs biz.JobRecorder) (gitFeature, error) {
 	mirrors, err := gitstore.NewMirrors(cfg.GitMirrorRoot, gitstore.Options{
 		CAFile: cfg.GitCaFile, KnownHostsFile: cfg.GitSshKnownHosts, AllowLocalRemotes: cfg.GitAllowLocalRemotes})
@@ -56,6 +70,8 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 	}
 	interval, timeout := time.Duration(cfg.GitSyncIntervalSeconds)*time.Second, time.Duration(cfg.GitSyncTimeoutSeconds)*time.Second
 	queue := data.NewGitSyncQueue(cfg.RedisAddr, int(cfg.RedisDb), timeout)
+	syncs := biz.GitSyncUsecase{Repo: store, Mirrors: mirrors, Cipher: secrets, Queue: queue, Logger: logger,
+		Timeout: timeout, Interval: interval, Jobs: jobs}
 	return gitFeature{
 		projects: &service.ProjectService{Projects: biz.ProjectUsecase{
 			Repo: store, Assets: gitstore.Assets{Root: cfg.QaAssetRoot}, Mirrors: mirrors, Audit: audit, Logger: logger}},
@@ -63,8 +79,8 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
 			Audit: audit, Logger: logger, AllowLocalRemotes: cfg.GitAllowLocalRemotes}},
-		worker: data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), interval, logger, biz.GitSyncUsecase{
-			Repo: store, Mirrors: mirrors, Cipher: secrets, Queue: queue, Logger: logger, Timeout: timeout, Interval: interval, Jobs: jobs}),
-		close: func() { queue.Close() },
+		worker:  data.NewGitSyncWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, syncs.Sync),
+		syncDue: syncs.DueJob(),
+		close:   func() { queue.Close() },
 	}, nil
 }

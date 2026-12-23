@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	agentprofilev1 "edgerunner/api/agentprofile/v1"
+	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
@@ -29,7 +30,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	health, auth, roles := services.Health, services.Auth, services.Roles
 	missing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { encodeError(w, r, biz.NotFound) })
 	srv := khttp.NewServer(
-		khttp.Address(addr), khttp.Timeout(timeout), khttp.Filter(append([]khttp.FilterFunc{observer.http}, guard.filters()...)...), khttp.Middleware(observer.operation, guard.clientAddress, guard.throttle, authorize(auth.Auth), validate), khttp.ErrorEncoder(encodeError), khttp.ResponseEncoder(encodeResponse),
+		khttp.Address(addr), khttp.Timeout(timeout), khttp.Filter(append([]khttp.FilterFunc{observer.http}, append(guard.filters(), rawRequests)...)...), khttp.Middleware(observer.operation, guard.clientAddress, guard.throttle, authorize(auth.Auth), validate), khttp.ErrorEncoder(encodeError), khttp.ResponseEncoder(encodeResponse),
 		khttp.RequestDecoder(decodeBody), khttp.RequestVarsDecoder(decodeVars), khttp.RequestQueryDecoder(decodeQuery),
 		khttp.NotFoundHandler(missing), khttp.MethodNotAllowedHandler(missing),
 	)
@@ -43,6 +44,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	agentprofilev1.RegisterAgentProfileServiceHTTPServer(srv, services.AgentProfile)
 	mcpcatalogv1.RegisterMcpCatalogServiceHTTPServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
+	artifactv1.RegisterArtifactServiceHTTPServer(srv, services.Artifacts)
+	mountRaw(srv, auth.Auth, services.Raw)
 	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)
 	projectv1.RegisterTrackedRepositoryServiceHTTPServer(srv, services.TrackedRepositories)
