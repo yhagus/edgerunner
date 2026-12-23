@@ -21,6 +21,11 @@ const syncProblem = computed(
   () => props.repository.syncError && describeSyncError(props.repository.syncError),
 )
 
+const hasDetails = computed(() => {
+  const { lastSyncedAt, gitCredentialId, sshHostKeyFingerprint } = props.repository
+  return Boolean(lastSyncedAt || gitCredentialId || sshHostKeyFingerprint)
+})
+
 const requestingSync = ref(false)
 
 async function handleSync() {
@@ -106,7 +111,7 @@ const actions = computed(() => {
       :ui="{ description: 'max-w-prose' }"
     />
 
-    <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+    <dl v-if="hasDetails" class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
       <template v-if="repository.lastSyncedAt">
         <div>
           <dt class="text-xs text-muted">Last synced</dt>

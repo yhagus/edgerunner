@@ -11,22 +11,23 @@ const pollIntervalMilliseconds = 3_000
  */
 export function useTrackedRepositories(projectId: string) {
   const api = useApi()
-  const key = `tracked-repositories-${projectId}`
-  const { data: lastAnswer } = useNuxtData<TrackedRepository[]>(key)
-  const syncing = computed(() => lastAnswer.value?.some(isSyncing) ?? false)
+  let lastAnswer: TrackedRepository[] | undefined
 
   async function load(): Promise<TrackedRepository[]> {
     const params = { path: { projectId } }
     try {
-      return await unwrap(api.GET('/api/v1/projects/{projectId}/tracked-repositories', { params }))
+      lastAnswer = await unwrap(
+        api.GET('/api/v1/projects/{projectId}/tracked-repositories', { params }),
+      )
     } catch (error) {
       // A sync can take minutes: one lost answer must not take the list away.
-      if (syncing.value && lastAnswer.value && isTemporary(error)) return lastAnswer.value
-      throw error
+      if (!lastAnswer?.some(isSyncing) || !isTemporary(error)) throw error
     }
+    return lastAnswer
   }
 
-  const { data, error, refresh } = useAsyncData(key, load)
+  const { data, error, refresh } = useAsyncData(`tracked-repositories-${projectId}`, load)
+  const syncing = computed(() => data.value?.some(isSyncing) ?? false)
 
   const { pause, resume } = useTimeoutPoll(refresh, pollIntervalMilliseconds, { immediate: false })
   watch(syncing, (isActive) => (isActive ? resume() : pause()), { immediate: true })

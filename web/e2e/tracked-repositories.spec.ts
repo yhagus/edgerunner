@@ -1,27 +1,48 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { createEmptyGitRemote } from './support/git-remote'
+import { createGitCredential, newPrivateKey } from './support/git-credentials'
 import { createProject, createSyncedRepository } from './support/projects'
 import { startStalledHost } from './support/stalled-host'
+import type { StalledHost } from './support/stalled-host'
 import { expect, test } from './support/test'
 
 function repositoryItem(page: Page, name: string) {
   return page.getByRole('listitem', { name })
 }
 
-/** Stores a Git Credential for SSH remotes and returns its ID. */
-async function createSshKey(adminApi: APIRequestContext): Promise<string> {
-  const { privateKey } = generateKeyPairSync('ed25519')
-  const secret = privateKey.export({ type: 'pkcs8', format: 'pem' })
-  const data = { name: `Key ${randomUUID()}`, kind: 'ssh_key', secret }
-  const created = await adminApi.post('/api/v1/git-credentials', { data })
-  expect(created.status(), await created.text()).toBe(201)
-  return (await created.json()).id
-}
-
 async function chooseAction(page: Page, name: string, action: string) {
   await page.getByRole('button', { name: `Actions for ${name}` }).click()
   await page.getByRole('menuitem', { name: action }).click()
+}
+
+/** Registers a repository called Slow, whose sync lasts until the host hangs up. */
+async function trackSlowRepository(
+  adminApi: APIRequestContext,
+  projectId: string,
+  { address }: StalledHost,
+) {
+  const key = await createGitCredential(adminApi, { kind: 'ssh_key', secret: newPrivateKey() })
+  const remoteUrl = `ssh://git@${address}/shop.git`
+  const data = { name: 'Slow', remoteUrl, gitCredentialId: key.id }
+  const created = await adminApi.post(`/api/v1/projects/${projectId}/tracked-repositories`, {
+    data,
+  })
+  expect(created.status(), await created.text()).toBe(201)
+}
+
+/**
+ * Returns a function that lets a minute pass on the page and tells how often
+ * it asked for the path. Needs `page.clock.install()`.
+ */
+function countRequests(page: Page, path: string): () => Promise<number> {
+  let count = 0
+  page.on('request', (request) => {
+    if (request.url().endsWith(path)) count++
+  })
+  return async () => {
+    const countBefore = count
+    await page.clock.runFor('01:00')
+    return count - countBefore
+  }
 }
 
 async function registerRepository(page: Page, name: string, remoteUrl: string) {
@@ -72,22 +93,10 @@ test('syncs on request and shows the new commit', async ({ adminApi, newGitRemot
 test('follows a long sync until it settles, then stops asking', async ({ adminApi, signIn }) => {
   const host = await startStalledHost()
   const { id } = await createProject(adminApi)
-  const gitCredentialId = await createSshKey(adminApi)
+  await trackSlowRepository(adminApi, id, host)
   const path = `/api/v1/projects/${id}/tracked-repositories`
-  const data = { name: 'Slow', remoteUrl: `ssh://git@${host.address}/shop.git`, gitCredentialId }
-  expect((await adminApi.post(path, { data })).status()).toBe(201)
-
   const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
-  let requestCount = 0
-  page.on('request', (request) => {
-    if (request.url().endsWith(path)) requestCount++
-  })
-  /** Lets a minute pass on the page and tells how often it asked for the list. */
-  const requestsInMinute = async () => {
-    const countBefore = requestCount
-    await page.clock.runFor('01:00')
-    return requestCount - countBefore
-  }
+  const requestsInMinute = countRequests(page, path)
   const item = repositoryItem(page, 'Slow')
   await expect(item.getByRole('status')).toHaveText('Syncing')
   await expect(item.getByRole('button', { name: 'Sync Slow now' })).toBeDisabled()
@@ -116,6 +125,23 @@ test('follows a long sync until it settles, then stops asking', async ({ adminAp
   await host.close()
 })
 
+test('stops asking once the Project is gone', async ({ adminApi, signIn }) => {
+  const host = await startStalledHost()
+  const { id } = await createProject(adminApi)
+  await trackSlowRepository(adminApi, id, host)
+  const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
+  const requestsInMinute = countRequests(page, `/api/v1/projects/${id}/tracked-repositories`)
+  await expect(repositoryItem(page, 'Slow').getByRole('status')).toHaveText('Syncing')
+  await page.clock.install()
+  await expect.poll(requestsInMinute).toBeGreaterThan(0)
+
+  expect((await adminApi.delete(`/api/v1/projects/${id}`)).status()).toBe(204)
+
+  await expect(page.getByText('This no longer exists')).toBeVisible()
+  expect(await requestsInMinute()).toBe(0)
+  await host.close()
+})
+
 test('says what to do about a repository that does not exist', async ({ adminApi, signIn }) => {
   const { id } = await createProject(adminApi)
   const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
@@ -127,4 +153,51 @@ test('says what to do about a repository that does not exist', async ({ adminApi
   await expect(item).toContainText('There is no repository at this address')
   await expect(item).toContainText('Check the remote URL')
   await expect(item).not.toContainText('Last synced')
+})
+
+test('changes and deletes a repository', async ({ adminApi, newGitRemote, signIn }) => {
+  const { id } = await createProject(adminApi)
+  const [remote, movedRemote] = await Promise.all([newGitRemote(), newGitRemote()])
+  const movedCommit = await movedRemote.commit('main', { 'MOVED.md': 'Moved here\n' })
+  const { name } = await createSyncedRepository(adminApi, id, remote.url)
+  const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
+
+  await chooseAction(page, name, 'Edit')
+  const form = page.getByRole('dialog', { name: `Edit ${name}` })
+  await expect(form.getByLabel('Remote URL')).toHaveValue(remote.url)
+  await form.getByLabel('Name').fill('Moved')
+  await form.getByLabel('Remote URL').fill(movedRemote.url)
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(repositoryItem(page, 'Moved')).toContainText(movedCommit.slice(0, 8))
+
+  await chooseAction(page, 'Moved', 'Delete')
+  const confirmation = page.getByRole('dialog', { name: 'Delete Moved?' })
+  await confirmation.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('No Tracked Repositories yet')).toBeVisible()
+})
+
+test('shows the trusted SSH host key and warns when the host presents another', async ({
+  adminApi,
+  newGitRemote,
+  signIn,
+}) => {
+  const { id } = await createProject(adminApi)
+  const remote = await newGitRemote()
+  const repository = await createSyncedRepository(adminApi, id, remote.url)
+  // The server's own tests cover a real SSH host. Here only its answer matters.
+  const sshHostKeyFingerprint = 'SHA256:uNiVztksCsDhcc0u9e8BrDXkOH9eXsAC8GkbDpoBEJU'
+  const syncError = { code: 'SSH_HOST_KEY_CHANGED', message: 'The host key changed.' }
+  const json = [{ ...repository, syncStatus: 'failed', syncError, sshHostKeyFingerprint }]
+  const page = await signIn('qa_engineer')
+  await page.route(`**/api/v1/projects/${id}/tracked-repositories`, (route) =>
+    route.fulfill({ json }),
+  )
+  await page.goto(`/projects/${id}/tracked-repositories`)
+
+  const item = repositoryItem(page, repository.name)
+  await expect(item).toContainText('The SSH host presented another key than before')
+  await expect(item).toContainText('delete this Tracked Repository and register it again')
+  await expect(item).toContainText(sshHostKeyFingerprint)
+  // What the last successful sync fetched stays usable.
+  await expect(item).toContainText(repository.lastSyncedCommit.slice(0, 8))
 })

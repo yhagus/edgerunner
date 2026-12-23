@@ -50,7 +50,10 @@ const credentialOptions = computed(() => {
   if (currentId && !options.some(({ value }) => value === currentId)) {
     options.unshift({ value: currentId, label: 'The current one', description: 'Hidden from you' })
   }
-  return [{ value: noCredential, label: 'None', description: 'For a public repository' }, ...options]
+  return [
+    { value: noCredential, label: 'None', description: 'For a public repository' },
+    ...options,
+  ]
 })
 
 watch(open, (isOpen) => {
