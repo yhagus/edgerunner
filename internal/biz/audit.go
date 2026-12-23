@@ -60,6 +60,11 @@ const (
 	AuditTrackedRepositoryDelete AuditAction = "tracked_repository.delete"
 	AuditTrackedRepositorySync   AuditAction = "tracked_repository.sync"
 
+	AuditAssetCreate AuditAction = "qa_asset.create"
+	AuditAssetUpdate AuditAction = "qa_asset.update"
+	AuditAssetDelete AuditAction = "qa_asset.delete"
+	AuditAssetRevert AuditAction = "qa_asset.revert"
+
 	AuditTargetEnvironmentCreate AuditAction = "target_environment.create"
 	AuditTargetEnvironmentUpdate AuditAction = "target_environment.update"
 	AuditTargetEnvironmentDelete AuditAction = "target_environment.delete"

@@ -548,7 +548,16 @@ does.
 
 Each Project also has an internal bare repository for its QA Assets, at
 `<project ID>` under `QA_ASSET_ROOT`. Back this directory up: unlike the
-mirrors, it cannot be fetched again.
+mirrors, it cannot be fetched again. It starts with the files in
+`internal/gitstore/template`, whose README explains the folders. Every edit in
+the dashboard, agent turn and revert is one commit there, made by the platform
+and never pushed anywhere. The last paragraph of its message names the user
+(`Actor-Id`), the Chat Thread (`Chat-Thread-Id`) and the commit a revert undid
+(`Reverts-Commit`). Commits of one Project wait for each other on its database
+row, so don't commit to the repository by other means.
+
+A Project has at most 5000 QA Asset files. The dashboard saves text up to
+1 MiB, and an agent turn commits files up to 5 MiB and 50 MiB together.
 
 ## Mail
 

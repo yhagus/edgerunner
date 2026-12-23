@@ -36,7 +36,7 @@ func (s *ProjectService) GetProject(ctx context.Context, in *v1.GetProjectReques
 }
 
 func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProjectRequest) (*v1.ProjectView, error) {
-	p, err := s.Projects.Create(ctx, biz.Project{Slug: in.Slug, Name: in.Name, Description: in.Description})
+	p, err := s.Projects.Create(ctx, biz.Project{Slug: in.Slug, Name: in.Name, Description: in.Description}, currentAuthor(ctx))
 	if err != nil {
 		return nil, err
 	}
