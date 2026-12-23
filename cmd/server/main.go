@@ -98,6 +98,11 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		SelfRegistration: cfg.SelfRegistrationEnabled, VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,
 		ResetTTL:        time.Duration(cfg.PasswordResetSeconds) * time.Second}
+	secrets, err := newSecretCipher(cfg, logger)
+	if err != nil {
+		return err
+	}
+	_ = secrets // Pass it to the services that store credentials or secrets.
 	guard := server.NewGuard(cfg, cache)
 	tel, err := telemetry.New(context.Background(), appName, cfg.OtlpEndpoint)
 	if err != nil {
@@ -130,19 +135,39 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	return app.Run()
 }
 
-// newOutbox uses the configured key. Development may run without one; it then
-// gets a key for this process only, so its pending mail is unreadable elsewhere.
+// newOutbox encrypts pending mail with OUTBOX_ENCRYPTION_KEY.
 func newOutbox(cfg *conf.Config, logger *slog.Logger) (*biz.Outbox, error) {
-	key, err := hex.DecodeString(cfg.OutboxEncryptionKey)
+	key, err := encryptionKey("OUTBOX_ENCRYPTION_KEY", cfg.OutboxEncryptionKey, logger)
 	if err != nil {
-		return nil, errors.New("invalid OUTBOX_ENCRYPTION_KEY")
+		return nil, err
+	}
+	return biz.NewOutbox(key)
+}
+
+// newSecretCipher encrypts stored credentials and secrets with
+// SECRETS_ENCRYPTION_KEY.
+func newSecretCipher(cfg *conf.Config, logger *slog.Logger) (*biz.SecretCipher, error) {
+	key, err := encryptionKey("SECRETS_ENCRYPTION_KEY", cfg.SecretsEncryptionKey, logger)
+	if err != nil {
+		return nil, err
+	}
+	return biz.NewSecretCipher(key)
+}
+
+// encryptionKey decodes the hex value of the named setting. Development may
+// run without one; it then gets a key for this process only, so what it
+// encrypts is unreadable elsewhere.
+func encryptionKey(name, value string, logger *slog.Logger) ([]byte, error) {
+	key, err := hex.DecodeString(value)
+	if err != nil {
+		return nil, errors.New("invalid " + name)
 	}
 	if len(key) == 0 {
-		logger.Warn("OUTBOX_ENCRYPTION_KEY unset: pending mail will not survive a restart")
+		logger.Warn("encryption key unset: encrypted data will not survive a restart", "setting", name)
 		key = make([]byte, 32)
 		rand.Read(key)
 	}
-	return biz.NewOutbox(key)
+	return key, nil
 }
 
 // newWorker wires the outbox dispatcher and queue processor. The returned

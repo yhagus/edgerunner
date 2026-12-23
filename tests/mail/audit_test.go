@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,6 +34,11 @@ func TestAudit(t *testing.T) {
 	for _, mode := range []string{"test", "production"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("APP_ENV", mode)
+			// Production refuses the relative defaults.
+			storage := t.TempDir()
+			for _, key := range []string{"WORKSPACE_ROOT", "GIT_MIRROR_ROOT", "ARTIFACT_ROOT"} {
+				t.Setenv(key, filepath.Join(storage, key))
+			}
 			since := s.state.Now(t)
 			api := start(t, s.binary, "api")
 			worker := start(t, s.binary, "worker")

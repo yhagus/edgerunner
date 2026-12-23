@@ -34,6 +34,8 @@ const (
 	redisDatabases = 1024
 	// platformStartTimeout covers image pulls and a cold build.
 	platformStartTimeout = 10 * time.Minute
+	// startupFailureTimeout is ample: settings are checked before anything else.
+	startupFailureTimeout = 10 * time.Second
 )
 
 // platform is what the tests of one package share: one PostgreSQL server
@@ -145,6 +147,17 @@ func (p *platform) command(ctx context.Context, env map[string]string, name stri
 	return cmd
 }
 
+// processEnv returns the default environment with storage directories of its
+// own, removed when t ends.
+func (p *platform) processEnv(t *testing.T) map[string]string {
+	t.Helper()
+	env, storage := maps.Clone(p.env), t.TempDir()
+	env["WORKSPACE_ROOT"] = filepath.Join(storage, "workspaces")
+	env["GIT_MIRROR_ROOT"] = filepath.Join(storage, "mirrors")
+	env["ARTIFACT_ROOT"] = filepath.Join(storage, "artifacts")
+	return env
+}
+
 // prepareTemplate creates the template database, migrates and seeds it with
 // the application's own commands and adds one account per system role.
 func (p *platform) prepareTemplate(ctx context.Context) error {
@@ -229,12 +242,8 @@ func NewStack(t *testing.T, overrides map[string]string) *Stack {
 			t.Errorf("drop database: %v", err)
 		}
 	})
-	env := maps.Clone(p.env)
+	env := p.processEnv(t)
 	env["DB_NAME"], env["REDIS_DB"] = name, strconv.Itoa(int(redisDB))
-	storage := t.TempDir()
-	env["WORKSPACE_ROOT"] = filepath.Join(storage, "workspaces")
-	env["GIT_MIRROR_ROOT"] = filepath.Join(storage, "mirrors")
-	env["ARTIFACT_ROOT"] = filepath.Join(storage, "artifacts")
 	maps.Copy(env, overrides)
 	s := &Stack{Env: env, State: OpenState(t, storageConfig(env))}
 	s.KeepSecret(accountPassword)
@@ -282,9 +291,9 @@ func (s *Stack) keptSecrets() []string {
 func StartupFailure(t *testing.T, overrides map[string]string) string {
 	t.Helper()
 	p := requirePlatform(t)
-	env := maps.Clone(p.env)
+	env := p.processEnv(t)
 	maps.Copy(env, overrides)
-	ctx, cancel := context.WithTimeout(t.Context(), serverStartTimeout)
+	ctx, cancel := context.WithTimeout(t.Context(), startupFailureTimeout)
 	defer cancel()
 	out, err := p.command(ctx, env, "server").CombinedOutput()
 	var exit *exec.ExitError

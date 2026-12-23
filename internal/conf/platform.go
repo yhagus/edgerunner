@@ -1,0 +1,157 @@
+package conf
+
+import (
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// Artifact storage drivers.
+const (
+	ArtifactDriverLocal = "local"
+	ArtifactDriverS3    = "s3"
+)
+
+// loadPlatform reads the storage, Git and runner settings into cfg.
+func loadPlatform(cfg *Config, lookup func(string) string) error {
+	var err error
+	if cfg.WorkspaceRoot, err = storageDir(cfg.AppEnv, "WORKSPACE_ROOT", lookup); err != nil {
+		return err
+	}
+	if cfg.GitMirrorRoot, err = storageDir(cfg.AppEnv, "GIT_MIRROR_ROOT", lookup); err != nil {
+		return err
+	}
+	// Runners see their Workspace, so a mirror inside it would be writable.
+	if overlap(cfg.WorkspaceRoot, cfg.GitMirrorRoot) {
+		return errors.New("GIT_MIRROR_ROOT and WORKSPACE_ROOT must not contain each other")
+	}
+	if cfg.GitSyncIntervalSeconds, err = parseSeconds(lookup("GIT_SYNC_INTERVAL")); err != nil {
+		return errors.New("GIT_SYNC_INTERVAL must be a positive whole-second duration")
+	}
+	if err := loadRunner(cfg, lookup); err != nil {
+		return err
+	}
+	return loadArtifacts(cfg, lookup)
+}
+
+func loadRunner(cfg *Config, lookup func(string) string) error {
+	cfg.Runner = &Runner{}
+	for key, target := range map[string]*string{"RUNNER_IMAGE": &cfg.Runner.Image, "RUNNER_NETWORK": &cfg.Runner.Network} {
+		*target = lookup(key)
+		if *target == "" || strings.ContainsAny(*target, " \t\r\n") {
+			return fmt.Errorf("%s must be a Docker name without spaces", key)
+		}
+	}
+	for key, target := range map[string]*int32{
+		"RUNNER_TURN_TIMEOUT": &cfg.Runner.TurnTimeoutSeconds,
+		"RUNNER_RUN_TIMEOUT":  &cfg.Runner.RunTimeoutSeconds,
+		"RUNNER_IDLE_TIMEOUT": &cfg.Runner.IdleTimeoutSeconds,
+	} {
+		var err error
+		if *target, err = parseSeconds(lookup(key)); err != nil {
+			return fmt.Errorf("%s must be a positive whole-second duration", key)
+		}
+	}
+	var err error
+	if cfg.Runner.MaxConcurrent, err = parseCount(lookup("RUNNER_MAX_CONCURRENT"), 100); err != nil {
+		return fmt.Errorf("RUNNER_MAX_CONCURRENT %w", err)
+	}
+	if cfg.Runner.MaxPromptTurns, err = parseCount(lookup("RUNNER_MAX_PROMPT_TURNS"), 1000); err != nil {
+		return fmt.Errorf("RUNNER_MAX_PROMPT_TURNS %w", err)
+	}
+	return nil
+}
+
+// loadArtifacts reads the settings of the selected driver and ignores those
+// of the other one.
+func loadArtifacts(cfg *Config, lookup func(string) string) error {
+	cfg.Artifacts = &Artifacts{Driver: lookup("ARTIFACT_DRIVER")}
+	var err error
+	if cfg.Artifacts.RetentionDays, err = parseCount(lookup("ARTIFACT_RETENTION_DAYS"), 3650); err != nil {
+		return fmt.Errorf("ARTIFACT_RETENTION_DAYS %w", err)
+	}
+	switch cfg.Artifacts.Driver {
+	case ArtifactDriverLocal:
+		if cfg.Artifacts.Root, err = storageDir(cfg.AppEnv, "ARTIFACT_ROOT", lookup); err != nil {
+			return err
+		}
+		if overlap(cfg.Artifacts.Root, cfg.WorkspaceRoot) || overlap(cfg.Artifacts.Root, cfg.GitMirrorRoot) {
+			return errors.New("ARTIFACT_ROOT must be separate from WORKSPACE_ROOT and GIT_MIRROR_ROOT")
+		}
+		return nil
+	case ArtifactDriverS3:
+		cfg.Artifacts.S3, err = loadS3(lookup)
+		return err
+	default:
+		return errors.New("ARTIFACT_DRIVER must be local or s3")
+	}
+}
+
+func loadS3(lookup func(string) string) (*S3, error) {
+	endpoint, err := url.Parse(lookup("ARTIFACT_S3_ENDPOINT"))
+	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" || endpoint.User != nil || strings.TrimSuffix(endpoint.Path, "/") != "" || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		return nil, errors.New("ARTIFACT_S3_ENDPOINT must be an http or https URL such as https://s3.eu-west-1.amazonaws.com")
+	}
+	s3 := &S3{Endpoint: endpoint.Scheme + "://" + endpoint.Host}
+	for key, target := range map[string]*string{
+		"ARTIFACT_S3_REGION": &s3.Region, "ARTIFACT_S3_BUCKET": &s3.Bucket,
+		"ARTIFACT_S3_ACCESS_KEY_ID": &s3.AccessKeyId, "ARTIFACT_S3_SECRET_ACCESS_KEY": &s3.SecretAccessKey,
+	} {
+		if *target = lookup(key); *target == "" {
+			return nil, fmt.Errorf("%s is required when ARTIFACT_DRIVER is s3", key)
+		}
+	}
+	return s3, nil
+}
+
+// storageDir returns the directory configured under key as an absolute path.
+// Relative paths start at the working directory, which a deployment cannot
+// write to or loses with its container, so production refuses them.
+func storageDir(mode, key string, lookup func(string) string) (string, error) {
+	value := strings.TrimSpace(lookup(key))
+	if value == "" {
+		return "", fmt.Errorf("%s must name a directory", key)
+	}
+	if mode == "production" && !filepath.IsAbs(value) {
+		return "", fmt.Errorf("%s must be an absolute path on persistent storage in production", key)
+	}
+	dir, err := filepath.Abs(value)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", key, err)
+	}
+	return dir, nil
+}
+
+// overlap reports whether one of two absolute directories is or contains the
+// other. It compares names only and does not resolve symbolic links.
+func overlap(a, b string) bool {
+	within := func(parent, child string) bool {
+		rel, err := filepath.Rel(parent, child)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	return within(a, b) || within(b, a)
+}
+
+func parseCount(value string, highest int32) (int32, error) {
+	n, err := strconv.ParseInt(value, 10, 32)
+	if err != nil || n < 1 || n > int64(highest) {
+		return 0, fmt.Errorf("must be a whole number from 1 to %d", highest)
+	}
+	return int32(n), nil
+}
+
+// checkSecretsKey requires 32 random bytes that protect nothing else, so a
+// leaked signing or outbox key does not open stored secrets.
+func checkSecretsKey(cfg *Config) error {
+	key, err := hex.DecodeString(cfg.SecretsEncryptionKey)
+	if err != nil || len(key) != 32 || placeholder(cfg.SecretsEncryptionKey) ||
+		strings.EqualFold(cfg.SecretsEncryptionKey, cfg.OutboxEncryptionKey) ||
+		strings.EqualFold(cfg.SecretsEncryptionKey, cfg.JwtSecret) || cfg.JwtSecret == string(key) {
+		return errors.New("SECRETS_ENCRYPTION_KEY requires 32 independent random bytes encoded as hex")
+	}
+	return nil
+}

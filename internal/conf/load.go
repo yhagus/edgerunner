@@ -55,25 +55,26 @@ func Load() (*Config, error) {
 		}
 		return defaults[key]
 	}
-	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN"} {
+	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "SECRETS_ENCRYPTION_KEY", "ARTIFACT_S3_SECRET_ACCESS_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN"} {
 		if _, ok := defaults[key]; ok {
 			return nil, fmt.Errorf("remove %s from configs/config.yaml and supply it via the environment", key)
 		}
 	}
 	cfg := &Config{
-		AppEnv:              mode,
-		HttpAddr:            lookup("HTTP_ADDR"),
-		LogLevel:            lookup("LOG_LEVEL"),
-		JwtSecret:           lookup("JWT_SECRET"),
-		OutboxEncryptionKey: lookup("OUTBOX_ENCRYPTION_KEY"),
-		RedisAddr:           lookup("REDIS_ADDR"),
-		DbAddr:              lookup("DB_ADDR"),
-		DbUser:              lookup("DB_USER"),
-		DbName:              lookup("DB_NAME"),
-		DbSslmode:           lookup("DB_SSLMODE"),
-		DbPassword:          lookup("DB_PASSWORD"),
-		SeedAdminEmail:      lookup("SEED_ADMIN_EMAIL"),
-		SeedAdminPassword:   lookup("SEED_ADMIN_PASSWORD"),
+		AppEnv:               mode,
+		HttpAddr:             lookup("HTTP_ADDR"),
+		LogLevel:             lookup("LOG_LEVEL"),
+		JwtSecret:            lookup("JWT_SECRET"),
+		OutboxEncryptionKey:  lookup("OUTBOX_ENCRYPTION_KEY"),
+		SecretsEncryptionKey: lookup("SECRETS_ENCRYPTION_KEY"),
+		RedisAddr:            lookup("REDIS_ADDR"),
+		DbAddr:               lookup("DB_ADDR"),
+		DbUser:               lookup("DB_USER"),
+		DbName:               lookup("DB_NAME"),
+		DbSslmode:            lookup("DB_SSLMODE"),
+		DbPassword:           lookup("DB_PASSWORD"),
+		SeedAdminEmail:       lookup("SEED_ADMIN_EMAIL"),
+		SeedAdminPassword:    lookup("SEED_ADMIN_PASSWORD"),
 	}
 	for key, target := range map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds} {
 		*target, err = parseSeconds(lookup(key))
@@ -117,6 +118,9 @@ func Load() (*Config, error) {
 	if err := loadTelemetry(cfg, lookup); err != nil {
 		return nil, err
 	}
+	if err := loadPlatform(cfg, lookup); err != nil {
+		return nil, err
+	}
 	addresses := loadTransport(cfg, lookup)
 	addresses["REDIS_ADDR"], addresses["DB_ADDR"], addresses["SMTP_ADDR"] = cfg.RedisAddr, cfg.DbAddr, cfg.SmtpAddr
 	for key, addr := range addresses {
@@ -132,7 +136,7 @@ func Load() (*Config, error) {
 	if level.UnmarshalText([]byte(cfg.LogLevel)) != nil {
 		return nil, errors.New("LOG_LEVEL must be debug, info, warn or error")
 	}
-	if mode == "development" && cfg.JwtSecret == "" && cfg.OutboxEncryptionKey == "" && cfg.DbPassword == "" {
+	if mode == "development" && cfg.JwtSecret == "" && cfg.OutboxEncryptionKey == "" && cfg.SecretsEncryptionKey == "" && cfg.DbPassword == "" {
 		return cfg, nil
 	}
 	if len(strings.TrimSpace(cfg.JwtSecret)) < 32 || placeholder(cfg.JwtSecret) {
@@ -141,6 +145,9 @@ func Load() (*Config, error) {
 	key, err := hex.DecodeString(cfg.OutboxEncryptionKey)
 	if err != nil || len(key) != 32 || placeholder(cfg.OutboxEncryptionKey) || strings.EqualFold(cfg.JwtSecret, cfg.OutboxEncryptionKey) || cfg.JwtSecret == string(key) {
 		return nil, errors.New("OUTBOX_ENCRYPTION_KEY requires 32 independent random bytes encoded as hex")
+	}
+	if err := checkSecretsKey(cfg); err != nil {
+		return nil, err
 	}
 	if len(strings.TrimSpace(cfg.DbPassword)) < 8 || placeholder(cfg.DbPassword) {
 		return nil, errors.New("DB_PASSWORD requires a non-default password of at least 8 characters")

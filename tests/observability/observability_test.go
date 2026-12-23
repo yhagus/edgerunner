@@ -259,6 +259,7 @@ func setup(t *testing.T) *suite {
 		"APP_ENV": "test", "REDIS_ADDR": redisAddr,
 		"EMAIL_VERIFICATION_ENABLED": "true",
 		"JWT_SECRET":                 "test-only-generated-project-observability-suite", "OUTBOX_ENCRYPTION_KEY": outboxKey,
+		"SECRETS_ENCRYPTION_KEY": hex.EncodeToString(support.SecretsKey()), "SELF_REGISTRATION_ENABLED": "true",
 		"OUTBOX_DISPATCH_INTERVAL": "1s", "SMTP_ADDR": closedAddr(t), "LOG_LEVEL": "debug",
 	} {
 		t.Setenv(key, value)
