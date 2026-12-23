@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package api.authprofile.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/authprofile/v1;authprofilev1";
+
+// Shared and personal Auth Profiles have separate permissions, so each kind
+// has its own service. Both take and return the same messages, and neither
+// finds a profile of the other kind.
+
+// SharedAuthProfileService manages the Auth Profiles of the whole team.
+service SharedAuthProfileService {
+  rpc ListAuthProfiles(ListAuthProfilesRequest) returns (ListAuthProfilesResponse) {
+    option (google.api.http) = {get: "/api/v1/auth-profiles/shared"};
+    option (api.policy.v1.access) = {permission: "shared_auth_profiles:read"};
+  }
+  rpc CreateAuthProfile(CreateAuthProfileRequest) returns (AuthProfileView) {
+    option (google.api.http) = {post: "/api/v1/auth-profiles/shared" body: "*"};
+    option (api.policy.v1.access) = {permission: "shared_auth_profiles:create"};
+  }
+  rpc UpdateAuthProfile(UpdateAuthProfileRequest) returns (AuthProfileView) {
+    option (google.api.http) = {patch: "/api/v1/auth-profiles/shared/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "shared_auth_profiles:update"};
+  }
+  rpc DeleteAuthProfile(DeleteAuthProfileRequest) returns (DeleteAuthProfileResponse) {
+    option (google.api.http) = {delete: "/api/v1/auth-profiles/shared/{id}"};
+    option (api.policy.v1.access) = {permission: "shared_auth_profiles:delete"};
+  }
+}
+
+// PersonalAuthProfileService manages the caller's own Auth Profiles. Another
+// user's profile is NOT_FOUND for every caller, administrators included.
+service PersonalAuthProfileService {
+  rpc ListAuthProfiles(ListAuthProfilesRequest) returns (ListAuthProfilesResponse) {
+    option (google.api.http) = {get: "/api/v1/auth-profiles/personal"};
+    option (api.policy.v1.access) = {permission: "personal_auth_profiles:read"};
+  }
+  rpc CreateAuthProfile(CreateAuthProfileRequest) returns (AuthProfileView) {
+    option (google.api.http) = {post: "/api/v1/auth-profiles/personal" body: "*"};
+    option (api.policy.v1.access) = {permission: "personal_auth_profiles:create"};
+  }
+  rpc UpdateAuthProfile(UpdateAuthProfileRequest) returns (AuthProfileView) {
+    option (google.api.http) = {patch: "/api/v1/auth-profiles/personal/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "personal_auth_profiles:update"};
+  }
+  rpc DeleteAuthProfile(DeleteAuthProfileRequest) returns (DeleteAuthProfileResponse) {
+    option (google.api.http) = {delete: "/api/v1/auth-profiles/personal/{id}"};
+    option (api.policy.v1.access) = {permission: "personal_auth_profiles:delete"};
+  }
+}
+
+// AuthProfileView never carries the auth token, which is write-only.
+message AuthProfileView {
+  string id = 1;
+  string name = 2;
+  string base_url = 3;
+  repeated string allowed_models = 4;
+  string default_model = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// AllowedModels are model names or aliases as the endpoint knows them. The
+// first character keeps a name from reading as a command-line option.
+message AllowedModels {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 50
+    unique: true
+    items: {string: {max_len: 200 pattern: "^[A-Za-z0-9][A-Za-z0-9._:/@\\[\\]-]*$"}}
+  }];
+}
+
+message ListAuthProfilesRequest {}
+message ListAuthProfilesResponse { repeated AuthProfileView items = 1; }
+message CreateAuthProfileRequest {
+  string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // Must be https, or http when the host is a private IP address or an
+  // internal name. Returned in normalized form.
+  string base_url = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // Visible ASCII without spaces.
+  string auth_token = 3 [(buf.validate.field).string = {max_len: 8192 pattern: "^[!-~]+$"}];
+  AllowedModels allowed_models = 4 [(buf.validate.field).required = true];
+  // One of allowed_models.
+  string default_model = 5 [(buf.validate.field).string.min_len = 1];
+}
+message UpdateAuthProfileRequest {
+  string id = 1;
+  optional string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // Changing it requires auth_token in the same request, so that a stored
+  // token never reaches an endpoint it was not entered for.
+  optional string base_url = 3 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  // Replaces the stored token. Omit it to keep the stored one.
+  optional string auth_token = 4 [(buf.validate.field).string = {max_len: 8192 pattern: "^[!-~]+$"}];
+  AllowedModels allowed_models = 5;
+  optional string default_model = 6 [(buf.validate.field).string.min_len = 1];
+}
+message DeleteAuthProfileRequest { string id = 1; }
+message DeleteAuthProfileResponse {}
