@@ -94,6 +94,9 @@ const (
 	// RemoteMCPHeadersRequired rejects moving a Remote MCP server to another
 	// URL without entering its headers again.
 	RemoteMCPHeadersRequired Failure = "REMOTE_MCP_SERVER_HEADERS_REQUIRED"
+	// MCPCatalogEntryDisabled rejects opting in to an MCP Catalog entry an
+	// administrator disabled.
+	MCPCatalogEntryDisabled Failure = "MCP_CATALOG_ENTRY_DISABLED"
 	// InvalidMCPParameters rejects a parameter list of an MCP Catalog entry,
 	// or the values a user gives for one.
 	InvalidMCPParameters Failure = "MCP_PARAMETERS_INVALID"

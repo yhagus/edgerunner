@@ -12,6 +12,7 @@ type AgentProfile struct {
 	Skills []Skill
 	// RemoteServers are in name order.
 	RemoteServers []RemoteMCPServer
+	Selections    []CatalogSelection
 
 	// Catalog is the whole MCP Catalog in name order.
 	Catalog []MCPCatalogEntry
@@ -36,6 +37,9 @@ type AgentProfileWriter interface {
 	DeleteSkill(id string) error
 	SaveRemoteServer(r RemoteMCPServer) (RemoteMCPServer, error)
 	DeleteRemoteServer(id string) error
+	// SaveSelection returns NotFound when the catalog entry is gone.
+	SaveSelection(s CatalogSelection) error
+	DeleteSelection(id string) error
 }
 
 // AgentProfileUsecase manages the Agent Profile of the user each operation

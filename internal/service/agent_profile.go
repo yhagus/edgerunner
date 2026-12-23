@@ -20,6 +20,10 @@ func (s *AgentProfileService) GetAgentProfile(ctx context.Context, _ *v1.GetAgen
 	if err != nil {
 		return nil, err
 	}
+	catalog, err := s.Profiles.CatalogServers(profile)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.AgentProfileView{Instructions: profile.Instructions}
 	for _, k := range profile.Skills {
 		out.Skills = append(out.Skills, &v1.SkillSummary{Id: k.ID, Name: k.Name, Enabled: k.Enabled,
@@ -27,6 +31,9 @@ func (s *AgentProfileService) GetAgentProfile(ctx context.Context, _ *v1.GetAgen
 	}
 	for _, r := range profile.RemoteServers {
 		out.RemoteMcpServers = append(out.RemoteMcpServers, remoteMCPServerView(r))
+	}
+	for _, c := range catalog {
+		out.CatalogServers = append(out.CatalogServers, catalogServerView(c))
 	}
 	return out, nil
 }
@@ -90,6 +97,25 @@ func (s *AgentProfileService) DeleteRemoteMcpServer(ctx context.Context, in *v1.
 	return &v1.DeleteRemoteMcpServerResponse{}, nil
 }
 
+func (s *AgentProfileService) UpdateCatalogSelection(ctx context.Context, in *v1.UpdateCatalogSelectionRequest) (*v1.CatalogServerView, error) {
+	patch := biz.CatalogSelectionPatch{Enabled: in.Enabled}
+	for _, p := range in.Parameters {
+		patch.Values = append(patch.Values, biz.CatalogValuePatch{Name: p.Name, Value: p.Value})
+	}
+	server, err := s.Profiles.UpdateSelection(ctx, currentUserID(ctx), in.Id, patch)
+	if err != nil {
+		return nil, err
+	}
+	return catalogServerView(server), nil
+}
+
+func (s *AgentProfileService) DeleteCatalogSelection(ctx context.Context, in *v1.DeleteCatalogSelectionRequest) (*v1.DeleteCatalogSelectionResponse, error) {
+	if err := s.Profiles.DeleteSelection(ctx, currentUserID(ctx), in.Id); err != nil {
+		return nil, err
+	}
+	return &v1.DeleteCatalogSelectionResponse{}, nil
+}
+
 func currentUserID(ctx context.Context) string { return Current(ctx).Profile.ID }
 
 func skillView(k biz.Skill, err error) (*v1.SkillView, error) {
@@ -111,4 +137,14 @@ func remoteMCPHeaders(in *v1.RemoteMcpHeaders) []biz.RemoteMCPHeader {
 func remoteMCPServerView(r biz.RemoteMCPServer) *v1.RemoteMcpServerView {
 	return &v1.RemoteMcpServerView{Id: r.ID, Name: r.Name, Transport: string(r.Transport), Url: r.URL, HeaderNames: r.HeaderNames,
 		Enabled: r.Enabled, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
+}
+
+func catalogServerView(c biz.CatalogServer) *v1.CatalogServerView {
+	view := &v1.CatalogServerView{Id: c.Entry.ID, Name: c.Entry.Name, Description: c.Entry.Description,
+		Available: c.Entry.Enabled, Enabled: c.Enabled, MissingParameters: c.MissingParameters()}
+	for _, p := range c.Parameters {
+		view.Parameters = append(view.Parameters, &v1.CatalogParameterView{Name: p.Name, Description: p.Description, Secret: p.Secret,
+			Required: p.Required, DefaultValue: p.DefaultValue, HasValue: p.HasValue, Value: p.VisibleValue})
+	}
+	return view
 }

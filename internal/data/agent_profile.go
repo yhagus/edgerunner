@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -48,6 +49,23 @@ func (remoteMCPServer) TableName() string { return "remote_mcp_servers" }
 func (r remoteMCPServer) entity() biz.RemoteMCPServer {
 	return biz.RemoteMCPServer{ID: r.ID, Name: r.Name, Transport: biz.MCPTransport(r.Transport), URL: r.URL,
 		HeaderNames: r.HeaderNames, SealedHeaders: r.Headers, Enabled: r.Enabled, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+}
+
+type catalogMCPSelection struct {
+	CreatedAt, UpdatedAt time.Time
+	ID                   string
+	UserID               string
+	EntryID              string
+	Parameters           []byte
+	Enabled              bool
+}
+
+// TableName overrides the name GORM derives from the type.
+func (catalogMCPSelection) TableName() string { return "catalog_mcp_selections" }
+
+func (r catalogMCPSelection) entity() biz.CatalogSelection {
+	return biz.CatalogSelection{ID: r.ID, EntryID: r.EntryID, SealedValues: r.Parameters, Enabled: r.Enabled,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // AgentProfile returns the profile of the user as of one moment.
@@ -109,6 +127,13 @@ func readAgentProfile(tx *gorm.DB, userID string) (biz.AgentProfile, error) {
 	for _, row := range servers {
 		p.RemoteServers = append(p.RemoteServers, row.entity())
 	}
+	var selections []catalogMCPSelection
+	if err := tx.Where("user_id = ?", userID).Find(&selections).Error; err != nil {
+		return p, err
+	}
+	for _, row := range selections {
+		p.Selections = append(p.Selections, row.entity())
+	}
 	return p, nil
 }
 
@@ -139,6 +164,20 @@ func (w agentProfileWriter) SaveRemoteServer(r biz.RemoteMCPServer) (biz.RemoteM
 
 func (w agentProfileWriter) DeleteRemoteServer(id string) error {
 	return w.delete(&remoteMCPServer{}, id)
+}
+
+func (w agentProfileWriter) SaveSelection(s biz.CatalogSelection) error {
+	err := w.save(&catalogMCPSelection{ID: s.ID, UserID: w.userID, EntryID: s.EntryID, Parameters: s.SealedValues,
+		Enabled: s.Enabled, CreatedAt: s.CreatedAt})
+	// The profile row is locked, so only the entry can be missing.
+	if errors.Is(err, gorm.ErrForeignKeyViolated) {
+		return biz.NotFound
+	}
+	return err
+}
+
+func (w agentProfileWriter) DeleteSelection(id string) error {
+	return w.delete(&catalogMCPSelection{}, id)
 }
 
 // save inserts row, or replaces the one with its ID, and reads the stored
