@@ -146,7 +146,7 @@ func TestDeactivationWinsOverConcurrentLogins(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
-	admin, member := srv.SignIn(t, biz.RoleAdmin), srv.SignIn(t, biz.RoleQAEngineer)
+	admin, member := srv.SignIn(t, biz.RoleAdmin), srv.NewAccount(t, biz.RoleQAEngineer)
 	auth := authv1.NewAuthServiceClient(srv.GRPC)
 
 	var wg sync.WaitGroup
