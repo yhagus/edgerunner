@@ -1,0 +1,76 @@
+// Package protocol is the contract between the control plane and the daemon
+// inside a runner container. Both sides import it.
+//
+// # Connection
+//
+// The connection is the attached standard input and output of the container's
+// main process, which works wherever the control plane reaches the Docker
+// Engine: no port is published, and the container needs no route to the
+// control plane. The daemon owns both streams, so nothing else in the
+// container may write to its standard output. Its standard error is its log.
+//
+// Over them runs gRPC: the daemon serves RunnerService with Serve, and the
+// control plane calls it through Dial. gRPC gives every call its own flow
+// control and cancellation, so a live preview can later become another RPC
+// that does not hold up a turn. A closed connection ends the runner: the
+// daemon kills what it runs and exits.
+//
+// # Trust
+//
+// The control plane trusts nothing it receives. The daemon trusts the control
+// plane, and must keep the processes it starts away from the connection, for
+// example by running them as another user or by making itself undumpable:
+// otherwise they reach it through /proc.
+//
+// # Container
+//
+//	/repos/<name>   snapshot of a Tracked Repository, read-only and noexec
+//	/qa             QA Assets, writable, noexec
+//	/artifacts      output of Playwright, writable, noexec
+//	/run/runner     RunDir: a tmpfs, emptied before and after each run
+//
+// # Platform tools
+//
+// The agent's Platform MCP server is `runnerd platform-mcp`, started by the
+// CLI. It hands each line of its standard input to the daemon over a local
+// socket, the daemon passes it on as a tool message, and tool messages from
+// the control plane take the way back, one line each. Neither side of that
+// relay looks into a message: the MCP server is in the control plane, so a new
+// tool does not change the runner image. Messages over MaxMessage are dropped.
+//
+// Servers of the MCP Catalog start as `runnerd catalog-mcp <command>`, which
+// executes CatalogDir/<command> without arguments, after it reduced its
+// environment to PATH, HOME, TMPDIR, LANG and the MCP_PARAM_ variables. The
+// environment it inherits holds the token of the Auth Profile.
+package protocol
+
+// Version is the version of the protocol. Raise it with every change that an
+// older daemon or control plane misunderstands.
+const Version = 1
+
+const (
+	// MaxChunk is the most bytes of output or file content in one message.
+	MaxChunk = 64 << 10
+	// MaxMessage is the largest message, encoded.
+	MaxMessage = 4 << 20
+)
+
+// Paths in the container.
+const (
+	RepositoriesDir = "/repos"
+	AssetsDir       = "/qa"
+	ArtifactsDir    = "/artifacts"
+	RunDir          = "/run/runner"
+	// DaemonPath is the daemon's executable, whose first argument selects one
+	// of the commands below.
+	DaemonPath = "/opt/runner/bin/runnerd"
+	CatalogDir = "/opt/runner/mcp"
+	// SearchPath is the PATH of every program.
+	SearchPath = "/usr/local/bin:/usr/bin:/bin"
+)
+
+// Commands of the daemon's executable.
+const (
+	CommandPlatformMCP = "platform-mcp"
+	CommandCatalogMCP  = "catalog-mcp"
+)

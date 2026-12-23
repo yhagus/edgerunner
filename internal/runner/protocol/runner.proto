@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package runner.protocol;
+
+option go_package = "edgerunner/internal/runner/protocol";
+
+// RunnerService is what the daemon inside a runner container serves to the
+// control plane. The package documentation describes the connection.
+service RunnerService {
+  // Describe is the first call on a connection. The control plane gives up on
+  // a daemon that speaks another protocol version.
+  rpc Describe(DescribeRequest) returns (DescribeResponse);
+  // Run runs one program to its end. The daemon runs one at a time and
+  // answers RESOURCE_EXHAUSTED while it is busy.
+  //
+  // The control plane sends start, any number of file chunks and launch, in
+  // this order. After launch it may send tool messages and interrupts. The
+  // daemon answers with output, progress and tool messages while the program
+  // runs, then the chunks of the collected files, then exited, and ends the
+  // stream. When the stream breaks first, the daemon kills the program with
+  // everything it started.
+  rpc Run(stream RunRequest) returns (stream RunResponse);
+}
+
+message DescribeRequest {}
+
+message DescribeResponse {
+  // The Version constant the daemon was built with.
+  int32 version = 1;
+}
+
+// Program is what a run executes.
+enum Program {
+  PROGRAM_UNSPECIFIED = 0;
+  // The Claude Code CLI, in the QA Asset directory.
+  PROGRAM_CLAUDE = 1;
+  // The Playwright CLI, in the QA Asset directory.
+  PROGRAM_PLAYWRIGHT = 2;
+}
+
+message RunRequest {
+  oneof message {
+    Start start = 1;
+    // A file for the program to read. Its path is relative to RunDir.
+    FileChunk file = 2;
+    Launch launch = 3;
+    // One JSON-RPC message for the Platform MCP server's client.
+    bytes tool = 4;
+    Interrupt interrupt = 5;
+  }
+}
+
+// Start describes the program. It holds credentials: the daemon keeps it in
+// memory and logs none of it.
+message Start {
+  Program program = 1;
+  // Arguments without the program name.
+  repeated string args = 2;
+  // The whole environment of the program. The daemon adds nothing to it and
+  // passes on nothing of its own.
+  map<string, string> env = 3;
+  // Standard input, closed at its end.
+  bytes stdin = 4;
+  // Paths relative to RunDir of the files to send back after the program
+  // ended. Missing ones are skipped.
+  repeated string collect = 5;
+}
+
+// Launch starts the program: every file has arrived.
+message Launch {}
+
+// Interrupt asks the program to stop early and in good order, with SIGINT.
+message Interrupt {}
+
+// FileChunk is a part of a file. Chunks with the same path follow each other
+// and append. An empty file has one empty chunk.
+message FileChunk {
+  string path = 1;
+  // At most MaxChunk bytes.
+  bytes data = 2;
+}
+
+message RunResponse {
+  oneof message {
+    // What the program wrote, at most MaxChunk bytes, cut anywhere.
+    bytes stdout = 1;
+    bytes stderr = 2;
+    // One line from the platform's Playwright reporter, without its line feed.
+    bytes progress = 3;
+    // One JSON-RPC message from the Platform MCP server's client.
+    bytes tool = 4;
+    FileChunk file = 5;
+    Exited exited = 6;
+  }
+}
+
+// Exited reports that the program and everything it started are gone.
+message Exited {
+  // The exit code, or 128 plus the number of the signal that ended it.
+  int32 code = 1;
+}
