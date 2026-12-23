@@ -78,6 +78,14 @@ generate-check:
 	$(MAKE) proto OUT="$$tmp"; \
 	sh scripts/check-proto.sh "$$tmp"
 
+# The dashboard in web/. These need Bun; web-e2e also needs Docker.
+.PHONY: web-check web-e2e
+web-check:
+	cd web && bun install --frozen-lockfile && bun run check
+
+web-e2e:
+	cd web && bun install --frozen-lockfile && bun run test:e2e
+
 .PHONY: db-migrate
 db-migrate:
 	go run ./cmd/migrate up

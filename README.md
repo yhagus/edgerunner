@@ -50,6 +50,11 @@ New suites use `support.Main` and `support.NewStack`: the package shares its
 containers and one server build, and each test gets its own database and Redis
 database, so tests run in parallel. See `tests/platform`.
 
+## Web dashboard
+
+The dashboard lives in `web/`. With the API running, `cd web && bun install && bun run dev`
+serves it at http://localhost:3000. See `web/README.md`.
+
 ## Production image
 
 `make image` builds a distroless image (override the tag with `IMAGE=`)
