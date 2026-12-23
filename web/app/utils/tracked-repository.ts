@@ -1,16 +1,6 @@
 import type { Schemas } from '~/api/api-client'
 
-type RepositoryView = Schemas['TrackedRepositoryView']
-
-/** The generated type does not say which fields are null until there is something to tell. */
-export type TrackedRepository = Omit<
-  RepositoryView,
-  'syncError' | 'lastSyncedAt' | 'lastSyncStartedAt'
-> & {
-  syncError: RepositoryView['syncError'] | null
-  lastSyncedAt: string | null
-  lastSyncStartedAt: string | null
-}
+export type TrackedRepository = Schemas['TrackedRepositoryView']
 
 /** Whether a sync waits or runs, so that the repository is about to change. */
 export function isSyncing({ syncStatus }: Pick<TrackedRepository, 'syncStatus'>): boolean {
@@ -82,6 +72,9 @@ const syncProblems: Record<string, SyncProblem> = {
 }
 
 /** Explains a failed sync. The API's own message covers a code that is new. */
-export function describeSyncError({ code, message }: RepositoryView['syncError']): SyncProblem {
+export function describeSyncError({
+  code,
+  message,
+}: NonNullable<TrackedRepository['syncError']>): SyncProblem {
   return syncProblems[code] ?? { title: message, advice: 'Sync again, or check the remote URL.' }
 }

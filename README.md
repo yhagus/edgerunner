@@ -537,6 +537,15 @@ trusted hosts in a `known_hosts` file. HTTPS connections honour the usual
 server connects to no loopback, link-local or cloud metadata address, which
 also rules out a proxy on its own machine.
 
+The Repository Explorer (`api/project/v1/repository_explorer.proto`) reads
+the mirrors directly, without a checkout, so users on different branches
+never affect each other. A read that overlaps with a sync starts over when
+the mirror changed underneath it. Large files, directories, diffs and
+histories are cut or paged; the limits are constants in
+`internal/gitstore/{refs,history,tree,diff}.go`, whose functions read any
+repository. Comparing two refs starts at their merge base, as a pull request
+does.
+
 Each Project also has an internal bare repository for its QA Assets, at
 `<project ID>` under `QA_ASSET_ROOT`. Back this directory up: unlike the
 mirrors, it cannot be fetched again.

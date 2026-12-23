@@ -129,6 +129,27 @@ const (
 	// TrackedRepositoryNameTaken rejects a name another Tracked Repository of
 	// the Project uses.
 	TrackedRepositoryNameTaken Failure = "TRACKED_REPOSITORY_NAME_TAKEN"
+	// TrackedRepositoryNotSynced rejects reading a Tracked Repository before
+	// its first successful sync, also after its remote changed.
+	TrackedRepositoryNotSynced Failure = "TRACKED_REPOSITORY_NOT_SYNCED"
+	// InvalidGitRef rejects a ref that no branch, tag or commit can have, or a
+	// short SHA of several commits.
+	InvalidGitRef Failure = "INVALID_GIT_REF"
+	// InvalidGitPath rejects a path that cannot be in a repository.
+	InvalidGitPath Failure = "INVALID_GIT_PATH"
+	// InvalidGitCursor rejects a page token the history did not issue.
+	InvalidGitCursor Failure = "INVALID_GIT_CURSOR"
+	// GitRefNotFound reports that no branch, tag or commit has the given name.
+	GitRefNotFound Failure = "GIT_REF_NOT_FOUND"
+	// GitPathNotFound reports that the commit has nothing at the given path.
+	GitPathNotFound Failure = "GIT_PATH_NOT_FOUND"
+	// GitPathNotFile rejects reading a directory or submodule as a file.
+	GitPathNotFile Failure = "GIT_PATH_NOT_FILE"
+	// GitPathNotDirectory rejects listing anything but a directory.
+	GitPathNotDirectory Failure = "GIT_PATH_NOT_DIRECTORY"
+	// GitReadTimedOut reports that a repository is too large to answer within
+	// the request timeout.
+	GitReadTimedOut Failure = "GIT_READ_TIMED_OUT"
 	// TargetEnvironmentNameTaken rejects a name another Target Environment of
 	// the Project uses.
 	TargetEnvironmentNameTaken Failure = "TARGET_ENVIRONMENT_NAME_TAKEN"

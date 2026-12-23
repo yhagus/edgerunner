@@ -59,6 +59,7 @@ type gitFeature struct {
 	projects     *service.ProjectService
 	credentials  *service.GitCredentialService
 	repositories *service.TrackedRepositoryService
+	explorer     *service.RepositoryExplorerService
 	environments *service.TargetEnvironmentService
 	worker       *data.GitSyncWorker
 	// syncDue queues the syncs that worker runs.
@@ -86,6 +87,7 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
 			Audit: audit, Logger: logger, AllowLocalRemotes: cfg.GitAllowLocalRemotes}},
+		explorer: &service.RepositoryExplorerService{Explorer: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: mirrors}},
 		environments: &service.TargetEnvironmentService{
 			Environments: biz.TargetEnvironmentUsecase{Repo: store, Audit: audit},
 			Branches:     biz.BranchMappingUsecase{Repo: store, Commits: mirrors, Audit: audit}},
