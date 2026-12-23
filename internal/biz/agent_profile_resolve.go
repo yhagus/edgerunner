@@ -108,7 +108,7 @@ func (uc AgentProfileUsecase) openHeaders(r RemoteMCPServer) (map[string]Secret,
 	}
 	out := make(map[string]Secret, len(headers))
 	for _, h := range headers {
-		out[h.Name] = newSecret(h.Value)
+		out[h.Name] = NewSecret(h.Value)
 	}
 	return out, nil
 }

@@ -53,7 +53,7 @@ func (uc AuthProfileUsecase) Resolve(ctx context.Context, userID, profileID, mod
 	if err != nil {
 		return ResolvedAuthProfile{}, fmt.Errorf("auth profile %s: %w", profile.ID, err)
 	}
-	return ResolvedAuthProfile{ProfileID: profile.ID, BaseURL: profile.BaseURL, Model: model, Token: newSecret(string(token))}, nil
+	return ResolvedAuthProfile{ProfileID: profile.ID, BaseURL: profile.BaseURL, Model: model, Token: NewSecret(string(token))}, nil
 }
 
 // usableBy reports whether user may run the agent with a profile of scope s:
