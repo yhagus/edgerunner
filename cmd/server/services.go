@@ -13,3 +13,9 @@ func newUserServices(store *data.Store, auth *biz.AuthUsecase, audit *biz.Audito
 	roles := &service.RoleService{Roles: biz.RoleUsecase{Repo: store, Audit: audit}}
 	return users, roles
 }
+
+// newAuthProfileServices builds the two Auth Profile services on one use case.
+func newAuthProfileServices(store *data.Store, secrets *biz.SecretCipher) (*service.SharedAuthProfileService, *service.PersonalAuthProfileService) {
+	profiles := biz.AuthProfileUsecase{Repo: store, Secrets: secrets}
+	return &service.SharedAuthProfileService{Profiles: profiles}, &service.PersonalAuthProfileService{Profiles: profiles}
+}

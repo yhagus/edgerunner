@@ -24,6 +24,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownPermission) {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
+	if errors.Is(err, biz.DefaultModelNotAllowed) {
+		err = violations{"defaultModel": {"Must be one of the allowed models"}}
+	}
 	var fields violations
 	if errors.As(err, &fields) {
 		return problem{fields.details(), 400, "VALIDATION_FAILED", fields.Error()}
@@ -40,7 +43,8 @@ func describe(err error) problem {
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
-	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected:
+	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
+		biz.AuthProfileNameTaken:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

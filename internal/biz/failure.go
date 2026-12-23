@@ -44,6 +44,12 @@ const (
 	RoleNameTaken Failure = "ROLE_NAME_TAKEN"
 	// RoleProtected stops renaming or deleting a system role.
 	RoleProtected Failure = "ROLE_PROTECTED"
+	// AuthProfileNameTaken rejects a name another shared Auth Profile uses, or
+	// another personal one of the same user.
+	AuthProfileNameTaken Failure = "AUTH_PROFILE_NAME_TAKEN"
+	// DefaultModelNotAllowed rejects an Auth Profile whose default model is
+	// not one of its allowed models.
+	DefaultModelNotAllowed Failure = "AUTH_PROFILE_DEFAULT_MODEL_NOT_ALLOWED"
 	// UnknownPermission rejects a grant outside the permission catalog.
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.

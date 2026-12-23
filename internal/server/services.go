@@ -10,4 +10,7 @@ type Services struct {
 	Auth   *service.AuthService
 	Users  *service.UserService
 	Roles  *service.RoleService
+
+	SharedAuthProfiles   *service.SharedAuthProfileService
+	PersonalAuthProfiles *service.PersonalAuthProfileService
 }
