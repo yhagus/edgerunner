@@ -48,6 +48,17 @@ const (
 	AuditRemoteServerDelete   AuditAction = "remote_mcp_server.delete"
 	AuditMCPSelectionUpdate   AuditAction = "mcp_selection.update"
 	AuditMCPSelectionDelete   AuditAction = "mcp_selection.delete"
+	AuditProjectCreate        AuditAction = "project.create"
+	AuditProjectUpdate        AuditAction = "project.update"
+	AuditProjectDelete        AuditAction = "project.delete"
+	AuditGitCredentialCreate  AuditAction = "git_credential.create"
+	AuditGitCredentialUpdate  AuditAction = "git_credential.update"
+	AuditGitCredentialDelete  AuditAction = "git_credential.delete"
+
+	AuditTrackedRepositoryCreate AuditAction = "tracked_repository.create"
+	AuditTrackedRepositoryUpdate AuditAction = "tracked_repository.update"
+	AuditTrackedRepositoryDelete AuditAction = "tracked_repository.delete"
+	AuditTrackedRepositorySync   AuditAction = "tracked_repository.sync"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -69,6 +80,10 @@ const (
 	TargetAgentProfile = "agent_profile"
 	TargetSkill        = "skill"
 	TargetRemoteServer = "remote_mcp_server"
+	TargetProject      = "project"
+
+	TargetGitCredential     = "git_credential"
+	TargetTrackedRepository = "tracked_repository"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

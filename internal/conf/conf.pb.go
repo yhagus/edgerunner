@@ -82,8 +82,21 @@ type Config struct {
 	GitSyncIntervalSeconds int32      `protobuf:"varint,64,opt,name=git_sync_interval_seconds,json=gitSyncIntervalSeconds,proto3" json:"git_sync_interval_seconds,omitempty"`
 	Runner                 *Runner    `protobuf:"bytes,65,opt,name=runner,proto3" json:"runner,omitempty"`
 	Artifacts              *Artifacts `protobuf:"bytes,66,opt,name=artifacts,proto3" json:"artifacts,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Absolute directory of the Projects' QA Asset repositories.
+	QaAssetRoot string `protobuf:"bytes,67,opt,name=qa_asset_root,json=qaAssetRoot,proto3" json:"qa_asset_root,omitempty"`
+	// Longest sync of one Tracked Repository.
+	GitSyncTimeoutSeconds int32 `protobuf:"varint,68,opt,name=git_sync_timeout_seconds,json=gitSyncTimeoutSeconds,proto3" json:"git_sync_timeout_seconds,omitempty"`
+	// PEM file of certificate authorities trusted for https remotes besides the
+	// system's. Empty adds none.
+	GitCaFile string `protobuf:"bytes,69,opt,name=git_ca_file,json=gitCaFile,proto3" json:"git_ca_file,omitempty"`
+	// known_hosts file that decides which SSH hosts are trusted. Empty trusts
+	// the key a host presents first.
+	GitSshKnownHosts string `protobuf:"bytes,70,opt,name=git_ssh_known_hosts,json=gitSshKnownHosts,proto3" json:"git_ssh_known_hosts,omitempty"`
+	// Accepts remotes on the server's own machine: file:// ones and hosts with
+	// a loopback or link-local address. Refused in production.
+	GitAllowLocalRemotes bool `protobuf:"varint,71,opt,name=git_allow_local_remotes,json=gitAllowLocalRemotes,proto3" json:"git_allow_local_remotes,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -429,6 +442,41 @@ func (x *Config) GetArtifacts() *Artifacts {
 		return x.Artifacts
 	}
 	return nil
+}
+
+func (x *Config) GetQaAssetRoot() string {
+	if x != nil {
+		return x.QaAssetRoot
+	}
+	return ""
+}
+
+func (x *Config) GetGitSyncTimeoutSeconds() int32 {
+	if x != nil {
+		return x.GitSyncTimeoutSeconds
+	}
+	return 0
+}
+
+func (x *Config) GetGitCaFile() string {
+	if x != nil {
+		return x.GitCaFile
+	}
+	return ""
+}
+
+func (x *Config) GetGitSshKnownHosts() string {
+	if x != nil {
+		return x.GitSshKnownHosts
+	}
+	return ""
+}
+
+func (x *Config) GetGitAllowLocalRemotes() bool {
+	if x != nil {
+		return x.GitAllowLocalRemotes
+	}
+	return false
 }
 
 // Runner holds the Docker runner settings. Limits and timeouts are the
@@ -813,7 +861,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xc4\x0e\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xa7\x10\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -865,7 +913,12 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x0fgit_mirror_root\x18? \x01(\tR\rgitMirrorRoot\x129\n" +
 	"\x19git_sync_interval_seconds\x18@ \x01(\x05R\x16gitSyncIntervalSeconds\x12$\n" +
 	"\x06runner\x18A \x01(\v2\f.conf.RunnerR\x06runner\x12-\n" +
-	"\tartifacts\x18B \x01(\v2\x0f.conf.ArtifactsR\tartifacts\"\x9d\x02\n" +
+	"\tartifacts\x18B \x01(\v2\x0f.conf.ArtifactsR\tartifacts\x12\"\n" +
+	"\rqa_asset_root\x18C \x01(\tR\vqaAssetRoot\x127\n" +
+	"\x18git_sync_timeout_seconds\x18D \x01(\x05R\x15gitSyncTimeoutSeconds\x12\x1e\n" +
+	"\vgit_ca_file\x18E \x01(\tR\tgitCaFile\x12-\n" +
+	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x125\n" +
+	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\x9d\x02\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +

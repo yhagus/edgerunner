@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+service ProjectService {
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects"};
+    option (api.policy.v1.access) = {permission: "projects:read"};
+  }
+  rpc GetProject(GetProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {get: "/api/v1/projects/{id}"};
+    option (api.policy.v1.access) = {permission: "projects:read"};
+  }
+  // CreateProject also creates the Project's internal QA Asset repository.
+  rpc CreateProject(CreateProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {post: "/api/v1/projects" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:create"};
+  }
+  rpc UpdateProject(UpdateProjectRequest) returns (ProjectView) {
+    option (google.api.http) = {patch: "/api/v1/projects/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:update"};
+  }
+  // DeleteProject also deletes the Project's Tracked Repositories, their
+  // mirrors and its QA Assets.
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{id}"};
+    option (api.policy.v1.access) = {permission: "projects:delete"};
+  }
+}
+
+message ProjectView {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  string description = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListProjectsRequest {}
+message ListProjectsResponse { repeated ProjectView items = 1; }
+message GetProjectRequest { string id = 1; }
+message CreateProjectRequest {
+  // Unique short name for links, such as rights-engine.
+  string slug = 1 [(buf.validate.field).string = {pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" min_len: 2 max_len: 50}];
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string description = 3 [(buf.validate.field).string.max_len = 2000];
+}
+message UpdateProjectRequest {
+  string id = 1;
+  optional string slug = 2 [(buf.validate.field).string = {pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" min_len: 2 max_len: 50}];
+  optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+}
+message DeleteProjectRequest { string id = 1; }
+message DeleteProjectResponse {}

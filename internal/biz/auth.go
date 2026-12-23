@@ -145,30 +145,10 @@ func (uc *AuthUsecase) Authenticate(ctx context.Context, raw string) (Identity, 
 		return Identity{}, Unavailable
 	}
 	var claims accessClaims
-	token, err := jwt.ParseWithClaims(raw, &claims, func(*jwt.Token) (any, error) { return uc.Secret, nil },
-		jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
-	if err != nil || !token.Valid || uuid.Validate(claims.Subject) != nil || uuid.Validate(claims.SessionID) != nil {
+	if err := parseClaims(raw, &claims, uc.Secret); err != nil {
 		return Identity{}, Unauthenticated
 	}
-	_, revoked, err := uc.Cache.Get(ctx, revokedPrefix+claims.SessionID)
-	if err != nil {
-		return Identity{}, Unavailable
-	}
-	if revoked {
-		return Identity{}, Unauthenticated
-	}
-	active, err := uc.Repo.ActiveSession(ctx, claims.Subject, claims.SessionID)
-	if err != nil {
-		return Identity{}, Unavailable
-	}
-	if !active {
-		return Identity{}, Unauthenticated
-	}
-	profile, err := uc.Repo.Profile(ctx, claims.Subject)
-	if err != nil {
-		return Identity{}, Unavailable
-	}
-	return Identity{SessionID: claims.SessionID, Profile: profile}, nil
+	return uc.sessionIdentity(ctx, claims.Subject, claims.SessionID)
 }
 
 // Revoke ends the user's session sid, auditing the outcome.

@@ -67,7 +67,10 @@ func recordFailures(r *http.Request, v violations) error {
 
 func validate(next middleware.Handler) middleware.Handler {
 	return func(ctx context.Context, req any) (any, error) {
-		msg := req.(proto.Message)
+		msg, ok := req.(proto.Message)
+		if !ok {
+			return next(ctx, req) // A raw route has no request message.
+		}
 		failures, _ := ctx.Value(bindingKey{}).(violations)
 		if failures == nil {
 			failures = violations{}
@@ -143,7 +146,7 @@ func normalize(msg protoreflect.Message) {
 // Apply defaults only to absent fields. Explicit zeroes must reach Protovalidate.
 func prepare(msg protoreflect.Message) error {
 	fields := msg.Descriptor().Fields()
-	for _, name := range []protoreflect.Name{"id", "session_id"} {
+	for _, name := range []protoreflect.Name{"id", "session_id", "project_id"} {
 		if fd := fields.ByName(name); fd != nil && fd.Kind() == protoreflect.StringKind {
 			value := msg.Get(fd).String()
 			if len(value) != 36 || uuid.Validate(value) != nil {

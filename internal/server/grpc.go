@@ -12,10 +12,12 @@ import (
 	"google.golang.org/grpc/status"
 
 	agentprofilev1 "edgerunner/api/agentprofile/v1"
+	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
 	healthv1 "edgerunner/api/health/v1"
 	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
+	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -36,6 +38,10 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	agentprofilev1.RegisterAgentProfileServiceServer(srv, services.AgentProfile)
 	mcpcatalogv1.RegisterMcpCatalogServiceServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceServer(srv, health)
+	artifactv1.RegisterArtifactServiceServer(srv, services.Artifacts)
+	projectv1.RegisterProjectServiceServer(srv, services.Projects)
+	projectv1.RegisterGitCredentialServiceServer(srv, services.GitCredentials)
+	projectv1.RegisterTrackedRepositoryServiceServer(srv, services.TrackedRepositories)
 	return srv
 }
 
@@ -52,7 +58,8 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 			500: codes.Internal, 503: codes.Unavailable,
 		}[p.Status]
 		switch biz.Failure(p.Code) {
-		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken:
+		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken,
+			biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)

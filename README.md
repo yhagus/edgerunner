@@ -218,6 +218,52 @@ refused.
 `biz.AgentProfileUsecase.Resolve` returns what a user's profile adds to one
 agent turn, with decrypted values as `biz.Secret`.
 
+## Test Artifacts
+
+`biz.ArtifactStore` keeps reports, traces, videos, screenshots, logs and
+agent transcripts: `Put`, `PutReport` (a directory with an `index.html`),
+`Open`, `Delete` and `DeleteExpired`. The bytes go to `ARTIFACT_ROOT` or, with
+`ARTIFACT_DRIVER=s3`, to a bucket of AWS S3, Cloudflare R2, MinIO, Garage or a
+similar service; the `artifacts` table says what they are. Create the bucket
+first: the credentials need to read, write and delete its objects and list
+its multipart uploads. API and worker processes must share the storage.
+Switching the driver moves nothing. Artifacts of the other driver stay
+recorded but are neither served nor deleted until you switch back.
+
+An artifact names its owner by type and ID (`owner_type`, `owner_id`), for
+example `test_run`. That is not a foreign key, because the record must
+outlive the owner until the bytes are gone, so whoever deletes an owner calls
+`Delete` for its artifacts. Workers delete artifacts older than
+`ARTIFACT_RETENTION_DAYS` every hour. `Keep` exempts one, such as the
+transcript a Chat Thread resumes from.
+
+`GET /api/v1/artifacts/{id}/files/{name}` serves a file with
+`test_runs:read`, including byte ranges; `?download=true` saves it instead of
+showing it. The files a report refers to are below the same path. Elements
+that cannot send an `Authorization` header, such as `<video>` and `<iframe>`,
+use the `url` from `POST /api/v1/artifacts/{id}/links`. It works for ten
+minutes for that artifact only, and stops when the user signs out, is
+deactivated or loses the permission.
+
+Tests write these files, so nothing in them is trusted. Every file is served
+with a sandboxing `Content-Security-Policy`: only reports run scripts, in an
+origin of their own, and only `CORS_ORIGINS` may frame them. The Playwright
+report works this way, but the trace viewer bundled with it does not, because
+browsers give sandboxed pages no service worker.
+
+## Streaming routes
+
+Downloads, server-sent events and WebSockets are not Protobuf operations.
+Describe them with a `server.RawRoute` and add it to `server.Services.Raw` in
+`cmd/server/main.go`. The route gets the throttling, authentication,
+permission check, audit, error format, logs and metrics of an operation, but
+its handler runs without `REQUEST_TIMEOUT`. Set `Live` on a connection that
+stays open: it then ends on shutdown and within seconds of the user losing
+access. `service.SignedURL` makes a link for browsers, where `EventSource` and
+`WebSocket` cannot send the header. The application's logs, traces and audit
+records leave the token out; have a proxy in front do the same for paths
+below `/api/v1/signed/`.
+
 ## Health and caching
 
 Use `/livez` to check the process and `/readyz` to route traffic.
@@ -353,7 +399,12 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `METRICS_ALLOWED_NETWORKS` | `127.0.0.0/8,::1/128` | CIDR prefixes that may scrape without the token |
 | `WORKSPACE_ROOT` | `.data/workspaces` | Directory of the Workspaces mounted into runners |
 | `GIT_MIRROR_ROOT` | `.data/mirrors` | Directory of the bare Tracked Repository mirrors, outside `WORKSPACE_ROOT` |
+| `QA_ASSET_ROOT` | `.data/qa-assets` | Directory of the Projects' internal QA Asset repositories, separate from the other two |
 | `GIT_SYNC_INTERVAL` | `5m` | How often every Tracked Repository is fetched |
+| `GIT_SYNC_TIMEOUT` | `10m` | Longest sync of one Tracked Repository |
+| `GIT_CA_FILE` | empty | PEM file of private certificate authorities that `https` remotes may use |
+| `GIT_SSH_KNOWN_HOSTS` | empty | `known_hosts` file of the trusted SSH hosts; empty trusts the key a host presents first |
+| `GIT_ALLOW_LOCAL_REMOTES` | `false` | Accept `file://` remotes and hosts on loopback or link-local addresses; refused in production |
 | `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
 | `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join |
 | `RUNNER_MAX_CONCURRENT` | `2` | Runner containers at once, 1–100 |
@@ -362,7 +413,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm |
 | `RUNNER_MAX_PROMPT_TURNS` | `50` | Most agent turns one prompt may take, 1–1000 |
 | `ARTIFACT_DRIVER` | `local` | Where Test Artifacts are stored: `local` or `s3` |
-| `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other two |
+| `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other three |
 | `ARTIFACT_RETENTION_DAYS` | `30` | Days until a Test Artifact is deleted, 1–3650 |
 | `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_BUCKET` | empty | S3-compatible service and bucket of the `s3` driver |
 | `ARTIFACT_S3_REGION` | `us-east-1` | Region used to sign S3 requests |
@@ -376,15 +427,16 @@ loopback address such as a database proxy, a local or example host
 in `WEB_APP_URL` or `CORS_ORIGINS`, Mailpit on a loopback `SMTP_ADDR`, and
 an example domain (`example.test`, `example.com`, `localhost`) in
 `MAIL_FROM` or `SEED_ADMIN_EMAIL`, and relative storage directories. The
-production image sets the three directories below `/data`; mount a volume
+production image sets the four directories below `/data`; mount a volume
 there.
 
 ## Audit records
 
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, Auth Profile, Agent Profile and MCP Catalog change are recorded
-with their outcome. Each event is a log
+role, user, Auth Profile, Agent Profile, MCP Catalog, Project, Git
+Credential and Tracked Repository change are recorded with their outcome.
+Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -414,6 +466,36 @@ implements those ports.
 `internal/server` registers the services on each transport.
 `cmd/server/main.go` wires the layers together explicitly.
 
+
+## Git repositories
+
+The server speaks Git itself through go-git (`internal/gitstore`), so the
+production image needs no `git` command. Only tests run the `git` command,
+as the reference to compare with.
+
+Each Tracked Repository has a bare mirror under `GIT_MIRROR_ROOT`, at
+`<repository ID>/current`. Workers fetch it when it is registered or
+changed, on request and every `GIT_SYNC_INTERVAL`. One worker syncs a
+repository at a time; if that worker crashes, another can take over two
+minutes later. Branches and tags change together at the end of a sync, so a
+failed or interrupted one leaves the previous state readable. The API and
+the workers must share the storage directories.
+
+Remotes use `https` with an access token or SSH with a private key. Tokens
+and keys are encrypted with `SECRETS_ENCRYPTION_KEY`, decrypted only in
+memory during a sync, and never returned. A token is sent only to the host
+it was stored for. Without `GIT_SSH_KNOWN_HOSTS`, the
+first sync of a Tracked Repository trusts the key its SSH host presents and
+later syncs accept no other. Nobody checks that first key, so compare the
+fingerprint in the API with the one your Git host publishes, or list the
+trusted hosts in a `known_hosts` file. HTTPS connections honour the usual
+`HTTPS_PROXY` and `NO_PROXY` variables; SSH connections are direct. The
+server connects to no loopback, link-local or cloud metadata address, which
+also rules out a proxy on its own machine.
+
+Each Project also has an internal bare repository for its QA Assets, at
+`<project ID>` under `QA_ASSET_ROOT`. Back this directory up: unlike the
+mirrors, it cannot be fetched again.
 
 ## Mail
 
@@ -494,4 +576,9 @@ and delivers them, so a Redis outage only delays mail. Keep
 OUTBOX_ENCRYPTION_KEY stable: pending mail encrypted with an old key is
 unreadable. Tune WORKER_CONCURRENCY and OUTBOX_DISPATCH_INTERVAL in
 configs/config.yaml. Finished events are deleted after seven days.
+
+Repeating work is a `biz.PeriodicJob` in the list that `cmd/server/main.go`
+passes to `newWorker`. However many workers run, each interval of the wall
+clock gets one run, whose context ends with the interval. A failed run is
+logged, counted in `jobs_total` and left to the next interval.
 

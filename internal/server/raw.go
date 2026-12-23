@@ -1,0 +1,181 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
+
+	"edgerunner/internal/biz"
+	"edgerunner/internal/service"
+)
+
+const (
+	// writeStallTimeout cuts off a client that stops taking the data written
+	// to it, which would otherwise hold its connection forever.
+	writeStallTimeout = time.Minute
+	// liveCheckInterval is how soon a live connection ends after its user
+	// lost access.
+	liveCheckInterval = 5 * time.Second
+	// redacted replaces a credential in a logged path.
+	redacted = "[REDACTED]"
+)
+
+// RawRoute is a GET endpoint that streams or upgrades its connection and so
+// cannot be a Protobuf operation: a download, server-sent events or a
+// WebSocket. A request passes the same client address, throttling,
+// authentication, permission, audit and observability steps as an operation,
+// under REQUEST_TIMEOUT. Serve then runs without that deadline.
+//
+// Browsers that cannot send an Authorization header use a URL from
+// service.SignedURL instead.
+type RawRoute struct {
+	// Operation names the route in logs, metrics, traces and audit records.
+	Operation string
+	// Path is a gorilla/mux template such as /api/v1/test-runs/{id}/events.
+	// Serve reads its variables with mux.Vars.
+	Path string
+	// Permission is what the user must hold. An empty one denies everyone.
+	Permission string
+	// Live marks a connection that stays open until the client leaves. The
+	// request context then also ends when the server shuts down and, within
+	// seconds, when the user loses access. Other handlers get the shutdown
+	// period to finish.
+	Live bool
+	// Serve answers the request; service.Current returns the user. Flush and
+	// hijack through http.NewResponseController. An error returned before
+	// anything was written becomes the usual error response, a later one is
+	// logged.
+	Serve func(w http.ResponseWriter, r *http.Request) error
+}
+
+type (
+	signedTokenKey   struct{}
+	connectionKey    struct{}
+	rawPermissionKey struct{}
+)
+
+// rawRequests prepares requests for raw routes. It runs inside the browser
+// controls and outside the router, which adds the request deadline.
+//
+// A signed path, /api/v1/signed/<token>/<rest>, continues as /api/v1/<rest>
+// with the token as its only credential. Having the token in front lets a
+// page behind such a URL load the files next to it by relative URL.
+func rawRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), connectionKey{}, r.Context())
+		signed, ok := strings.CutPrefix(r.URL.Path, service.SignedPrefix)
+		if !ok {
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+		token, rest, _ := strings.Cut(signed, "/")
+		r = r.Clone(context.WithValue(ctx, signedTokenKey{}, token))
+		r.Header.Del("Authorization")
+		r.URL.Path, r.URL.RawPath = service.APIPrefix+rest, ""
+		r.RequestURI = r.URL.RequestURI()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// isSigned reports whether r came in on a signed path.
+func isSigned(r *http.Request) bool { return r.Context().Value(signedTokenKey{}) != nil }
+
+// loggedPath returns path without the token of a signed path.
+func loggedPath(path string) string {
+	signed, ok := strings.CutPrefix(path, service.SignedPrefix)
+	if !ok {
+		return path
+	}
+	_, rest, _ := strings.Cut(signed, "/")
+	return service.SignedPrefix + redacted + "/" + rest
+}
+
+// mountRaw adds routes to srv for GET and HEAD.
+func mountRaw(srv *khttp.Server, auth *biz.AuthUsecase, routes []RawRoute) {
+	closing, shutdown := context.WithCancel(context.Background())
+	srv.RegisterOnShutdown(shutdown)
+	router := srv.Route("/")
+	for _, route := range routes {
+		handler := route.handler(auth, closing)
+		router.GET(route.Path, handler)
+		router.HEAD(route.Path, handler)
+	}
+}
+
+// handler admits a request through the server's middleware and serves it. The
+// context of a live route ends with closing.
+func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) khttp.HandlerFunc {
+	return func(c khttp.Context) error {
+		khttp.SetOperation(c, route.Operation)
+		admit := c.Middleware(func(ctx context.Context, _ any) (any, error) { return ctx, nil })
+		admitted, err := admit(context.WithValue(c, rawPermissionKey{}, route.Permission), nil)
+		if err != nil {
+			return err
+		}
+		// Keep what the middleware added to the context but not its deadline:
+		// the connection alone decides when the request ends.
+		ctx, cancel := context.WithCancel(context.WithoutCancel(admitted.(context.Context)))
+		defer cancel()
+		defer context.AfterFunc(c.Value(connectionKey{}).(context.Context), cancel)()
+		if route.Live {
+			defer context.AfterFunc(closing, cancel)()
+			go func() {
+				defer cancel()
+				awaitLostAccess(ctx, auth, route.Permission)
+			}()
+		}
+		w := &rawWriter{statusRecorder{ResponseWriter: c.Response(), status: http.StatusOK}}
+		defer w.release()
+		err = route.Serve(w, c.Request().WithContext(ctx))
+		if err != nil && w.wroteHeader {
+			if ctx.Err() == nil {
+				slog.WarnContext(ctx, "response cut short", "operation", route.Operation, "error", err)
+			}
+			return nil
+		}
+		return err
+	}
+}
+
+// awaitLostAccess returns when the user of ctx may no longer use permission
+// or ctx ends. While that cannot be checked the connection stays.
+func awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, permission string) {
+	id := service.Current(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(liveCheckInterval):
+		}
+		checkCtx, cancel := context.WithTimeout(ctx, liveCheckInterval)
+		err := auth.StillAllowed(checkCtx, id, permission)
+		cancel()
+		if errors.Is(err, biz.Unauthenticated) || errors.Is(err, biz.Forbidden) {
+			slog.InfoContext(ctx, "live connection closed", "reason", err)
+			return
+		}
+	}
+}
+
+// rawWriter gives each write its own deadline and remembers whether the
+// response has begun.
+type rawWriter struct{ statusRecorder }
+
+func (w *rawWriter) Write(b []byte) (int, error) {
+	// Unsupported outside a real connection, where nothing can stall.
+	_ = http.NewResponseController(w.ResponseWriter).SetWriteDeadline(time.Now().Add(writeStallTimeout))
+	return w.statusRecorder.Write(b)
+}
+
+// release lifts the write deadline for the next request on the connection. A
+// hijacked connection belongs to whoever took it.
+func (w *rawWriter) release() {
+	if w.status != http.StatusSwitchingProtocols {
+		_ = http.NewResponseController(w.ResponseWriter).SetWriteDeadline(time.Time{}) // as in Write
+	}
+}
