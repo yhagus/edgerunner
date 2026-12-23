@@ -9,6 +9,8 @@ import { startControlPlane } from './control-plane'
 import type { ControlPlane, Settings } from './control-plane'
 import { startDashboardServer } from './dashboard-server'
 import type { DashboardServer } from './dashboard-server'
+import { createGitRemote } from './git-remote'
+import type { GitRemote } from './git-remote'
 import { sharedPlatform, templateDatabase } from './platform'
 import { run } from './run'
 
@@ -20,7 +22,13 @@ interface WorkerFixtures {
    */
   serverSettings: Settings
   /** The worker's own server and dashboard, on a database of their own. */
-  stack: { url: string; controlPlane: ControlPlane; dashboard: DashboardServer }
+  stack: {
+    url: string
+    controlPlane: ControlPlane
+    dashboard: DashboardServer
+    /** Directory for files of the server and the tests, removed with the worker. */
+    storage: string
+  }
 }
 
 interface TestFixtures {
@@ -32,6 +40,8 @@ interface TestFixtures {
   signIn: (as: SystemRole | Account, path?: string) => Promise<Page>
   /** Calls the API as the administrator, to arrange data. */
   adminApi: APIRequestContext
+  /** Creates a Git remote with several branches, see `createGitRemote`. */
+  newGitRemote: () => Promise<GitRemote>
   /** Attaches the server's logs to a failed test. */
   serverLogs: void
 }
@@ -62,13 +72,14 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         GIT_MIRROR_ROOT: join(storage, 'mirrors'),
         QA_ASSET_ROOT: join(storage, 'qa-assets'),
         ARTIFACT_ROOT: join(storage, 'artifacts'),
+        GIT_ALLOW_LOCAL_REMOTES: 'true',
         WEB_APP_URL: dashboard.url,
         CORS_ORIGINS: dashboard.url,
         ...serverSettings,
       })
       apiAddress = controlPlane.address
 
-      await use({ url: dashboard.url, controlPlane, dashboard })
+      await use({ url: dashboard.url, controlPlane, dashboard, storage })
 
       await dashboard.close()
       await controlPlane.stop()
@@ -106,6 +117,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(adminApi)
     await Promise.all([signedOut.dispose(), adminApi.dispose()])
   },
+
+  newGitRemote: async ({ stack }, use) => use(() => createGitRemote(stack.storage)),
 
   serverLogs: [
     async ({ stack }, use, testInfo) => {
