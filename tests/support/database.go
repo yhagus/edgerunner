@@ -13,7 +13,6 @@ import (
 	"time"
 
 	tc "github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/conf"
@@ -33,24 +32,12 @@ type Database struct {
 // StartDatabase starts a database server and removes it when t ends.
 func StartDatabase(t *testing.T) Database {
 	t.Helper()
-	ctx := t.Context()
-	pg, err := postgres.Run(ctx, "postgres:16-alpine",
-		postgres.WithUsername("starter"),
-		postgres.WithDatabase("starter"),
-		postgres.WithPassword(password),
-		postgres.BasicWaitStrategies(),
-	)
+	pg, env, err := runPostgres(t.Context())
 	tc.CleanupContainer(t, pg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr, err := pg.Endpoint(ctx, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return Database{Container: pg, Env: map[string]string{
-		"DB_ADDR": addr, "DB_PASSWORD": password, "DB_NAME": "starter", "DB_USER": "starter", "DB_SSLMODE": "disable",
-	}}
+	return Database{Container: pg, Env: env}
 }
 
 // LatestMigration returns the newest migration as `make db-status` names
