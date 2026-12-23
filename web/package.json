@@ -16,7 +16,14 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/lang-yaml": "6.1.4",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.4",
     "@iconify-json/lucide": "1.2.169",
+    "@lezer/highlight": "1.2.5",
     "@nuxt/ui": "4.13.3",
     "@vueuse/core": "14.4.0",
     "nuxt": "4.7.1",

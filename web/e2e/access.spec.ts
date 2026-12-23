@@ -21,7 +21,12 @@ test('shows an administrator every section', async ({ signIn }) => {
   const navigation = page.getByRole('navigation', { name: 'Main' })
 
   await expect(page).toHaveURL('/admin/users')
-  await expect(navigation.getByRole('link')).toHaveText(['Users', 'Roles', 'Login Sessions'])
+  await expect(navigation.getByRole('link')).toHaveText([
+    'Users',
+    'Roles',
+    'MCP Catalog',
+    'Login Sessions',
+  ])
   await navigation.getByRole('link', { name: 'Roles' }).click()
   await page.getByRole('button', { name: 'Viewer' }).click()
   await expect(page.getByRole('region', { name: 'Viewer' })).toContainText('Projects')
