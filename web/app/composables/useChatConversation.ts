@@ -33,10 +33,15 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
   })
 
   let retryTimer: ReturnType<typeof setTimeout> | undefined
-  onScopeDispose(() => clearTimeout(retryTimer))
+  let isGone = false
+  onScopeDispose(() => {
+    isGone = true
+    clearTimeout(retryTimer)
+  })
 
   function retryLater() {
     clearTimeout(retryTimer)
+    if (isGone) return
     retryTimer = setTimeout(() => void load(), retryMilliseconds)
   }
 

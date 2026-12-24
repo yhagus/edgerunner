@@ -4,6 +4,7 @@ import { logIn, roleAccounts } from './support/accounts'
 import { createChatStage } from './support/chats'
 import { createEmptyGitRemote } from './support/git-remote'
 import { createSyncedRepository } from './support/projects'
+import { holdRequests } from './support/held-requests'
 import { createQaAsset, updateQaAsset } from './support/qa-assets'
 import { runnerRequests, scriptRunner, signalRunner } from './support/runner'
 import { expect, test } from './support/test'
@@ -277,11 +278,46 @@ test('says why a turn failed', async ({ adminApi, signIn, stack }) => {
   const prompt = uniqueText('Fall over')
   await scriptRunner(stack.runnerDirectory, { match: prompt, turn: [{ crash: true }] })
   const page = await signIn('viewer', chat.path)
+  await expect(page.getByText('No prompt yet')).toBeVisible()
   await chat.sendPrompt(prompt)
 
   const alert = turn(page, 1).getByRole('alert')
   await expect(alert).toContainText('This turn was interrupted')
   await expect(alert).toContainText('Send the prompt again')
+
+  // It is no news to who opens the Chat Thread later.
+  await page.reload()
+  await expect(turn(page, 1)).toContainText('This turn was interrupted')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('stops asking for a Chat Thread that the user has left', async ({ adminApi, signIn }) => {
+  const chat = await createChatStage(adminApi)
+  const thread = new RegExp(`/chat-threads/${chat.thread.id}$`)
+  const page = await signIn('viewer')
+  await page.clock.install()
+  // Makes the page load everything again, which fails when the user is gone.
+  await page.route(/\/chat-threads\/[^/]+\/events/, (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body: 'event: reset\ndata: {}\n\n' }),
+  )
+  await page.goto(chat.path)
+  await expect(page.getByText('No prompt yet')).toBeVisible()
+  const loading = await holdRequests(page, 'GET', thread)
+  await page.waitForRequest(thread)
+  await page.getByRole('link', { name: 'Test Runs' }).click()
+  await expect(page.getByText('No Test Runs yet')).toBeVisible()
+
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (thread.test(request.url())) requests.push(request.url())
+  })
+  const answered = page.waitForResponse(thread)
+  loading.fail()
+  await answered
+  await page.clock.runFor('01:00')
+  // A round trip, after which any earlier request is known.
+  await page.evaluate(() => fetch('/'))
+  expect(requests).toEqual([])
 })
 
 test('attributes QA Assets that the agent wrote to the user and the thread', async ({

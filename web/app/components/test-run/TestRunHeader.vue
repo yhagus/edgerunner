@@ -47,7 +47,7 @@ const relaunchDraft = computed((): TestRunDraft | undefined => {
         <h2 class="text-lg font-semibold wrap-anywhere text-highlighted">
           {{ testRunSelection(run) }}
         </h2>
-        <TestRunStatusBadge :run="run" />
+        <TestRunStatusBadge :run="run" announces-changes />
       </div>
       <p class="text-sm text-muted">
         {{ testRunMode(run.mode).label }} on {{ run.environment.name }} · launched

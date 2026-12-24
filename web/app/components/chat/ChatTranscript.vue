@@ -13,6 +13,9 @@ const props = defineProps<{
 
 const nearEndPixels = 48
 
+/** The latest turn that was over already when the user came. */
+const latestPastTurn = props.turns.findLast((turn) => !isActiveTurn(turn))?.number ?? 0
+
 const toast = useToast()
 const container = useTemplateRef('container')
 const followsEnd = ref(true)
@@ -111,7 +114,12 @@ async function handleLoadOlder() {
           title="No prompt yet"
           description="The agent reads the Tracked Repositories, explores the Target Environment and writes QA Assets. It never changes product code."
         />
-        <ChatTurn v-for="turn in turns" :key="turn.id" :turn="turn" />
+        <ChatTurn
+          v-for="turn in turns"
+          :key="turn.id"
+          :turn="turn"
+          :is-watched="turn.number > latestPastTurn"
+        />
       </div>
     </div>
     <UButton
