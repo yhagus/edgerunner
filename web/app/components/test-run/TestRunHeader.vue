@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { describeError } from '~/api/api-error'
 
-/** Names a Test Run, and lets the user cancel it, launch the same again or report a defect. */
+/** Names a Test Run, and lets the user cancel it, launch or save the same again or report a defect. */
 const props = defineProps<{ run: TestRun; cancel: () => Promise<void> }>()
 
 const toast = useToast()
@@ -57,6 +57,16 @@ const relaunchDraft = computed((): TestRunDraft | undefined => {
         color="neutral"
         variant="outline"
         :to="newQaFindingLink(run.projectId, { testRunId: run.id })"
+      />
+      <UButton
+        v-if="
+          !isActiveTestRun(run) && !run.runPresetName && relaunchDraft && can('run_presets:create')
+        "
+        label="Save as Run Preset"
+        icon="i-lucide-bookmark-plus"
+        color="neutral"
+        variant="outline"
+        :to="newRunPresetLink(run.projectId, relaunchDraft)"
       />
       <UButton
         v-if="isActiveTestRun(run) && can('test_runs:cancel')"

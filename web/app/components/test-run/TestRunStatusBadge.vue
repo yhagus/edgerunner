@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** Shows where a Test Run stands, and announces changes. */
-const props = defineProps<{ run: Pick<TestRun, 'status' | 'cancelRequestedAt'> }>()
+const props = defineProps<{
+  run: Pick<TestRun, 'status'> & Partial<Pick<TestRun, 'cancelRequestedAt'>>
+}>()
 
 const badge = computed(() => {
   const { status, cancelRequestedAt } = props.run

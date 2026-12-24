@@ -5,7 +5,7 @@ const props = defineProps<{ run: TestRun }>()
 const { can } = usePermissions()
 
 const facts = computed(() => {
-  const { environment, files, tags, retries, durationMs, mode, slowMotionMs } = props.run
+  const { environment, files, tags, retries, durationMs, mode, slowMotionMs, capture } = props.run
   return [
     { term: 'Mode', text: testRunMode(mode).label },
     ...(slowMotionMs > 0
@@ -16,14 +16,46 @@ const facts = computed(() => {
     { term: 'Test Specs', text: files.join('\n') || 'All' },
     { term: 'Tags', text: tags.join(', ') || 'Any' },
     { term: 'Retries', text: String(retries) },
+    { term: 'Recordings', text: captureText(capture) },
     ...(durationMs > 0 ? [{ term: 'Duration', text: durationText(durationMs) }] : []),
   ]
+})
+
+/** What launched it, by the name that outlives a deletion. */
+const origins = computed(() => {
+  const { projectId, runPresetId, runPresetName, scheduledRunId, scheduledRunName } = props.run
+  return [
+    {
+      term: 'Run Preset',
+      name: runPresetName,
+      link: runPresetId && testRunsLink(projectId, { runPresetId }),
+    },
+    {
+      term: 'Scheduled Run',
+      name: scheduledRunName,
+      link: scheduledRunId && testRunsLink(projectId, { scheduledRunId }),
+    },
+  ].filter(({ name }) => name)
 })
 </script>
 
 <template>
   <aside aria-label="Details" class="space-y-5 rounded-md border border-default p-4 text-sm">
     <dl class="space-y-3">
+      <div v-for="{ term, name, link } in origins" :key="term">
+        <dt class="text-xs text-muted">{{ term }}</dt>
+        <dd class="wrap-anywhere">
+          <ULink
+            v-if="link"
+            :to="link"
+            :title="`All Test Runs of ${name}`"
+            class="text-highlighted hover:underline"
+          >
+            {{ name }}
+          </ULink>
+          <template v-else>{{ name }} <span class="text-muted">(deleted)</span></template>
+        </dd>
+      </div>
       <div>
         <dt class="text-xs text-muted">Target Environment</dt>
         <dd class="wrap-anywhere">
