@@ -257,7 +257,7 @@ func (p *testRunProgress) handle(event PlaywrightEvent) {
 		p.mu.Lock()
 		p.counts.Total, p.dirty = e.Total, true
 		p.mu.Unlock()
-		p.publish(eventTestsFound, testsFoundEvent{Total: e.Total})
+		p.publish(eventTestsFound, testsFoundEvent(e))
 	case TestStarted:
 		test := p.describe(e.Test)
 		p.update(test, func(r *TestResult) { r.Status = TestRunning })

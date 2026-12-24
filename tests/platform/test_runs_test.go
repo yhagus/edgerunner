@@ -100,7 +100,6 @@ func (e environment) awaitRun(t *testing.T, id string, done func(testRun) bool) 
 }
 
 func finished(r testRun) bool { return r.FinishedAt != nil }
-func running(r testRun) bool  { return r.Status == "running" }
 
 func (e environment) results(t *testing.T, id, query string) (results []testResult, total int) {
 	t.Helper()
