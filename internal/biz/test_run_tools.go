@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"edgerunner/internal/redact"
 )
 
 const (
@@ -83,7 +85,7 @@ func (uc TestRunUsecase) runForAgent(ctx context.Context, scope TurnScope, mode 
 			return "", &ToolError{Message: "tags: each must start with @, such as @smoke"}
 		}
 	}
-	run, err := uc.runForTurn(ctx, scope, TestSelection{Mode: mode, Files: in.Files, Tags: in.Tags, Retries: in.Retries})
+	run, hide, err := uc.runForTurn(ctx, scope, TestSelection{Mode: mode, Files: in.Files, Tags: in.Tags, Retries: in.Retries})
 	if err != nil {
 		return "", explainRun(err)
 	}
@@ -91,7 +93,7 @@ func (uc TestRunUsecase) runForAgent(ctx context.Context, scope TurnScope, mode 
 	if err != nil {
 		return "", err
 	}
-	return describeRun(run, failed, count), nil
+	return describeRun(run, failed, count, hide), nil
 }
 
 // explainRun is explain for what keeps an agent from starting a run.
@@ -106,17 +108,21 @@ func explainRun(err error) error {
 }
 
 // runForTurn creates a run and executes it here instead of queuing it: the
-// turn waits for the result, and a queued run could outlive it.
-func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, selection TestSelection) (TestRun, error) {
+// turn waits for the result, and a queued run could outlive it. hide removes
+// the secrets of the run from what the agent reads.
+func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, selection TestSelection) (_ TestRun, hide redact.Strict, err error) {
 	run, err := uc.beginForTurn(ctx, ctx, scope, selection)
 	if err != nil {
-		return TestRun{}, err
+		return TestRun{}, hide, err
 	}
+	hide = scope.Hide.Strict() // For a run that ended before it had secrets.
+	run.how.prepared = func(secrets *redact.Redactor, _ map[string]Secret) { hide = secrets.Strict() }
 	run.execute(ctx)
 	if err := ctx.Err(); err != nil {
-		return TestRun{}, err
+		return TestRun{}, hide, err
 	}
-	return uc.Repo.TestRun(ctx, "", run.ID)
+	ended, err := uc.Repo.TestRun(ctx, "", run.ID)
+	return ended, hide, err
 }
 
 // turnRun is a running run that waits for its execution.
@@ -183,9 +189,9 @@ func (uc TestRunUsecase) beginForTurn(ctx, work context.Context, scope TurnScope
 		assetsDir: scope.Workspace.AssetsDir, stopped: endedBy(TestRunCancelled, RunCancelledByUser)}}, nil
 }
 
-// describeRun tells the agent how run ended. Nothing in it is secret: the
-// texts were redacted before they were stored.
-func describeRun(run TestRun, failed []TestResult, count int) string {
+// describeRun tells the agent how run ended. The stored texts still have the
+// secrets that are too short to hide from people.
+func describeRun(run TestRun, failed []TestResult, count int, hide redact.Strict) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Test Run %s: %s after %.1fs\n", run.ID, run.Status, run.Duration().Seconds())
 	c := run.Counts
@@ -194,11 +200,11 @@ func describeRun(run TestRun, failed []TestResult, count int) string {
 		fmt.Fprintf(&b, "%s: %s\n", run.Failure.Code, run.Failure.Code.Message())
 	}
 	if run.Failure.Detail != "" {
-		fmt.Fprintf(&b, "\n%s\n", run.Failure.Detail)
+		fmt.Fprintf(&b, "\n%s\n", hide.String(run.Failure.Detail))
 	}
 	for _, test := range failed {
-		fmt.Fprintf(&b, "\nFAILED %s:%d %s\n%s\n", test.File, test.Line, shorten(test.Title, 200),
-			cmp.Or(shorten(test.Error, maxToolError), "No error message."))
+		fmt.Fprintf(&b, "\nFAILED %s:%d %s\n%s\n", hide.String(test.File), test.Line, shorten(hide.String(test.Title), 200),
+			cmp.Or(shorten(hide.String(test.Error), maxToolError), "No error message."))
 	}
 	if count > len(failed) {
 		fmt.Fprintf(&b, "\n%d more tests failed.\n", count-len(failed))

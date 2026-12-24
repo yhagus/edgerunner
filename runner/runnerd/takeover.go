@@ -3,9 +3,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,6 +26,7 @@ const captureTimeout = 10 * time.Second
 type takeover struct {
 	listener net.Listener
 	serving  sync.WaitGroup
+	sessions *sessions
 	// closed is done when the run ends.
 	closed context.Context
 	end    context.CancelFunc
@@ -33,6 +37,8 @@ type takeover struct {
 	// holds counts the calls of Pause. freed makes them count for nothing.
 	holds int
 	freed bool
+	// used is set once there was a call of Pause.
+	used bool
 	// changed is closed and replaced when a client pauses or goes on.
 	changed chan struct{}
 	// captures get the answers by their number.
@@ -48,16 +54,19 @@ type browserProcess struct {
 	gone chan struct{}
 }
 
-func newTakeover() (*takeover, error) {
+func newTakeover(sessions *sessions) (*takeover, error) {
 	listener, err := net.Listen("unix", protocol.TakeoverSocket)
 	if err != nil {
 		return nil, err
 	}
-	t := &takeover{listener: listener, changed: make(chan struct{}), captures: map[int]chan protocol.TakeoverReport{}}
+	t := &takeover{listener: listener, sessions: sessions, changed: make(chan struct{}), captures: map[int]chan protocol.TakeoverReport{}}
 	t.closed, t.end = context.WithCancel(context.Background())
 	t.serving.Go(t.serve)
 	return t, nil
 }
+
+// lastWords is how long close reads what clients sent before they ended.
+const lastWords = 2 * time.Second
 
 // close ends everything. The clients must be gone, or it cuts them off.
 func (t *takeover) close() {
@@ -68,7 +77,7 @@ func (t *takeover) close() {
 	t.listener.Close()
 	t.mu.Lock()
 	for _, client := range t.clients {
-		client.conn.Close()
+		_ = client.conn.SetReadDeadline(time.Now().Add(lastWords))
 	}
 	t.mu.Unlock()
 	t.serving.Wait()
@@ -99,7 +108,7 @@ func (t *takeover) serve() {
 
 // order sends o to client, with whether to pause. The caller holds t.mu.
 func (t *takeover) order(client *browserProcess, o protocol.TakeoverOrder) {
-	o.Pause = t.holds > 0 && !t.freed
+	o.Pause, o.Used, o.Limit = t.holds > 0 && !t.freed, t.used, protocol.MaxAuthState
 	line, err := json.Marshal(o)
 	if err != nil {
 		panic(err) // It consists of numbers.
@@ -114,6 +123,9 @@ func (t *takeover) receive(client *browserProcess, line []byte) {
 	var report protocol.TakeoverReport
 	if json.Unmarshal(line, &report) != nil {
 		return
+	}
+	if len(report.Session) > 0 && len(report.Session) <= protocol.MaxAuthState {
+		t.sessions.add(report.Session)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -183,7 +195,7 @@ func (t *takeover) capture(ctx context.Context) ([]byte, error) {
 	clients := append([]*browserProcess(nil), t.clients...)
 	t.mu.Unlock()
 	for i := len(clients) - 1; i >= 0; i-- {
-		report, err := t.ask(ctx, clients[i])
+		report, err := t.ask(ctx, clients[i], protocol.TakeoverOrder{})
 		switch {
 		case err != nil:
 			return nil, err
@@ -198,14 +210,16 @@ func (t *takeover) capture(ctx context.Context) ([]byte, error) {
 	return nil, status.Error(codes.NotFound, "no browser is open")
 }
 
-// ask has client capture its state. A client that is gone has none.
-func (t *takeover) ask(ctx context.Context, client *browserProcess) (protocol.TakeoverReport, error) {
+// ask has client answer order with a capture. The answer of a client that is
+// gone is empty.
+func (t *takeover) ask(ctx context.Context, client *browserProcess, order protocol.TakeoverOrder) (protocol.TakeoverReport, error) {
 	answer := make(chan protocol.TakeoverReport, 1)
 	t.mu.Lock()
 	t.lastCapture++
 	number := t.lastCapture
 	t.captures[number] = answer
-	t.order(client, protocol.TakeoverOrder{Capture: number, Limit: protocol.MaxAuthState})
+	order.Capture = number
+	t.order(client, order)
 	t.mu.Unlock()
 	defer func() {
 		t.mu.Lock()
@@ -224,13 +238,60 @@ func (t *takeover) ask(ctx context.Context, client *browserProcess) (protocol.Ta
 	}
 }
 
+// remember has every process report the sessions of its open browser contexts.
+func (t *takeover) remember(ctx context.Context) error {
+	t.mu.Lock()
+	clients := append([]*browserProcess(nil), t.clients...)
+	used := t.used
+	t.mu.Unlock()
+	if !used {
+		return nil
+	}
+	var errs []error
+	for _, client := range clients {
+		_, err := t.ask(ctx, client, protocol.TakeoverOrder{All: true})
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// maxSessions is how many sessions a daemon keeps. The oldest go first.
+const maxSessions = 200
+
+// sessions are states of browser contexts that nobody has taken yet. They are
+// credentials.
+type sessions struct {
+	mu     sync.Mutex
+	states [][]byte
+}
+
+func (s *sessions) add(state []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.ContainsFunc(s.states, func(known []byte) bool { return bytes.Equal(known, state) }) {
+		return
+	}
+	if len(s.states) == maxSessions {
+		s.states = slices.Delete(s.states, 0, 1)
+	}
+	s.states = append(s.states, bytes.Clone(state))
+}
+
+func (s *sessions) take() [][]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	states := s.states
+	s.states = nil
+	return states
+}
+
 // Pause implements protocol.RunnerServiceServer.
 func (d *daemon) Pause(_ *protocol.PauseRequest, stream protocol.RunnerService_PauseServer) error {
 	t := d.takeover.Load()
 	if t == nil {
 		return status.Error(codes.FailedPrecondition, "there is no live run")
 	}
-	t.change(func() { t.holds++ })
+	t.change(func() { t.holds, t.used = t.holds+1, true })
 	defer func() {
 		t.change(func() { t.holds-- })
 		// Where a person left the pointer, it would hover over the page.
@@ -266,4 +327,18 @@ func (d *daemon) CaptureAuthState(ctx context.Context, _ *protocol.CaptureAuthSt
 		return nil, err
 	}
 	return &protocol.CaptureAuthStateResponse{State: state}, nil
+}
+
+// TakeSessions implements protocol.RunnerServiceServer.
+func (d *daemon) TakeSessions(_ *protocol.TakeSessionsRequest, stream protocol.RunnerService_TakeSessionsServer) error {
+	var missing error
+	if t := d.takeover.Load(); t != nil {
+		missing = t.remember(stream.Context()) // The others still count.
+	}
+	for _, state := range d.sessions.take() {
+		if err := stream.Send(&protocol.TakeSessionsResponse{State: state}); err != nil {
+			return err
+		}
+	}
+	return missing
 }

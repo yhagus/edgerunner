@@ -24,7 +24,9 @@ option go_package = "api/project/v1;projectv1";
 //   test_finished {id, title, file, line, attempt, status, final, durationMs,
 //     error, counts}, where counts has the fields of TestRunCounts
 //   log {lines: [{text, stderr}], skipped}, where skipped counts the lines
-//     left out of the stream; the Test Artifact run.log has them
+//     left out of the stream; the Test Artifact run.log has them. A secret that
+//     became known later, such as what a person typed, is hidden there but not
+//     in the events before
 //   preview {state}, where state is that of TestRunView.preview
 //   takeover {holder: {userId, name, claimedAt} or null, automation, ended:
 //     {reason, userId, name} or null}, as in TakeoverView
@@ -329,7 +331,8 @@ message TestArtifactView {
   // agent_log or attachment (any other file of a test).
   string kind = 2;
   // The path below the output folder of the run, whose folders say which test
-  // the file is from. run.log is the output of Playwright and the tests.
+  // the file is from. run.log is the output of Playwright and the tests, and
+  // agent-transcript.txt what the agent did and saw in an exploratory run.
   string name = 3;
   string content_type = 4;
   // In bytes. For the HTML report, only its page.

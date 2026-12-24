@@ -91,7 +91,8 @@ type TurnScope struct {
 	// written so far.
 	Workspace Workspace
 	// Hide removes the secrets that the turn could reveal from text. A tool that
-	// stores what the agent wrote passes it through this first.
+	// stores what the agent wrote passes it through this first, and its strict
+	// form is for what the agent reads.
 	Hide *redact.Redactor
 }
 
@@ -456,18 +457,23 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 	if err != nil {
 		return preparation{}, err
 	}
-	hidden := append([]Secret{auth.Token}, slices.Collect(maps.Values(secrets))...)
+	hide := newRedactor(append([]Secret{auth.Token}, slices.Collect(maps.Values(secrets))...)...)
+	hideValues := func(values map[string]Secret) { // Many are settings.
+		for _, value := range values {
+			hide.ExtendTokens(value.Reveal())
+		}
+	}
 	for _, server := range profile.RemoteServers {
-		hidden = slices.AppendSeq(hidden, maps.Values(server.Headers))
+		hideValues(server.Headers)
 	}
 	for _, server := range profile.CatalogServers {
-		hidden = slices.AppendSeq(hidden, maps.Values(server.Environment))
+		hideValues(server.Environment)
 	}
 	return preparation{
 		turn: AgentTurn{Prompt: turn.Prompt, SessionID: conversation.SessionID, Transcript: transcript, SessionCostUSD: conversation.CostUSD,
 			Auth: auth, Profile: profile, Timeout: settings.TurnTimeout, MaxTurns: settings.MaxPromptTurns,
 			MaxBudgetUSD: settings.MaxPromptBudgetUSD},
-		environment: environments[0], redact: newRedactor(hidden...),
+		environment: environments[0], redact: hide,
 	}, nil
 }
 

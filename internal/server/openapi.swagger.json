@@ -74,7 +74,7 @@
     },
     {
       "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {userId, name, claimedAt} or null, automation, ended:\n    {reason, userId, name} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {userId, name, claimedAt} or null, automation, ended:\n    {reason, userId, name} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "RunPresetService",
@@ -9145,7 +9145,7 @@
         "idleTimeoutSeconds": {
           "type": "integer",
           "format": "int32",
-          "description": "A runner that does nothing for this long is removed."
+          "description": "An agent's browser that neither the agent nor a person with control has used\nfor this long is closed, which frees its runner. All other runners go as\nsoon as their work is done."
         },
         "maxPromptTurns": {
           "type": "integer",
@@ -9516,7 +9516,7 @@
         },
         "name": {
           "type": "string",
-          "description": "The path below the output folder of the run, whose folders say which test\nthe file is from. run.log is the output of Playwright and the tests."
+          "description": "The path below the output folder of the run, whose folders say which test\nthe file is from. run.log is the output of Playwright and the tests, and\nagent-transcript.txt what the agent did and saw in an exploratory run."
         },
         "contentType": {
           "type": "string"

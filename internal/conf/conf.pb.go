@@ -519,7 +519,7 @@ type Runner struct {
 	TurnTimeoutSeconds int32 `protobuf:"varint,4,opt,name=turn_timeout_seconds,json=turnTimeoutSeconds,proto3" json:"turn_timeout_seconds,omitempty"`
 	// Longest Test Run.
 	RunTimeoutSeconds int32 `protobuf:"varint,5,opt,name=run_timeout_seconds,json=runTimeoutSeconds,proto3" json:"run_timeout_seconds,omitempty"`
-	// How long an unused runner stays warm.
+	// How long a browser stays open that an agent has stopped using.
 	IdleTimeoutSeconds int32 `protobuf:"varint,6,opt,name=idle_timeout_seconds,json=idleTimeoutSeconds,proto3" json:"idle_timeout_seconds,omitempty"`
 	// Most agent turns that one prompt may take.
 	MaxPromptTurns int32 `protobuf:"varint,7,opt,name=max_prompt_turns,json=maxPromptTurns,proto3" json:"max_prompt_turns,omitempty"`

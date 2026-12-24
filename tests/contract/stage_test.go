@@ -70,11 +70,11 @@ func (s stage) addTestSpec(t *testing.T, path, content string) {
 
 // testRun is a Test Run as the API returns it.
 type testRun struct {
-	ID, Status, Mode string
-	Failure          *struct{ Code, Message, Detail string }
-	Counts           struct{ Total, Passed, Failed, Skipped, Flaky int }
-	FinishedAt       *time.Time
-	OmittedArtifacts []struct{ Name, Reason string }
+	ID, Status, Mode, Preview string
+	Failure                   *struct{ Code, Message, Detail string }
+	Counts                    struct{ Total, Passed, Failed, Skipped, Flaky int }
+	FinishedAt                *time.Time
+	OmittedArtifacts          []struct{ Name, Reason string }
 }
 
 // launch starts a Test Run. selection adds to the request.

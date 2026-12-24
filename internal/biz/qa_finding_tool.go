@@ -110,7 +110,7 @@ func (uc QAFindingUsecase) draft(ctx context.Context, scope TurnScope, in findin
 		return f, err
 	}
 	err = uc.complete(ctx, user, &f, QAFindingPatch{Title: &in.Title, Description: &in.Description, Severity: &in.Severity, Steps: &in.Steps,
-		TestRunID: &in.TestRunID, CodeReferences: &locations}, scope.Hide)
+		TestRunID: &in.TestRunID, CodeReferences: &locations}, scope.Hide.Strict())
 	if err != nil {
 		return f, err
 	}

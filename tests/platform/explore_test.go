@@ -62,6 +62,7 @@ func TestAgentExploresTheTargetEnvironment(t *testing.T) {
 		view(protocol.Answer{URL: start + "?p=" + secret, Title: "Hello " + secret, Tabs: []protocol.Tab{{URL: start}, {URL: start + "help"}}, Active: 1,
 			Steps:    []protocol.StepResult{{Locator: "getByLabel('Password')"}, {Error: "Timeout, value is " + secret}},
 			Snapshot: "- text: " + secret + "\n" + strings.Repeat("- text: long\n", 5000)}),
+		view(protocol.Answer{Title: "Hello 123", Snapshot: `- textbox "PIN 123" [ref=e123]: "123"`}),
 	}})
 	fill := map[string]any{"action": "fill", "ref": "e4", "secret": "QA_PASSWORD"}
 	stack.ScriptRunner(t, fake.Script{Match: "Explore the shop", Turn: []fake.Step{
@@ -98,7 +99,7 @@ func TestAgentExploresTheTargetEnvironment(t *testing.T) {
 	wantOutput(t, "the first look", said[0], "Test Run "+run, "Page: "+start, "Title: Shop", "Note: Console error: oh no", `- textbox "Password" [ref=e4]`)
 	wantOutput(t, "the second look", said[1], "1. fill getByLabel('Password'): done", "2. click f1e2: FAILED: Timeout, value is [REDACTED]",
 		"The 1 steps after it were not done", "Page: "+start+"?p=[REDACTED]", "Title: Hello [REDACTED]", "Tab 1 (shown): "+start+"help", "- text: [REDACTED]", "only the first 30000 of 65019 bytes")
-	wantOutput(t, "a short secret", said[2], "steps.0: QA_PIN is too short")
+	wantOutput(t, "a short secret", said[2], "1. fill e4: done", "Hello [REDACTED]", `- textbox "PIN [REDACTED]" [ref=e123]: "[REDACTED]"`)
 	wantOutput(t, "an unknown secret", said[3], "steps.0: the Target Environment has no Environment Secret QA_OTHER")
 	if len(said[1]) > 40_000 {
 		t.Errorf("the agent got %d bytes", len(said[1]))
@@ -108,7 +109,8 @@ func TestAgentExploresTheTargetEnvironment(t *testing.T) {
 	want := []protocol.Command{
 		{ID: 1, Steps: []protocol.Step{{Action: "open", URL: start}}},
 		{ID: 2, Steps: []protocol.Step{{Action: "fill", Ref: "e4", Secret: "QA_PASSWORD"}, {Action: "click", Ref: "f1e2"}, {Action: "open", URL: start + "help"}}},
-		{ID: 3, Close: true}, // The agent forgot to.
+		{ID: 3, Steps: []protocol.Step{{Action: "fill", Ref: "e4", Secret: "QA_PIN"}}},
+		{ID: 4, Close: true}, // The agent forgot to.
 	}
 	if err != nil || !reflect.DeepEqual(commands, want) {
 		t.Errorf("commands = %+v, %v, want %+v", commands, err, want)

@@ -88,6 +88,35 @@ func TestStringKeepsTheRest(t *testing.T) {
 	}
 }
 
+// A model gets nothing of a secret, however short, even when that garbles
+// other words. Only the lines of a longer secret may be too short.
+func TestStrictHidesShortSecrets(t *testing.T) {
+	t.Parallel()
+	r := redact.New("admin\n", "123", "7", " ", "{\n  \"key\": \"long-enough\"\n}", "hunter22")
+	r.ExtendTokens("en", "dark", "s3ssion-0815")
+	for text, want := range map[string]string{
+		`Received: "admin", the administrator`: `Received: "[REDACTED]", the [REDACTED]istrator`,
+		"PIN 123, room 7 and %31%32%33":        "PIN [REDACTED], room [REDACTED] and [REDACTED]",
+		"{dark: hunter22} is open in en":       "{dark: [REDACTED]} is open in en",
+		"s3ssion-0815 was [REDACTED] before":   "[REDACTED] was [REDACTED] before",
+		"":                                     "",
+	} {
+		if got := r.Strict().String(text); got != want {
+			t.Errorf("Strict().String(%q) = %q, want %q", text, got, want)
+		}
+	}
+	if got, want := r.Strict().CutString("the user adm"), "the user [REDACTED]"; got != want {
+		t.Errorf("Strict().CutString = %q, want %q", got, want)
+	}
+	if got, want := r.String("admin 123 en s3ssion-0815"), "admin 123 en [REDACTED]"; got != want {
+		t.Errorf("String = %q, want %q", got, want)
+	}
+	// What was hidden once stays readable as such.
+	if got := redact.New("A", "RED").Strict().String("x [REDACTED] A"); got != "x [REDACTED] [REDACTED]" {
+		t.Errorf("a hidden text again = %q", got)
+	}
+}
+
 // Whatever way a text is cut into pieces, no part of a secret is shown.
 func TestSplitHidesSecretsAcrossPieces(t *testing.T) {
 	t.Parallel()

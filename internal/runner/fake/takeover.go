@@ -21,6 +21,8 @@ type brake struct {
 	// holds counts the calls of Pause.
 	holds  int
 	paused bool
+	// used is set once there was a call of Pause.
+	used bool
 	// changed is closed and replaced with every change.
 	changed chan struct{}
 }
@@ -31,9 +33,11 @@ func (d *daemon) startBrake(state json.RawMessage) (stop func()) {
 		state = json.RawMessage(DefaultAuthState)
 	}
 	gone, leave := context.WithCancel(context.Background())
-	d.setBrake(&brake{gone: gone, state: state, changed: make(chan struct{})})
+	b := &brake{gone: gone, state: state, changed: make(chan struct{})}
+	d.setBrake(b)
 	return func() {
 		d.setBrake(nil)
+		d.keepSession(b)
 		leave()
 	}
 }
@@ -96,7 +100,7 @@ func (d *daemon) Pause(_ *protocol.PauseRequest, stream protocol.RunnerService_P
 	if b == nil {
 		return status.Error(codes.FailedPrecondition, "there is no live run")
 	}
-	b.change(func() { b.holds++ })
+	b.change(func() { b.holds, b.used = b.holds+1, true })
 	defer b.change(func() { b.holds-- })
 	reported := false
 	for {
@@ -127,4 +131,37 @@ func (d *daemon) CaptureAuthState(context.Context, *protocol.CaptureAuthStateReq
 		return nil, status.Error(codes.ResourceExhausted, "the state is too large")
 	}
 	return &protocol.CaptureAuthStateResponse{State: b.state}, nil
+}
+
+// keepSession notes the session of a run that is over.
+func (d *daemon) keepSession(b *brake) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.session = b.session()
+}
+
+// session returns the state of the browser if a person had control.
+func (b *brake) session() []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.used || string(b.state) == "null" || len(b.state) > protocol.MaxAuthState {
+		return nil
+	}
+	return b.state
+}
+
+// TakeSessions implements protocol.RunnerServiceServer.
+func (d *daemon) TakeSessions(_ *protocol.TakeSessionsRequest, stream protocol.RunnerService_TakeSessionsServer) error {
+	var state []byte
+	if b := d.currentBrake(); b != nil {
+		state = b.session()
+	} else {
+		d.mu.Lock()
+		state, d.session = d.session, nil
+		d.mu.Unlock()
+	}
+	if state == nil {
+		return nil
+	}
+	return stream.Send(&protocol.TakeSessionsResponse{State: state})
 }

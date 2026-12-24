@@ -24,7 +24,8 @@ type RunnerSettings struct {
 	// TurnTimeout is the longest that Claude Code may work on a turn, and
 	// RunTimeout the longest that Playwright may work on a Test Run.
 	TurnTimeout, RunTimeout time.Duration
-	// IdleTimeout ends a runner that does nothing for this long.
+	// IdleTimeout closes the browser of an exploratory run that nobody has used
+	// for this long. Other runners are never idle.
 	IdleTimeout time.Duration
 	// MaxPromptTurns bounds the calls to the model for one prompt, and
 	// MaxPromptBudgetUSD their estimated cost; 0 sets no budget.
