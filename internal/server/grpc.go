@@ -20,6 +20,8 @@ import (
 	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
+	runnerv1 "edgerunner/api/runner/v1"
+	usagev1 "edgerunner/api/usage/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
 )
@@ -50,6 +52,8 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterTestRunServiceServer(srv, services.TestRuns)
 	projectv1.RegisterQaFindingServiceServer(srv, services.QAFindings)
 	chatv1.RegisterChatThreadServiceServer(srv, services.ChatThreads)
+	runnerv1.RegisterRunnerSettingsServiceServer(srv, services.RunnerSettings)
+	usagev1.RegisterUsageServiceServer(srv, services.Usage)
 	return srv
 }
 

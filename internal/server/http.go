@@ -21,6 +21,8 @@ import (
 	policy "edgerunner/api/policy/v1"
 	projectv1 "edgerunner/api/project/v1"
 	rolev1 "edgerunner/api/role/v1"
+	runnerv1 "edgerunner/api/runner/v1"
+	usagev1 "edgerunner/api/usage/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
 )
@@ -57,6 +59,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	projectv1.RegisterTestRunServiceHTTPServer(srv, services.TestRuns)
 	projectv1.RegisterQaFindingServiceHTTPServer(srv, services.QAFindings)
 	chatv1.RegisterChatThreadServiceHTTPServer(srv, services.ChatThreads)
+	runnerv1.RegisterRunnerSettingsServiceHTTPServer(srv, services.RunnerSettings)
+	usagev1.RegisterUsageServiceHTTPServer(srv, services.Usage)
 	if docsEnabled {
 		registerDocs(srv)
 	}

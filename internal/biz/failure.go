@@ -199,6 +199,8 @@ const (
 	// QAFindingLimitReached stops the agent from drafting more QA Findings in
 	// one turn.
 	QAFindingLimitReached Failure = "QA_FINDING_LIMIT_REACHED"
+	// InvalidUsagePeriod rejects a time that no turn can have ended at.
+	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.

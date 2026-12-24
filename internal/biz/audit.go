@@ -86,6 +86,8 @@ const (
 	AuditChatThreadDelete AuditAction = "chat_thread.delete"
 	AuditChatTurnSend     AuditAction = "chat_turn.send"
 	AuditChatTurnCancel   AuditAction = "chat_turn.cancel"
+
+	AuditRunnerSettingsUpdate AuditAction = "runner_settings.update"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -120,6 +122,9 @@ const (
 	TargetTestRun = "test_run"
 
 	TargetQAFinding = "qa_finding"
+
+	// TargetRunnerSettings has no ID: there is one set of them.
+	TargetRunnerSettings = "runner_settings"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

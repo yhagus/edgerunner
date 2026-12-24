@@ -31,22 +31,20 @@ const (
 
 // TestRunQueue queues Test Runs.
 type TestRunQueue struct {
-	client  *asynq.Client
-	timeout time.Duration
+	client *asynq.Client
 }
 
 // NewTestRunQueue connects lazily to logical database db of Redis at addr.
-// timeout is the longest that everything about a run may take. Close releases
-// the connection.
-func NewTestRunQueue(addr string, db int, timeout time.Duration) *TestRunQueue {
-	return &TestRunQueue{client: asynq.NewClient(queueRedis(addr, db)), timeout: timeout}
+// Close releases the connection.
+func NewTestRunQueue(addr string, db int) *TestRunQueue {
+	return &TestRunQueue{client: asynq.NewClient(queueRedis(addr, db))}
 }
 
 func (q *TestRunQueue) Close() error { return q.client.Close() }
 
 // EnqueueTestRun implements biz.TestRunQueue.
 func (q *TestRunQueue) EnqueueTestRun(ctx context.Context, id string) error {
-	task := asynq.NewTask(testRunTask, []byte(id), asynq.Queue(testRunQueue), asynq.TaskID(id), asynq.MaxRetry(testRunRetries), asynq.Timeout(q.timeout))
+	task := asynq.NewTask(testRunTask, []byte(id), asynq.Queue(testRunQueue), asynq.TaskID(id), asynq.MaxRetry(testRunRetries), asynq.Timeout(noTaskTimeout))
 	if _, err := q.client.EnqueueContext(ctx, task); err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
 		return fmt.Errorf("enqueue test run: %w", err)
 	}
@@ -64,13 +62,13 @@ type TestRunServer struct {
 }
 
 // NewTestRunServer prepares a server that passes each queued run ID to
-// execute, up to concurrency at once.
-func NewTestRunServer(addr string, db, concurrency int, logger *slog.Logger, execute func(context.Context, string) error) *TestRunServer {
+// execute.
+func NewTestRunServer(addr string, db int, logger *slog.Logger, execute func(context.Context, string) error) *TestRunServer {
 	logger = logger.With("component", "test-runs")
 	s := &TestRunServer{execute: execute}
 	s.ctx, s.cancel = context.WithCancelCause(context.Background())
 	s.server = asynq.NewServer(queueRedis(addr, db), asynq.Config{
-		Concurrency:     concurrency,
+		Concurrency:     runnerTasks,
 		Queues:          map[string]int{testRunQueue: 1},
 		BaseContext:     func() context.Context { return s.ctx },
 		ShutdownTimeout: testRunShutdownTimeout,

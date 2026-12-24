@@ -32,6 +32,9 @@ const (
 	chatTextInterval = 100 * time.Millisecond
 	// chatSaveInterval is how much a crash of the worker can lose.
 	chatSaveInterval = 2 * time.Second
+	// chatAliveInterval is how often a quiet turn saves all the same, to learn
+	// whether it still exists: a deleted one must not keep its runner.
+	chatAliveInterval = 10 * time.Second
 	// chatSaveTimeout bounds one save.
 	chatSaveTimeout = 10 * time.Second
 )
@@ -159,7 +162,7 @@ var errChatTurnGone = errors.New("the turn is no longer running")
 func (r *chatRecorder) run(ctx context.Context, logger *slog.Logger, save func(context.Context, ChatActivity) (bool, error), gone func()) {
 	tick := time.NewTicker(chatTextInterval)
 	defer tick.Stop()
-	saveAt := time.Now()
+	saveAt, aliveAt := time.Now(), time.Now().Add(chatAliveInterval)
 	for {
 		select {
 		case <-ctx.Done():
@@ -167,13 +170,13 @@ func (r *chatRecorder) run(ctx context.Context, logger *slog.Logger, save func(c
 		case now := <-tick.C:
 			r.show()
 			activity, changed := r.unsaved()
-			if !changed || now.Before(saveAt) {
+			if now.Before(saveAt) || !changed && now.Before(aliveAt) {
 				continue
 			}
 			saveCtx, cancel := context.WithTimeout(ctx, chatSaveTimeout)
 			running, err := save(saveCtx, activity)
 			cancel()
-			saveAt = time.Now().Add(chatSaveInterval)
+			saveAt, aliveAt = time.Now().Add(chatSaveInterval), time.Now().Add(chatAliveInterval)
 			switch {
 			case err != nil && ctx.Err() == nil:
 				logger.WarnContext(ctx, "activity of a chat turn not saved", "turn_id", r.turnID, "error", err)

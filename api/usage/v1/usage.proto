@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package api.usage.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/usage/v1;usagev1";
+
+// UsageService reports what the turns of all Chat Threads consumed. Every turn
+// that a worker started counts, however it ended. Usage stays when the turn,
+// its Chat Thread, Project or user is deleted.
+service UsageService {
+  // ListUsage adds up turns by Project, user or Chat Thread, the most tokens
+  // first.
+  rpc ListUsage(ListUsageRequest) returns (ListUsageResponse) {
+    option (google.api.http) = {get: "/api/v1/usage"};
+    option (api.policy.v1.access) = {permission: "usage:read"};
+  }
+}
+
+message UsageGroup {
+  // Of the Project, user or Chat Thread. Empty for the turns of users that were
+  // deleted before the turns started.
+  string id = 1;
+  // The name of the Project or user, or the title of the Chat Thread. Empty
+  // when it was deleted, for a thread without a title, and for callers without
+  // projects:read or chat_threads:read respectively.
+  string name = 2;
+  bool deleted = 3;
+  // Set for a Chat Thread, also after it was deleted.
+  string project_id = 4;
+  UsageTotals totals = 5;
+}
+
+// UsageTotals adds up turns. The numbers are whole, except for the cost.
+message UsageTotals {
+  double turns = 1;
+  // Turns whose tokens are unknown, because they ended before Claude Code
+  // reported them. They add nothing to the tokens.
+  double unreported_turns = 2;
+  // Input that was neither written to nor read from the cache.
+  double input_tokens = 3;
+  double output_tokens = 4;
+  double cache_creation_tokens = 5;
+  double cache_read_tokens = 6;
+  // All four kinds of tokens.
+  double total_tokens = 7;
+  double model_calls = 8;
+  // The estimated cost of the turns where it is known. null when it is known
+  // for none of them.
+  UsageCost cost = 9;
+  // Turns that are missing from cost: their model has no list price, or they
+  // are among unreported_turns.
+  double unknown_cost_turns = 10;
+  // From the start of Claude Code to its end, without waiting for a runner.
+  double duration_ms = 11;
+  // How much of the duration was spent waiting for the model.
+  double model_duration_ms = 12;
+}
+
+message UsageCost {
+  // An estimate, not a bill.
+  double usd = 1;
+}
+
+message ListUsageRequest {
+  // project (the default), user or chat_thread.
+  string group_by = 1 [(buf.validate.field).string = {in: ["", "project", "user", "chat_thread"]}];
+  // Only turns that ended in this period. to itself is not part of it.
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+  // Only turns of one of these. None matches every turn. IDs of deleted ones
+  // work too.
+  repeated string project_ids = 4 [(buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}}];
+  repeated string user_ids = 5 [(buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}}];
+  repeated string chat_thread_ids = 6 [(buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}}];
+  optional int32 page = 7 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 8 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListUsageResponse {
+  repeated UsageGroup items = 1;
+  // Over all groups, not only this page.
+  UsageTotals totals = 2;
+  int32 total = 3;
+  int32 page = 4;
+  int32 limit = 5;
+}

@@ -33,6 +33,9 @@ type Services struct {
 
 	QAFindings *service.QAFindingService
 
+	RunnerSettings *service.RunnerSettingsService
+	Usage          *service.UsageService
+
 	// Raw lists the HTTP routes that are not Protobuf operations.
 	Raw []RawRoute
 }

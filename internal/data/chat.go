@@ -73,6 +73,7 @@ type chatTurn struct {
 	WorkspaceID                 *string
 	WorkspaceAssetsCommit       string
 	CreatedAt                   time.Time
+	WaitingSince                *time.Time
 	StartedAt, EndedAt          *time.Time
 	// ProjectID is that of the thread, for queries that join it.
 	ProjectID string `gorm:"->;-:migration"`
@@ -148,7 +149,7 @@ func (t chatTurn) entity() biz.ChatTurn {
 			CacheReadTokens: t.CacheReadTokens, ModelCalls: t.ModelCalls, CostUSD: t.CostUSD, CostKnown: t.CostKnown,
 			Duration: time.Duration(t.DurationMS) * time.Millisecond, ModelDuration: time.Duration(t.ModelDurationMS) * time.Millisecond},
 		Assets: t.Assets.entity(), WorkspaceID: text(t.WorkspaceID), AssetsCommit: t.WorkspaceAssetsCommit,
-		CreatedAt: t.CreatedAt, StartedAt: t.StartedAt, EndedAt: t.EndedAt}
+		CreatedAt: t.CreatedAt, WaitingSince: t.WaitingSince, StartedAt: t.StartedAt, EndedAt: t.EndedAt}
 	if t.FailureCode != "" {
 		out.Failure = &biz.ChatTurnFailure{Code: biz.ChatFailureCode(t.FailureCode), Message: t.FailureMessage}
 	}
@@ -399,6 +400,11 @@ func (s *Store) UnfinishedChatTurn(ctx context.Context, id string) (biz.ChatTurn
 	return row.entity(), nil
 }
 
+// SetChatTurnWaiting implements biz.ChatTurnRepo.
+func (s *Store) SetChatTurnWaiting(ctx context.Context, id string, since time.Time) error {
+	return s.db.WithContext(ctx).Table("chat_turns").Where("id = ? AND status = ?", id, biz.ChatTurnQueued).Update("waiting_since", since).Error
+}
+
 // StartChatTurn implements biz.ChatTurnRepo.
 func (s *Store) StartChatTurn(ctx context.Context, id string, now time.Time) (biz.ChatConversation, bool, error) {
 	var thread chatThread
@@ -455,7 +461,7 @@ func (s *Store) SaveChatActivity(ctx context.Context, id string, activity biz.Ch
 }
 
 // FinishChatTurn implements biz.ChatTurnRepo.
-func (s *Store) FinishChatTurn(ctx context.Context, id string, end biz.ChatTurnEnd) (bool, error) {
+func (s *Store) FinishChatTurn(ctx context.Context, turn biz.ChatTurn, end biz.ChatTurnEnd) (bool, error) {
 	changes, err := activityChanges(end.Activity)
 	if err != nil {
 		return false, err
@@ -480,16 +486,20 @@ func (s *Store) FinishChatTurn(ctx context.Context, id string, end biz.ChatTurnE
 	}
 	finished := false
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Also for a turn that was deleted with its Project.
+		if err := recordUsage(tx, turn, end); err != nil {
+			return err
+		}
 		// The thread first, in the order of InsertChatTurn and DeleteChatThread.
 		var row chatThread
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = (SELECT thread_id FROM chat_turns WHERE id = ?)", id).Take(&row).Error
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = (SELECT thread_id FROM chat_turns WHERE id = ?)", turn.ID).Take(&row).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		result := tx.Table("chat_turns").Where("id = ? AND status = ?", id, biz.ChatTurnRunning).Updates(changes)
+		result := tx.Table("chat_turns").Where("id = ? AND status = ?", turn.ID, biz.ChatTurnRunning).Updates(changes)
 		if result.Error != nil || result.RowsAffected == 0 {
 			return result.Error
 		}

@@ -77,8 +77,11 @@ func (s ChatTurnStatus) Active() bool { return s == ChatTurnQueued || s == ChatT
 type ChatTurn struct {
 	CreatedAt          time.Time
 	StartedAt, EndedAt *time.Time
-	ID, ThreadID       string
-	ProjectID          string
+	// WaitingSince is when the queued turn began to wait for a free runner, or
+	// nil when it did not have to.
+	WaitingSince *time.Time
+	ID, ThreadID string
+	ProjectID    string
 	// Number counts the turns of the thread from 1.
 	Number int
 	Status ChatTurnStatus
@@ -96,7 +99,7 @@ type ChatTurn struct {
 	AuthProfileID string
 	Model         string
 	Activity      ChatActivity
-	// Usage is zero until the turn ended.
+	// Usage is zero until the turn ended. See UsageRepo for what outlives it.
 	Usage  TurnUsage
 	Assets ChatAssets
 	// WorkspaceID and AssetsCommit say where the turn works and what it
@@ -303,6 +306,8 @@ type chatTurnEvent struct {
 	Number int                `json:"number"`
 	Status ChatTurnStatus     `json:"status"`
 	User   chatTurnEventActor `json:"user"`
+	// WaitingSince is null unless the turn had to wait for a runner.
+	WaitingSince *time.Time `json:"waitingForRunnerSince"`
 }
 
 type chatTurnEventActor struct {
@@ -311,7 +316,8 @@ type chatTurnEventActor struct {
 }
 
 func newChatTurnEvent(turn ChatTurn) chatTurnEvent {
-	return chatTurnEvent{TurnID: turn.ID, Number: turn.Number, Status: turn.Status, User: chatTurnEventActor{turn.User.ID, turn.User.Name}}
+	return chatTurnEvent{TurnID: turn.ID, Number: turn.Number, Status: turn.Status, User: chatTurnEventActor{turn.User.ID, turn.User.Name},
+		WaitingSince: turn.WaitingSince}
 }
 
 // maxChatTitle is the length of a title taken from a prompt, in characters.
