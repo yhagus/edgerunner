@@ -80,6 +80,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         RUNNER_EXECUTOR: 'fake',
         RUNNER_FAKE_DIR: runnerDirectory,
         GIT_ALLOW_LOCAL_REMOTES: 'true',
+        WEBHOOK_ALLOW_LOCAL_RECEIVERS: 'true',
         WEB_APP_URL: dashboard.url,
         CORS_ORIGINS: dashboard.url,
         ...serverSettings,
