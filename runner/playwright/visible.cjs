@@ -3,6 +3,11 @@
 // a frame around the element. Playwright's input does not move the pointer of
 // the screen. Hooking in here instead of a fixture reaches every context of
 // every Test Spec, however it imports Playwright. takeover.cjs needs them as well.
+//
+// When Playwright holds an action of a browser with a window, it opens its
+// Inspector in front of the page, where it takes the keys of the person who has
+// control. This turns that off.
+process.env.PW_CODEGEN_NO_INSPECTOR = '1';
 const playwright = require('/opt/runner/node_modules/playwright-core');
 const { attend, rememberAll } = require('./takeover.cjs');
 

@@ -60,9 +60,11 @@ func TestModelSeesNothingOfAPersonsLogin(t *testing.T) {
 		t.Error("the call of the agent did not wait for the person")
 	case <-time.After(waiting + 2*time.Second):
 	}
+	keepPicture(t, "9-before-enter", screen.Picture())
 	pressKey(t, screen, keyEnter, true)
 	pressKey(t, screen, keyEnter, false)
 	time.Sleep(2 * time.Second) // The shop opens.
+	keepPicture(t, "9-after-enter", screen.Picture())
 	s.call(t, "POST", "/test-runs/"+run.ID+"/takeover/release", map[string]string{"takeoverId": held.TakeoverID}, http.StatusNoContent, nil)
 	select {
 	case <-answered:
@@ -79,7 +81,7 @@ func TestModelSeesNothingOfAPersonsLogin(t *testing.T) {
 	}
 	for _, want := range []string{"A person used the browser during these steps", "Title: Shop"} {
 		if !strings.Contains(told, want) {
-			t.Errorf("the model was not told %q but %s", want, told[max(0, len(told)-4000):])
+			t.Errorf("the model was not told %q but %.1500s", want, told[max(0, strings.LastIndex(told, "Test Run "+run.ID)-300):])
 		}
 	}
 	s.wantNoLogin(t, run.ID)

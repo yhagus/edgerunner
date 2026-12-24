@@ -180,6 +180,8 @@ test('knows me', async ({ request }) => {
 			t.Fatalf("automation = %q, want paused\n%s", automation(), s.worker.Logs())
 		}
 	}
+	time.Sleep(2 * time.Second)
+	screen.Await(t, "the shop with nothing in front of it", mostly(green))
 
 	var saved struct {
 		ID, Label        string
