@@ -174,7 +174,7 @@ func (r *execution) run() (int, error) {
 		if err := r.startDisplay(); err != nil {
 			return 0, err
 		}
-		go func() {
+		go func() { // It ends with the run at the latest.
 			defer close(takeover.visible)
 			awaitWindow(takeover.closed)
 		}()
