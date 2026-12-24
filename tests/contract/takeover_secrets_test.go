@@ -79,7 +79,7 @@ func TestModelSeesNothingOfAPersonsLogin(t *testing.T) {
 	}
 	for _, want := range []string{"A person used the browser during these steps", "Title: Shop"} {
 		if !strings.Contains(told, want) {
-			t.Errorf("the model was not told %q", want)
+			t.Errorf("the model was not told %q but %s", want, told[max(0, len(told)-4000):])
 		}
 	}
 	s.wantNoLogin(t, run.ID)

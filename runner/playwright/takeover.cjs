@@ -19,10 +19,21 @@ const stopped = new Set();
 let wanted = false;
 let reported = false;
 let socket;
+// Whether a person had control at any time in this run. From then on the
+// platform learns the session of every context, to hide it in what the run
+// leaves: see remember.
+let used = false;
+let limit = 0;
 
 exports.attend = (context) => {
   connect();
   contexts.set(context, false);
+  if (used) listen(context);
+  const { close } = context;
+  context.close = async (...args) => {
+    await remember(context);
+    return close.apply(context, args);
+  };
   context.debugger.on('pausedstatechanged', () => {
     if (isPaused(context)) contexts.set(context, false);
     steer(context);
@@ -30,6 +41,7 @@ exports.attend = (context) => {
   });
   context.once('close', () => {
     contexts.delete(context);
+    seen.delete(context);
     // Otherwise the action that was held never learns that its page is gone.
     if (isPaused(context)) context.debugger.resume().catch(() => {});
     report();
@@ -86,20 +98,94 @@ function report() {
 }
 
 function obey(order) {
+  const paused = wanted;
   wanted = order.pause;
+  limit = order.limit;
+  if (order.used && !used) {
+    used = true;
+    for (const context of contexts.keys()) listen(context);
+  }
+  if (paused && !wanted) goOn();
+  else follow();
+  if (order.capture && order.all) rememberAll().then(() => send({ paused: reported, capture: order.capture }));
+  else if (order.capture) capture(order.capture);
+}
+
+function follow() {
   if (wanted) stopClock();
   else startClocks();
   for (const context of contexts.keys()) steer(context);
-  if (order.capture) capture(order.capture, order.limit);
 }
 
-async function capture(number, limit) {
+// Lets the automation go on once the sessions are known: it can end them.
+async function goOn() {
+  await rememberAll();
+  if (!wanted) follow(); // Otherwise somebody took over again.
+}
+
+// What requests and responses said about the session, by context. The storage
+// of a browser has only the latest cookies, and some pages keep their token in
+// memory.
+const seen = new Map();
+const MAX_SEEN = 500;
+
+function listen(context) {
+  if (seen.has(context)) return;
+  const values = new Set();
+  const reading = new Set();
+  seen.set(context, { values, reading });
+  const add = (value) => {
+    if (value && values.size < MAX_SEEN) values.add(value);
+  };
+  const read = async (response) => {
+    for (const { name, value } of await response.headersArray()) {
+      if (name.toLowerCase() === 'set-cookie') add(value.split(';')[0].replace(/^[^=]*=/, '').trim());
+    }
+    const { authorization } = await response.request().allHeaders();
+    add(authorization?.split(' ').at(-1));
+  };
+  context.on('response', (response) => {
+    const done = read(response).catch(() => {}).then(() => reading.delete(done)); // The page may be gone.
+    reading.add(done);
+  });
+}
+
+const REMEMBER_TIMEOUT = 5_000;
+
+// Reports the session of a context that a person may have signed in to.
+async function remember(context) {
+  if (!used || !contexts.has(context)) return;
+  let timer;
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, REMEMBER_TIMEOUT)));
+  await Promise.race([late, session(context).then((state) => state && send({ paused: reported, session: state }), () => {})]);
+  clearTimeout(timer);
+}
+
+const rememberAll = (which = [...contexts.keys()]) => Promise.all(which.map(remember));
+exports.rememberAll = rememberAll;
+
+async function session(context) {
+  const { values, reading } = seen.get(context);
+  await Promise.all(reading);
+  const state = await stateOf(context);
+  const cookies = [...state.cookies, ...[...values].map((value) => ({ name: '', value }))];
+  const origins = state.origins.map(({ indexedDB, ...origin }) => origin);
+  if (!cookies.length && !origins.length) return undefined;
+  // Rather a part than nothing.
+  return [{ cookies, origins: state.origins }, { cookies, origins }, { cookies, origins: [] }].find(fits);
+}
+
+const fits = (state) => Buffer.byteLength(JSON.stringify(state)) <= limit;
+
+// Some pages have databases that cannot be read. The rest is still useful.
+const stateOf = (context) => context.storageState({ indexedDB: true }).catch(() => context.storageState());
+
+async function capture(number) {
   const context = [...contexts.keys()].at(-1);
   const answer = { paused: reported, capture: number };
   try {
-    // Some pages have databases that cannot be read. The rest is still useful.
-    if (context) answer.state = await context.storageState({ indexedDB: true }).catch(() => context.storageState());
-    if (Buffer.byteLength(JSON.stringify(answer.state ?? null)) > limit) {
+    if (context) answer.state = await stateOf(context);
+    if (!fits(answer.state ?? null)) {
       delete answer.state;
       answer.error = 'too_large';
     }

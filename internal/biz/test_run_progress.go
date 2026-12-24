@@ -165,6 +165,49 @@ func (p *testRunProgress) stop() {
 	})
 }
 
+// hideAgain hides in all that the run keeps what became known to be secret
+// after it had arrived, such as what a person typed during a takeover. Viewers
+// have seen the live events by then. Call it after stop.
+func (p *testRunProgress) hideAgain(ctx context.Context) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	log := p.log.String()
+	p.log.Reset()
+	for line := range strings.Lines(log) {
+		p.log.WriteString(p.clean(strings.TrimSuffix(line, "\n")) + "\n")
+	}
+	for i, line := range p.output {
+		p.output[i] = p.clean(line)
+	}
+	// The end of a text that was cut to its limit can be the start of a secret.
+	again := func(text string, limit int) string {
+		if len(text) > limit-utf8.UTFMax {
+			return p.hide.CutString(text)
+		}
+		return p.hide.String(text)
+	}
+	var changed []TestResult
+	for id, result := range p.results {
+		clean := result
+		clean.Title, clean.File, clean.Error = again(result.Title, maxTestTitle), again(result.File, maxTestTitle), again(result.Error, maxTestError)
+		if clean != result {
+			p.results[id] = clean
+			changed = append(changed, clean)
+		}
+	}
+	if len(changed) == 0 {
+		return
+	}
+	// Also when the worker stops: nobody else knows the secrets.
+	err := retry(context.WithoutCancel(ctx), func(ctx context.Context) error {
+		_, err := p.worker.Repo.SaveTestRunProgress(ctx, p.run.ID, p.counts, p.truncated, changed)
+		return err
+	})
+	if err != nil {
+		p.logger.ErrorContext(ctx, "secrets may be left in the results of a test run", "error", err)
+	}
+}
+
 func (p *testRunProgress) passOn() {
 	tick := time.NewTicker(progressInterval)
 	defer tick.Stop()

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"edgerunner/internal/redact"
 	"edgerunner/internal/rfb"
@@ -18,6 +20,9 @@ const accessInterval = 2 * time.Second
 // expiryMargin is how much later than Redis the worker ends a takeover by its
 // own clock, which only counts while Redis is away.
 const expiryMargin = time.Second
+
+// learnTimeout bounds reading the sessions of a browser after a takeover.
+const learnTimeout = 10 * time.Second
 
 // eventTakeover tells the viewers of a run who has control of its browser.
 const eventTakeover = "takeover"
@@ -103,9 +108,12 @@ type browserControl struct {
 	holder string
 	// takeovers counts them.
 	takeovers int
+	// settling is set after somebody lost control, until the platform knows what
+	// they typed and what their session is: see settle.
+	settling bool
 	// exploring is set while an agent uses the browser.
 	exploring bool
-	// changed is closed and replaced when holder or exploring changes.
+	// changed is closed and replaced when any of these changes.
 	changed chan struct{}
 	inputs  map[*viewerInput]bool
 }
@@ -137,10 +145,11 @@ func (c *browserControl) count() int {
 }
 
 // give passes control to the takeover with the ID, or to nobody. It lets go of
-// what the last holder still pressed and returns what they typed.
-func (c *browserControl) give(holder string) (typed []string) {
+// what the last holder still pressed. The agent waits until settle.
+func (c *browserControl) give(holder string) {
 	var inputs []*viewerInput
 	c.update(func() {
+		c.settling = c.settling || c.holder != ""
 		c.holder = holder
 		if holder != "" {
 			c.takeovers++
@@ -150,18 +159,21 @@ func (c *browserControl) give(holder string) (typed []string) {
 		}
 	})
 	for _, input := range inputs {
-		typed = append(typed, input.letGo()...)
+		input.letGo()
 	}
-	return typed
 }
 
-// explore waits until nobody has control and notes that an agent uses the
-// browser until done. It also returns the count, for the agent to know that
-// people changed the page. A takeover in between does not wait for the agent.
+// settle says that everything is hidden that the last holder left behind.
+func (c *browserControl) settle() { c.update(func() { c.settling = false }) }
+
+// explore waits until nobody has control, and what the last holder left behind
+// is hidden. It notes that an agent uses the browser until done. It also
+// returns the count, for the agent to know that people changed the page. A
+// takeover in between does not wait for the agent.
 func (c *browserControl) explore(ctx context.Context) (takeovers int, done func(), err error) {
 	for {
 		c.mu.Lock()
-		if c.holder == "" {
+		if c.holder == "" && !c.settling {
 			c.exploring = true
 			defer c.mu.Unlock()
 			return c.takeovers, func() { c.update(func() { c.exploring = false }) }, nil
@@ -176,28 +188,29 @@ func (c *browserControl) explore(ctx context.Context) (takeovers int, done func(
 	}
 }
 
-// look returns whether an agent uses the browser, with a channel that is
-// closed when that may have changed.
-func (c *browserControl) look() (exploring bool, changed <-chan struct{}) {
+// look returns whether an agent uses the browser, and whether a person does,
+// with a channel that is closed when that may have changed.
+func (c *browserControl) look() (exploring, held bool, changed <-chan struct{}) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.exploring, c.changed
+	return c.exploring, c.holder != "" || c.settling, c.changed
 }
 
 // viewerInput passes on what one viewer sends to a screen, and lets go of what
 // is pressed when control ends. A key that stays down would reach the
-// automation.
+// automation. What the viewer types is a secret.
 type viewerInput struct {
 	mu     sync.Mutex
 	filter rfb.Filter
 	screen io.Writer
+	hide   *redact.Redactor
 	// left is set when nothing may follow.
 	left bool
 }
 
 // connect returns the way of a viewer to screen. The caller calls leave.
-func (c *browserControl) connect(screen io.Writer) *viewerInput {
-	input := &viewerInput{screen: screen}
+func (c *browserControl) connect(screen io.Writer, hide *redact.Redactor) *viewerInput {
+	input := &viewerInput{screen: screen, hide: hide}
 	input.filter.Control, input.filter.RecordTyping = c.held, true
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -205,15 +218,25 @@ func (c *browserControl) connect(screen io.Writer) *viewerInput {
 	return input
 }
 
-// leave ends the input of a viewer and returns what they typed.
-func (c *browserControl) leave(input *viewerInput) (typed []string) {
+// leave ends the input of a viewer.
+func (c *browserControl) leave(input *viewerInput) {
+	input.leave() // First, for give to wait until what they typed is hidden.
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	delete(c.inputs, input)
-	c.mu.Unlock()
-	input.mu.Lock()
-	defer input.mu.Unlock()
-	input.left = true
-	return input.filter.Typed()
+}
+
+// learn hides texts that the viewer typed. A single character is none: hiding
+// it would leave nothing of a page for the agent to read.
+func (v *viewerInput) learn(texts []string) {
+	v.hide.Extend(slices.DeleteFunc(texts, func(text string) bool { return utf8.RuneCountInString(text) < 2 })...)
+}
+
+func (v *viewerInput) leave() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.left = true
+	v.learn(v.filter.Typed())
 }
 
 func (v *viewerInput) Write(data []byte) (int, error) {
@@ -223,6 +246,7 @@ func (v *viewerInput) Write(data []byte) (int, error) {
 		return 0, io.ErrClosedPipe
 	}
 	passed, err := v.filter.Pass(data)
+	v.learn(v.filter.Completed()) // Before the page can do anything with it.
 	if len(passed) > 0 {
 		if _, err := v.screen.Write(passed); err != nil {
 			return 0, err
@@ -231,13 +255,16 @@ func (v *viewerInput) Write(data []byte) (int, error) {
 	return len(data), err
 }
 
-func (v *viewerInput) letGo() (typed []string) {
+func (v *viewerInput) letGo() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.left {
+		return
+	}
 	if release := v.filter.Release(); len(release) > 0 {
 		_, _ = v.screen.Write(release) // Otherwise the screen is gone.
 	}
-	return v.filter.Typed()
+	v.learn(v.filter.Typed())
 }
 
 // steering pauses the automation of one live run while somebody has control,
@@ -297,6 +324,25 @@ func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runn
 	return func() {
 		cancel()
 		steering.Wait()
+		if control.count() > 0 { // The session may have changed since then.
+			s.learnSessions(context.WithoutCancel(ctx))
+		}
+	}
+}
+
+// learnSessions hides the sessions of the browser: a person may have signed in,
+// and Playwright records every cookie. Nothing of them is stored.
+func (s *steering) learnSessions(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, learnTimeout)
+	defer cancel()
+	states, err := s.runner.Sessions(ctx)
+	if err != nil && !errors.Is(err, ErrRunnerLost) {
+		s.logger.WarnContext(ctx, "sessions of a controlled browser not known", "error", s.hide.String(err.Error()))
+	}
+	for _, state := range states {
+		if session, err := parseBrowserSession(state); err == nil {
+			s.hide.ExtendTokens(session.secrets()...)
+		}
 	}
 }
 
@@ -335,8 +381,8 @@ func (s *steering) follow(ctx, work context.Context, states <-chan Takeover) {
 }
 
 // apply does what the state asks for. When control ends, it takes effect in
-// this order: no more input arrives, what is pressed is let go of, and only
-// then the automation goes on.
+// this order: no more input arrives, what is pressed is let go of, what the
+// person left behind is hidden, and only then the automation goes on.
 func (s *steering) apply(ctx context.Context) {
 	holder := ""
 	if s.takeover.Holder != nil {
@@ -344,8 +390,7 @@ func (s *steering) apply(ctx context.Context) {
 	}
 	switched := holder != s.holder
 	if switched {
-		s.holder = holder
-		s.hide.Extend(s.control.give(holder)...)
+		s.pass(ctx, holder)
 	}
 	switch {
 	case holder != "" && s.pausing == nil:
@@ -355,7 +400,7 @@ func (s *steering) apply(ctx context.Context) {
 	}
 	automation := AutomationRunning
 	var exploring bool
-	exploring, s.explored = s.control.look()
+	exploring, _, s.explored = s.control.look()
 	if s.pausing != nil {
 		automation = AutomationPausing
 		// Between the calls of an agent, an exploration does nothing by itself.
@@ -377,6 +422,17 @@ func (s *steering) apply(ctx context.Context) {
 		}
 	}
 	s.publish(ctx, automation)
+}
+
+// pass gives control to the takeover with the ID, or to nobody.
+func (s *steering) pass(ctx context.Context, holder string) {
+	last := s.holder
+	s.holder = holder
+	s.control.give(holder)
+	if last != "" {
+		s.learnSessions(ctx)
+	}
+	s.control.settle()
 }
 
 func (s *steering) publish(ctx context.Context, automation Automation) {
@@ -453,7 +509,7 @@ func (s *steering) finish(ctx context.Context) {
 	if last != nil {
 		s.takeover.Ended = &TakeoverEnd{Reason: TakeoverRunEnded, User: last.User}
 	}
-	s.hide.Extend(s.control.give("")...)
+	s.pass(ctx, "")
 	if s.pausing != nil {
 		s.resume(ctx)
 	}

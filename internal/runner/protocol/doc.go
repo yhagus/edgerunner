@@ -70,7 +70,7 @@ package protocol
 
 // Version is the version of the protocol. Raise it with every change that an
 // older daemon or control plane misunderstands.
-const Version = 3
+const Version = 4
 
 const (
 	// MaxChunk is the most bytes of output or file content in one message.

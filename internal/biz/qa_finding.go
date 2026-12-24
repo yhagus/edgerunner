@@ -189,7 +189,7 @@ type QAFindingUsecase struct {
 func (uc QAFindingUsecase) Create(ctx context.Context, by Profile, projectID string, in QAFindingPatch) (_ QAFinding, err error) {
 	f := QAFinding{ProjectID: projectID, Status: FindingOpen, Origin: FindingByUser, CreatedBy: FindingUser{ID: by.ID, Name: by.Name}}
 	defer func() { uc.auditCreate(ctx, f, err) }()
-	if err := uc.complete(ctx, by, &f, in, &redact.Redactor{}); err != nil {
+	if err := uc.complete(ctx, by, &f, in, nothingHidden); err != nil {
 		return QAFinding{}, err
 	}
 	if err := uc.Repo.InsertQAFinding(ctx, f); err != nil {
@@ -198,8 +198,11 @@ func (uc QAFindingUsecase) Create(ctx context.Context, by Profile, projectID str
 	return uc.Find(ctx, projectID, f.ID)
 }
 
+// nothingHidden is for the texts of users, who write what they want.
+var nothingHidden = (&redact.Redactor{}).Strict()
+
 // complete makes f a new finding with the content of in.
-func (uc QAFindingUsecase) complete(ctx context.Context, by Profile, f *QAFinding, in QAFindingPatch, hide *redact.Redactor) error {
+func (uc QAFindingUsecase) complete(ctx context.Context, by Profile, f *QAFinding, in QAFindingPatch, hide redact.Strict) error {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return err
@@ -231,7 +234,7 @@ func (uc QAFindingUsecase) Update(ctx context.Context, by Profile, projectID, id
 		if err != nil {
 			return QAFinding{}, err
 		}
-		if err := uc.apply(ctx, by, &f, patch, &redact.Redactor{}); err != nil {
+		if err := uc.apply(ctx, by, &f, patch, nothingHidden); err != nil {
 			return QAFinding{}, err
 		}
 		f.UpdatedAt = findingNow()
@@ -295,7 +298,7 @@ func findingTestRun(run TestRun) FindingTestRun {
 
 // apply changes f as patch says, for the user by. hide removes secrets from
 // every text that is new in f.
-func (uc QAFindingUsecase) apply(ctx context.Context, by Profile, f *QAFinding, patch QAFindingPatch, hide *redact.Redactor) error {
+func (uc QAFindingUsecase) apply(ctx context.Context, by Profile, f *QAFinding, patch QAFindingPatch, hide redact.Strict) error {
 	if err := applyFindingTexts(f, patch, hide); err != nil {
 		return err
 	}
@@ -320,7 +323,7 @@ func (uc QAFindingUsecase) apply(ctx context.Context, by Profile, f *QAFinding, 
 	return nil
 }
 
-func applyFindingTexts(f *QAFinding, patch QAFindingPatch, hide *redact.Redactor) error {
+func applyFindingTexts(f *QAFinding, patch QAFindingPatch, hide redact.Strict) error {
 	if patch.Severity != nil {
 		if !slices.Contains(findingSeverities, *patch.Severity) {
 			return invalidFinding("severity", "Must be critical, high, medium or low")

@@ -4,7 +4,7 @@
 // the screen. Hooking in here instead of a fixture reaches every context of
 // every Test Spec, however it imports Playwright. takeover.cjs needs them as well.
 const playwright = require('/opt/runner/node_modules/playwright-core');
-const { attend } = require('./takeover.cjs');
+const { attend, rememberAll } = require('./takeover.cjs');
 
 // The title is off because it repeats typed text, which can be a secret.
 const SHOWN = {
@@ -32,6 +32,11 @@ for (const type of [playwright.chromium, playwright.firefox, playwright.webkit])
   type.launch = async function (...args) {
     const browser = await launch.apply(this, args);
     browser.on('context', watch);
+    const { close } = browser;
+    browser.close = async (...options) => {
+      await rememberAll(browser.contexts());
+      return close.apply(browser, options);
+    };
     return browser;
   };
   type.launchPersistentContext = async function (...args) {

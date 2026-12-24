@@ -37,6 +37,8 @@ func TestAgentDraftsQAFindings(t *testing.T) {
 	stack.KeepSecret(secret)
 	c.srv.Do(t, "POST", environmentsPath(c.project)+"/"+c.environment+"/secrets", c.account.AccessToken,
 		map[string]string{"key": "QA_PASSWORD", "value": secret}).Want(t, 201, nil)
+	c.srv.Do(t, "POST", environmentsPath(c.project)+"/"+c.environment+"/secrets", c.account.AccessToken,
+		map[string]string{"key": "QA_USER", "value": "ana"}).Want(t, 201, nil)
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{writeStep("report.json", "{}")}})
 	dev := environment{tracker: c.tracker, id: c.environment}
 	run := dev.awaitRun(t, dev.launch(t, nil).ID, finished)
@@ -60,7 +62,7 @@ func TestAgentDraftsQAFindings(t *testing.T) {
 		return platformTool("create_qa_finding_draft", findingInput(fields))
 	}
 	stack.ScriptRunner(t, fake.Script{Match: "Report", Turn: []fake.Step{
-		draft(map[string]any{"title": "Signs in with " + secret, "description": "Uses " + secret[:8] + "\x00" + secret[8:], "steps": []string{"Type " + secret},
+		draft(map[string]any{"title": "Signs in with " + secret, "description": "Uses " + secret[:8] + "\x00" + secret[8:], "steps": []string{"Type " + secret + " as ana"},
 			"testRunId": run.ID, "codeReferences": code(nil)}),
 		draft(map[string]any{"severity": "urgent"}),
 		draft(map[string]any{"codeReferences": code(map[string]any{"repository": "billing"})}),
@@ -85,7 +87,7 @@ func TestAgentDraftsQAFindings(t *testing.T) {
 	}
 	reference := codeReference{repo, "Shop front", "main", scanned, "src/login.ts", 1, 2, "const fallback = '[REDACTED]'\nlogin(fallback)", false, true}
 	if f.Origin != "agent" || f.Status != "draft" || f.ChatTurnID != turn.ID || f.CreatedBy.ID != c.account.ID ||
-		f.Title != "Signs in with [REDACTED]" || f.Description != "Uses [REDACTED]" || !reflect.DeepEqual(f.Steps, []string{"Type [REDACTED]"}) ||
+		f.Title != "Signs in with [REDACTED]" || f.Description != "Uses [REDACTED]" || !reflect.DeepEqual(f.Steps, []string{"Type [REDACTED] as [REDACTED]"}) ||
 		f.TestRun == nil || f.TestRun.ID != run.ID || f.Environment == nil || f.Environment.ID != c.environment ||
 		!reflect.DeepEqual(f.CodeReferences, []codeReference{reference}) {
 		t.Errorf("draft = %+v", f)

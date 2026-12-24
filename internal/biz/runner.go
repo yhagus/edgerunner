@@ -66,6 +66,12 @@ type Runner interface {
 	// the live run opened last, as Playwright's storageState does. They are a
 	// credential. It returns BrowserNotOpen or BrowserAuthStateTooLarge.
 	AuthState(ctx context.Context) ([]byte, error)
+	// Sessions returns states like that of AuthState, to hide what is in them:
+	// one for every browser context of the latest live run that is open, or that
+	// was closed since the first call of Pause. It returns each once, also after
+	// Playwright returned, and none of a run that was never paused. With an error
+	// it returns those that it has.
+	Sessions(ctx context.Context) ([][]byte, error)
 	// Done is closed when the runner is gone, for whatever reason.
 	Done() <-chan struct{}
 	// Destroy removes the runner with everything it does and waits until it is
