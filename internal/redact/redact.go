@@ -12,6 +12,8 @@ import (
 	"encoding/hex"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 )
@@ -37,10 +39,15 @@ const (
 // Redactor hides a set of secrets. It is safe for concurrent use. The zero
 // value hides nothing.
 type Redactor struct {
-	// starts lists the patterns that a match can begin with at each byte. It is
-	// nil without secrets.
-	starts *[256][]pattern
+	// starts is nil without secrets, and replaced as a whole.
+	starts atomic.Pointer[starts]
+	// extending guards known, the forms that starts has.
+	extending sync.Mutex
+	known     map[string]bool
 }
+
+// starts lists patterns by the byte that a match can begin with.
+type starts [256][]pattern
 
 // pattern is a text to find, by character.
 type pattern []rune
@@ -50,17 +57,41 @@ type pattern []rune
 // MinLength or MinWordLength are ignored.
 func New(values ...string) *Redactor {
 	r := &Redactor{}
-	known := map[string]bool{}
+	r.Extend(values...)
+	return r
+}
+
+// Extend adds values to what r hides from now on. See New for them.
+func (r *Redactor) Extend(values ...string) {
+	r.extending.Lock()
+	defer r.extending.Unlock()
+	if r.known == nil {
+		r.known = map[string]bool{}
+	}
+	b := builder{known: r.known}
+	if current := r.starts.Load(); current != nil {
+		b.starts = *current
+	}
 	for _, value := range values {
 		for _, form := range append(strings.Split(value, "\n"), value) {
-			r.addForm(known, form)
-			r.addForm(known, strings.TrimSpace(form))
+			b.addForm(form)
+			b.addForm(strings.TrimSpace(form))
 			if name := unsafeInName.ReplaceAllString(form, "-"); longEnough(strings.Trim(name, "-")) {
-				r.addForm(known, name)
+				b.addForm(name)
 			}
 		}
 	}
-	return r
+	if b.changed {
+		r.starts.Store(&b.starts)
+	}
+}
+
+// builder makes the patterns of a Redactor. It appends to lists that others
+// read, which only see the elements that they know of.
+type builder struct {
+	known   map[string]bool
+	starts  starts
+	changed bool
 }
 
 // unsafeInName is what Playwright replaces by a dash where it names a folder
@@ -74,15 +105,15 @@ func longEnough(secret string) bool {
 
 // addForm adds a text with its Base64 and hexadecimal encodings. The matcher
 // takes care of the encodings that work character by character.
-func (r *Redactor) addForm(known map[string]bool, form string) {
-	if !longEnough(form) || known[form] {
+func (b *builder) addForm(form string) {
+	if !longEnough(form) || b.known[form] {
 		return
 	}
-	known[form] = true
-	r.add(form)
+	b.known[form], b.changed = true, true
+	b.add(form)
 	encoded := hex.EncodeToString([]byte(form))
-	r.add(encoded)
-	r.add(strings.ToUpper(encoded))
+	b.add(encoded)
+	b.add(strings.ToUpper(encoded))
 	for _, encoding := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
 		// What precedes the secret shifts its encoding by 0, 8 or 16 bits.
 		for shift := range 3 {
@@ -90,23 +121,20 @@ func (r *Redactor) addForm(known map[string]bool, form string) {
 			// The first and last character can also depend on what is around.
 			first, last := (shift*8+5)/6, (shift+len(form))*8/6
 			if last-first >= minBase64 {
-				r.add(encoded[first:last])
+				b.add(encoded[first:last])
 			}
 		}
 	}
 }
 
-func (r *Redactor) add(text string) {
-	if r.starts == nil {
-		r.starts = &[256][]pattern{}
-	}
+func (b *builder) add(text string) {
 	p := pattern(text)
-	starts := map[byte]bool{'%': true, '\\': true, '&': true, text[0]: true}
+	firsts := map[byte]bool{'%': true, '\\': true, '&': true, text[0]: true}
 	if p[0] == ' ' {
-		starts['+'] = true
+		firsts['+'] = true
 	}
-	for b := range starts {
-		r.starts[b] = append(r.starts[b], p)
+	for first := range firsts {
+		b.starts[first] = append(b.starts[first], p)
 	}
 }
 
@@ -145,13 +173,14 @@ const (
 // redact replaces the secrets in text. rest is what could be the beginning of
 // one when the text goes on.
 func (r *Redactor) redact(text string, at ending) (safe, rest string) {
-	if r.starts == nil {
+	starts := r.starts.Load()
+	if starts == nil {
 		return text, ""
 	}
 	var out strings.Builder
 	copied := 0
 	for i := 0; i < len(text); {
-		end, open := r.match(text, i, at)
+		end, open := starts.match(text, i, at)
 		if open && at == goesOn {
 			out.WriteString(text[copied:i])
 			return out.String(), text[i:]
@@ -181,8 +210,8 @@ func (r *Redactor) redact(text string, at ending) (safe, rest string) {
 
 // match returns the end of the longest secret at text[i:], or 0. open tells
 // that the text ends within what may be a secret.
-func (r *Redactor) match(text string, i int, at ending) (longest int, open bool) {
-	for _, p := range r.starts[text[i]] {
+func (s *starts) match(text string, i int, at ending) (longest int, open bool) {
+	for _, p := range s[text[i]] {
 		end, unfinished := p.match(text, i, at)
 		longest, open = max(longest, end), open || unfinished
 	}
