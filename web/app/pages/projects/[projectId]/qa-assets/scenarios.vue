@@ -7,10 +7,10 @@ const pageSize = 20
 const route = useRoute()
 const { can } = usePermissions()
 const { linkTo } = useQaAssets()
-const { listScenarios, listTestSpecs, projectId } = useScenarios()
+const { listScenarios, listAllTestSpecs, projectId } = useScenarios()
 
 // The URL holds the filters and page, so that a reload or link restores them.
-const page = computed(() => Math.max(1, Math.trunc(Number(route.query.page)) || 1))
+const page = computed(() => queryPage(route.query))
 const filter = computed(() => scenarioFilterOf(route.query))
 const isFiltered = computed(() => Object.keys(filter.value).length > 0)
 
@@ -19,7 +19,9 @@ const { data, error, refresh } = useAsyncData(
   () => listScenarios({ ...filter.value, page: page.value, limit: pageSize }),
   { watch: [filter, page] },
 )
-const { data: testSpecs } = useAsyncData(`scenario-test-specs-${projectId}`, () => listTestSpecs())
+const { data: testSpecs } = useAsyncData(`scenario-test-specs-${projectId}`, () =>
+  listAllTestSpecs(),
+)
 const testSpecsByPath = computed(
   () => new Map((testSpecs.value ?? []).map((spec) => [spec.path, spec])),
 )
@@ -74,6 +76,7 @@ const testSpecsByPath = computed(
           :key="scenario.path"
           :scenario="scenario"
           :test-specs="testSpecsByPath"
+          :tags="filter.tags"
         />
       </ul>
       <div v-if="data.total > pageSize" class="flex items-center justify-between gap-4">

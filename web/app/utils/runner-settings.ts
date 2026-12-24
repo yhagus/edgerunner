@@ -64,13 +64,23 @@ export function runnerSettingsDraft(settings: RunnerSettings): RunnerSettingsDra
   }
 }
 
+const settingNames = [
+  'maxConcurrent',
+  'turnTimeoutSeconds',
+  'runTimeoutSeconds',
+  'idleTimeoutSeconds',
+  'maxPromptTurns',
+  'maxPromptBudgetUsd',
+] as const satisfies readonly (keyof RunnerSettingsInput)[]
+
 /** Leaves out what stayed the same, so that nobody undoes what a colleague changed meanwhile. */
 export function changedRunnerSettings(
   settings: RunnerSettings,
   input: RunnerSettingsInput,
 ): Partial<RunnerSettingsInput> {
-  const names = Object.keys(input) as (keyof RunnerSettingsInput)[]
   return Object.fromEntries(
-    names.filter((name) => input[name] !== settings[name]).map((name) => [name, input[name]]),
+    settingNames
+      .filter((name) => input[name] !== settings[name])
+      .map((name) => [name, input[name]]),
   )
 }

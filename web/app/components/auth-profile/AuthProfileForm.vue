@@ -2,7 +2,6 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 import type { AuthProfileInput, AuthProfileScope } from '~/utils/auth-profile'
 
 /** Creates an Auth Profile, or edits `authProfile` when there is one. */
@@ -27,9 +26,10 @@ const input = reactive<AuthProfileInput>({
   allowedModels: [],
   defaultModel: '',
 })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, form, saving, submit } = useSaveForm({
+  open,
+  errorMessages: () => ({ AUTH_PROFILE_NAME_TAKEN: nameTakenMessages[props.scope] }),
+})
 
 // The API refuses to send a saved token to an address it was not entered for.
 const baseUrlChanged = computed(
@@ -55,7 +55,6 @@ watch(open, (isOpen) => {
   // Also on closing, so that the page does not hold on to a token.
   input.authToken = ''
   if (!isOpen) return
-  failure.value = undefined
   Object.assign(input, {
     name: props.authProfile?.name ?? '',
     baseUrl: props.authProfile?.baseUrl ?? '',
@@ -72,25 +71,15 @@ function handleModelsChange(models: string[]) {
 }
 
 async function handleSubmit({ data }: FormSubmitEvent<AuthProfileInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const saved = await save(data)
     toast.add({
       title: props.authProfile ? `Saved ${saved.name}` : `Created ${saved.name}`,
       color: 'success',
     })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, {
-      AUTH_PROFILE_NAME_TAKEN: nameTakenMessages[props.scope],
-    })
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save(data: AuthProfileInput) {
@@ -109,6 +98,7 @@ function save(data: AuthProfileInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="authProfile ? `Edit ${authProfile.name}` : `Create ${scope} Auth Profile`"
     description="An endpoint, its token and the models that the agent may use there."
     :ui="{ footer: 'justify-end' }"
@@ -173,7 +163,13 @@ function save(data: AuthProfileInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="auth-profile-form"

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
+import { holdRequests } from './support/held-requests'
 import { createProject } from './support/projects'
 import { expect, test } from './support/test'
 
@@ -53,6 +54,42 @@ test('explains that a short name is taken and keeps what was entered', async ({
 
   await expect(form.getByRole('alert')).toContainText('already has this short name')
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Another one')
+})
+
+test('stays open until the answer is there, so that it cannot close another form', async ({
+  adminApi,
+  signIn,
+}) => {
+  const { id, name } = await createProject(adminApi)
+  const page = await signIn('qa_engineer', '/projects')
+  const saving = await holdRequests(page, 'PATCH', new RegExp(`/projects/${id}$`))
+  await chooseAction(page, name, 'Edit')
+  const form = page.getByRole('dialog', { name: `Edit ${name}` })
+  await form.getByLabel('Description').fill('Licences')
+  await form.getByRole('button', { name: 'Save' }).click()
+
+  await expect(form.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await expect(form.getByRole('button', { name: 'Close' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(form).toBeVisible()
+  saving.pass()
+  await expect(form).toBeHidden()
+  await expect(projectRow(page, name)).toContainText('Licences')
+})
+
+test('shows why a deletion failed, however long the answer took', async ({ adminApi, signIn }) => {
+  const { id, name } = await createProject(adminApi)
+  const page = await signIn('qa_engineer', '/projects')
+  const deleting = await holdRequests(page, 'DELETE', new RegExp(`/projects/${id}$`))
+  await chooseAction(page, name, 'Delete')
+  const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
+  await confirmation.getByRole('button', { name: 'Delete Project' }).click()
+
+  await expect(confirmation.getByRole('button', { name: 'Close' })).toBeDisabled()
+  deleting.fail()
+  await expect(confirmation.getByRole('alert')).toContainText('temporarily unavailable')
+  await confirmation.getByRole('button', { name: 'Close' }).click()
+  await expect(confirmation).toBeHidden()
 })
 
 test('names what a deleted Project takes with it', async ({ adminApi, signIn }) => {

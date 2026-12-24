@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { describeError, formErrors } from '~/api/api-error'
 
 const props = defineProps<{ title: string; rename: (title: string) => Promise<void> }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -10,34 +9,25 @@ const schema = v.object({ title: v.pipe(chatTitleSchema, v.nonEmpty('Enter a tit
 type TitleInput = v.InferOutput<typeof schema>
 
 const draft = reactive<TitleInput>({ title: '' })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open })
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  failure.value = undefined
   draft.title = props.title
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<TitleInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     await props.rename(data.title)
     open.value = false
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error)
-  } finally {
-    saving.value = false
-  }
+  })
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
+    v-bind="dialog"
     title="Rename Chat Thread"
     :ui="{ content: 'max-w-md', footer: 'justify-end' }"
   >
@@ -57,7 +47,13 @@ async function handleSubmit({ data }: FormSubmitEvent<TitleInput>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton type="submit" form="chat-thread-rename" label="Save" :loading="saving" />
     </template>
   </UModal>

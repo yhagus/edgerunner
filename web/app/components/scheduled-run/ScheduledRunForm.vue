@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Creates a Scheduled Run, or edits `schedule` when there is one. */
 const props = defineProps<{ presets: RunPreset[]; schedule?: ScheduledRun }>()
@@ -30,13 +29,10 @@ const { profile } = useSession()
 const { createSchedule, updateSchedule } = useScheduledRuns()
 
 const draft = reactive<ScheduleInput>({ name: '', runPresetId: '', cron: '', timeZone: '' })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open, errorMessages: scheduledRunErrors })
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  failure.value = undefined
   const { schedule, presets } = props
   Object.assign(draft, {
     name: schedule?.name ?? '',
@@ -59,32 +55,25 @@ const ownership = computed(() => {
   if (!schedule) return 'Its Test Runs use your permission.'
   if (schedule.owner?.userId === profile.value?.id)
     return 'Its Test Runs keep using your permission.'
-  const now = schedule.owner?.name ?? 'an account that was deleted'
+  const now = schedule.owner?.name ?? deletedUserName
   return `Its Test Runs use the permission of ${now}. After saving, they use yours.`
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<ScheduleInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const { schedule } = props
     const { name } = schedule ? await updateSchedule(schedule.id, data) : await createSchedule(data)
     toast.add({ title: schedule ? `Saved ${name}` : `Created ${name}`, color: 'success' })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, scheduledRunErrors)
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 </script>
 
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="schedule ? `Edit ${schedule.name}` : 'New Scheduled Run'"
     description="Launches a Run Preset again and again, with the browser in the background."
     :ui="{ footer: 'justify-end' }"
@@ -168,7 +157,13 @@ async function handleSubmit({ data }: FormSubmitEvent<ScheduleInput>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="scheduled-run-form"

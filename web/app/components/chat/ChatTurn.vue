@@ -1,6 +1,10 @@
 <script setup lang="ts">
 /** One prompt with everything the agent did about it. */
-const props = defineProps<{ turn: ChatTurn }>()
+const props = defineProps<{
+  turn: ChatTurn
+  /** Whether the turn ends while the user watches, so that a failure is news to screen readers. */
+  isWatched: boolean
+}>()
 
 const isActive = computed(() => isActiveTurn(props.turn))
 
@@ -51,12 +55,12 @@ const ending = computed(() => {
     </p>
     <UAlert
       v-if="ending"
-      :role="ending.color === 'error' ? 'alert' : undefined"
+      :role="isWatched && ending.color === 'error' ? 'alert' : undefined"
       variant="subtle"
       v-bind="ending"
     />
     <template v-if="!isActive">
-      <ChatTurnAssets :assets="turn.assets" />
+      <ChatTurnAssets :assets="turn.assets" :is-watched="isWatched" />
       <ChatTurnUsage :turn="turn" />
     </template>
   </article>

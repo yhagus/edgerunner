@@ -43,6 +43,7 @@ async function handleConfirm() {
     :title="title"
     :description="description"
     :dismissible="!running"
+    :close="{ disabled: running }"
     :ui="{ content: 'max-w-md', footer: 'justify-end' }"
   >
     <template v-if="failure" #body>

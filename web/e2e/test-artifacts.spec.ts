@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
+import { createChatStage } from './support/chats'
+import { forgetAgentBrowser, scriptAgentBrowser, scriptRunner } from './support/runner'
 import { createSecret } from './support/target-environments'
 import { expect, test } from './support/test'
 import { createSampleTestRun, createTestRunStage } from './support/test-runs'
@@ -20,6 +22,42 @@ async function expireFirstLink(page: Page) {
     { times: 1 },
   )
 }
+
+test.afterEach(({ stack }) => forgetAgentBrowser(stack.runnerDirectory))
+
+test('shows what the agent did and saw in an exploration', async ({ adminApi, signIn, stack }) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = `Explore the shop of ${chat.thread.id}`
+  await scriptAgentBrowser(stack.runnerDirectory, [
+    { answer: { url: 'https://dev.acme.test/', title: 'Shop', snapshot: '- button "Buy"' } },
+  ])
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [
+      { tool: { name: 'browser_explore', input: {} } },
+      { tool: { name: 'browser_explore', input: { close: true } } },
+    ],
+  })
+  await chat.sendPrompt(prompt)
+  await chat.waitUntilIdle()
+
+  const page = await signIn('viewer', `/projects/${chat.project.id}/test-runs`)
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Exploration by the agent' })
+    .getByRole('link')
+    .click()
+  await page.getByRole('tab', { name: 'Artifacts' }).click()
+  await page
+    .getByRole('region', { name: 'Logs' })
+    .getByRole('link', { name: 'Agent transcript' })
+    .click()
+
+  await expect(page.getByRole('heading', { name: 'Agent transcript' })).toBeVisible()
+  const transcript = page.getByRole('textbox', { name: 'Source of agent-transcript.txt' })
+  await expect(transcript).toContainText('The agent asked for:')
+  await expect(transcript).toContainText('button "Buy"')
+})
 
 test('embeds the report in an origin of its own', async ({ adminApi, signIn, stack }) => {
   const sample = await createSampleTestRun(adminApi, stack.runnerDirectory)

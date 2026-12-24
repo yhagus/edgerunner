@@ -28,7 +28,7 @@ function presetsWith({ id }: BrowserAuthState): RunPreset[] {
 }
 
 /** On a phone, the label has this below it. */
-const wideOnly = { class: { th: 'max-sm:hidden', td: 'max-sm:hidden' } }
+const wideOnly = { class: { th: 'hidden md:table-cell', td: 'hidden md:table-cell' } }
 const columns = computed((): TableColumn<BrowserAuthState>[] => [
   { accessorKey: 'label', header: 'Label', meta: { class: { td: 'w-full whitespace-normal' } } },
   ...(maySeePresets
@@ -36,7 +36,9 @@ const columns = computed((): TableColumn<BrowserAuthState>[] => [
         {
           id: 'presets',
           header: 'Used by',
-          meta: { class: { td: 'sm:min-w-36 whitespace-normal' } },
+          meta: {
+            class: { ...wideOnly.class, td: `${wideOnly.class.td} min-w-36 whitespace-normal` },
+          },
         },
       ]
     : []),
@@ -108,10 +110,20 @@ async function deleteState() {
       <template #label-cell="{ row: { original: state } }">
         <p class="wrap-anywhere text-highlighted">{{ state.label }}</p>
         <p class="text-xs text-muted">{{ browserAuthStateContent(state) }}</p>
-        <p class="text-xs text-muted sm:hidden">
+        <p class="text-xs text-muted md:hidden">
           Saved <NuxtTime :datetime="state.capturedAt" relative numeric="auto" title /> by
-          {{ state.capturedBy?.name ?? 'a deleted account' }}
+          {{ state.capturedBy?.name ?? deletedUserName }}
         </p>
+        <div v-if="presetsWith(state).length > 0" class="mt-1 text-xs text-muted md:hidden">
+          Used by
+          <ULink
+            v-for="preset in presetsWith(state)"
+            :key="preset.id"
+            :to="runPresetsLink(environment.projectId)"
+            class="me-2 wrap-anywhere text-highlighted underline"
+            >{{ preset.name }}</ULink
+          >
+        </div>
       </template>
       <template #presets-cell="{ row: { original: state } }">
         <ul v-if="presetsWith(state).length > 0" role="list">
@@ -127,7 +139,7 @@ async function deleteState() {
       </template>
       <template #capturedAt-cell="{ row: { original: state } }">
         <NuxtTime :datetime="state.capturedAt" relative numeric="auto" title />
-        <p class="text-xs text-muted">by {{ state.capturedBy?.name ?? 'a deleted account' }}</p>
+        <p class="text-xs text-muted">by {{ state.capturedBy?.name ?? deletedUserName }}</p>
       </template>
       <template #actions-cell="{ row: { original: state } }">
         <div class="flex justify-end">

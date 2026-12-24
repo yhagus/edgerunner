@@ -1,6 +1,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import { explorerQuery, explorerViewOf } from './explorer-link'
 import type { LineRange } from './explorer-link'
+import { queryText, queryTexts } from './route-query'
 
 /** What the form of a new QA Finding starts with. */
 export interface QaFindingDraft {
@@ -50,24 +51,20 @@ export function newQaFindingLink(projectId: string, draft: QaFindingDraft = {}) 
 /** Reads what `newQaFindingLink` wrote. Ignores what makes no sense. */
 export function qaFindingDraftOf(query: LocationQuery): QaFindingDraft {
   const code = codeOf(query)
-  const [testRunId] = textsOf(query.run)
+  const testRunId = queryText(query.run)
   return {
     ...(code && { code }),
     ...(testRunId && { testRunId }),
-    artifactIds: testRunId ? textsOf(query.artifact) : [],
+    artifactIds: testRunId ? queryTexts(query.artifact) : [],
   }
 }
 
 function codeOf(query: LocationQuery): DraftedCode | undefined {
-  const [repositoryId] = textsOf(query.repo)
-  const [ref] = textsOf(query.from)
+  const repositoryId = queryText(query.repo)
+  const ref = queryText(query.from)
   const view = explorerViewOf(query)
   if (!repositoryId || view.view !== 'files') return undefined
   const { ref: commit, path, lines } = view
   if (!commit || !path || !lines) return undefined
   return { repositoryId, commit, path, lines, ...(ref && { ref }) }
-}
-
-function textsOf(value: LocationQuery[string] | undefined): string[] {
-  return [value].flat().filter((text): text is string => typeof text === 'string' && text !== '')
 }

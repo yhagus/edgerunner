@@ -9,13 +9,13 @@ const { can } = usePermissions()
 const { listFindings, projectId } = useQaFindings()
 
 // The URL holds the filters and page, so that a reload or link restores them.
-const page = computed(() => Math.max(1, Math.trunc(Number(route.query.page)) || 1))
+const page = computed(() => queryPage(route.query))
 const filter = computed((): QaFindingFilter => {
   const { severity, status, search } = route.query
   return {
     severity: isQaFindingSeverity(severity) ? severity : undefined,
     status: isQaFindingStatus(status) ? status : undefined,
-    search: typeof search === 'string' && search ? search : undefined,
+    search: queryText(search),
   }
 })
 const isFiltered = computed(() => Object.values(filter.value).some(Boolean))

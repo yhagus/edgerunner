@@ -3,7 +3,6 @@ import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Creates an account, or edits `user` when there is one. */
 const props = defineProps<{ user?: Schemas['UserView'] }>()
@@ -27,9 +26,7 @@ const { profile, reloadProfile } = useSession()
 const { data: roles, error: rolesError, refresh: reloadRoles } = useRoles()
 
 const account = reactive({ name: '', email: '', password: '', roleIds: [] as string[] })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open, errorMessages: saveErrors })
 
 const roleOptions = computed(() =>
   roles.value.map(({ id, name, description }) => ({
@@ -40,35 +37,27 @@ const roleOptions = computed(() =>
 )
 
 watch(open, (isOpen) => {
+  // Also on closing, so that the page does not hold on to a password.
+  account.password = ''
   if (!isOpen) return
-  failure.value = undefined
   Object.assign(account, {
     name: props.user?.name ?? '',
     email: props.user?.email ?? '',
-    password: '',
     roleIds: props.user?.roles.map((role) => role.id) ?? [],
   })
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<v.InferOutput<typeof schema.value>>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const saved = await save(data)
     if (saved.id === profile.value?.id) await reloadProfile()
     toast.add({
       title: props.user ? `Saved ${saved.name}` : `Created ${saved.name}`,
       color: 'success',
     })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, saveErrors)
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save({ name, email, password, roleIds }: v.InferOutput<typeof schema.value>) {
@@ -89,6 +78,7 @@ function save({ name, email, password, roleIds }: v.InferOutput<typeof schema.va
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="user ? `Edit ${user.name}` : 'Create user'"
     :description="
       user ? 'Role changes apply immediately.' : 'Share the password with them privately.'
@@ -135,7 +125,13 @@ function save({ name, email, password, roleIds }: v.InferOutput<typeof schema.va
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="user-form"

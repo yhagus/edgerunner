@@ -31,10 +31,12 @@ const problem = computed(() => {
   </p>
   <p v-if="delivery" class="wrap-anywhere">
     <ULink
+      v-if="delivery.testRunId"
       :to="testRunLink(schedule.projectId, delivery.testRunId)"
       class="text-highlighted underline hover:no-underline"
       >Latest report</ULink
     >
+    <template v-else>Latest report</template>
     <template v-if="delivery.status === 'delivered'">
       delivered
       <NuxtTime
@@ -55,5 +57,9 @@ const problem = computed(() => {
         <NuxtTime :datetime="delivery.nextAttemptAt" relative numeric="auto" title />
       </template>
     </template>
+  </p>
+  <!-- Why the time that the report is about has no Test Run. -->
+  <p v-if="delivery?.dueMessage" class="text-xs wrap-anywhere text-muted">
+    {{ delivery.dueMessage }}
   </p>
 </template>

@@ -34,3 +34,14 @@ export async function createSyncedRepository(
   }).toPass({ timeout: 15_000, intervals: [100] })
   return repository
 }
+
+/** Fetches what changed in the remote of a Tracked Repository, and waits until that is done. */
+export async function syncRepository(
+  adminApi: APIRequestContext,
+  { projectId, id }: Pick<Schemas['TrackedRepositoryView'], 'projectId' | 'id'>,
+) {
+  const path = `/api/v1/projects/${projectId}/tracked-repositories/${id}`
+  const synced = await adminApi.post(`${path}/sync`, { data: {} })
+  expect(synced.ok(), await synced.text()).toBe(true)
+  await expect.poll(async () => (await (await adminApi.get(path)).json()).syncStatus).toBe('synced')
+}

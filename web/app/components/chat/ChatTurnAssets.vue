@@ -1,6 +1,10 @@
 <script setup lang="ts">
 /** What became of the QA Asset files that the agent changed in a turn. */
-const props = defineProps<{ assets: ChatTurn['assets'] }>()
+const props = defineProps<{
+  assets: ChatTurn['assets']
+  /** See `ChatTurn`. */
+  isWatched: boolean
+}>()
 
 const projectId = useProject().value.id
 
@@ -30,7 +34,7 @@ function savedLink(path: string) {
 <template>
   <UAlert
     v-if="loss"
-    role="alert"
+    :role="isWatched ? 'alert' : undefined"
     color="error"
     variant="subtle"
     icon="i-lucide-file-x"

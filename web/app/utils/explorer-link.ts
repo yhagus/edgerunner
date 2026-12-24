@@ -1,4 +1,5 @@
 import type { LocationQuery } from 'vue-router'
+import { queryText } from './route-query'
 
 /** Lines of a file, counted from 1. Both ends belong to it. */
 export interface LineRange {
@@ -54,22 +55,17 @@ export function explorerQuery(target: ExplorerView): Record<string, string> {
 
 /** Reads the view from the query of a link. Ignores what makes no sense. */
 export function explorerViewOf(query: LocationQuery): ExplorerView {
-  const ref = textOf(query.ref)
-  const path = textOf(query.path)?.replace(/^\/+|\/+$/g, '')
+  const ref = queryText(query.ref)
+  const path = queryText(query.path)?.replace(/^\/+|\/+$/g, '')
   const common = { ...(ref && { ref }), ...(path && { path }) }
-  const commit = textOf(query.commit)
-  const base = textOf(query.base)
-  const lines = linesOf(textOf(query.line))
+  const commit = queryText(query.commit)
+  const base = queryText(query.base)
+  const lines = linesOf(queryText(query.line))
 
   if (query.view === 'commits') return { view: 'commits', ...common }
   if (query.view === 'commit' && commit) return { view: 'commit', commit, ...common }
   if (query.view === 'compare') return { view: 'compare', ...(base && { base }), ...common }
   return { view: 'files', ...common, ...(path && lines && { lines }) }
-}
-
-function textOf(value: LocationQuery[string] | undefined): string | undefined {
-  const text = Array.isArray(value) ? value[0] : value
-  return text || undefined
 }
 
 function formatLines({ start, end }: LineRange): string {

@@ -1,5 +1,4 @@
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
-import { isTemporary } from '~/api/api-error'
 
 /** Shows soon enough that a teammate started a thread, without asking the API all the time. */
 const refreshMilliseconds = 30_000
@@ -8,21 +7,13 @@ const refreshMilliseconds = 30_000
 export function useChatThreadList() {
   const { listThreads, projectId } = useChatThreads()
   const toast = useToast()
-  let lastPage: Awaited<ReturnType<typeof listThreads>> | undefined
+  const listLatestThreads = keepLastAnswer(listThreads)
 
   const {
     data: newestPage,
     error,
     refresh,
-  } = useAsyncData(`chat-threads-${projectId}`, async () => {
-    try {
-      lastPage = await listThreads()
-    } catch (failure) {
-      // One lost answer must not take the list away.
-      if (!lastPage || !isTemporary(failure)) throw failure
-    }
-    return lastPage
-  })
+  } = useAsyncData(`chat-threads-${projectId}`, () => listLatestThreads(undefined))
 
   const olderThreads = shallowRef<ChatThread[]>([])
   const olderPageToken = ref<string>()

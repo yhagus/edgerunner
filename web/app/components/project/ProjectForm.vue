@@ -3,7 +3,6 @@ import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Creates a Project, or edits `project` when there is one. */
 const props = defineProps<{ project?: Schemas['ProjectView'] }>()
@@ -34,13 +33,13 @@ const toast = useToast()
 const draft = reactive<ProjectInput>({ name: '', slug: '', description: '' })
 /** A new Project's short name follows its name until the user types another. */
 const slugFollowsName = ref(true)
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({
+  open,
+  errorMessages: { PROJECT_SLUG_TAKEN: 'Another Project already has this short name.' },
+})
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  failure.value = undefined
   slugFollowsName.value = !props.project
   Object.assign(draft, {
     name: props.project?.name ?? '',
@@ -60,22 +59,12 @@ function handleSlugChange(slug: string) {
 }
 
 async function handleSubmit({ data }: FormSubmitEvent<ProjectInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const { name } = await save(data)
     toast.add({ title: props.project ? `Saved ${name}` : `Created ${name}`, color: 'success' })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, {
-      PROJECT_SLUG_TAKEN: 'Another Project already has this short name.',
-    })
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save(body: ProjectInput) {
@@ -88,6 +77,7 @@ function save(body: ProjectInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="project ? `Edit ${project.name}` : 'Create Project'"
     description="One product under test, with its Tracked Repositories and QA Assets."
     :ui="{ footer: 'justify-end' }"
@@ -132,7 +122,13 @@ function save(body: ProjectInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="project-form"

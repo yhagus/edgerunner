@@ -4,7 +4,6 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import type { EditableParameter } from './McpCatalogParameters.vue'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Adds an MCP Catalog entry, or edits `entry` when there is one. */
 const props = defineProps<{ entry?: Schemas['McpCatalogEntryView'] }>()
@@ -57,13 +56,10 @@ const draft = reactive({
   enabled: true,
   parameters: [] as EditableParameter[],
 })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open, errorMessages: mcpServerErrors })
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  failure.value = undefined
   Object.assign(draft, {
     name: props.entry?.name ?? '',
     command: props.entry?.command ?? '',
@@ -76,20 +72,12 @@ watch(open, (isOpen) => {
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<EntryInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const { name } = await save(data)
     toast.add({ title: props.entry ? `Saved ${name}` : `Added ${name}`, color: 'success' })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, mcpServerErrors)
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save({ name, command, description, enabled, parameters }: EntryInput) {
@@ -109,6 +97,7 @@ function save({ name, command, description, enabled, parameters }: EntryInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="entry ? `Edit ${entry.name}` : 'Add MCP Catalog entry'"
     :description="
       entry
@@ -184,7 +173,13 @@ function save({ name, command, description, enabled, parameters }: EntryInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="mcp-catalog-form"

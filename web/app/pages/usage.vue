@@ -1,7 +1,7 @@
 <script setup lang="ts">
 definePageMeta({
   permission: 'usage:read',
-  navigation: { section: 'workspace', label: 'Usage', icon: 'i-lucide-chart-column', order: 90 },
+  navigation: { section: 'general', label: 'Usage', icon: 'i-lucide-chart-column', order: 90 },
 })
 
 const route = useRoute()

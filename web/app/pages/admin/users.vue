@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import { refDebounced } from '@vueuse/core'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
 import { describeError } from '~/api/api-error'
@@ -13,7 +12,6 @@ definePageMeta({
 })
 
 const pageSize = 20
-const searchDelayMilliseconds = 250
 
 const api = useApi()
 const route = useRoute()
@@ -23,20 +21,19 @@ const { can } = usePermissions()
 const { profile } = useSession()
 
 // The URL holds the search and page, so that a reload or link restores them.
-const search = computed(() => String(route.query.search ?? ''))
-const page = computed(() => Math.max(1, Math.trunc(Number(route.query.page)) || 1))
+const search = computed(() => queryText(route.query.search))
+const page = computed(() => queryPage(route.query))
 
-const searchInput = ref(search.value)
-const typedSearch = refDebounced(searchInput, searchDelayMilliseconds)
-watch(typedSearch, (value) => {
-  if (value !== search.value) void router.replace({ query: { search: value || undefined } })
-})
-watch(search, (value) => (searchInput.value = value))
+/** Starts at the first page again. */
+const searchInput = useSearchText(
+  () => search.value,
+  (text) => void router.replace({ query: { search: text } }),
+)
 
 const { data, error, status, refresh } = useAsyncData(
   'users',
   () => {
-    const query = { page: page.value, limit: pageSize, search: search.value || undefined }
+    const query = { page: page.value, limit: pageSize, search: search.value }
     return unwrap(api.GET('/api/v1/users', { params: { query } }))
   },
   { watch: [search, page] },

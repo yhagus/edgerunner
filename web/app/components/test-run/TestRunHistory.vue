@@ -12,26 +12,22 @@ const { can } = usePermissions()
 const { listRuns, projectId } = useTestRuns()
 
 // The URL holds the filters and page, so that a reload or link restores them.
-const page = computed(() => Math.max(1, Math.trunc(Number(route.query.page)) || 1))
+const page = computed(() => queryPage(route.query))
 const filter = computed((): TestRunFilter => {
   const { status, mode, environment, thread, preset, schedule } = route.query
   return {
-    status: textOf(status),
-    mode: textOf(mode),
-    targetEnvironmentId: textOf(environment),
-    chatThreadId: textOf(thread),
-    runPresetId: textOf(preset),
-    scheduledRunId: textOf(schedule),
+    status: queryText(status),
+    mode: queryText(mode),
+    targetEnvironmentId: queryText(environment),
+    chatThreadId: queryText(thread),
+    runPresetId: queryText(preset),
+    scheduledRunId: queryText(schedule),
   }
 })
 const isFiltered = computed(() => Object.values(filter.value).some(Boolean))
 const hasOriginFilter = computed(
   () => Boolean(filter.value.runPresetId) || Boolean(filter.value.scheduledRunId),
 )
-
-function textOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined
-}
 
 const listLatest = keepLastAnswer(listRuns)
 const { data, error, status, refresh } = useAsyncData(

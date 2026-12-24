@@ -2,7 +2,11 @@
 import type { FileTreeNode } from '~/components/FileTree.vue'
 
 /** The Test Specs and folders in one folder. Renders itself for each folder in it. */
-const props = defineProps<{ nodes: FileTreeNode[] }>()
+const props = defineProps<{
+  nodes: FileTreeNode[]
+  /** Tags by the path of their Test Spec. */
+  tags: ReadonlyMap<string, string[]>
+}>()
 const selected = defineModel<string[]>({ required: true })
 /** Paths of the open folders. */
 const expanded = defineModel<string[]>('expanded', { required: true })
@@ -36,17 +40,12 @@ function toggled(paths: string[], path: string): string[] {
           v-model="selected"
           v-model:expanded="expanded"
           :nodes="children"
+          :tags="tags"
         />
       </div>
     </li>
     <li v-for="{ path, name } in testSpecs" :key="path" class="py-1">
-      <UCheckbox
-        :model-value="selected.includes(path)"
-        :label="name"
-        :aria-label="path"
-        :ui="{ label: 'font-mono text-xs break-all' }"
-        @update:model-value="selected = toggled(selected, path)"
-      />
+      <TestSpecCheckbox v-model="selected" :path="path" :name="name" :tags="tags.get(path) ?? []" />
     </li>
     <li v-if="nodes.length > 0 && folders.length + testSpecs.length === 0">
       <p class="py-1 text-xs text-muted">No Test Specs here</p>

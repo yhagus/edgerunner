@@ -44,10 +44,6 @@ watch(
   () => settings.value.environmentId,
   () => (settings.value.authState = null),
 )
-
-function handleTagsChange(tags: string[]) {
-  settings.value.tags = [...new Set(tags.map(withAtSign))]
-}
 </script>
 
 <template>
@@ -101,13 +97,7 @@ function handleTagsChange(tags: string[]) {
     name="tags"
     help="Runs only tests with at least one of these tags, such as @smoke. Press Enter after each."
   >
-    <UInputTags
-      :model-value="settings.tags"
-      :placeholder="settings.tags.length === 0 ? '@smoke' : undefined"
-      add-on-blur
-      class="w-full"
-      @update:model-value="handleTagsChange"
-    />
+    <TestTagInput v-model="settings.tags" />
   </UFormField>
 
   <UFormField

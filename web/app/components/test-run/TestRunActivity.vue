@@ -9,6 +9,8 @@ const props = defineProps<{
   streamStatus: LiveStreamStatus
 }>()
 
+const takeover = useTakeover(props.run.id, () => props.progress.takeover)
+
 const now = useNow({ interval: 1000 })
 const elapsed = computed(() => {
   if (!props.run.startedAt) return undefined
@@ -82,7 +84,7 @@ const otherRunningTests = computed(() => props.progress.runningTests.length - sh
     <TakeoverPreview
       v-if="run.preview !== 'none'"
       :run="run"
-      :latest-takeover="progress.takeover"
+      :takeover="takeover"
       class="max-w-4xl"
     />
   </section>

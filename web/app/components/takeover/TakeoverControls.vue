@@ -34,6 +34,10 @@ const automatedLater = computed(() =>
   props.run.mode === 'exploratory' ? 'The agent waits' : 'The tests pause',
 )
 
+const automatedNext = computed(() =>
+  props.run.mode === 'exploratory' ? 'the agent goes on' : 'the tests go on',
+)
+
 const who = computed(() => {
   if (isHolder.value) return 'You have control.'
   if (isHeldInOtherTab.value) return 'You have control in another tab. This one only watches.'
@@ -128,6 +132,13 @@ const savingOpen = ref(false)
       @press-keys="(keysyms) => emit('pressKeys', keysyms)"
     />
 
+    <LeavePageGuard
+      :is-active="isHolder"
+      title="Hand control back?"
+      :description="`You still have control of the browser. Leaving this page hands it back, and ${automatedNext}.`"
+      confirm-label="Hand back and leave"
+      allows-query-changes
+    />
     <BrowserAuthStateSaveModal
       v-if="maySave"
       v-model:open="savingOpen"

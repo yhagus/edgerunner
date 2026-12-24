@@ -1,21 +1,19 @@
 <script setup lang="ts">
 /**
  * The live browser of a Test Run, of which one user at a time can take control.
- * `latestTakeover` is what the events of the run told last. Control ends when
- * this is no longer shown.
+ * Control ends soon after this is gone, because it needs the connection.
  */
 const props = defineProps<{
   run: TestRun
-  latestTakeover: Takeover | undefined
+  takeover: ReturnType<typeof useTakeover>
   title?: string
 }>()
 defineSlots<{ actions?(): unknown }>()
 
-const takeover = useTakeover(props.run.id, () => props.latestTakeover)
 // Before that, there is no browser to control.
 watch(
   () => props.run.preview === 'live',
-  () => void takeover.refresh(),
+  () => void props.takeover.refresh(),
 )
 </script>
 

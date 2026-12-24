@@ -1,7 +1,7 @@
 <script setup lang="ts">
-/** Switches between the files, the Scenarios in them and their history. */
+/** Switches between the files, the Scenarios and Test Specs in them, and their history. */
 const props = defineProps<{
-  current: 'files' | 'scenarios' | 'history'
+  current: 'files' | 'scenarios' | 'test-specs' | 'history'
   /** The open file or folder, to come back to. */
   path?: string
 }>()
@@ -15,6 +15,12 @@ const tabs = computed(() => [
     label: 'Scenarios',
     icon: 'i-lucide-list-checks',
     to: scenariosLink(projectId),
+  },
+  {
+    name: 'test-specs',
+    label: 'Test Specs',
+    icon: 'i-lucide-tags',
+    to: testSpecsLink(projectId),
   },
   {
     name: 'history',
