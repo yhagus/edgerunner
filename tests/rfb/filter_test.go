@@ -5,6 +5,7 @@ package rfb_test
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 
 	"edgerunner/internal/rfb"
@@ -161,4 +162,76 @@ func FuzzFilter(f *testing.F) {
 			rest = rest[length:]
 		}
 	})
+}
+
+func key(symbol uint32, down bool) []byte {
+	message := []byte{4, 0, 0, 0}
+	if down {
+		message[1] = 1
+	}
+	return binary.BigEndian.AppendUint32(message, symbol)
+}
+
+// Someone who loses control in the middle of a drag or with a key pressed must
+// not leave that to the browser.
+func TestReleaseLetsGoOfWhatIsHeld(t *testing.T) {
+	t.Parallel()
+	controls := true
+	f := &rfb.Filter{Control: func() bool { return controls }}
+	pass(t, f, handshake, 100)
+	const shift = 0xffe1
+	pass(t, f, join(key(shift, true), key('A', true), key('b', true), key('b', false), click, []byte{5, 5, 0, 101, 0, 51}), 7)
+	controls = false
+	if got, want := f.Release(), join(key('A', false), key(shift, false), []byte{5, 0, 0, 101, 0, 51}); !bytes.Equal(got, want) {
+		t.Errorf("Release = %v, want %v", got, want)
+	}
+	if got := f.Release(); len(got) > 0 {
+		t.Errorf("a second Release = %v", got)
+	}
+	if got := pass(t, f, join(key('A', false), []byte{5, 0, 0, 101, 0, 51}), 100); len(got) > 0 {
+		t.Errorf("passed %v after the release", got)
+	}
+}
+
+// Letting go is the one thing that needs no control, or a key pressed at the
+// very moment of losing it would stay down.
+func TestHeldInputCanBeLetGoWithoutControl(t *testing.T) {
+	t.Parallel()
+	controls := true
+	f := &rfb.Filter{Control: func() bool { return controls }}
+	pass(t, f, join(handshake, key('a', true), click), 100)
+	controls = false
+	up, buttonUp := key('a', false), []byte{5, 0, 0, 100, 0, 50}
+	sent := join(key('a', true), key('b', false), []byte{5, 1, 0, 120, 0, 50}, up, buttonUp, up, buttonUp)
+	if got, want := pass(t, f, sent, 100), join(up, buttonUp); !bytes.Equal(got, want) {
+		t.Errorf("passed %v, want %v", got, want)
+	}
+}
+
+func TestTypedTextsAreRemembered(t *testing.T) {
+	t.Parallel()
+	const backspace, enter, tab, control, shift = 0xff08, 0xff0d, 0xff09, 0xffe3, 0xffe1
+	press := func(symbols ...uint32) (sent []byte) {
+		for _, symbol := range symbols {
+			sent = join(sent, key(symbol, true), key(symbol, false))
+		}
+		return sent
+	}
+	f := &rfb.Filter{Control: func() bool { return true }, RecordTyping: true}
+	pass(t, f, join(handshake,
+		press('a', 'n', 'a', '@', 'q', 'a'), press(tab),
+		key(shift, true), press('S'), key(shift, false), press('3', 'c', 'x', backspace, 'r', 0x01000142 /* ł */, 0xe9 /* é */), press(enter),
+		key(control, true), press('a', 'c'), key(control, false),
+		press('4', '7'), click, press('1', '1')), 100)
+	if got, want := f.Typed(), []string{"ana@qa", "S3crłé", "47", "11"}; !slices.Equal(got, want) {
+		t.Errorf("Typed = %q, want %q", got, want)
+	}
+	if got := f.Typed(); len(got) > 0 {
+		t.Errorf("Typed again = %q", got)
+	}
+	f = &rfb.Filter{Control: func() bool { return false }, RecordTyping: true}
+	pass(t, f, join(handshake, press('s', 'e', 'c')), 100)
+	if got := f.Typed(); len(got) > 0 {
+		t.Errorf("Typed without control = %q", got)
+	}
 }

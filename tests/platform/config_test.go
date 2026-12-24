@@ -58,6 +58,8 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		{"runners allowed on a network with host bits", map[string]string{"RUNNER_ALLOWED_NETWORKS": "10.1.2.3/16"}, "RUNNER_ALLOWED_NETWORKS"},
 		{"runners allowed on port 0", map[string]string{"RUNNER_ALLOWED_NETWORKS": "10.1.2.3:0"}, "RUNNER_ALLOWED_NETWORKS"},
 		{"relative Workspace root on the Docker host", map[string]string{"RUNNER_HOST_WORKSPACE_ROOT": "workspaces"}, "RUNNER_HOST_WORKSPACE_ROOT"},
+		{"takeover lock", map[string]string{"TAKEOVER_LOCK_TTL": "500ms"}, "TAKEOVER_LOCK_TTL"},
+		{"takeover grace", map[string]string{"TAKEOVER_RECONNECT_GRACE": "1h"}, "TAKEOVER_RECONNECT_GRACE"},
 		{"unknown runner executor", map[string]string{"RUNNER_EXECUTOR": "podman"}, "RUNNER_EXECUTOR"},
 		{"fake runners in production", with(production, map[string]string{"RUNNER_EXECUTOR": "fake"}), "RUNNER_EXECUTOR"},
 		{"fake runners in development", map[string]string{"APP_ENV": "development", "RUNNER_EXECUTOR": "fake"}, "RUNNER_EXECUTOR"},
@@ -124,12 +126,14 @@ func TestPlatformSettings(t *testing.T) {
 		// Compare the settings of this ticket only.
 		return &conf.Config{WorkspaceRoot: cfg.WorkspaceRoot, GitMirrorRoot: cfg.GitMirrorRoot,
 			QaAssetRoot: cfg.QaAssetRoot, GitSyncIntervalSeconds: cfg.GitSyncIntervalSeconds, GitSyncTimeoutSeconds: cfg.GitSyncTimeoutSeconds,
+			TakeoverLockTtlSeconds: cfg.TakeoverLockTtlSeconds, TakeoverReconnectGraceSeconds: cfg.TakeoverReconnectGraceSeconds,
 			GitCaFile: cfg.GitCaFile, GitSshKnownHosts: cfg.GitSshKnownHosts, GitAllowLocalRemotes: cfg.GitAllowLocalRemotes, Runner: cfg.Runner, Artifacts: cfg.Artifacts}
 	}
 
 	want := &conf.Config{
 		WorkspaceRoot: filepath.Join(root, ".data/workspaces"), GitMirrorRoot: filepath.Join(root, ".data/mirrors"),
 		QaAssetRoot: filepath.Join(root, ".data/qa-assets"), GitSyncIntervalSeconds: 300, GitSyncTimeoutSeconds: 600,
+		TakeoverLockTtlSeconds: 30, TakeoverReconnectGraceSeconds: 10,
 		Runner: &conf.Runner{Executor: "docker", Image: "qa-web-agent-runner:latest", Network: "qa-web-agent-runner", MaxConcurrent: 2,
 			TurnTimeoutSeconds: 900, RunTimeoutSeconds: 1800, IdleTimeoutSeconds: 600, MaxPromptTurns: 50},
 		Artifacts: &conf.Artifacts{Driver: "local", Root: filepath.Join(root, ".data/artifacts"), RetentionDays: 30, RunMaxFiles: 1000, RunMaxMb: 500},
@@ -141,6 +145,7 @@ func TestPlatformSettings(t *testing.T) {
 	for key, value := range map[string]string{
 		"WORKSPACE_ROOT": "/srv/qa/workspaces", "GIT_MIRROR_ROOT": "/srv/qa/mirrors/", "GIT_SYNC_INTERVAL": "90s",
 		"QA_ASSET_ROOT": "/srv/qa/assets", "GIT_SYNC_TIMEOUT": "30m", "GIT_CA_FILE": "/etc/qa/ca.pem", "GIT_SSH_KNOWN_HOSTS": "/etc/qa/known_hosts", "GIT_ALLOW_LOCAL_REMOTES": "true",
+		"TAKEOVER_LOCK_TTL": "1m", "TAKEOVER_RECONNECT_GRACE": "5s",
 		"RUNNER_EXECUTOR": "fake", "RUNNER_FAKE_DIR": "/srv/qa/fake",
 		"RUNNER_IMAGE": "registry.acme.internal/runner:2", "RUNNER_NETWORK": "qa", "RUNNER_MAX_CONCURRENT": "8",
 		"RUNNER_ALLOWED_NETWORKS": "10.1.0.0/16, 10.2.3.4:8443,fd12::/16,[fd34::1]:443", "RUNNER_HOST_WORKSPACE_ROOT": "/var/lib/docker/volumes/qa/_data/workspaces",
@@ -153,6 +158,7 @@ func TestPlatformSettings(t *testing.T) {
 	want = &conf.Config{
 		WorkspaceRoot: "/srv/qa/workspaces", GitMirrorRoot: "/srv/qa/mirrors",
 		QaAssetRoot: "/srv/qa/assets", GitSyncIntervalSeconds: 90, GitSyncTimeoutSeconds: 1800,
+		TakeoverLockTtlSeconds: 60, TakeoverReconnectGraceSeconds: 5,
 		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowLocalRemotes: true,
 		Runner: &conf.Runner{Executor: "fake", FakeDir: "/srv/qa/fake", Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
 			AllowedNetworks: []string{"10.1.0.0/16", "10.2.3.4/32:8443", "fd12::/16", "[fd34::1/128]:443"}, HostWorkspaceRoot: "/var/lib/docker/volumes/qa/_data/workspaces",

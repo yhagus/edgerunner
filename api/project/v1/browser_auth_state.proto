@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// BrowserAuthStateService manages the Browser Auth States of a Target
+// Environment: browser sessions with their cookies and storage, with which Test
+// Runs start signed in. What is in one goes to the tests alone. No response,
+// event or log contains any of it.
+service BrowserAuthStateService {
+  // ListBrowserAuthStates returns the states ordered by label.
+  rpc ListBrowserAuthStates(ListBrowserAuthStatesRequest) returns (ListBrowserAuthStatesResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states"};
+    option (api.policy.v1.access) = {permission: "browser_auth_states:read"};
+  }
+  // DeleteBrowserAuthState deletes a state. Test Runs that are queued with it
+  // end with BROWSER_AUTH_STATE_DELETED.
+  rpc DeleteBrowserAuthState(DeleteBrowserAuthStateRequest) returns (DeleteBrowserAuthStateResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states/{id}"};
+    option (api.policy.v1.access) = {permission: "browser_auth_states:delete"};
+  }
+  // CreateBrowserAuthState saves the session of the browser of a live Test Run
+  // for the run's Target Environment. The user also needs
+  // interactive_takeover:claim. While somebody has control, only they can save:
+  // the request has their takeover_id, or fails with TAKEOVER_HELD or
+  // TAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no
+  // page is open), BROWSER_AUTH_STATE_EMPTY (no cookies and no storage),
+  // BROWSER_AUTH_STATE_TOO_LARGE (over 1 MiB) and
+  // BROWSER_AUTH_STATE_LABEL_TAKEN.
+  rpc CreateBrowserAuthState(CreateBrowserAuthStateRequest) returns (BrowserAuthStateView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{test_run_id}/auth-states" body: "*"};
+    option (api.policy.v1.access) = {permission: "browser_auth_states:create"};
+  }
+}
+
+message BrowserAuthStateView {
+  string id = 1;
+  string environment_id = 2;
+  string label = 3;
+  // How many cookies are in it, and how many origins with storage.
+  int32 cookies = 4;
+  int32 origins = 5;
+  // null after the user was deleted.
+  BrowserAuthStateUser captured_by = 6;
+  // When it was saved, or replaced.
+  google.protobuf.Timestamp captured_at = 7;
+}
+
+message BrowserAuthStateUser {
+  string user_id = 1;
+  string name = 2;
+}
+
+message ListBrowserAuthStatesRequest {
+  string project_id = 1;
+  string environment_id = 2;
+}
+message ListBrowserAuthStatesResponse { repeated BrowserAuthStateView items = 1; }
+message DeleteBrowserAuthStateRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  string id = 3;
+}
+message DeleteBrowserAuthStateResponse {}
+message CreateBrowserAuthStateRequest {
+  string project_id = 1;
+  string test_run_id = 2;
+  // Unique in the Target Environment, upper and lower case being different.
+  string label = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\s\\x00-\\x1f]([^\\x00-\\x1f]*[^\\s\\x00-\\x1f])?$"}];
+  // Overwrites the state that has the label already. It keeps its ID, so
+  // whatever refers to it uses the new session.
+  bool replace = 4;
+  // That of the caller's takeover. May be empty while nobody has control.
+  string takeover_id = 5 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+}

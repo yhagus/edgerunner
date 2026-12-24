@@ -189,6 +189,9 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		EnvironmentSecrets:  &service.EnvironmentSecretService{},
 		TestRuns:            &service.TestRunService{},
 
+		InteractiveTakeovers: &service.InteractiveTakeoverService{},
+		BrowserAuthStates:    &service.BrowserAuthStateService{},
+
 		ChatThreads: &service.ChatThreadService{},
 		QAFindings:  &service.QAFindingService{},
 

@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"edgerunner/internal/redact"
@@ -301,4 +302,24 @@ func FuzzFileKeepsJSONValid(f *testing.F) {
 			t.Errorf("File(%q) without %q = %q, %v, want valid JSON", content, secret, got, err)
 		}
 	})
+}
+
+// A secret can become known while a run is going on.
+func TestExtendAddsSecrets(t *testing.T) {
+	t.Parallel()
+	r := redact.New()
+	var reading sync.WaitGroup
+	for range 4 {
+		reading.Go(func() {
+			for range 1000 {
+				_ = r.String("first-secret and second-secret")
+			}
+		})
+	}
+	r.Extend("first-secret")
+	r.Extend("second-secret", "")
+	reading.Wait()
+	if got, want := r.String("first-secret and second-secret"), "[REDACTED] and [REDACTED]"; got != want {
+		t.Errorf("String = %q, want %q", got, want)
+	}
 }

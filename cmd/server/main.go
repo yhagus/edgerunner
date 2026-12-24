@@ -143,8 +143,11 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
-		Artifacts:      &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		TestRuns:       testRuns.service,
+		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		TestRuns:  testRuns.service,
+
+		InteractiveTakeovers: testRuns.takeovers, BrowserAuthStates: testRuns.authStates,
+
 		ChatThreads:    chat.threads,
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
 		QAFindings: findings,

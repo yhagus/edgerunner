@@ -22,6 +22,10 @@ type RunPreset struct {
 	// Selection is that of the runs. Its SlowMotion counts only for a run whose
 	// browser can be watched, whatever the mode is here.
 	Selection TestSelection
+	// AuthStateLabel is that of Selection.AuthStateID. It stays when the Browser
+	// Auth State is deleted: then the preset cannot be launched until somebody
+	// chooses another state, or none.
+	AuthStateLabel string
 }
 
 // RunPresetPatch lists the changes to a Run Preset; nil fields stay as they
@@ -33,6 +37,9 @@ type RunPresetPatch struct {
 	Retries                          *int
 	SlowMotion                       *time.Duration
 	Capture                          *CaptureSettings
+	// AuthStateID chooses a Browser Auth State of the Target Environment, or none
+	// when it is empty.
+	AuthStateID *string
 }
 
 func (patch RunPresetPatch) apply(p *RunPreset) {
@@ -46,6 +53,9 @@ func (patch RunPresetPatch) apply(p *RunPreset) {
 	set(&p.Selection.SlowMotion, patch.SlowMotion)
 	set(&p.Selection.Capture, patch.Capture)
 	p.Selection.Capture = p.Selection.Capture.complete()
+	if patch.AuthStateID != nil {
+		p.Selection.AuthStateID, p.AuthStateLabel = *patch.AuthStateID, ""
+	}
 }
 
 // set replaces field unless value is nil.
@@ -66,8 +76,9 @@ type RunPresetRepo interface {
 	// the Project already has limit presets.
 	InsertRunPreset(ctx context.Context, p RunPreset, limit int) error
 	// UpdateRunPreset stores what change makes of the Run Preset. Changes of one
-	// preset take turns. It returns RunPresetNameTaken for a name in use.
-	UpdateRunPreset(ctx context.Context, projectID, id string, change func(p *RunPreset)) error
+	// preset take turns. It returns the error of change, which prevents it, and
+	// RunPresetNameTaken for a name in use.
+	UpdateRunPreset(ctx context.Context, projectID, id string, change func(p *RunPreset) error) error
 	// DeleteRunPreset returns RunPresetInUse while a Scheduled Run uses it.
 	DeleteRunPreset(ctx context.Context, projectID, id string) error
 
@@ -81,11 +92,11 @@ type RunPresetUsecase struct {
 	Audit *Auditor
 }
 
-// Create adds a preset with the values of in to the Project.
-func (uc RunPresetUsecase) Create(ctx context.Context, projectID string, in RunPresetPatch) (_ RunPreset, err error) {
+// Create adds a preset with the values of in to the Project, for the user by.
+func (uc RunPresetUsecase) Create(ctx context.Context, by Profile, projectID string, in RunPresetPatch) (_ RunPreset, err error) {
 	event := runPresetEvent(AuditRunPresetCreate, projectID, "")
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if err := uc.check(ctx, projectID, in); err != nil {
+	if err := uc.check(ctx, by, projectID, in); err != nil {
 		return RunPreset{}, err
 	}
 	id, err := uuid.NewV7()
@@ -95,6 +106,9 @@ func (uc RunPresetUsecase) Create(ctx context.Context, projectID string, in RunP
 	now := time.Now().UTC()
 	p := RunPreset{ID: id.String(), ProjectID: projectID, CreatedAt: now, UpdatedAt: now}
 	in.apply(&p)
+	if err := uc.checkAuthState(ctx, &p, in); err != nil {
+		return RunPreset{}, err
+	}
 	event.TargetID, event.Details["name"] = p.ID, p.Name
 	if err := uc.Repo.InsertRunPreset(ctx, p, MaxRunPresets); err != nil {
 		return RunPreset{}, err
@@ -102,20 +116,21 @@ func (uc RunPresetUsecase) Create(ctx context.Context, projectID string, in RunP
 	return uc.Find(ctx, projectID, p.ID)
 }
 
-// Update applies patch to a preset.
-func (uc RunPresetUsecase) Update(ctx context.Context, projectID, id string, patch RunPresetPatch) (_ RunPreset, err error) {
+// Update applies patch to a preset, for the user by.
+func (uc RunPresetUsecase) Update(ctx context.Context, by Profile, projectID, id string, patch RunPresetPatch) (_ RunPreset, err error) {
 	event := runPresetEvent(AuditRunPresetUpdate, projectID, id)
 	event.Details["changed"] = setFields(patchField{"name", patch.Name != nil}, patchField{"description", patch.Description != nil},
 		patchField{"environment", patch.EnvironmentID != nil}, patchField{"mode", patch.Mode != nil}, patchField{"files", patch.Files != nil},
 		patchField{"tags", patch.Tags != nil}, patchField{"retries", patch.Retries != nil}, patchField{"slow_motion", patch.SlowMotion != nil},
-		patchField{"capture", patch.Capture != nil})
+		patchField{"capture", patch.Capture != nil}, patchField{"auth_state", patch.AuthStateID != nil})
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if err := uc.check(ctx, projectID, patch); err != nil {
+	if err := uc.check(ctx, by, projectID, patch); err != nil {
 		return RunPreset{}, err
 	}
-	err = uc.Repo.UpdateRunPreset(ctx, projectID, id, func(p *RunPreset) {
+	err = uc.Repo.UpdateRunPreset(ctx, projectID, id, func(p *RunPreset) error {
 		patch.apply(p)
 		p.UpdatedAt = time.Now().UTC()
+		return uc.checkAuthState(ctx, p, patch)
 	})
 	if err != nil {
 		return RunPreset{}, err
@@ -124,8 +139,11 @@ func (uc RunPresetUsecase) Update(ctx context.Context, projectID, id string, pat
 }
 
 // check returns an *InvalidField for a value that no preset of the Project can
-// have.
-func (uc RunPresetUsecase) check(ctx context.Context, projectID string, patch RunPresetPatch) error {
+// have, and Forbidden for a Browser Auth State that by may not use.
+func (uc RunPresetUsecase) check(ctx context.Context, by Profile, projectID string, patch RunPresetPatch) error {
+	if patch.AuthStateID != nil && *patch.AuthStateID != "" && !may(by, PermissionUseAuthState) {
+		return Forbidden
+	}
 	if patch.Files != nil {
 		if err := checkFiles(*patch.Files); err != nil {
 			return err
@@ -138,6 +156,18 @@ func (uc RunPresetUsecase) check(ctx context.Context, projectID string, patch Ru
 	if errors.Is(err, NotFound) {
 		return &InvalidField{Code: InvalidRunPreset, Field: "environmentId", Reason: "Must be a Target Environment of the Project"}
 	}
+	return err
+}
+
+// checkAuthState fills in the label of the Browser Auth State that patch gave
+// p. A state belongs to one Target Environment, so p needs another one, or
+// none, together with another environment.
+func (uc RunPresetUsecase) checkAuthState(ctx context.Context, p *RunPreset, patch RunPresetPatch) error {
+	if p.Selection.AuthStateID == "" || patch.AuthStateID == nil && patch.EnvironmentID == nil {
+		return nil
+	}
+	state, err := uc.Runs.AuthStates.Find(ctx, p.ProjectID, p.EnvironmentID, p.Selection.AuthStateID)
+	p.AuthStateLabel = state.Label
 	return err
 }
 
@@ -166,7 +196,8 @@ type RunPresetLaunch struct {
 }
 
 // Launch queues a Test Run of a preset. Besides the failures of
-// TestRunUsecase.Create it returns RunPresetEnvironmentMissing.
+// TestRunUsecase.Create it returns RunPresetEnvironmentMissing and
+// RunPresetAuthStateMissing.
 func (uc RunPresetUsecase) Launch(ctx context.Context, projectID, id string, launch RunPresetLaunch) (TestRun, error) {
 	p, err := uc.Find(ctx, projectID, id)
 	if err != nil {
@@ -185,6 +216,9 @@ func (uc RunPresetUsecase) Launch(ctx context.Context, projectID, id string, lau
 func (p RunPreset) newRun(mode PlaywrightMode) (NewTestRun, error) {
 	if p.EnvironmentID == "" {
 		return NewTestRun{}, RunPresetEnvironmentMissing
+	}
+	if p.AuthStateLabel != "" && p.Selection.AuthStateID == "" {
+		return NewTestRun{}, RunPresetAuthStateMissing
 	}
 	run := NewTestRun{ProjectID: p.ProjectID, EnvironmentID: p.EnvironmentID, Selection: p.Selection, Preset: RunSource{ID: p.ID, Name: p.Name}}
 	if mode != "" {

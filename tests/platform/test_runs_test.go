@@ -47,6 +47,9 @@ type testRun struct {
 	Capture                          capture
 	RunPresetID, RunPresetName       string
 	ScheduledRunID, ScheduledRunName string
+	TimeLimitAt                      *time.Time
+	PausedMs                         float64
+	AuthState                        *struct{ ID, Label string }
 }
 
 type testCounts struct{ Total, Passed, Failed, Skipped, Flaky int }

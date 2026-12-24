@@ -19,9 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RunnerService_Describe_FullMethodName = "/runner.protocol.RunnerService/Describe"
-	RunnerService_Run_FullMethodName      = "/runner.protocol.RunnerService/Run"
-	RunnerService_Display_FullMethodName  = "/runner.protocol.RunnerService/Display"
+	RunnerService_Describe_FullMethodName         = "/runner.protocol.RunnerService/Describe"
+	RunnerService_Run_FullMethodName              = "/runner.protocol.RunnerService/Run"
+	RunnerService_Display_FullMethodName          = "/runner.protocol.RunnerService/Display"
+	RunnerService_Pause_FullMethodName            = "/runner.protocol.RunnerService/Pause"
+	RunnerService_CaptureAuthState_FullMethodName = "/runner.protocol.RunnerService/CaptureAuthState"
 )
 
 // RunnerServiceClient is the client API for RunnerService service.
@@ -54,6 +56,17 @@ type RunnerServiceClient interface {
 	// more than it reads is cut off with RESOURCE_EXHAUSTED: it never holds up
 	// the screen, the run or other viewers.
 	Display(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[DisplayChunk, DisplayChunk], error)
+	// Pause keeps the automation of the live run that is going on from beginning
+	// another action, for as long as the call lasts. An action that is under way
+	// goes on to its end. The daemon reports when the automation stands still,
+	// and when it does not. The end of the call, and an Interrupt, let it go on.
+	// Without a live run the call fails with FAILED_PRECONDITION, and it ends
+	// with the run.
+	Pause(ctx context.Context, in *PauseRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[PauseResponse], error)
+	// CaptureAuthState returns the cookies and the storage of the browser context
+	// that the live run opened last. It fails with NOT_FOUND when none is open,
+	// and with RESOURCE_EXHAUSTED when the state is larger than MaxAuthState.
+	CaptureAuthState(ctx context.Context, in *CaptureAuthStateRequest, opts ...grpc.CallOption) (*CaptureAuthStateResponse, error)
 }
 
 type runnerServiceClient struct {
@@ -100,6 +113,35 @@ func (c *runnerServiceClient) Display(ctx context.Context, opts ...grpc.CallOpti
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RunnerService_DisplayClient = grpc.BidiStreamingClient[DisplayChunk, DisplayChunk]
 
+func (c *runnerServiceClient) Pause(ctx context.Context, in *PauseRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[PauseResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &RunnerService_ServiceDesc.Streams[2], RunnerService_Pause_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[PauseRequest, PauseResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type RunnerService_PauseClient = grpc.ServerStreamingClient[PauseResponse]
+
+func (c *runnerServiceClient) CaptureAuthState(ctx context.Context, in *CaptureAuthStateRequest, opts ...grpc.CallOption) (*CaptureAuthStateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CaptureAuthStateResponse)
+	err := c.cc.Invoke(ctx, RunnerService_CaptureAuthState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RunnerServiceServer is the server API for RunnerService service.
 // All implementations must embed UnimplementedRunnerServiceServer
 // for forward compatibility.
@@ -130,6 +172,17 @@ type RunnerServiceServer interface {
 	// more than it reads is cut off with RESOURCE_EXHAUSTED: it never holds up
 	// the screen, the run or other viewers.
 	Display(grpc.BidiStreamingServer[DisplayChunk, DisplayChunk]) error
+	// Pause keeps the automation of the live run that is going on from beginning
+	// another action, for as long as the call lasts. An action that is under way
+	// goes on to its end. The daemon reports when the automation stands still,
+	// and when it does not. The end of the call, and an Interrupt, let it go on.
+	// Without a live run the call fails with FAILED_PRECONDITION, and it ends
+	// with the run.
+	Pause(*PauseRequest, grpc.ServerStreamingServer[PauseResponse]) error
+	// CaptureAuthState returns the cookies and the storage of the browser context
+	// that the live run opened last. It fails with NOT_FOUND when none is open,
+	// and with RESOURCE_EXHAUSTED when the state is larger than MaxAuthState.
+	CaptureAuthState(context.Context, *CaptureAuthStateRequest) (*CaptureAuthStateResponse, error)
 	mustEmbedUnimplementedRunnerServiceServer()
 }
 
@@ -148,6 +201,12 @@ func (UnimplementedRunnerServiceServer) Run(grpc.BidiStreamingServer[RunRequest,
 }
 func (UnimplementedRunnerServiceServer) Display(grpc.BidiStreamingServer[DisplayChunk, DisplayChunk]) error {
 	return status.Error(codes.Unimplemented, "method Display not implemented")
+}
+func (UnimplementedRunnerServiceServer) Pause(*PauseRequest, grpc.ServerStreamingServer[PauseResponse]) error {
+	return status.Error(codes.Unimplemented, "method Pause not implemented")
+}
+func (UnimplementedRunnerServiceServer) CaptureAuthState(context.Context, *CaptureAuthStateRequest) (*CaptureAuthStateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CaptureAuthState not implemented")
 }
 func (UnimplementedRunnerServiceServer) mustEmbedUnimplementedRunnerServiceServer() {}
 func (UnimplementedRunnerServiceServer) testEmbeddedByValue()                       {}
@@ -202,6 +261,35 @@ func _RunnerService_Display_Handler(srv interface{}, stream grpc.ServerStream) e
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RunnerService_DisplayServer = grpc.BidiStreamingServer[DisplayChunk, DisplayChunk]
 
+func _RunnerService_Pause_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(PauseRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(RunnerServiceServer).Pause(m, &grpc.GenericServerStream[PauseRequest, PauseResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type RunnerService_PauseServer = grpc.ServerStreamingServer[PauseResponse]
+
+func _RunnerService_CaptureAuthState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CaptureAuthStateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RunnerServiceServer).CaptureAuthState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RunnerService_CaptureAuthState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RunnerServiceServer).CaptureAuthState(ctx, req.(*CaptureAuthStateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RunnerService_ServiceDesc is the grpc.ServiceDesc for RunnerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -212,6 +300,10 @@ var RunnerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Describe",
 			Handler:    _RunnerService_Describe_Handler,
+		},
+		{
+			MethodName: "CaptureAuthState",
+			Handler:    _RunnerService_CaptureAuthState_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
@@ -226,6 +318,11 @@ var RunnerService_ServiceDesc = grpc.ServiceDesc{
 			Handler:       _RunnerService_Display_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
+		},
+		{
+			StreamName:    "Pause",
+			Handler:       _RunnerService_Pause_Handler,
+			ServerStreams: true,
 		},
 	},
 	Metadata: "internal/runner/protocol/runner.proto",

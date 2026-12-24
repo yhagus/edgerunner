@@ -110,8 +110,8 @@ message DueTimeResult {
   // launched, skipped or failed (no Test Run could be created).
   string outcome = 2;
   // Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,
-  // OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING, or INTERNAL,
-  // which is tried again for an hour.
+  // OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING,
+  // AUTH_STATE_MISSING, or INTERNAL, which is tried again for an hour.
   string code = 3;
   // Explains the code to a user.
   string message = 4;

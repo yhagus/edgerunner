@@ -30,6 +30,32 @@ service RunnerService {
   // more than it reads is cut off with RESOURCE_EXHAUSTED: it never holds up
   // the screen, the run or other viewers.
   rpc Display(stream DisplayChunk) returns (stream DisplayChunk);
+  // Pause keeps the automation of the live run that is going on from beginning
+  // another action, for as long as the call lasts. An action that is under way
+  // goes on to its end. The daemon reports when the automation stands still,
+  // and when it does not. The end of the call, and an Interrupt, let it go on.
+  // Without a live run the call fails with FAILED_PRECONDITION, and it ends
+  // with the run.
+  rpc Pause(PauseRequest) returns (stream PauseResponse);
+  // CaptureAuthState returns the cookies and the storage of the browser context
+  // that the live run opened last. It fails with NOT_FOUND when none is open,
+  // and with RESOURCE_EXHAUSTED when the state is larger than MaxAuthState.
+  rpc CaptureAuthState(CaptureAuthStateRequest) returns (CaptureAuthStateResponse);
+}
+
+message PauseRequest {}
+
+message PauseResponse {
+  // Whether the automation stands still before an action.
+  bool paused = 1;
+}
+
+message CaptureAuthStateRequest {}
+
+message CaptureAuthStateResponse {
+  // JSON as Playwright's storageState returns it. It is a credential: the
+  // daemon logs none of it and writes it nowhere.
+  bytes state = 1;
 }
 
 message DisplayChunk {

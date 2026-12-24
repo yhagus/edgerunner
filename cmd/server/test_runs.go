@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	"time"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/conf"
@@ -12,8 +13,10 @@ import (
 // testRunFeature is the service of Test Runs with the worker that executes
 // them.
 type testRunFeature struct {
-	service *service.TestRunService
-	worker  *data.TestRunServer
+	service    *service.TestRunService
+	takeovers  *service.InteractiveTakeoverService
+	authStates *service.BrowserAuthStateService
+	worker     *data.TestRunServer
 	// tools are the Platform MCP tools that run Playwright.
 	tools biz.TurnTools
 	// recover ends the runs that a crash left.
@@ -28,16 +31,22 @@ func newTestRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store,
 	artifacts *biz.ArtifactStore, git gitFeature, runners runnerFeature, jobs biz.JobRecorder) testRunFeature {
 	live, leases := &data.LiveEvents{Redis: cache}, &data.Leases{Redis: cache}
 	queue := data.NewTestRunQueue(cfg.RedisAddr, int(cfg.RedisDb))
+	takeovers := &data.Takeovers{Redis: cache, TTL: time.Duration(cfg.TakeoverLockTtlSeconds) * time.Second,
+		Grace: time.Duration(cfg.TakeoverReconnectGraceSeconds) * time.Second}
+	authStates, requests := biz.BrowserAuthStateUsecase{Repo: store, Cipher: secrets, Audit: auth.Audit}, &data.AuthStateRequests{Redis: cache, Logger: logger}
 	worker := biz.TestRunWorker{Repo: store, Environments: store, Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets},
 		Runners: runners.executor, Workspaces: runners.workspaces, Artifacts: artifacts, Events: live, Leases: leases, Queue: queue, Screens: &data.Screens{Redis: cache},
+		Takeovers: takeovers, AuthStates: authStates, AuthStateRequests: requests, Access: auth,
 		Limits: biz.ArtifactLimits{Files: int(cfg.Artifacts.RunMaxFiles), Bytes: int64(cfg.Artifacts.RunMaxMb) << 20}, Logger: logger, Jobs: jobs}
 	runs := biz.TestRunUsecase{Repo: store, Branches: biz.BranchMappingUsecase{Repo: store, Commits: git.mirrors}, Queue: queue, Leases: leases,
-		Events: live, Artifacts: artifacts, Users: store, Worker: worker, Audit: auth.Audit, Logger: logger}
+		Events: live, Takeovers: takeovers, AuthStates: authStates, AuthStateRequests: requests, Artifacts: artifacts, Users: store, Worker: worker, Audit: auth.Audit, Logger: logger}
 	return testRunFeature{
-		service: &service.TestRunService{Runs: runs, Auth: auth},
-		worker:  data.NewTestRunServer(cfg.RedisAddr, int(cfg.RedisDb), logger, worker.Execute),
-		tools:   runs.ForTurn,
-		recover: worker.RecoverJob(),
-		close:   func() { queue.Close() },
+		service:    &service.TestRunService{Runs: runs, Auth: auth},
+		takeovers:  &service.InteractiveTakeoverService{Runs: runs},
+		authStates: &service.BrowserAuthStateService{Runs: runs},
+		worker:     data.NewTestRunServer(cfg.RedisAddr, int(cfg.RedisDb), logger, worker.Execute),
+		tools:      runs.ForTurn,
+		recover:    worker.RecoverJob(),
+		close:      func() { queue.Close() },
 	}
 }

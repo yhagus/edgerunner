@@ -24,7 +24,12 @@ func (r *runner) Playwright(ctx context.Context, run biz.PlaywrightRun, event fu
 		messenger = newExplorer(run.Explorations)
 	}
 	stdout, stderr := &lines{line: progress.log(false)}, &lines{line: progress.log(true)}
+	var files []file
+	if state := run.AuthState.Reveal(); state != "" {
+		files = []file{{path: protocol.AuthStateFile, data: []byte(state)}}
+	}
 	end, err := r.run(ctx, program{
+		files:     files,
 		start:     &protocol.Start{Program: protocol.Program_PROGRAM_PLAYWRIGHT, Args: playwrightArgs(run), Env: playwrightEnvironment(run)},
 		timeout:   run.Timeout,
 		progress:  progress.line,
@@ -67,6 +72,9 @@ func playwrightEnvironment(run biz.PlaywrightRun) map[string]string {
 	})
 	if run.Mode.HasScreen() {
 		env[protocol.VariableSlowMotion] = strconv.FormatInt(run.SlowMotion.Milliseconds(), 10)
+	}
+	if run.AuthState.Reveal() != "" {
+		env[protocol.VariableAuthState] = protocol.RunDir + "/" + protocol.AuthStateFile
 	}
 	setCapture(env, protocol.VariableTrace, run.Capture.Trace, "retain-on-failure")
 	setCapture(env, protocol.VariableVideo, run.Capture.Video, "retain-on-failure")

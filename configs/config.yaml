@@ -74,3 +74,7 @@ RUNNER_RUN_TIMEOUT: 30m
 RUNNER_IDLE_TIMEOUT: 10m
 RUNNER_MAX_PROMPT_TURNS: 50
 RUNNER_MAX_PROMPT_BUDGET_USD: 0
+# Interactive Takeover: how long control of a live browser outlasts the last
+# sign of life of its holder, and the closing of their live preview.
+TAKEOVER_LOCK_TTL: 30s
+TAKEOVER_RECONNECT_GRACE: 10s

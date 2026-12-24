@@ -35,6 +35,9 @@ type Services struct {
 	Artifacts *service.ArtifactService
 	TestRuns  *service.TestRunService
 
+	InteractiveTakeovers *service.InteractiveTakeoverService
+	BrowserAuthStates    *service.BrowserAuthStateService
+
 	QAFindings *service.QAFindingService
 
 	Scenarios  *service.ScenarioService

@@ -1,0 +1,5 @@
+{
+  "AllowFileSelectionDialogs": false,
+  "URLBlocklist": ["file://*"],
+  "URLAllowlist": ["file:///qa/"]
+}

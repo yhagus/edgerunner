@@ -55,7 +55,7 @@ const zipMagic = "PK\x03\x04"
 // caller closes the result before it closes file.
 func (r *Redactor) File(file io.ReaderAt, size int64) io.ReadCloser {
 	whole := io.NewSectionReader(file, 0, size)
-	if r.starts == nil {
+	if r.starts.Load() == nil {
 		return io.NopCloser(whole)
 	}
 	start := make([]byte, min(size, sniffed))
@@ -306,7 +306,7 @@ var fieldName = regexp.MustCompile(`^[A-Za-z]+$`)
 
 // JSON is String for a text that is JSON, which it keeps valid.
 func (r *Redactor) JSON(text string) string {
-	if r.starts == nil || !json.Valid([]byte(text)) {
+	if r.starts.Load() == nil || !json.Valid([]byte(text)) {
 		return r.String(text)
 	}
 	return r.json(text)
@@ -336,7 +336,7 @@ func (r *Redactor) json(text string) string {
 			if end := strings.IndexFunc(number, func(c rune) bool { return !strings.ContainsRune("+-.eE0123456789", c) }); end >= 0 {
 				number = number[:end]
 			}
-			if end, _ := r.match(number, 0, whole); end == len(number) {
+			if end, _ := r.starts.Load().match(number, 0, whole); end == len(number) {
 				out.WriteString("0")
 			} else {
 				out.WriteString(number)
