@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"edgerunner/internal/redact"
 )
 
 const (
@@ -188,6 +190,10 @@ type execution struct {
 	stopped TestRunEnd
 	// previewed is called when the live preview changes its state, or is nil.
 	previewed func(state PreviewState)
+	// prepared is called before the runner starts, or is nil.
+	prepared func(hide *redact.Redactor, secrets map[string]Secret)
+	// explorations are what the browser of an exploratory run does.
+	explorations <-chan Exploration
 }
 
 // run executes a run that is running and records its end. It holds the
@@ -241,6 +247,10 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 	}
 	if err != nil {
 		return failed("environment secrets not read", err, RunInternal)
+	}
+
+	if how.prepared != nil {
+		how.prepared(hide, secrets)
 	}
 
 	progress := w.startProgress(lease.Held(), run, hide, func() { stop(errTestRunGone) })
@@ -314,7 +324,7 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	}
 	return runner.Playwright(work, PlaywrightRun{Mode: run.Selection.Mode, Files: run.Selection.Files, Grep: tagPattern(run.Selection.Tags),
 		Retries: run.Selection.Retries, WebBaseURL: withSlash(run.Environment.WebBaseURL), APIBaseURL: withSlash(run.Environment.APIBaseURL),
-		SlowMotion: run.Selection.SlowMotion, Secrets: secrets, Timeout: how.reservation.Settings.RunTimeout}, event)
+		SlowMotion: run.Selection.SlowMotion, Explorations: how.explorations, Secrets: secrets, Timeout: how.reservation.Settings.RunTimeout}, event)
 }
 
 // tagPattern returns the regular expression that finds one of tags as a whole

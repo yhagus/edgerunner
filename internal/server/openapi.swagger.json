@@ -4822,6 +4822,11 @@
         },
         "branchOverrides": {
           "$ref": "#/definitions/v1BranchOverrides"
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How long the browser waits before each action when the agent explores the\nTarget Environment, so that people can follow it. 500 is a good choice."
         }
       }
     },
@@ -5837,6 +5842,11 @@
           "type": "string",
           "format": "date-time",
           "description": "When the queued turn began to wait because as many runners as allowed were\nbusy; null when it did not have to. The turn waits as long as its status is\nqueued. It can be cancelled, and its timeout has not begun."
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "As sent."
         }
       },
       "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."

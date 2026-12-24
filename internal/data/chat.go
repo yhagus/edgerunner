@@ -57,6 +57,7 @@ type chatTurn struct {
 	Repositories                []chatRepository `gorm:"serializer:json"`
 	AuthProfileID               *string
 	Model                       string
+	SlowMotionMs                int64
 	Activity                    []biz.ChatItem `gorm:"serializer:json"`
 	ActivitySeq                 int
 	ActivityBytes               int
@@ -143,7 +144,7 @@ func (t chatTurn) entity() biz.ChatTurn {
 	out := biz.ChatTurn{ID: t.ID, ThreadID: t.ThreadID, ProjectID: t.ProjectID, Number: t.Number, Status: t.Status,
 		User: biz.ChatUser{ID: text(t.UserID), Name: t.UserName}, Prompt: t.Prompt,
 		EnvironmentID: text(t.EnvironmentID), EnvironmentName: t.EnvironmentName,
-		AuthProfileID: text(t.AuthProfileID), Model: t.Model,
+		AuthProfileID: text(t.AuthProfileID), Model: t.Model, SlowMotion: time.Duration(t.SlowMotionMs) * time.Millisecond,
 		Activity: biz.ChatActivity{Items: t.Activity, Seq: t.ActivitySeq, Truncated: t.ActivityTruncated},
 		Usage: biz.TurnUsage{InputTokens: t.InputTokens, OutputTokens: t.OutputTokens, CacheCreationTokens: t.CacheCreationTokens,
 			CacheReadTokens: t.CacheReadTokens, ModelCalls: t.ModelCalls, CostUSD: t.CostUSD, CostKnown: t.CostKnown,
@@ -327,7 +328,7 @@ func (s *Store) InsertChatTurn(ctx context.Context, t biz.ChatTurn, patch biz.Ch
 		}
 		row := chatTurn{ID: t.ID, ThreadID: t.ThreadID, Number: number, Status: t.Status, UserID: nullable(t.User.ID), UserName: t.User.Name,
 			Prompt: t.Prompt, EnvironmentID: nullable(t.EnvironmentID), EnvironmentName: t.EnvironmentName, Repositories: chatRepositoryRows(t.Repositories),
-			AuthProfileID: nullable(t.AuthProfileID), Model: t.Model, Activity: []biz.ChatItem{}, CreatedAt: t.CreatedAt}
+			AuthProfileID: nullable(t.AuthProfileID), Model: t.Model, SlowMotionMs: t.SlowMotion.Milliseconds(), Activity: []biz.ChatItem{}, CreatedAt: t.CreatedAt}
 		return tx.Omit("project_id").Create(&row).Error
 	})
 	return number, chatError(err)
