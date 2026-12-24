@@ -442,17 +442,17 @@ test('files', async ({ page }) => {
 	l.awaitMark(t, "ready")
 	_, resume := l.pause(t)
 	field := func(c color.RGBA) bool { return c == color.RGBA{238, 238, 238, 255} }
-	before := l.screen.Await(t, "the field", func(p *image.RGBA) bool {
-		return count(p, image.Rect(300, 230+barHeight, 500, 280+barHeight), field) > 9000
+	before := l.screen.Await(t, "the whole page", func(p *image.RGBA) bool {
+		return mostly(color.RGBA{255, 255, 255, 255})(p) && count(p, image.Rect(300, 230+barHeight, 500, 280+barHeight), field) > 9000
 	})
 	clickAt(t, l.screen, 340, 240)
 	time.Sleep(2 * time.Second)
 	after := l.screen.Picture()
 	keepPicture(t, "7-no-dialog", after)
 	different := 0
-	for y := 300; y < 800; y++ { // A dialog would cover the page.
+	for y := 400; y < 800; y++ { // Below the field. A dialog would cover the page.
 		for x := range 1280 {
-			if before.RGBAAt(x, y) != after.RGBAAt(x, y) && y > 240+barHeight+60 {
+			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
 				different++
 			}
 		}
