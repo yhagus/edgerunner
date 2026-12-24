@@ -113,7 +113,7 @@ func character(key uint32) rune {
 	case key >= keyKeypadMultiply && key <= keyKeypadEqual:
 		return rune(key - keypadOffset)
 	}
-	return 0
+	return legacyCharacters[key]
 }
 
 // typing puts characters together to texts.
