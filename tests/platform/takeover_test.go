@@ -291,7 +291,7 @@ func TestTakeoverEndsByItself(t *testing.T) {
 			// This stream belongs to a process that goes on.
 			second := p.stack.Start(t, "api")
 			watched := p
-			watched.environment.srv = second
+			watched.srv = second
 			events := watched.watchRun(t, p.stack, watched.srv.SignIn(t, biz.RoleViewer), run.ID)
 			onlooker := support.WatchScreen(t, second.OpenPreview(t, p.path(run), second.SignIn(t, biz.RoleViewer)))
 			tab := p.api.OpenPreview(t, p.path(run), by)

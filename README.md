@@ -465,6 +465,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm, at most `8h` |
 | `RUNNER_MAX_PROMPT_TURNS` | `50` | Most agent turns one prompt may take, 1–1000 |
 | `RUNNER_MAX_PROMPT_BUDGET_USD` | `0` | Most that one prompt may cost by the estimate of Claude Code, up to 10000; `0` sets no budget |
+| `TAKEOVER_LOCK_TTL` | `30s` | How long control of a live browser outlasts the last sign of life of its holder, at most `10m` |
+| `TAKEOVER_RECONNECT_GRACE` | `10s` | How long the holder has to reconnect after their live preview closed, at most `10m` |
 | `ARTIFACT_DRIVER` | `local` | Where Test Artifacts are stored: `local` or `s3` |
 | `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other three |
 | `ARTIFACT_RETENTION_DAYS` | `30` | Days until a Test Artifact is deleted, 1–3650 |
@@ -694,6 +696,28 @@ keyboard or pointer event that reaches the browser is written to
 `input/<n>.json` in the directory of the fake runner, so an empty or missing
 folder proves that a viewer only watches.
 
+An [Interactive Takeover](#interactive-takeover) works with the fake runner. Each step
+of the script is an action, so claiming control during a `waitFor` gives `pausing`, and
+`signalRunner` makes it `paused`: the next step waits for the release. Keys and clicks
+of the holder are in `input/<n>.json`. `authState` of a script is the session that
+saving returns, in the format of Playwright's `storageState`; without it there is one
+cookie and one entry in the local storage, and `null` stands for no open page. The file
+`auth-state.json` in a request of the fake runner shows with which session a run
+started. Set `TAKEOVER_LOCK_TTL` and `TAKEOVER_RECONNECT_GRACE` of the server to a few
+seconds to see control end.
+
+```ts
+await scriptRunner(stack.runnerDirectory, {
+  match: 'login.spec.ts',
+  playwright: [
+    { screen: { color: '#ff0000' } },
+    { waitFor: 'action' },                      // Claim: "pausing". Signal: "paused".
+    { screen: { color: '#0000ff' } },           // After the release.
+    { waitFor: 'over' },
+  ],
+})
+```
+
 For `browser_explore`, a turn calls the tool and the script of its browser answers
 with `answer` steps:
 
@@ -815,10 +839,10 @@ rfb.scaleViewport = true
 | 1011 | `lost` | The worker is gone. Open a new link: it ends as `ended` once the run does |
 | 1013 | `too_many_viewers` | Try again later |
 
-Viewers only watch. The API parses what each of them sends (`rfb.Filter`) and
-drops keys, pointer events and the clipboard, whatever noVNC is told; the VNC
-server in the runner would accept them from anybody. `Filter.Control` is the
-place to let one viewer's input through.
+Viewers only watch, except the one who has [control](#interactive-takeover). The
+API parses what each of them sends (`rfb.Filter`) and drops keys, pointer events
+and the clipboard, whatever noVNC is told; the VNC server in the runner would
+accept them from anybody.
 
 The bytes of a viewer go from the runner through the worker and Redis to the
 API, which need not reach each other. At most 512 KiB of a viewer wait in Redis
@@ -830,6 +854,106 @@ screenshots and videos do.
 action. That of a chat turn does so for `browser_explore`. In both, a drawn
 pointer moves to where Playwright clicks and a frame marks the element, because
 Playwright does not move the pointer of the screen. That one waits in a corner.
+
+### Interactive Takeover
+
+A user with `interactive_takeover:claim` can take control of the browser of a live
+run, `ui_live` or `exploratory`, to do what a test cannot: sign in with SSO, enter
+a one-time code, solve a CAPTCHA. Playwright stops before its next action, and the
+keyboard and pointer of that user's live preview reach the browser. Everybody else
+goes on watching. `api/project/v1/interactive_takeover.proto` has the operations.
+
+```js
+const { url, viewerId } = await createPreviewLink(run.id)   // As for watching.
+const { takeoverId } = await claimTakeover(run.id, { viewerId })
+rfb.viewOnly = false
+// After the WebSocket closed: open a new link, then
+await renewTakeover(run.id, { takeoverId, viewerId: newLink.viewerId })
+```
+
+**One holder.** Control belongs to one tab: to the `takeoverId` that only the claim
+returns, and to the preview of its `viewerId`. Another claim gets 409
+`TAKEOVER_HELD`, whose `details` name the holder, also from another tab of the same
+user. A link gives control to the first preview that opens it, so a copied one only
+watches. Whoever has `test_runs:read` sees who has control: `GET .../takeover`, and
+an event `takeover {holder, automation, ended}` of the run at each change.
+
+**Automation.** `automation` is `running`, `pausing`, `paused` or `none`. An action
+that began before the claim cannot be stopped, so the state is `pausing` until it
+ends. The holder has control during that time as well, because the action may wait
+for just what they do. New tabs, pop-ups and browser contexts pause too, and so does
+the end of a test, before Playwright closes the browser. Two actions that a Test Spec
+does at the same time in one context cannot both be held, and code without
+Playwright, such as a timer, goes on.
+
+**Time.** No test timeout runs from the claim to the release. The time limit of the
+run does, since a runner must not be occupied for ever: `timeLimitAt` says when the
+run is stopped. A timeout that an action has of its own, such as the 5 seconds of
+`expect`, runs on while the state is `pausing`. `pausedMs` of the run is how long the
+automation stood still. It is part of `durationMs`, but not of the tests' durations.
+
+**The end.** Control ends when one of these happens, and `ended.reason` tells which:
+
+| Reason | When |
+|---|---|
+| `released` | The holder gives it back |
+| `disconnected` | The holder's preview closed and no other took its place for `TAKEOVER_RECONNECT_GRACE` |
+| `expired` | There was no sign of life for `TAKEOVER_LOCK_TTL`, for example because the network is gone. An open preview answers the pings of the server, so a tab in the background keeps control |
+| `access_lost` | The user signed out, was deactivated or lost the permission. It takes up to about two seconds |
+| `run_ended` | The run ended, was cancelled or reached its time limit |
+
+Then nothing more of the holder arrives, the keys and buttons they still press are
+let go of, and only after that the automation goes on. Held keys are also let go of
+at the moment when a preview closes.
+
+**What the holder can do.** Everything that the browser offers, within these limits:
+
+- They may leave the Target Environment, because a login often is elsewhere. The
+  [network rules](#runner-network) of the runner still apply. The automation goes on
+  with whatever page is there, so go back before you release.
+- There is no clipboard in either direction. A dashboard can type a text for the
+  user, key by key.
+- File dialogs do not open and `file:` addresses are blocked, except below `/qa`:
+  they would show files of the runner such as a Browser Auth State. Test Specs choose
+  files as always (`setInputFiles`).
+- Closing the page or the window is possible, and the test then fails.
+
+What the holder types is treated like an Environment Secret of the run, so that a
+personal password does not end up in a trace that everybody can open. See
+[what cannot be redacted](#environment-secrets-in-results). It also misses a text that was put
+together by moving the cursor.
+
+**With an agent.** During `browser_explore` the agent waits while a person has
+control, also at the end of its turn. After that its next steps are not done, because
+it does not know the page any more: it gets the page as it is, with a note.
+
+### Browser Auth States
+
+`POST .../test-runs/{id}/auth-states {label, takeoverId}` saves the session of a live
+browser for the Target Environment of its run: the cookies, local storage and
+IndexedDB of the browser context that was opened last, up to 1 MiB. Session storage is
+not part of it. It needs `browser_auth_states:create` and
+`interactive_takeover:claim`. While somebody has control only they can save, because
+the session may be their own.
+
+- `authStateId` of a Test Run or Run Preset makes browsers and API requests start with
+  the session, in every mode. It replaces the `storageState` of the Playwright
+  configuration; a `test.use` in a Test Spec wins. Tokens in the storage count for pages
+  only: for `request`, Playwright sends the cookies. Using a state needs
+  `browser_auth_states:read` besides `test_runs:create`.
+- A label that is taken is 409 `BROWSER_AUTH_STATE_LABEL_TAKEN`. With `replace: true` the
+  new session takes the place of the old one and keeps its ID, so that Run Presets and
+  schedules use it from then on. That is how to renew an expired login: the platform
+  does not notice when the product ends a session, the tests do.
+- A state belongs to one Target Environment and is deleted with it. When it is deleted
+  before a queued run starts, the run ends with `BROWSER_AUTH_STATE_DELETED` instead of
+  testing signed out.
+- The worker with the runner encrypts the session with `SECRETS_ENCRYPTION_KEY` before
+  it stores it. It passes neither the API nor Redis, and no response has more than the
+  label and how many cookies and origins there are. A run gets it as a file in the
+  memory of its runner, which ends with the run. The values of cookies, and texts in the
+  storage that look like tokens, are redacted like Environment Secrets, also in the run
+  that the state was saved from.
 
 ### Exploring with the agent
 
@@ -869,6 +993,8 @@ purpose. These still show a secret:
   line breaks.
 - Other compressed formats than ZIP, for example a `.gz` file or a PDF that a
   test attaches.
+- What a person typed during an [Interactive Takeover](#interactive-takeover) and
+  corrected with the arrow keys or the mouse.
 - An Environment Secret that was changed after the run: only the values at the
   start of the run are known.
 
@@ -895,8 +1021,10 @@ README of every Project's QA Assets describes the format of a Scenario.
 
 ## Run Presets and Scheduled Runs
 
-A Run Preset saves the Target Environment, selection, mode, retries, slow motion
-and capture settings of a Test Run. `POST .../run-presets/{id}/launch` starts one,
+A Run Preset saves the Target Environment, selection, mode, retries, slow motion,
+capture settings and [Browser Auth State](#browser-auth-states) of a Test Run.
+Another Target Environment needs another state, or none. When its state was deleted,
+a launch is 409 `RUN_PRESET_AUTH_STATE_MISSING`. `POST .../run-presets/{id}/launch` starts one,
 in another mode if the request names it: `ui_live` is "Run & Watch Live". Slow
 motion applies to live runs only. The capture settings override the Playwright
 configuration of the Project, but not a `test.use` in a Test Spec.
@@ -914,7 +1042,9 @@ look for due schedules every ten seconds.
 | A worker crashes | Another one finishes. The ID of a run is stored before the run, so there is never a second one |
 | The platform cannot create the run | `INTERNAL`, and it is tried again for an hour |
 | The Target Environment was deleted | `ENVIRONMENT_MISSING`, until the preset has another one |
-| The owner is deactivated, deleted or may not launch Test Runs | No run, `OWNER_DEACTIVATED`, `OWNER_DELETED` or `OWNER_NOT_PERMITTED`. The schedule stays enabled and works again when the owner does, or after somebody else saves it |
+| The Browser Auth State was deleted | `AUTH_STATE_MISSING`, until the preset has another one or none. It never runs signed out instead |
+| The Browser Auth State was replaced | The runs use the new session |
+| The owner is deactivated, deleted or may not launch Test Runs or use the Browser Auth State | No run, `OWNER_DEACTIVATED`, `OWNER_DELETED` or `OWNER_NOT_PERMITTED`. The schedule stays enabled and works again when the owner does, or after somebody else saves it |
 
 The owner is the user who saved the schedule last, because its runs act for that
 user: otherwise a change could use the rights of somebody else. Saving needs

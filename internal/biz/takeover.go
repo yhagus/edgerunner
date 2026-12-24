@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -210,9 +209,4 @@ func (uc TestRunUsecase) Takeover(ctx context.Context, projectID, id string) (Te
 
 func (uc TestRunUsecase) auditTakeover(ctx context.Context, action AuditAction, projectID, id string, err error) {
 	uc.Audit.Result(ctx, AuditEvent{Action: action, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
-}
-
-// mayTakeOver reports whether by holds PermissionTakeover.
-func mayTakeOver(by Identity) bool {
-	return slices.Contains(by.Profile.Permissions, PermissionTakeover)
 }

@@ -238,7 +238,7 @@ func (uc TestRunUsecase) SaveAuthState(ctx context.Context, by Identity, project
 	event := AuditEvent{Action: AuditBrowserAuthStateSave, TargetType: TargetTestRun, TargetID: id,
 		Details: map[string]any{"project_id": projectID, "label": in.Label, "replace": in.Replace}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if !mayTakeOver(by) {
+	if !may(by.Profile, PermissionTakeover) {
 		return BrowserAuthState{}, Forbidden
 	}
 	run, err := uc.controllable(ctx, projectID, id)
