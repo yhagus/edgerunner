@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,46 @@ func TestRunForgetsWhatWasTypedIntoIt(t *testing.T) {
 	log := p.api.Do(t, "GET", artifactPath(artifacts[0].ID, "run.log"), p.account.AccessToken, nil)
 	if want := "sent [REDACTED] got [REDACTED]\ngave up on [REDACTED]\n"; string(log.Body) != want {
 		t.Errorf("run.log = %q, want %q", log.Body, want)
+	}
+}
+
+// Without the session of a person, nobody can say which files have it.
+func TestRunKeepsNoTextsWhenTheSessionIsUnknown(t *testing.T) {
+	t.Parallel()
+	const session = "fake-session-cookie"
+	p := newTakeoverStage(t)
+	p.stack.ScriptRunner(t, fake.Script{SessionUnknown: true, Playwright: []fake.Step{
+		paint("#ff0000"), {WaitFor: "over"}, {Stdout: "got " + session},
+		writeStep("report.json", session), writeStep("report/index.html", session), writeStep("report/data/shot.png", "1"),
+		writeStep("test-results/a/trace.zip", session), writeStep("test-results/a/error-context.md", session), writeStep("test-results/a/state.json", session),
+		writeStep("test-results/a/shot.png", "1"), writeStep("test-results/a/video.webm", "2"),
+		reported(protocol.Progress{Kind: "test_end", ID: "a", Title: "works", File: "tests/browser/a.spec.ts", Line: 1, Status: "passed", Final: true}),
+	}})
+	run := p.launchLive(t)
+	tab := p.api.OpenPreview(t, p.path(run), p.account)
+	held := p.claim(t, run, p.account, tab.ViewerID)
+	p.awaitControl(t, support.WatchScreen(t, tab))
+	p.release(t, run, p.account, held.TakeoverID)
+	p.stack.SignalRunner(t, "over")
+	run = p.awaitRun(t, run.ID, finished)
+	if run.Status != "passed" {
+		t.Errorf("run = %+v, %+v", run, run.Failure)
+	}
+	var stored, omitted []string
+	for _, a := range p.artifacts(t, run.ID) {
+		stored = append(stored, a.Name)
+	}
+	for _, a := range run.OmittedArtifacts {
+		omitted = append(omitted, a.Name+" "+a.Reason)
+	}
+	slices.Sort(stored)
+	slices.Sort(omitted)
+	if want := []string{"test-results/a/shot.png", "test-results/a/video.webm"}; !slices.Equal(stored, want) {
+		t.Errorf("stored = %q, want %q", stored, want)
+	}
+	if want := []string{"report.json session_unknown", "report/data/shot.png session_unknown", "report/index.html session_unknown", "run.log session_unknown",
+		"test-results/a/error-context.md session_unknown", "test-results/a/state.json session_unknown", "test-results/a/trace.zip session_unknown"}; !slices.Equal(omitted, want) || run.OmittedArtifactCount != len(want) {
+		t.Errorf("omitted %d = %q, want %q", run.OmittedArtifactCount, omitted, want)
 	}
 }
 

@@ -267,6 +267,9 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		return failed("browser auth state not read", err, RunInternal)
 	}
 
+	if how.control == nil {
+		how.control = newBrowserControl()
+	}
 	if how.prepared != nil {
 		how.prepared(hide, secrets)
 	}
@@ -309,7 +312,7 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		end = failed("runner of a test run lost", err, RunRunnerLost)
 	}
 	if ctx.Err() == nil && lease.Held().Err() == nil && !errors.Is(context.Cause(work), errTestRunGone) {
-		end.Omitted = w.saveArtifacts(ctx, lease, run, workspace, hide, progress, how.agentLog)
+		end.Omitted = w.saveArtifacts(ctx, lease, run, workspace, hide, progress, how)
 	}
 	return end
 }
@@ -361,12 +364,8 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	defer context.AfterFunc(ctx, destroy)()
 	defer context.AfterFunc(lease.Held(), destroy)()
 	if run.Selection.Mode.HasScreen() {
-		control := how.control
-		if control == nil {
-			control = newBrowserControl()
-		}
-		defer w.showScreen(ctx, run, runner, control, secrets.hide, how.previewed)()
-		defer w.steer(ctx, work, run, runner, control, secrets.hide)()
+		defer w.showScreen(ctx, run, runner, how.control, secrets.hide, how.previewed)()
+		defer w.steer(ctx, work, run, runner, how.control, secrets.hide)()
 	}
 	timeout := how.reservation.Settings.RunTimeout
 	if err := w.Repo.SetTestRunTimeLimit(work, run.ID, time.Now().UTC().Add(timeout)); err != nil {

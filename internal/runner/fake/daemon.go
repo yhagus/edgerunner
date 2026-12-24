@@ -82,6 +82,8 @@ type daemon struct {
 	brake *brake
 	// session is that of the latest live run after its end, or nil.
 	session []byte
+	// sessionUnknown is the same of the script.
+	sessionUnknown bool
 }
 
 // Describe implements protocol.RunnerServiceServer.
@@ -116,7 +118,7 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) error {
 			return err
 		}
 		defer stop()
-		defer d.startBrake(script.AuthState)()
+		defer d.startBrake(script)()
 	}
 	p := &process{daemon: d, stream: stream, files: files, interrupted: make(chan struct{}), answers: make(chan []byte, 1),
 		exploring: program == ProgramPlaywright && start.GetEnv()[protocol.VariableMode] == protocol.ModeExploratory}

@@ -58,6 +58,9 @@ type Script struct {
 	// as storageState of Playwright returns it. Without one it is
 	// DefaultAuthState, and with null no page is open.
 	AuthState json.RawMessage `json:"authState,omitempty"`
+	// SessionUnknown makes it impossible to read the session that a person left
+	// in the browser of a live run.
+	SessionUnknown bool `json:"sessionUnknown,omitempty"`
 }
 
 // DefaultAuthState has one cookie and one entry in the local storage.

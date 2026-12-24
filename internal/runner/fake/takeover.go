@@ -16,6 +16,8 @@ type brake struct {
 	// gone is done when the run ends.
 	gone  context.Context
 	state json.RawMessage
+	// unknown makes TakeSessions fail.
+	unknown bool
 
 	mu sync.Mutex
 	// holds counts the calls of Pause.
@@ -28,12 +30,13 @@ type brake struct {
 }
 
 // startBrake lets others pause the run until stop.
-func (d *daemon) startBrake(state json.RawMessage) (stop func()) {
+func (d *daemon) startBrake(script Script) (stop func()) {
+	state := script.AuthState
 	if state == nil {
 		state = json.RawMessage(DefaultAuthState)
 	}
 	gone, leave := context.WithCancel(context.Background())
-	b := &brake{gone: gone, state: state, changed: make(chan struct{})}
+	b := &brake{gone: gone, state: state, unknown: script.SessionUnknown, changed: make(chan struct{})}
 	d.setBrake(b)
 	return func() {
 		d.setBrake(nil)
@@ -137,7 +140,7 @@ func (d *daemon) CaptureAuthState(context.Context, *protocol.CaptureAuthStateReq
 func (d *daemon) keepSession(b *brake) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.session = b.session()
+	d.session, d.sessionUnknown = b.session(), b.unknown
 }
 
 // session returns the state of the browser if a person had control.
@@ -153,12 +156,17 @@ func (b *brake) session() []byte {
 // TakeSessions implements protocol.RunnerServiceServer.
 func (d *daemon) TakeSessions(_ *protocol.TakeSessionsRequest, stream protocol.RunnerService_TakeSessionsServer) error {
 	var state []byte
+	var unknown bool
 	if b := d.currentBrake(); b != nil {
-		state = b.session()
+		state, unknown = b.session(), b.unknown
 	} else {
 		d.mu.Lock()
 		state, d.session = d.session, nil
+		unknown = d.sessionUnknown
 		d.mu.Unlock()
+	}
+	if unknown {
+		return status.Error(codes.Unavailable, "the browser does not answer")
 	}
 	if state == nil {
 		return nil

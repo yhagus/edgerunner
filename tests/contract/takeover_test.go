@@ -552,6 +552,35 @@ test('counts', async ({ page }) => {
 	}
 }
 
+// The platform must know when it does not know a session, or it would store
+// traces with it.
+func TestSessionThatCannotBeReadIsReported(t *testing.T) {
+	t.Parallel()
+	for name, spec := range map[string]string{
+		"the browser does not answer": `context.storageState = () => new Promise(() => {});
+  await page.goto(shop); mark('open'); await hold('go');`,
+		"the process is killed": `await page.goto(shop); mark('open'); await hold('go');
+  process.kill(process.pid, 'SIGKILL');`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l, let := playLive(t, "test('shops', async ({ page, context }) => {\n  void context;\n  "+spec+"\n});\n")
+			l.awaitMark(t, "open")
+			_, resume := l.pause(t)
+			resume()
+			let("go")
+			select {
+			case <-l.ended:
+			case <-time.After(time.Minute):
+				t.Fatal("the run does not end")
+			}
+			if states, err := l.Sessions(t.Context()); err == nil {
+				t.Errorf("Sessions = %s without an error", states)
+			}
+		})
+	}
+}
+
 func TestExplorationCanBePausedAndSaved(t *testing.T) {
 	t.Parallel()
 	shop, rule := newLoginShop(t)

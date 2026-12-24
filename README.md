@@ -703,7 +703,8 @@ of the holder are in `input/<n>.json`. `authState` of a script is the session th
 saving returns, in the format of Playwright's `storageState`; without it there is one
 cookie and one entry in the local storage, and `null` stands for no open page. The file
 `auth-state.json` in a request of the fake runner shows with which session a run
-started. Set `TAKEOVER_LOCK_TTL` and `TAKEOVER_RECONNECT_GRACE` of the server to a few
+started. `sessionUnknown: true` in a script makes the session of the holder impossible
+to read, so the run stores only its pictures. Set `TAKEOVER_LOCK_TTL` and `TAKEOVER_RECONNECT_GRACE` of the server to a few
 seconds to see control end.
 
 ```ts
@@ -924,6 +925,10 @@ everybody can open. So is the session: before the automation goes on, and at the
 of the run, the runner hands the cookies, the storage and the `Authorization` headers
 of the browser to the redactor. That stays in memory, and saves no Browser Auth State.
 The log, the results and the files are redacted with all of that when the run ends.
+When the runner cannot hand over a session, because the browser crashed or does not
+answer, nobody knows what to redact. Then only screenshots and videos of the run are
+stored. `omittedArtifacts` names the log, the reports, the traces and the other files
+with the reason `session_unknown`.
 See [what cannot be redacted](#environment-secrets-in-results).
 
 **With an agent.** During `browser_explore` the agent waits while a person has
@@ -1021,7 +1026,9 @@ purpose. These still show a secret:
   them for up to ten minutes after its end. What is stored is clean from the end of the
   run on, unless its worker crashed.
 - After a login by a person: tokens that a page only keeps in memory and never sends as
-  an `Authorization` header, those in the session storage, and personal data on the pages.
+  an `Authorization` header, those in the session storage or in a database that Playwright
+  cannot read, and personal data on the pages. When the session is unknown, titles and
+  errors in the results can show it as well.
 - An Environment Secret in product code or QA Assets: the agent reads those as they are.
 - An Environment Secret that was changed after the run: only the values at the
   start of the run are known.

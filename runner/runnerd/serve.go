@@ -66,7 +66,7 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, d.processes.killAll(), emptyMemory()) }()
-	d.sessions.take()
+	_, _ = d.sessions.take() // Those of an earlier run.
 	start, err := receiveStart(stream)
 	if err != nil {
 		return err
