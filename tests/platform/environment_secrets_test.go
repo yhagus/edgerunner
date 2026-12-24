@@ -247,7 +247,7 @@ func TestTargetEnvironmentAudit(t *testing.T) {
 	repo := tr.register(t, "Frontend", "https://127.0.0.1:1/frontend.git", "")
 	const secret, rotated, password = "audit-first-value", "audit-rotated-value", "audit-url-password"
 	stack.KeepSecret(secret, rotated, password)
-	since := stack.State.Now(t)
+	since := support.AuditClock()
 
 	dev := tr.environment(t, "dev")
 	path := environmentsPath(tr.project) + "/" + dev.id

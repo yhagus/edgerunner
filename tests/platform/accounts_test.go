@@ -28,7 +28,7 @@ func TestAdministratorProvisionsAccountsOverHTTP(t *testing.T) {
 	srv := stack.Start(t)
 	admin := srv.SignIn(t, biz.RoleAdmin)
 	roles := roleIDs(t, srv, admin)
-	since := stack.State.Now(t)
+	since := support.AuditClock()
 
 	const password = "first-day-pass-phrase"
 	stack.KeepSecret(password)
