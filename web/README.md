@@ -142,6 +142,13 @@ a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
 
+**Runners and usage.** `<RunnerWait :since>` says since when a queued turn or Test
+Run waits for a runner. `app/utils/usage.ts` words tokens and costs: use
+`costText(null)` for an unknown cost, never a zero. Only users with `usage:read`
+get the cost of a turn. For others the API answers as if it was unknown, so show
+them nothing. `durationSeconds` and `editableDuration` in `app/utils/duration.ts`
+read and write a time that users type, such as "1 h 30 min".
+
 **QA Findings.** `app/utils/qa-finding-link.ts` links to them:
 `qaFindingsLink(projectId)`, `qaFindingLink(projectId, findingId)`, and
 `newQaFindingLink(projectId, { code, testRunId, artifactIds })` for the form of a new
@@ -190,6 +197,10 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
 `e2e/support/qa-findings.ts` records a defect. `createQaAsset` and
 `commitAgentTurn` from `e2e/support/qa-assets.ts` add commits of a user and of a
 Chat Thread.
+
+`apiAs(account)` calls the API as somebody other than the administrator. Tests
+that change or depend on the runner limits need a spec file with `serverSettings`
+of its own, because the limits hold for the whole server.
 
 Agent turns and Test Runs use fake runners: script one with
 `scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`. A

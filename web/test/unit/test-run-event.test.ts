@@ -29,6 +29,13 @@ describe('progress of a Test Run', () => {
     expect(progress.counts).toEqual({ ...counts, passed: 1 })
   })
 
+  it('knows since when the run waits for a runner', () => {
+    const event = testRunEventOf('waiting_for_runner', { since: '2026-12-24T10:00:00Z' })
+    if (!event) throw new Error('not an event')
+
+    expect(after(event).waitingForRunnerSince).toBe('2026-12-24T10:00:00Z')
+  })
+
   it('lists a test once while it is tried again', () => {
     const progress = after({ type: 'test_started', ...cart }, { type: 'test_started', ...cart })
 

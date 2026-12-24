@@ -15,6 +15,7 @@ const attempt = { id: v.string(), title: v.string(), file: v.string(), line: v.n
 // specification does not describe the events of a stream. Only what the
 // dashboard uses is here.
 const eventSchemas = [
+  v.object({ type: v.literal('waiting_for_runner'), since: v.string() }),
   v.object({ type: v.literal('run_started'), startedAt: v.string() }),
   v.object({ type: v.literal('tests_found'), total: v.number() }),
   v.object({ type: v.literal('test_started'), ...attempt }),
@@ -53,6 +54,7 @@ export interface TestRunLogLine {
 
 /** What the live events told so far about a Test Run. */
 export interface TestRunProgress {
+  waitingForRunnerSince?: string
   startedAt?: string
   counts?: TestRunCounts
   /** The tests that are going on, in the order in which they started. */
@@ -74,6 +76,8 @@ export const shownLogLines = 1000
 export function applyTestRunEvent(progress: TestRunProgress, event: TestRunEvent): TestRunProgress {
   const { runningTests } = progress
   switch (event.type) {
+    case 'waiting_for_runner':
+      return { ...progress, waitingForRunnerSince: event.since }
     case 'run_started':
       return { ...progress, startedAt: event.startedAt }
     case 'tests_found': {
