@@ -2,9 +2,11 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonv1 "edgerunner/api/common/v1"
 	v1 "edgerunner/api/project/v1"
 	"edgerunner/internal/biz"
 )
@@ -97,4 +99,16 @@ func branchMappingView(ref biz.RepositoryRef) *v1.BranchMappingView {
 func targetEnvironmentView(e biz.TargetEnvironment) *v1.TargetEnvironmentView {
 	return &v1.TargetEnvironmentView{Id: e.ID, ProjectId: e.ProjectID, Name: e.Name, WebBaseUrl: e.WebBaseURL, ApiBaseUrl: e.APIBaseURL,
 		IsDefault: e.IsDefault, CreatedAt: timestamppb.New(e.CreatedAt), UpdatedAt: timestamppb.New(e.UpdatedAt)}
+}
+
+// branchOverrides returns the refs by Tracked Repository ID.
+func branchOverrides(in []*commonv1.BranchOverride) (map[string]string, error) {
+	overrides := make(map[string]string, len(in))
+	for i, override := range in {
+		if _, repeated := overrides[override.RepositoryId]; repeated {
+			return nil, &biz.InvalidField{Code: biz.InvalidGitRef, Field: fmt.Sprintf("branchOverrides.%d.repositoryId", i), Reason: "Must not be repeated"}
+		}
+		overrides[override.RepositoryId] = override.Ref
+	}
+	return overrides, nil
 }

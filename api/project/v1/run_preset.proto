@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "api/project/v1/test_run.proto";
 import "buf/validate/validate.proto";
@@ -146,5 +147,5 @@ message LaunchRunPresetRequest {
   // watch it. Empty keeps it.
   string mode = 3 [(buf.validate.field).string = {in: ["", "ui_headless", "ui_live", "api_only"]}];
   // Refs to record instead of the Branch Mappings, for this run only.
-  repeated TestRunRefOverride ref_overrides = 4 [(buf.validate.field).repeated.max_items = 100];
+  repeated api.common.v1.BranchOverride branch_overrides = 4 [(buf.validate.field).repeated.max_items = 200];
 }

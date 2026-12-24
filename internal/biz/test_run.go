@@ -317,9 +317,9 @@ type NewTestRun struct {
 	ID                       string
 	ProjectID, EnvironmentID string
 	Selection                TestSelection
-	// RefOverrides are refs to record by Tracked Repository ID. See
+	// BranchOverrides are refs to record by Tracked Repository ID. See
 	// BranchMappingUsecase.Resolve.
-	RefOverrides map[string]string
+	BranchOverrides map[string]string
 	LaunchedBy   string
 	ChatThreadID string
 	// Preset and Schedule say where the run comes from.
@@ -334,7 +334,7 @@ type NewTestRun struct {
 func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
 	run := TestRun{Status: TestRunQueued}
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
-	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.RefOverrides)
+	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.BranchOverrides)
 	if err != nil {
 		return TestRun{}, err
 	}

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -253,7 +254,7 @@ message CreateTestRunRequest {
     items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
   }];
   // Refs to record instead of the Branch Mappings, for this run only.
-  repeated TestRunRefOverride ref_overrides = 6 [(buf.validate.field).repeated.max_items = 100];
+  repeated api.common.v1.BranchOverride branch_overrides = 6 [(buf.validate.field).repeated.max_items = 200];
   // How often a failed test is tried again.
   int32 retries = 7 [(buf.validate.field).int32 = {gte: 0 lte: 5}];
   // How long the browser waits before each action, so that people can follow
@@ -263,11 +264,6 @@ message CreateTestRunRequest {
   // of the tests start with its cookies, and pages with its storage. It needs
   // browser_auth_states:read.
   string auth_state_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
-}
-message TestRunRefOverride {
-  string repository_id = 1 [(buf.validate.field).string.uuid = true];
-  // A branch, a tag, a full ref name or a commit ID of at least 7 digits.
-  string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
 }
 
 message ListTestRunsRequest {

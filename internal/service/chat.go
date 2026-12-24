@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "edgerunner/api/chat/v1"
+	commonv1 "edgerunner/api/common/v1"
 	"edgerunner/internal/biz"
 )
 
@@ -81,7 +82,7 @@ func (s *ChatThreadService) GetChatThread(ctx context.Context, in *v1.GetChatThr
 }
 
 func (s *ChatThreadService) CreateChatThread(ctx context.Context, in *v1.CreateChatThreadRequest) (*v1.ChatThreadView, error) {
-	overrides, err := overrideMap(in.BranchOverrides)
+	overrides, err := branchOverrides(in.BranchOverrides)
 	if err != nil {
 		return nil, err
 	}
@@ -188,23 +189,12 @@ func currentChatUser(ctx context.Context) biz.ChatUser {
 }
 
 // optionalOverrides returns nil when the request leaves the overrides out.
-func optionalOverrides(in *v1.BranchOverrides) (*map[string]string, error) {
+func optionalOverrides(in *commonv1.BranchOverrides) (*map[string]string, error) {
 	if in == nil {
 		return nil, nil
 	}
-	overrides, err := overrideMap(in.Values)
+	overrides, err := branchOverrides(in.Values)
 	return &overrides, err
-}
-
-func overrideMap(in []*v1.BranchOverride) (map[string]string, error) {
-	overrides := make(map[string]string, len(in))
-	for _, override := range in {
-		if _, twice := overrides[override.RepositoryId]; twice {
-			return nil, &biz.InvalidField{Code: biz.InvalidChatRequest, Field: "branchOverrides", Reason: "Names a Tracked Repository twice"}
-		}
-		overrides[override.RepositoryId] = override.Ref
-	}
-	return overrides, nil
 }
 
 func chatUserView(user biz.ChatUser) *v1.ChatUser { return &v1.ChatUser{Id: user.ID, Name: user.Name} }
@@ -213,7 +203,7 @@ func chatThreadView(t biz.ChatThread) *v1.ChatThreadView {
 	out := &v1.ChatThreadView{Id: t.ID, ProjectId: t.ProjectID, Title: t.Title, TargetEnvironmentId: t.EnvironmentID,
 		CreatedBy: chatUserView(t.Creator), CreatedAt: timestamppb.New(t.CreatedAt), UpdatedAt: timestamppb.New(t.UpdatedAt)}
 	for _, id := range slices.Sorted(maps.Keys(t.Overrides)) {
-		out.BranchOverrides = append(out.BranchOverrides, &v1.BranchOverride{RepositoryId: id, Ref: t.Overrides[id]})
+		out.BranchOverrides = append(out.BranchOverrides, &commonv1.BranchOverride{RepositoryId: id, Ref: t.Overrides[id]})
 	}
 	if active := t.Active; active != nil {
 		out.ActiveTurn = &v1.ActiveChatTurn{Id: active.ID, Number: int32(active.Number), Status: string(active.Status), User: chatUserView(active.User)}

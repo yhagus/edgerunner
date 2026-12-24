@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -782,9 +783,9 @@ type LaunchRunPresetRequest struct {
 	// watch it. Empty keeps it.
 	Mode string `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Refs to record instead of the Branch Mappings, for this run only.
-	RefOverrides  []*TestRunRefOverride `protobuf:"bytes,4,rep,name=ref_overrides,json=refOverrides,proto3" json:"ref_overrides,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BranchOverrides []*v1.BranchOverride `protobuf:"bytes,4,rep,name=branch_overrides,json=branchOverrides,proto3" json:"branch_overrides,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *LaunchRunPresetRequest) Reset() {
@@ -838,9 +839,9 @@ func (x *LaunchRunPresetRequest) GetMode() string {
 	return ""
 }
 
-func (x *LaunchRunPresetRequest) GetRefOverrides() []*TestRunRefOverride {
+func (x *LaunchRunPresetRequest) GetBranchOverrides() []*v1.BranchOverride {
 	if x != nil {
-		return x.RefOverrides
+		return x.BranchOverrides
 	}
 	return nil
 }
@@ -849,7 +850,7 @@ var File_api_project_v1_run_preset_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/project/v1/run_preset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd0\x04\n" +
+	"\x1fapi/project/v1/run_preset.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd0\x04\n" +
 	"\rRunPresetView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -928,13 +929,13 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteRunPresetResponse\"\xd7\x01\n" +
+	"\x17DeleteRunPresetResponse\"\xd9\x01\n" +
 	"\x16LaunchRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12;\n" +
-	"\x04mode\x18\x03 \x01(\tB'\xbaH$r\"R\x00R\vui_headlessR\aui_liveR\bapi_onlyR\x04mode\x12Q\n" +
-	"\rref_overrides\x18\x04 \x03(\v2\".api.project.v1.TestRunRefOverrideB\b\xbaH\x05\x92\x01\x02\x10dR\frefOverrides2\xa2\b\n" +
+	"\x04mode\x18\x03 \x01(\tB'\xbaH$r\"R\x00R\vui_headlessR\aui_liveR\bapi_onlyR\x04mode\x12S\n" +
+	"\x10branch_overrides\x18\x04 \x03(\v2\x1d.api.common.v1.BranchOverrideB\t\xbaH\x06\x92\x01\x03\x10\xc8\x01R\x0fbranchOverrides2\xa2\b\n" +
 	"\x10RunPresetService\x12\xa8\x01\n" +
 	"\x0eListRunPresets\x12%.api.project.v1.ListRunPresetsRequest\x1a&.api.project.v1.ListRunPresetsResponse\"G\xca\xf3\x18\x12\x1a\x10run_presets:read\x82\xd3\xe4\x93\x02+\x12)/api/v1/projects/{project_id}/run-presets\x12\xa0\x01\n" +
 	"\fGetRunPreset\x12#.api.project.v1.GetRunPresetRequest\x1a\x1d.api.project.v1.RunPresetView\"L\xca\xf3\x18\x12\x1a\x10run_presets:read\x82\xd3\xe4\x93\x020\x12./api/v1/projects/{project_id}/run-presets/{id}\x12\xa6\x01\n" +
@@ -971,7 +972,7 @@ var file_api_project_v1_run_preset_proto_goTypes = []any{
 	(*CaptureSettings)(nil),         // 11: api.project.v1.CaptureSettings
 	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
 	(*TestRunAuthState)(nil),        // 13: api.project.v1.TestRunAuthState
-	(*TestRunRefOverride)(nil),      // 14: api.project.v1.TestRunRefOverride
+	(*v1.BranchOverride)(nil),       // 14: api.common.v1.BranchOverride
 	(*TestRunView)(nil),             // 15: api.project.v1.TestRunView
 }
 var file_api_project_v1_run_preset_proto_depIdxs = []int32{
@@ -984,7 +985,7 @@ var file_api_project_v1_run_preset_proto_depIdxs = []int32{
 	5,  // 6: api.project.v1.UpdateRunPresetRequest.files:type_name -> api.project.v1.PresetFiles
 	6,  // 7: api.project.v1.UpdateRunPresetRequest.tags:type_name -> api.project.v1.PresetTags
 	11, // 8: api.project.v1.UpdateRunPresetRequest.capture:type_name -> api.project.v1.CaptureSettings
-	14, // 9: api.project.v1.LaunchRunPresetRequest.ref_overrides:type_name -> api.project.v1.TestRunRefOverride
+	14, // 9: api.project.v1.LaunchRunPresetRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
 	1,  // 10: api.project.v1.RunPresetService.ListRunPresets:input_type -> api.project.v1.ListRunPresetsRequest
 	3,  // 11: api.project.v1.RunPresetService.GetRunPreset:input_type -> api.project.v1.GetRunPresetRequest
 	4,  // 12: api.project.v1.RunPresetService.CreateRunPreset:input_type -> api.project.v1.CreateRunPresetRequest

@@ -6143,11 +6143,11 @@
           "type": "string",
           "description": "Replaces the mode of the preset for this run, for example by ui_live to\nwatch it. Empty keeps it."
         },
-        "refOverrides": {
+        "branchOverrides": {
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1TestRunRefOverride"
+            "$ref": "#/definitions/v1BranchOverride"
           },
           "description": "Refs to record instead of the Branch Mappings, for this run only."
         }
@@ -6333,11 +6333,11 @@
           },
           "description": "Tags with their @, such as @smoke. A test needs one of them."
         },
-        "refOverrides": {
+        "branchOverrides": {
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1TestRunRefOverride"
+            "$ref": "#/definitions/v1BranchOverride"
           },
           "description": "Refs to record instead of the Branch Mappings, for this run only."
         },
@@ -6613,10 +6613,10 @@
         },
         "ref": {
           "type": "string",
-          "description": "A branch, a tag or a commit SHA of at least 7 digits."
+          "description": "A branch, a tag, a full ref name or a commit SHA of at least 7 digits."
         }
       },
-      "description": "BranchOverride replaces the Branch Mapping of a Tracked Repository."
+      "description": "BranchOverride replaces the Branch Mapping of a Tracked Repository for one\nTest Run, or in a Chat Thread."
     },
     "v1BranchOverrides": {
       "type": "object",
@@ -9662,18 +9662,6 @@
         "commit": {
           "type": "string",
           "description": "Empty unless resolved."
-        }
-      }
-    },
-    "v1TestRunRefOverride": {
-      "type": "object",
-      "properties": {
-        "repositoryId": {
-          "type": "string"
-        },
-        "ref": {
-          "type": "string",
-          "description": "A branch, a tag, a full ref name or a commit ID of at least 7 digits."
         }
       }
     },

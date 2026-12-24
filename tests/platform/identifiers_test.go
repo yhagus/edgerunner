@@ -168,7 +168,7 @@ func TestUpperCaseIDsInABody(t *testing.T) {
 
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{{Stdout: "evidence"}}})
 	override := []map[string]string{{"repositoryId": up(repo.ID), "ref": commit}}
-	run := dev.awaitRun(t, dev.launch(t, map[string]any{"targetEnvironmentId": up(dev.id), "refOverrides": override}).ID, finished)
+	run := dev.awaitRun(t, dev.launch(t, map[string]any{"targetEnvironmentId": up(dev.id), "branchOverrides": override}).ID, finished)
 	if len(run.Refs) != 1 || run.Refs[0].RepositoryID != repo.ID || run.Refs[0].Source != "override" || run.Environment.ID != dev.id {
 		t.Errorf("run = %+v", run)
 	}

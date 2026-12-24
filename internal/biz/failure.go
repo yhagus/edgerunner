@@ -132,8 +132,8 @@ const (
 	// TrackedRepositoryNotSynced rejects reading a Tracked Repository before
 	// its first successful sync, also after its remote changed.
 	TrackedRepositoryNotSynced Failure = "TRACKED_REPOSITORY_NOT_SYNCED"
-	// InvalidGitRef rejects a ref that no branch, tag or commit can have, or a
-	// short SHA of several commits.
+	// InvalidGitRef rejects a ref that no branch, tag or commit can have, a
+	// short SHA of several commits, or two refs for one repository.
 	InvalidGitRef Failure = "INVALID_GIT_REF"
 	// InvalidGitPath rejects a path that cannot be in a repository.
 	InvalidGitPath Failure = "INVALID_GIT_PATH"

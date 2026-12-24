@@ -190,8 +190,8 @@ func (uc RunPresetUsecase) Find(ctx context.Context, projectID, id string) (RunP
 type RunPresetLaunch struct {
 	// Mode replaces that of the preset unless it is empty.
 	Mode PlaywrightMode
-	// RefOverrides are those of NewTestRun.
-	RefOverrides map[string]string
+	// BranchOverrides are those of NewTestRun.
+	BranchOverrides map[string]string
 	LaunchedBy   string
 }
 
@@ -207,7 +207,7 @@ func (uc RunPresetUsecase) Launch(ctx context.Context, projectID, id string, lau
 	if err != nil {
 		return TestRun{}, err
 	}
-	run.RefOverrides, run.LaunchedBy = launch.RefOverrides, launch.LaunchedBy
+	run.BranchOverrides, run.LaunchedBy = launch.BranchOverrides, launch.LaunchedBy
 	return uc.Runs.Create(ctx, run)
 }
 

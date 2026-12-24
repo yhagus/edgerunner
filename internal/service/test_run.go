@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,11 +19,11 @@ type TestRunService struct {
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
-	overrides, err := refOverrides(in.RefOverrides)
+	overrides, err := branchOverrides(in.BranchOverrides)
 	if err != nil {
 		return nil, err
 	}
-	run, err := s.Runs.Create(ctx, biz.NewTestRun{ProjectID: in.ProjectId, EnvironmentID: in.TargetEnvironmentId, RefOverrides: overrides,
+	run, err := s.Runs.Create(ctx, biz.NewTestRun{ProjectID: in.ProjectId, EnvironmentID: in.TargetEnvironmentId, BranchOverrides: overrides,
 		LaunchedBy: Current(ctx).Profile.ID,
 		Selection: biz.TestSelection{Mode: biz.PlaywrightMode(in.Mode), Files: in.Files, Tags: in.Tags, Retries: int(in.Retries),
 			SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond, AuthStateID: in.AuthStateId}})
@@ -32,18 +31,6 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 		return nil, err
 	}
 	return testRunView(run), nil
-}
-
-// refOverrides returns the refs by Tracked Repository ID.
-func refOverrides(in []*v1.TestRunRefOverride) (map[string]string, error) {
-	overrides := make(map[string]string, len(in))
-	for i, override := range in {
-		if _, ok := overrides[override.RepositoryId]; ok {
-			return nil, &biz.InvalidField{Code: biz.InvalidGitRef, Field: "refOverrides." + strconv.Itoa(i) + ".repositoryId", Reason: "Must not be repeated"}
-		}
-		overrides[override.RepositoryId] = override.Ref
-	}
-	return overrides, nil
 }
 
 func (s *TestRunService) ListTestRuns(ctx context.Context, in *v1.ListTestRunsRequest) (*v1.ListTestRunsResponse, error) {

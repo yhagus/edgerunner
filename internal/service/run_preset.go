@@ -64,11 +64,11 @@ func (s *RunPresetService) DeleteRunPreset(ctx context.Context, in *v1.DeleteRun
 }
 
 func (s *RunPresetService) LaunchRunPreset(ctx context.Context, in *v1.LaunchRunPresetRequest) (*v1.TestRunView, error) {
-	overrides, err := refOverrides(in.RefOverrides)
+	overrides, err := branchOverrides(in.BranchOverrides)
 	if err != nil {
 		return nil, err
 	}
-	run, err := s.Presets.Launch(ctx, in.ProjectId, in.Id, biz.RunPresetLaunch{Mode: biz.PlaywrightMode(in.Mode), RefOverrides: overrides, LaunchedBy: Current(ctx).Profile.ID})
+	run, err := s.Presets.Launch(ctx, in.ProjectId, in.Id, biz.RunPresetLaunch{Mode: biz.PlaywrightMode(in.Mode), BranchOverrides: overrides, LaunchedBy: Current(ctx).Profile.ID})
 	if err != nil {
 		return nil, err
 	}

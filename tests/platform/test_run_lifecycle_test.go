@@ -298,7 +298,7 @@ func TestTestRunRecordsRefsItCannotResolve(t *testing.T) {
 	dev.mapBranch(t, synced.ID, "not-pushed")
 
 	override := func(id, ref string) map[string]any {
-		return map[string]any{"refOverrides": []map[string]string{{"repositoryId": id, "ref": ref}}}
+		return map[string]any{"branchOverrides": []map[string]string{{"repositoryId": id, "ref": ref}}}
 	}
 	for _, tc := range []struct {
 		selection                   map[string]any
@@ -321,6 +321,17 @@ func TestTestRunRecordsRefsItCannotResolve(t *testing.T) {
 	body := override("01930000-0000-7000-8000-000000000009", "main")
 	body["targetEnvironmentId"], body["mode"] = dev.id, "api_only"
 	dev.srv.Do(t, "POST", testRunsPath(dev.project), dev.account.AccessToken, body).WantError(t, 404, "NOT_FOUND")
+	// The same rules as in a Chat Thread.
+	thread := map[string]any{"targetEnvironmentId": dev.id}
+	for field, refs := range map[string][]string{"branchOverrides.0.ref": {"no spaces"}, "branchOverrides.1.repositoryId": {"main", "feature"}} {
+		var overrides []map[string]string
+		for _, ref := range refs {
+			overrides = append(overrides, map[string]string{"repositoryId": synced.ID, "ref": ref})
+		}
+		body["branchOverrides"], thread["branchOverrides"] = overrides, overrides
+		wantFieldError(t, dev.srv.Do(t, "POST", testRunsPath(dev.project), dev.account.AccessToken, body), field)
+		wantFieldError(t, dev.srv.Do(t, "POST", "/api/v1/projects/"+dev.project.ID+"/chat-threads", dev.account.AccessToken, thread), field)
+	}
 }
 
 func TestTestRunAccess(t *testing.T) {
