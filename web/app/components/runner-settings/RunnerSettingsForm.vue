@@ -111,9 +111,9 @@ async function handleSubmit({ data }: FormSubmitEvent<RunnerSettingsInput>) {
         <UInput v-model="draft.runTimeoutSeconds" autocomplete="off" class="w-40" />
       </UFormField>
       <UFormField
-        label="Idle runner"
+        label="Idle browser"
         name="idleTimeoutSeconds"
-        help="A runner that does nothing for this long is removed, which makes room for others."
+        help="A browser that an agent left open is closed after this long without use, which makes room for others."
       >
         <UInput v-model="draft.idleTimeoutSeconds" autocomplete="off" class="w-40" />
       </UFormField>
