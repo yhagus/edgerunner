@@ -145,7 +145,8 @@ message QaFindingCodeReference {
   string repository_id = 1;
   // The name of the Tracked Repository when the reference was saved.
   string repository_name = 2;
-  // Where the code was found; empty when no branch was named.
+  // Where the code was found. Empty when no branch was named, or when the
+  // commit was not in its history, for example after a force push.
   string branch = 3;
   // The full SHA. It never moves with the branch.
   string commit = 4;
@@ -168,7 +169,8 @@ message QaFindingCodeReference {
 message QaFindingCodeReferenceInput {
   string repository_id = 1 [(buf.validate.field).string.uuid = true];
   // An existing branch. Without a commit, the tip of the branch is pinned, or
-  // that of the default branch, whose name is then filled in.
+  // that of the default branch, whose name is then filled in. It is left out of
+  // the reference when it does not contain the commit.
   string branch = 2 [(buf.validate.field).string.max_len = 255];
   // A commit SHA of at least 7 digits.
   string commit = 3 [(buf.validate.field).string.pattern = "^([0-9a-f]{7,64})?$"];

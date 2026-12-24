@@ -256,12 +256,14 @@ func TestQAFindingPinsCode(t *testing.T) {
 		reference("src/log in.ts", 1, 3, "branch", "feature/login"),
 		reference("src/log in.ts", 2, 60, "commit", scanned[:10]),
 		reference("README.md", 1, 1, "branch", "main", "commit", first),
+		reference("src/log in.ts", 1, 1, "branch", "main", "commit", scanned),
 	}})
 	want := []codeReference{
 		{repo, "Web `app`", "main", tip, "src/app.ts", 2, 2, "beta", false, true},
 		{repo, "Web `app`", "feature/login", scanned, "src/log in.ts", 1, 3, "one\n```\n<b>three</b>", false, true},
 		{repo, "Web `app`", "", scanned, "src/log in.ts", 2, 60, "```\n<b>three</b>" + strings.Repeat("\nfiller", 38), true, true},
 		{repo, "Web `app`", "main", first, "README.md", 1, 1, "# Start", false, true},
+		{repo, "Web `app`", "", scanned, "src/log in.ts", 1, 1, "one", false, true}, // It is not on main.
 	}
 	if !reflect.DeepEqual(f.CodeReferences, want) {
 		t.Errorf("references = %+v, want %+v", f.CodeReferences, want)

@@ -66,6 +66,10 @@ func (r mirrorReader) Compare(ctx context.Context, base, head, path string) (biz
 	return readMirror(r, func(repo *git.Repository) (biz.GitComparison, error) { return Compare(ctx, repo, base, head, path) })
 }
 
+func (r mirrorReader) Contains(ctx context.Context, ref, commit string) (bool, error) {
+	return readMirror(r, func(repo *git.Repository) (bool, error) { return Contains(ctx, repo, ref, commit) })
+}
+
 // readMirror runs read on the mirror. A sync may move the branches between
 // two lookups of a read, or delete a replaced mirror that is still being
 // read. Such a read starts over instead of holding up the sync.

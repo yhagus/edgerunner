@@ -630,7 +630,8 @@ type QaFindingCodeReference struct {
 	RepositoryId string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
 	// The name of the Tracked Repository when the reference was saved.
 	RepositoryName string `protobuf:"bytes,2,opt,name=repository_name,json=repositoryName,proto3" json:"repository_name,omitempty"`
-	// Where the code was found; empty when no branch was named.
+	// Where the code was found. Empty when no branch was named, or when the
+	// commit was not in its history, for example after a force push.
 	Branch string `protobuf:"bytes,3,opt,name=branch,proto3" json:"branch,omitempty"`
 	// The full SHA. It never moves with the branch.
 	Commit string `protobuf:"bytes,4,opt,name=commit,proto3" json:"commit,omitempty"`
@@ -756,7 +757,8 @@ type QaFindingCodeReferenceInput struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
 	// An existing branch. Without a commit, the tip of the branch is pinned, or
-	// that of the default branch, whose name is then filled in.
+	// that of the default branch, whose name is then filled in. It is left out of
+	// the reference when it does not contain the commit.
 	Branch string `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"`
 	// A commit SHA of at least 7 digits.
 	Commit string `protobuf:"bytes,3,opt,name=commit,proto3" json:"commit,omitempty"`

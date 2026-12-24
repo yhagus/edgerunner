@@ -1142,6 +1142,9 @@ turn's runner. A tool whose work goes on between calls ends it in
   Test Artifacts were. `available` tells which links still work, except for a
   commit that is gone from the remote: the Repository Explorer then answers
   `GIT_REF_NOT_FOUND`.
+- The branch of a code reference had the commit in its history. One that did not,
+  for example after a force push, is left out, and so is one for which the search
+  takes over three seconds: the commit alone still names the code.
 - Links stay inside the Project, and need the permission to read what they lead
   to. Test Artifacts belong to the Test Run of the finding, whose Target
   Environment the finding takes over.

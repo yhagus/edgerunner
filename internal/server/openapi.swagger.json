@@ -8629,7 +8629,7 @@
         },
         "branch": {
           "type": "string",
-          "description": "Where the code was found; empty when no branch was named."
+          "description": "Where the code was found. Empty when no branch was named, or when the\ncommit was not in its history, for example after a force push."
         },
         "commit": {
           "type": "string",
@@ -8670,7 +8670,7 @@
         },
         "branch": {
           "type": "string",
-          "description": "An existing branch. Without a commit, the tip of the branch is pinned, or\nthat of the default branch, whose name is then filled in."
+          "description": "An existing branch. Without a commit, the tip of the branch is pinned, or\nthat of the default branch, whose name is then filled in. It is left out of\nthe reference when it does not contain the commit."
         },
         "commit": {
           "type": "string",
