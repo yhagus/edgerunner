@@ -58,4 +58,8 @@ const problem = computed(() => {
       </template>
     </template>
   </p>
+  <!-- Why the time that the report is about has no Test Run. -->
+  <p v-if="delivery?.dueMessage" class="text-xs wrap-anywhere text-muted">
+    {{ delivery.dueMessage }}
+  </p>
 </template>

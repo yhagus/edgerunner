@@ -67,7 +67,7 @@ async function handleSubmit({ data }: FormSubmitEvent<WebhookInput>) {
     v-model:open="open"
     v-bind="dialog"
     :title="savedWebhook ? 'Replace failure webhook' : 'Add failure webhook'"
-    :description="`Tells your team when a Test Run of ${schedule?.name} fails, times out or could not finish. A time without a Test Run is not reported.`"
+    :description="`Tells your team when a Test Run of ${schedule?.name} fails, times out or could not finish, and when none could be launched.`"
     :ui="{ content: 'sm:max-w-xl', footer: 'justify-end' }"
   >
     <template #body>
