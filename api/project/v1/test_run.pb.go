@@ -792,10 +792,11 @@ type OmittedArtifact struct {
 	Size  float64                `protobuf:"fixed64,2,opt,name=size,proto3" json:"size,omitempty"`
 	// limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),
 	// not_redactable (Environment Secrets could not be removed from it: too
-	// large or damaged), session_unknown (it may have the session of a person who
-	// had control of the browser, which could not be read; only screenshots and
-	// videos of such a run are stored), unsupported (not a regular file, or a name that cannot
-	// be served), storage_failed or interrupted (the worker was stopped).
+	// large or damaged), session_unknown (it may have the session of a person
+	// who had control of the browser, which could not be read: only screenshots
+	// and videos of such a run are stored), unsupported (not a regular file, or a
+	// name that cannot be served), storage_failed or interrupted (the worker was
+	// stopped).
 	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

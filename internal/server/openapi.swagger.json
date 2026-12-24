@@ -8419,7 +8419,7 @@
         },
         "reason": {
           "type": "string",
-          "description": "limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),\nnot_redactable (Environment Secrets could not be removed from it: too\nlarge or damaged), session_unknown (it may have the session of a person who\nhad control of the browser, which could not be read; only screenshots and\nvideos of such a run are stored), unsupported (not a regular file, or a name that cannot\nbe served), storage_failed or interrupted (the worker was stopped)."
+          "description": "limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),\nnot_redactable (Environment Secrets could not be removed from it: too\nlarge or damaged), session_unknown (it may have the session of a person\nwho had control of the browser, which could not be read: only screenshots\nand videos of such a run are stored), unsupported (not a regular file, or a\nname that cannot be served), storage_failed or interrupted (the worker was\nstopped)."
         }
       }
     },
