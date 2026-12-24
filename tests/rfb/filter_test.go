@@ -229,6 +229,42 @@ func TestTypedTextsAreRemembered(t *testing.T) {
 	if got := f.Typed(); len(got) > 0 {
 		t.Errorf("Typed again = %q", got)
 	}
+
+	// Keys that only change the next one do not end a text, and a text that was
+	// corrected counts as it became, besides what it was before.
+	const altGr, option, numLock, left, home, end, del = 0xfe03, 0xff7e, 0xff7f, 0xff51, 0xff50, 0xff57, 0xffff
+	const keypadDot = 0xffae
+	for name, c := range map[string]struct {
+		typed []byte
+		want  []string
+	}{
+		"AltGr":        {join(press('p', 'a'), key(altGr, true), press('@'), key(altGr, false), press('w', 'o')), []string{"pa@wo"}},
+		"Option":       {join(press('p', 'a'), key(option, true), press('@'), key(option, false), press('w', 'o')), []string{"pa@wo"}},
+		"keypad":       {press('1', numLock, keypadDot, '5'), []string{"1.5"}},
+		"arrows":       {press('p', 'w', left, 'a', 's', end, 'd'), []string{"pw", "pasw", "paswd"}},
+		"deletion":     {press('x', 'p', 'a', home, del, end, 's'), []string{"xpa", "pa", "pas"}},
+		"selection":    {join(press('o', 'l', 'd'), key(shift, true), press(home), key(shift, false), press('n', 'e', 'w')), []string{"old", "new"}},
+		"select all":   {join(press('o', 'l', 'd'), key(control, true), press('a'), key(control, false), press('n', 'e', 'w')), []string{"old", "new"}},
+		"before start": {press(left, 'a', backspace, backspace, 'b'), []string{"b"}},
+	} {
+		f := &rfb.Filter{Control: func() bool { return true }, RecordTyping: true}
+		pass(t, f, join(handshake, c.typed), 100)
+		if got := f.Typed(); !slices.Equal(got, c.want) {
+			t.Errorf("%s: Typed = %q, want %q", name, got, c.want)
+		}
+	}
+
+	// A text is known as soon as it is complete.
+	f = &rfb.Filter{Control: func() bool { return true }, RecordTyping: true}
+	pass(t, f, join(handshake, press('a', 'b', enter, 'c')), 100)
+	if got, want := f.Completed(), []string{"ab"}; !slices.Equal(got, want) {
+		t.Errorf("Completed = %q, want %q", got, want)
+	}
+	pass(t, f, press('d'), 100)
+	if got, want := f.Typed(), []string{"cd"}; !slices.Equal(got, want) {
+		t.Errorf("Typed after Completed = %q, want %q", got, want)
+	}
+
 	f = &rfb.Filter{Control: func() bool { return false }, RecordTyping: true}
 	pass(t, f, join(handshake, press('s', 'e', 'c')), 100)
 	if got := f.Typed(); len(got) > 0 {

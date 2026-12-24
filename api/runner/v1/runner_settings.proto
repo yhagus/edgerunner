@@ -36,7 +36,9 @@ message RunnerSettingsView {
   int32 turn_timeout_seconds = 2;
   // The longest Test Run. Waiting for a runner does not count.
   int32 run_timeout_seconds = 3;
-  // A runner that does nothing for this long is removed.
+  // An agent's browser that neither the agent nor a person with control has used
+  // for this long is closed, which frees its runner. All other runners go as
+  // soon as their work is done.
   int32 idle_timeout_seconds = 4;
   // The most calls to the model for one prompt.
   int32 max_prompt_turns = 5;

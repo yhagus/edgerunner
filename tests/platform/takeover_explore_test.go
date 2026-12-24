@@ -20,7 +20,10 @@ func TestAgentWaitsWhileAPersonHasControl(t *testing.T) {
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{
 		paint("#ff0000"),
 		view(protocol.Answer{Title: "Login"}), {WaitFor: "signed in"}, view(protocol.Answer{Title: "Shop"}), view(protocol.Answer{Title: "Cart"}),
-		{WaitFor: "slow page"}, view(protocol.Answer{Title: "Paid"}), view(protocol.Answer{Title: "Paid, seen again"}),
+		{WaitFor: "slow page"},
+		view(protocol.Answer{Title: "Card 4111", Snapshot: "card-4111-1111", Notes: []string{"card-4111-1111 is short"},
+			Steps: []protocol.StepResult{{Error: "card-4111-1111 is in the way", Locator: "getByText('card-4111-1111')"}}}),
+		view(protocol.Answer{Title: "Paid", Notes: []string{"GET /check?card=card-41 answered 400"}}), view(protocol.Answer{Title: "Paid, seen again"}),
 	}})
 	click := func(ref string) fake.Step {
 		return explore(steps(map[string]any{"action": "click", "ref": ref}))
@@ -81,16 +84,24 @@ func TestAgentWaitsWhileAPersonHasControl(t *testing.T) {
 	awaitTakeover(t, events, "pausing", "")
 	stack.SignalRunner(t, "slow page")
 	awaitTakeover(t, events, "paused", "")
+	time.Sleep(500 * time.Millisecond)
+	if answers = said(3); len(answers) != 3 {
+		t.Errorf("the agent got an answer while the person had control: %s", answers[3])
+	}
 	p.release(t, run, c.account, held.TakeoverID)
 	awaitTakeover(t, events, "running", "released")
 	answers = said(6)
-	wantOutput(t, "the call that was interrupted", answers[3], "A person used the browser during these steps", "Title: Paid")
-	wantOutput(t, "the call that would close", answers[4], "none of your steps was done", "Title: Paid, seen again", "the browser is open")
-	wantOutput(t, "closing", answers[5], "The browser is closed.")
+	// It gets the page after the release, and nothing from before that.
+	wantOutput(t, "the call that was interrupted", answers[3], "A person used the browser during these steps", "Title: Paid", "1. click e3: FAILED: The error is not shown")
+	if strings.Contains(answers[3], "card-") || strings.Contains(answers[3], "4111") {
+		t.Errorf("the agent sees what the person did: %s", answers[3])
+	}
+	wantOutput(t, "the next call", answers[4], "1. click e5: done", "Title: Paid, seen again", "The browser is closed.")
+	wantOutput(t, "closing again", answers[5], "No browser is open.")
 
 	turn = c.await(t, turn, chatTurn.ended)
 	commands, err := fake.ReadCommands(stack.Env["RUNNER_FAKE_DIR"])
-	if err != nil || len(commands) != 7 || len(commands[1].Steps) != 0 || len(commands[2].Steps) != 1 || len(commands[4].Steps) != 0 || !commands[6].Close {
+	if err != nil || len(commands) != 7 || len(commands[1].Steps) != 0 || len(commands[2].Steps) != 1 || len(commands[4].Steps) != 0 || len(commands[5].Steps) != 1 || !commands[6].Close {
 		t.Errorf("commands = %+v, %v", commands, err)
 	}
 	if ended := c.runsOf(t, thread.ID)[0]; turn.Status != "completed" || ended.PausedMs < 500 {

@@ -462,7 +462,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_MAX_CONCURRENT` | `2` | Runners at once over all processes, 1–100. This and the next five apply until an administrator changes one, see [Guardrails](#guardrails) |
 | `RUNNER_TURN_TIMEOUT` | `15m` | Longest Chat Thread turn, at most `8h` |
 | `RUNNER_RUN_TIMEOUT` | `30m` | Longest Test Run, at most `8h` |
-| `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm, at most `8h` |
+| `RUNNER_IDLE_TIMEOUT` | `10m` | How long a browser stays open that an agent has stopped using, at most `8h` |
 | `RUNNER_MAX_PROMPT_TURNS` | `50` | Most agent turns one prompt may take, 1–1000 |
 | `RUNNER_MAX_PROMPT_BUDGET_USD` | `0` | Most that one prompt may cost by the estimate of Claude Code, up to 10000; `0` sets no budget |
 | `TAKEOVER_LOCK_TTL` | `30s` | How long control of a live browser outlasts the last sign of life of its holder, at most `10m` |
@@ -737,8 +737,8 @@ await scriptRunner(stack.runnerDirectory, {
 ### Guardrails
 
 `GET|PATCH /api/v1/runner-settings` holds the limits of the runners: how many
-run at once, the timeouts of a turn, of a Test Run and of an idle runner, and
-the most calls to the model and cost of one prompt. Only `admin` gets
+run at once, the timeouts of a turn, of a Test Run and of a browser that an agent
+[left open](#exploring-with-the-agent), and the most calls to the model and cost of one prompt. Only `admin` gets
 `runner_settings:update`. The `RUNNER_*` configuration applies until the first
 change, which stores all of them in PostgreSQL. Every process reads them when a
 run gets its runner, so a change needs no restart and never touches a run that
@@ -918,14 +918,19 @@ at the moment when a preview closes.
   files as always (`setInputFiles`).
 - Closing the page or the window is possible, and the test then fails.
 
-What the holder types is treated like an Environment Secret of the run, so that a
-personal password does not end up in a trace that everybody can open. See
-[what cannot be redacted](#environment-secrets-in-results). It also misses a text that was put
-together by moving the cursor.
+**What the run remembers.** What the holder types is treated like an Environment
+Secret of the run, so that a personal password does not end up in a trace that
+everybody can open. So is the session: before the automation goes on, and at the end
+of the run, the runner hands the cookies, the storage and the `Authorization` headers
+of the browser to the redactor. That stays in memory, and saves no Browser Auth State.
+The log, the results and the files are redacted with all of that when the run ends.
+See [what cannot be redacted](#environment-secrets-in-results).
 
 **With an agent.** During `browser_explore` the agent waits while a person has
 control, also at the end of its turn. After that its next steps are not done, because
-it does not know the page any more: it gets the page as it is, with a note.
+it does not know the page any more: it gets the page as it is, with a note. A call that
+was under way when the person came waits as well. The agent never gets a view of the page
+from that time, nor the errors and requests that the browser reported meanwhile.
 
 ### Browser Auth States
 
@@ -964,13 +969,21 @@ and answers with an accessibility snapshot of the page, whose refs name the
 elements for the next steps, and with a locator for each element that was used.
 
 - The session is one Test Run of the mode `exploratory`, linked to the Chat
-  Thread, with a trace, a video, screenshots and a log of its steps.
+  Thread, with a trace, a video, screenshots and a log of its steps. Its artifact
+  `agent-transcript.txt` (`agent_log`) has every call: the steps that the agent asked
+  for and what it got to see. The runs of `run_playwright_*` have none, since the agent
+  does nothing while they run: `run.log` and the results tell what happened, and the
+  Chat Thread why.
 - The agent can use the browser and nothing else: it sends no scripts, and opens
   only addresses of the Target Environment. Links may lead elsewhere.
 - It types an Environment Secret by its name. The runner fills in the value, on
-  pages of the Target Environment only, and the answers show `[REDACTED]`. A value
-  that is too short to be redacted is refused.
+  pages of the Target Environment only, and the answers show `[REDACTED]`, however
+  short the value is.
 - Texts of a page are cut, redacted and marked as data. The agent gets no pictures.
+  What is in a password field shows as `(hidden)`.
+- A browser that neither the agent nor a person with control has used for
+  `idleTimeoutSeconds` of the [guardrails](#guardrails) is closed, because it occupies a
+  runner. The next call says so, and the one after that opens another browser.
 - While the browser is open, `run_playwright_*` asks the agent to close it first:
   a turn has one runner besides its own.
 
@@ -987,14 +1000,29 @@ purpose. These still show a secret:
   records what the page shows, and a password field that a test makes visible
   is visible.
 - Values under 4 bytes, and values of letters only under 6. Such a value is an
-  ordinary word or number, and replacing it would garble every text. Base64 is
+  ordinary word or number, and replacing it would garble every text for people. The
+  model gets nothing of them: the answers of the tools that use a browser or run
+  tests, and the QA Findings that the agent drafts, are redacted whatever the length,
+  even when that garbles words. That holds for Environment Secrets and for what a
+  person typed, unless it is a single character, but not for short cookies, most of
+  which are settings. Base64 is
   found for values of 5 bytes or more, except for up to 6 bits at each end.
 - A value that is split up, reversed, hashed or encrypted, or in Base64 with
   line breaks.
 - Other compressed formats than ZIP, for example a `.gz` file or a PDF that a
   test attaches.
 - What a person typed during an [Interactive Takeover](#interactive-takeover) and
-  corrected with the arrow keys or the mouse.
+  put together with the mouse, or with characters that need several keys. Parts of a
+  text also show where the page used them while the person was typing, for example a
+  search with every letter.
+- **What live viewers saw.** Events cannot be taken back. Until a person has completed a
+  text with Enter, Tab or a click, or a session is known because control ended, the
+  output and errors of tests can show it live. Whoever opens the events of the run gets
+  them for up to ten minutes after its end. What is stored is clean from the end of the
+  run on, unless its worker crashed.
+- After a login by a person: tokens that a page only keeps in memory and never sends as
+  an `Authorization` header, those in the session storage, and personal data on the pages.
+- An Environment Secret in product code or QA Assets: the agent reads those as they are.
 - An Environment Secret that was changed after the run: only the values at the
   start of the run are known.
 
@@ -1099,8 +1127,8 @@ worker runs it in a runner of its own, within the [guardrails](#guardrails).
 What a turn showed is stored in `items`, bounded to 256 KiB of text, 256 KiB of
 tool inputs and outputs (8 KiB each) and 1000 items. The token of the Auth
 Profile, the values that MCP servers get and the Environment Secrets of the
-Target Environment are replaced by `[REDACTED]`, if they have at least 6
-characters.
+Target Environment are replaced by `[REDACTED]`, except for short ones, see
+[Environment Secrets in results](#environment-secrets-in-results).
 
 `GET .../chat-threads/{id}/events` streams a thread, across turns:
 
@@ -1146,7 +1174,7 @@ turn's runner. A tool whose work goes on between calls ends it in
 - The agent records drafts with `create_qa_finding_draft`: status `draft`, origin
   `agent`, with the thread and turn. It needs `qa_findings:create`, names code by
   folder and lines, and can draft 20 findings per turn. The secrets of the turn
-  are redacted from the texts and the copied code.
+  are redacted from the texts and the copied code, short Environment Secrets too.
 
 `GET .../{id}/export` returns a Markdown report for an issue tracker, with links
 to `WEB_APP_URL`. Titles, steps and code are untrusted, so all of it shows as

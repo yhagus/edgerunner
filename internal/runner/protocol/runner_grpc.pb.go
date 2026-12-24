@@ -24,6 +24,7 @@ const (
 	RunnerService_Display_FullMethodName          = "/runner.protocol.RunnerService/Display"
 	RunnerService_Pause_FullMethodName            = "/runner.protocol.RunnerService/Pause"
 	RunnerService_CaptureAuthState_FullMethodName = "/runner.protocol.RunnerService/CaptureAuthState"
+	RunnerService_TakeSessions_FullMethodName     = "/runner.protocol.RunnerService/TakeSessions"
 )
 
 // RunnerServiceClient is the client API for RunnerService service.
@@ -67,6 +68,13 @@ type RunnerServiceClient interface {
 	// that the live run opened last. It fails with NOT_FOUND when none is open,
 	// and with RESOURCE_EXHAUSTED when the state is larger than MaxAuthState.
 	CaptureAuthState(ctx context.Context, in *CaptureAuthStateRequest, opts ...grpc.CallOption) (*CaptureAuthStateResponse, error)
+	// TakeSessions returns what the control plane has to hide after a Pause,
+	// because a person may have signed in: the state of every browser context
+	// that is open now, or that was closed since the first Pause of the run. It
+	// returns each state once. The daemon keeps them after the end of the run
+	// until the next one, so the last call comes between the two. Without a
+	// Pause there is nothing to return.
+	TakeSessions(ctx context.Context, in *TakeSessionsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TakeSessionsResponse], error)
 }
 
 type runnerServiceClient struct {
@@ -142,6 +150,25 @@ func (c *runnerServiceClient) CaptureAuthState(ctx context.Context, in *CaptureA
 	return out, nil
 }
 
+func (c *runnerServiceClient) TakeSessions(ctx context.Context, in *TakeSessionsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TakeSessionsResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &RunnerService_ServiceDesc.Streams[3], RunnerService_TakeSessions_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[TakeSessionsRequest, TakeSessionsResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type RunnerService_TakeSessionsClient = grpc.ServerStreamingClient[TakeSessionsResponse]
+
 // RunnerServiceServer is the server API for RunnerService service.
 // All implementations must embed UnimplementedRunnerServiceServer
 // for forward compatibility.
@@ -183,6 +210,13 @@ type RunnerServiceServer interface {
 	// that the live run opened last. It fails with NOT_FOUND when none is open,
 	// and with RESOURCE_EXHAUSTED when the state is larger than MaxAuthState.
 	CaptureAuthState(context.Context, *CaptureAuthStateRequest) (*CaptureAuthStateResponse, error)
+	// TakeSessions returns what the control plane has to hide after a Pause,
+	// because a person may have signed in: the state of every browser context
+	// that is open now, or that was closed since the first Pause of the run. It
+	// returns each state once. The daemon keeps them after the end of the run
+	// until the next one, so the last call comes between the two. Without a
+	// Pause there is nothing to return.
+	TakeSessions(*TakeSessionsRequest, grpc.ServerStreamingServer[TakeSessionsResponse]) error
 	mustEmbedUnimplementedRunnerServiceServer()
 }
 
@@ -207,6 +241,9 @@ func (UnimplementedRunnerServiceServer) Pause(*PauseRequest, grpc.ServerStreamin
 }
 func (UnimplementedRunnerServiceServer) CaptureAuthState(context.Context, *CaptureAuthStateRequest) (*CaptureAuthStateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CaptureAuthState not implemented")
+}
+func (UnimplementedRunnerServiceServer) TakeSessions(*TakeSessionsRequest, grpc.ServerStreamingServer[TakeSessionsResponse]) error {
+	return status.Error(codes.Unimplemented, "method TakeSessions not implemented")
 }
 func (UnimplementedRunnerServiceServer) mustEmbedUnimplementedRunnerServiceServer() {}
 func (UnimplementedRunnerServiceServer) testEmbeddedByValue()                       {}
@@ -290,6 +327,17 @@ func _RunnerService_CaptureAuthState_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RunnerService_TakeSessions_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(TakeSessionsRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(RunnerServiceServer).TakeSessions(m, &grpc.GenericServerStream[TakeSessionsRequest, TakeSessionsResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type RunnerService_TakeSessionsServer = grpc.ServerStreamingServer[TakeSessionsResponse]
+
 // RunnerService_ServiceDesc is the grpc.ServiceDesc for RunnerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -322,6 +370,11 @@ var RunnerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "Pause",
 			Handler:       _RunnerService_Pause_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "TakeSessions",
+			Handler:       _RunnerService_TakeSessions_Handler,
 			ServerStreams: true,
 		},
 	},

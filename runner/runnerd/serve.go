@@ -46,6 +46,8 @@ type daemon struct {
 	busy      atomic.Bool
 	// takeover is that of the live run that is going on, or nil.
 	takeover atomic.Pointer[takeover]
+	// sessions are those of the latest run.
+	sessions sessions
 }
 
 // Describe implements protocol.RunnerServiceServer.
@@ -64,6 +66,7 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, d.processes.killAll(), emptyMemory()) }()
+	d.sessions.take()
 	start, err := receiveStart(stream)
 	if err != nil {
 		return err
@@ -159,7 +162,7 @@ func (r *execution) run() (int, error) {
 	}
 	defer progress.close()
 	if program.display {
-		takeover, err := newTakeover()
+		takeover, err := newTakeover(&r.sessions)
 		if err != nil {
 			return 0, err
 		}

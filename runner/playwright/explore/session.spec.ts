@@ -178,7 +178,7 @@ class Session {
     const { page } = this;
     await page.waitForLoadState('domcontentloaded', { timeout: ACTION_TIMEOUT }).catch(() => {});
     await page.waitForLoadState('networkidle', { timeout: QUIET_TIMEOUT }).catch(() => {});
-    const snapshot = await page.ariaSnapshot({ mode: 'ai', timeout: ACTION_TIMEOUT }).catch((error: Error) => {
+    const snapshot = await page.ariaSnapshot({ mode: 'ai', timeout: ACTION_TIMEOUT }).then((text) => withoutPasswords(page, text)).catch((error: Error) => {
       this.note(`The page cannot be read: ${error.message}`);
       return '';
     });
@@ -189,6 +189,25 @@ class Session {
     const active = pages.indexOf(page);
     return { url: page.url(), title: tabs[active]?.title ?? '', tabs, active, snapshot: snapshot.slice(0, MAX_SNAPSHOT), notes };
   }
+}
+
+// Hides what is in the password fields of a snapshot: people see dots there,
+// but Playwright returns the value, also one that a person typed. It is on the
+// line of the field, or in a text below it when the field has a placeholder.
+async function withoutPasswords(page: Page, snapshot: string) {
+  const lines = snapshot.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const field = /^(\s*)- textbox .*?\[ref=((?:f\d+)?e\d+)\].*?:( .*)?$/.exec(lines[i]);
+    if (!field) continue;
+    const [, indent, ref, value] = field;
+    const type = await page.getByRef(ref).getAttribute('type', { timeout: 1_000 }).catch(() => 'password'); // It is gone: better safe.
+    if (type?.toLowerCase() !== 'password') continue;
+    if (value) lines[i] = lines[i].slice(0, -value.length) + ' (hidden)';
+    for (let below = i + 1; lines[below]?.startsWith(`${indent}  `); below++) {
+      lines[below] = lines[below].replace(/- text: .*/, '- text: (hidden)');
+    }
+  }
+  return lines.join('\n');
 }
 
 // The value never leaves the runner: the control plane hides it wherever the

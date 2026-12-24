@@ -105,7 +105,7 @@ message Runner {
   int32 turn_timeout_seconds = 4;
   // Longest Test Run.
   int32 run_timeout_seconds = 5;
-  // How long an unused runner stays warm.
+  // How long a browser stays open that an agent has stopped using.
   int32 idle_timeout_seconds = 6;
   // Most agent turns that one prompt may take.
   int32 max_prompt_turns = 7;

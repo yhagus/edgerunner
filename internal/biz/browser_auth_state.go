@@ -305,7 +305,7 @@ func (w TestRunWorker) saveAuthState(ctx context.Context, run TestRun, runner Ru
 		return "", BrowserAuthStateEmpty
 	}
 	// The trace of this run has the same session.
-	hide.Extend(session.secrets()...)
+	hide.ExtendTokens(session.secrets()...)
 	id, err := uuid.NewV7()
 	if err != nil {
 		return "", err

@@ -21,21 +21,31 @@ type TakeoverOrder struct {
 	// Pause says whether the automation has to stop before its next action. It
 	// counts in every order.
 	Pause bool `json:"pause"`
+	// Used says whether a person had control at any time in the run. From then
+	// on the process reports a Session of each browser context before it closes
+	// and before the automation goes on.
+	Used bool `json:"used"`
 	// Capture asks for a TakeoverReport with this number and the state, unless
 	// it is 0.
 	Capture int `json:"capture,omitempty"`
-	// Limit is the largest state to send.
-	Limit int `json:"limit,omitempty"`
+	// All asks for a Session of every open browser context before that report,
+	// which then has no state.
+	All bool `json:"all,omitempty"`
+	// Limit is the largest state to send. It is in every order.
+	Limit int `json:"limit"`
 }
 
 // TakeoverReport is what a process with a browser sends: after each change
-// whether the automation stands still, or the answer to a Capture.
+// whether the automation stands still, the answer to a Capture, or a Session.
 type TakeoverReport struct {
 	Paused  bool `json:"paused"`
 	Capture int  `json:"capture,omitempty"`
 	// State is that of the browser context opened last, and absent when none is
 	// open.
 	State json.RawMessage `json:"state,omitempty"`
+	// Session is the state of one browser context, for the control plane to hide:
+	// see TakeSessionsResponse.
+	Session json.RawMessage `json:"session,omitempty"`
 	// Error says why there is no state: CaptureTooLarge, or a text.
 	Error string `json:"error,omitempty"`
 }

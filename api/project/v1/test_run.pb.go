@@ -1609,7 +1609,8 @@ type TestArtifactView struct {
 	// agent_log or attachment (any other file of a test).
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The path below the output folder of the run, whose folders say which test
-	// the file is from. run.log is the output of Playwright and the tests.
+	// the file is from. run.log is the output of Playwright and the tests, and
+	// agent-transcript.txt what the agent did and saw in an exploratory run.
 	Name        string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	ContentType string `protobuf:"bytes,4,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	// In bytes. For the HTML report, only its page.
