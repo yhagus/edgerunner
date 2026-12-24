@@ -164,7 +164,7 @@ func testRunView(run biz.TestRun) *v1.TestRunView {
 		view.Failure = &v1.TestRunFailure{Code: string(run.Failure.Code), Message: run.Failure.Code.Message(), Detail: run.Failure.Detail}
 	}
 	if run.LaunchedBy.ID != "" {
-		view.LaunchedBy = &v1.TestRunUser{UserId: run.LaunchedBy.ID, Name: run.LaunchedBy.Name}
+		view.LaunchedBy = userRef(run.LaunchedBy)
 	}
 	for _, ref := range run.Refs {
 		view.Refs = append(view.Refs, &v1.TestRunRef{RepositoryId: ref.RepositoryID, RepositoryName: ref.RepositoryName, Ref: ref.Ref,

@@ -26,60 +26,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ChatUser is a user with the name they had at that time.
-type ChatUser struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty when the account was deleted.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ChatUser) Reset() {
-	*x = ChatUser{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ChatUser) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ChatUser) ProtoMessage() {}
-
-func (x *ChatUser) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ChatUser.ProtoReflect.Descriptor instead.
-func (*ChatUser) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *ChatUser) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ChatUser) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
 type ChatThreadView struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -91,7 +37,8 @@ type ChatThreadView struct {
 	// is empty after it was deleted.
 	TargetEnvironmentId string               `protobuf:"bytes,4,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
 	BranchOverrides     []*v1.BranchOverride `protobuf:"bytes,5,rep,name=branch_overrides,json=branchOverrides,proto3" json:"branch_overrides,omitempty"`
-	CreatedBy           *ChatUser            `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// With the name at that time, as all users of a thread.
+	CreatedBy *v1.UserRef `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// The queued or running turn, which keeps others from sending one; null when
 	// there is none.
 	ActiveTurn *ActiveChatTurn        `protobuf:"bytes,7,opt,name=active_turn,json=activeTurn,proto3" json:"active_turn,omitempty"`
@@ -104,7 +51,7 @@ type ChatThreadView struct {
 
 func (x *ChatThreadView) Reset() {
 	*x = ChatThreadView{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[1]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -116,7 +63,7 @@ func (x *ChatThreadView) String() string {
 func (*ChatThreadView) ProtoMessage() {}
 
 func (x *ChatThreadView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[1]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -129,7 +76,7 @@ func (x *ChatThreadView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatThreadView.ProtoReflect.Descriptor instead.
 func (*ChatThreadView) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{1}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *ChatThreadView) GetId() string {
@@ -167,7 +114,7 @@ func (x *ChatThreadView) GetBranchOverrides() []*v1.BranchOverride {
 	return nil
 }
 
-func (x *ChatThreadView) GetCreatedBy() *ChatUser {
+func (x *ChatThreadView) GetCreatedBy() *v1.UserRef {
 	if x != nil {
 		return x.CreatedBy
 	}
@@ -200,15 +147,15 @@ type ActiveChatTurn struct {
 	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Number int32                  `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
 	// queued or running.
-	Status        string    `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	User          *ChatUser `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	Status        string      `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	User          *v1.UserRef `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ActiveChatTurn) Reset() {
 	*x = ActiveChatTurn{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[2]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -220,7 +167,7 @@ func (x *ActiveChatTurn) String() string {
 func (*ActiveChatTurn) ProtoMessage() {}
 
 func (x *ActiveChatTurn) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[2]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -233,7 +180,7 @@ func (x *ActiveChatTurn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveChatTurn.ProtoReflect.Descriptor instead.
 func (*ActiveChatTurn) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{2}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ActiveChatTurn) GetId() string {
@@ -257,7 +204,7 @@ func (x *ActiveChatTurn) GetStatus() string {
 	return ""
 }
 
-func (x *ActiveChatTurn) GetUser() *ChatUser {
+func (x *ActiveChatTurn) GetUser() *v1.UserRef {
 	if x != nil {
 		return x.User
 	}
@@ -276,7 +223,7 @@ type ChatTurnView struct {
 	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	// Set when the status is failed or timed_out, null otherwise.
 	Failure *ChatTurnFailure `protobuf:"bytes,5,opt,name=failure,proto3" json:"failure,omitempty"`
-	User    *ChatUser        `protobuf:"bytes,6,opt,name=user,proto3" json:"user,omitempty"`
+	User    *v1.UserRef      `protobuf:"bytes,6,opt,name=user,proto3" json:"user,omitempty"`
 	Prompt  string           `protobuf:"bytes,7,opt,name=prompt,proto3" json:"prompt,omitempty"`
 	// The environment is empty after it was deleted; its name stays.
 	TargetEnvironmentId   string `protobuf:"bytes,8,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
@@ -316,7 +263,7 @@ type ChatTurnView struct {
 
 func (x *ChatTurnView) Reset() {
 	*x = ChatTurnView{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[3]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -328,7 +275,7 @@ func (x *ChatTurnView) String() string {
 func (*ChatTurnView) ProtoMessage() {}
 
 func (x *ChatTurnView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[3]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -341,7 +288,7 @@ func (x *ChatTurnView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatTurnView.ProtoReflect.Descriptor instead.
 func (*ChatTurnView) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{3}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ChatTurnView) GetId() string {
@@ -379,7 +326,7 @@ func (x *ChatTurnView) GetFailure() *ChatTurnFailure {
 	return nil
 }
 
-func (x *ChatTurnView) GetUser() *ChatUser {
+func (x *ChatTurnView) GetUser() *v1.UserRef {
 	if x != nil {
 		return x.User
 	}
@@ -510,7 +457,7 @@ type ChatTurnFailure struct {
 
 func (x *ChatTurnFailure) Reset() {
 	*x = ChatTurnFailure{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[4]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -522,7 +469,7 @@ func (x *ChatTurnFailure) String() string {
 func (*ChatTurnFailure) ProtoMessage() {}
 
 func (x *ChatTurnFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[4]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -535,7 +482,7 @@ func (x *ChatTurnFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatTurnFailure.ProtoReflect.Descriptor instead.
 func (*ChatTurnFailure) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{4}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ChatTurnFailure) GetCode() string {
@@ -568,7 +515,7 @@ type ChatTurnRepository struct {
 
 func (x *ChatTurnRepository) Reset() {
 	*x = ChatTurnRepository{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[5]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -580,7 +527,7 @@ func (x *ChatTurnRepository) String() string {
 func (*ChatTurnRepository) ProtoMessage() {}
 
 func (x *ChatTurnRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[5]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -593,7 +540,7 @@ func (x *ChatTurnRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatTurnRepository.ProtoReflect.Descriptor instead.
 func (*ChatTurnRepository) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{5}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ChatTurnRepository) GetRepositoryId() string {
@@ -659,7 +606,7 @@ type ChatItem struct {
 
 func (x *ChatItem) Reset() {
 	*x = ChatItem{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[6]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -671,7 +618,7 @@ func (x *ChatItem) String() string {
 func (*ChatItem) ProtoMessage() {}
 
 func (x *ChatItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[6]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -684,7 +631,7 @@ func (x *ChatItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatItem.ProtoReflect.Descriptor instead.
 func (*ChatItem) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{6}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ChatItem) GetType() string {
@@ -733,7 +680,7 @@ type ChatToolUse struct {
 
 func (x *ChatToolUse) Reset() {
 	*x = ChatToolUse{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[7]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +692,7 @@ func (x *ChatToolUse) String() string {
 func (*ChatToolUse) ProtoMessage() {}
 
 func (x *ChatToolUse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[7]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +705,7 @@ func (x *ChatToolUse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatToolUse.ProtoReflect.Descriptor instead.
 func (*ChatToolUse) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{7}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ChatToolUse) GetName() string {
@@ -824,7 +771,7 @@ type ChatTurnUsage struct {
 
 func (x *ChatTurnUsage) Reset() {
 	*x = ChatTurnUsage{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[8]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -836,7 +783,7 @@ func (x *ChatTurnUsage) String() string {
 func (*ChatTurnUsage) ProtoMessage() {}
 
 func (x *ChatTurnUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[8]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +796,7 @@ func (x *ChatTurnUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatTurnUsage.ProtoReflect.Descriptor instead.
 func (*ChatTurnUsage) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{8}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ChatTurnUsage) GetInputTokens() int32 {
@@ -941,7 +888,7 @@ type ChatTurnAssets struct {
 
 func (x *ChatTurnAssets) Reset() {
 	*x = ChatTurnAssets{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[9]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +900,7 @@ func (x *ChatTurnAssets) String() string {
 func (*ChatTurnAssets) ProtoMessage() {}
 
 func (x *ChatTurnAssets) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[9]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +913,7 @@ func (x *ChatTurnAssets) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatTurnAssets.ProtoReflect.Descriptor instead.
 func (*ChatTurnAssets) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{9}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ChatTurnAssets) GetStatus() string {
@@ -1030,7 +977,7 @@ type ChatAssetConflict struct {
 
 func (x *ChatAssetConflict) Reset() {
 	*x = ChatAssetConflict{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[10]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +989,7 @@ func (x *ChatAssetConflict) String() string {
 func (*ChatAssetConflict) ProtoMessage() {}
 
 func (x *ChatAssetConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[10]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +1002,7 @@ func (x *ChatAssetConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatAssetConflict.ProtoReflect.Descriptor instead.
 func (*ChatAssetConflict) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{10}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ChatAssetConflict) GetPath() string {
@@ -1083,7 +1030,7 @@ type ChatSkippedAsset struct {
 
 func (x *ChatSkippedAsset) Reset() {
 	*x = ChatSkippedAsset{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[11]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1042,7 @@ func (x *ChatSkippedAsset) String() string {
 func (*ChatSkippedAsset) ProtoMessage() {}
 
 func (x *ChatSkippedAsset) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[11]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1055,7 @@ func (x *ChatSkippedAsset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatSkippedAsset.ProtoReflect.Descriptor instead.
 func (*ChatSkippedAsset) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{11}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ChatSkippedAsset) GetPath() string {
@@ -1137,7 +1084,7 @@ type ListChatThreadsRequest struct {
 
 func (x *ListChatThreadsRequest) Reset() {
 	*x = ListChatThreadsRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[12]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1149,7 +1096,7 @@ func (x *ListChatThreadsRequest) String() string {
 func (*ListChatThreadsRequest) ProtoMessage() {}
 
 func (x *ListChatThreadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[12]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1162,7 +1109,7 @@ func (x *ListChatThreadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatThreadsRequest.ProtoReflect.Descriptor instead.
 func (*ListChatThreadsRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{12}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListChatThreadsRequest) GetProjectId() string {
@@ -1197,7 +1144,7 @@ type ListChatThreadsResponse struct {
 
 func (x *ListChatThreadsResponse) Reset() {
 	*x = ListChatThreadsResponse{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[13]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1156,7 @@ func (x *ListChatThreadsResponse) String() string {
 func (*ListChatThreadsResponse) ProtoMessage() {}
 
 func (x *ListChatThreadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[13]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1169,7 @@ func (x *ListChatThreadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatThreadsResponse.ProtoReflect.Descriptor instead.
 func (*ListChatThreadsResponse) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{13}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListChatThreadsResponse) GetItems() []*ChatThreadView {
@@ -1249,7 +1196,7 @@ type GetChatThreadRequest struct {
 
 func (x *GetChatThreadRequest) Reset() {
 	*x = GetChatThreadRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[14]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1261,7 +1208,7 @@ func (x *GetChatThreadRequest) String() string {
 func (*GetChatThreadRequest) ProtoMessage() {}
 
 func (x *GetChatThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[14]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1274,7 +1221,7 @@ func (x *GetChatThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChatThreadRequest.ProtoReflect.Descriptor instead.
 func (*GetChatThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{14}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetChatThreadRequest) GetProjectId() string {
@@ -1303,7 +1250,7 @@ type CreateChatThreadRequest struct {
 
 func (x *CreateChatThreadRequest) Reset() {
 	*x = CreateChatThreadRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[15]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1315,7 +1262,7 @@ func (x *CreateChatThreadRequest) String() string {
 func (*CreateChatThreadRequest) ProtoMessage() {}
 
 func (x *CreateChatThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[15]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1328,7 +1275,7 @@ func (x *CreateChatThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChatThreadRequest.ProtoReflect.Descriptor instead.
 func (*CreateChatThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{15}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateChatThreadRequest) GetProjectId() string {
@@ -1373,7 +1320,7 @@ type UpdateChatThreadRequest struct {
 
 func (x *UpdateChatThreadRequest) Reset() {
 	*x = UpdateChatThreadRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[16]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1385,7 +1332,7 @@ func (x *UpdateChatThreadRequest) String() string {
 func (*UpdateChatThreadRequest) ProtoMessage() {}
 
 func (x *UpdateChatThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[16]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1398,7 +1345,7 @@ func (x *UpdateChatThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChatThreadRequest.ProtoReflect.Descriptor instead.
 func (*UpdateChatThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{16}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateChatThreadRequest) GetProjectId() string {
@@ -1446,7 +1393,7 @@ type DeleteChatThreadRequest struct {
 
 func (x *DeleteChatThreadRequest) Reset() {
 	*x = DeleteChatThreadRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[17]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1405,7 @@ func (x *DeleteChatThreadRequest) String() string {
 func (*DeleteChatThreadRequest) ProtoMessage() {}
 
 func (x *DeleteChatThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[17]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1418,7 @@ func (x *DeleteChatThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChatThreadRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChatThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{17}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteChatThreadRequest) GetProjectId() string {
@@ -1496,7 +1443,7 @@ type DeleteChatThreadResponse struct {
 
 func (x *DeleteChatThreadResponse) Reset() {
 	*x = DeleteChatThreadResponse{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[18]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1508,7 +1455,7 @@ func (x *DeleteChatThreadResponse) String() string {
 func (*DeleteChatThreadResponse) ProtoMessage() {}
 
 func (x *DeleteChatThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[18]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1521,7 +1468,7 @@ func (x *DeleteChatThreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChatThreadResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChatThreadResponse) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{18}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{17}
 }
 
 type CreateChatTurnRequest struct {
@@ -1546,7 +1493,7 @@ type CreateChatTurnRequest struct {
 
 func (x *CreateChatTurnRequest) Reset() {
 	*x = CreateChatTurnRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[19]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1558,7 +1505,7 @@ func (x *CreateChatTurnRequest) String() string {
 func (*CreateChatTurnRequest) ProtoMessage() {}
 
 func (x *CreateChatTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[19]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1571,7 +1518,7 @@ func (x *CreateChatTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChatTurnRequest.ProtoReflect.Descriptor instead.
 func (*CreateChatTurnRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{19}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateChatTurnRequest) GetProjectId() string {
@@ -1643,7 +1590,7 @@ type ListChatTurnsRequest struct {
 
 func (x *ListChatTurnsRequest) Reset() {
 	*x = ListChatTurnsRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[20]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1655,7 +1602,7 @@ func (x *ListChatTurnsRequest) String() string {
 func (*ListChatTurnsRequest) ProtoMessage() {}
 
 func (x *ListChatTurnsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[20]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1668,7 +1615,7 @@ func (x *ListChatTurnsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatTurnsRequest.ProtoReflect.Descriptor instead.
 func (*ListChatTurnsRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{20}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListChatTurnsRequest) GetProjectId() string {
@@ -1710,7 +1657,7 @@ type ListChatTurnsResponse struct {
 
 func (x *ListChatTurnsResponse) Reset() {
 	*x = ListChatTurnsResponse{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[21]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1722,7 +1669,7 @@ func (x *ListChatTurnsResponse) String() string {
 func (*ListChatTurnsResponse) ProtoMessage() {}
 
 func (x *ListChatTurnsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[21]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1735,7 +1682,7 @@ func (x *ListChatTurnsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatTurnsResponse.ProtoReflect.Descriptor instead.
 func (*ListChatTurnsResponse) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{21}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListChatTurnsResponse) GetItems() []*ChatTurnView {
@@ -1763,7 +1710,7 @@ type GetChatTurnRequest struct {
 
 func (x *GetChatTurnRequest) Reset() {
 	*x = GetChatTurnRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[22]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1775,7 +1722,7 @@ func (x *GetChatTurnRequest) String() string {
 func (*GetChatTurnRequest) ProtoMessage() {}
 
 func (x *GetChatTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[22]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1788,7 +1735,7 @@ func (x *GetChatTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChatTurnRequest.ProtoReflect.Descriptor instead.
 func (*GetChatTurnRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{22}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetChatTurnRequest) GetProjectId() string {
@@ -1825,7 +1772,7 @@ type CancelChatTurnRequest struct {
 
 func (x *CancelChatTurnRequest) Reset() {
 	*x = CancelChatTurnRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[23]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1837,7 +1784,7 @@ func (x *CancelChatTurnRequest) String() string {
 func (*CancelChatTurnRequest) ProtoMessage() {}
 
 func (x *CancelChatTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[23]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1850,7 +1797,7 @@ func (x *CancelChatTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelChatTurnRequest.ProtoReflect.Descriptor instead.
 func (*CancelChatTurnRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{23}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CancelChatTurnRequest) GetProjectId() string {
@@ -1884,7 +1831,7 @@ type CreateChatEventLinkRequest struct {
 
 func (x *CreateChatEventLinkRequest) Reset() {
 	*x = CreateChatEventLinkRequest{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[24]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1896,7 +1843,7 @@ func (x *CreateChatEventLinkRequest) String() string {
 func (*CreateChatEventLinkRequest) ProtoMessage() {}
 
 func (x *CreateChatEventLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[24]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1909,7 +1856,7 @@ func (x *CreateChatEventLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChatEventLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateChatEventLinkRequest) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{24}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreateChatEventLinkRequest) GetProjectId() string {
@@ -1937,7 +1884,7 @@ type CreateChatEventLinkResponse struct {
 
 func (x *CreateChatEventLinkResponse) Reset() {
 	*x = CreateChatEventLinkResponse{}
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[25]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1949,7 +1896,7 @@ func (x *CreateChatEventLinkResponse) String() string {
 func (*CreateChatEventLinkResponse) ProtoMessage() {}
 
 func (x *CreateChatEventLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[25]
+	mi := &file_api_chat_v1_chat_thread_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1962,7 +1909,7 @@ func (x *CreateChatEventLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChatEventLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateChatEventLinkResponse) Descriptor() ([]byte, []int) {
-	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{25}
+	return file_api_chat_v1_chat_thread_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateChatEventLinkResponse) GetUrl() string {
@@ -1983,37 +1930,34 @@ var File_api_chat_v1_chat_thread_proto protoreflect.FileDescriptor
 
 const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/chat/v1/chat_thread.proto\x12\vapi.chat.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\".\n" +
-	"\bChatUser\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xbd\x03\n" +
+	"\x1dapi/chat/v1/chat_thread.proto\x12\vapi.chat.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbe\x03\n" +
 	"\x0eChatThreadView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x122\n" +
 	"\x15target_environment_id\x18\x04 \x01(\tR\x13targetEnvironmentId\x12H\n" +
-	"\x10branch_overrides\x18\x05 \x03(\v2\x1d.api.common.v1.BranchOverrideR\x0fbranchOverrides\x124\n" +
+	"\x10branch_overrides\x18\x05 \x03(\v2\x1d.api.common.v1.BranchOverrideR\x0fbranchOverrides\x125\n" +
 	"\n" +
-	"created_by\x18\x06 \x01(\v2\x15.api.chat.v1.ChatUserR\tcreatedBy\x12<\n" +
+	"created_by\x18\x06 \x01(\v2\x16.api.common.v1.UserRefR\tcreatedBy\x12<\n" +
 	"\vactive_turn\x18\a \x01(\v2\x1b.api.chat.v1.ActiveChatTurnR\n" +
 	"activeTurn\x129\n" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"{\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"|\n" +
 	"\x0eActiveChatTurn\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\x12)\n" +
-	"\x04user\x18\x04 \x01(\v2\x15.api.chat.v1.ChatUserR\x04user\"\xd7\a\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12*\n" +
+	"\x04user\x18\x04 \x01(\v2\x16.api.common.v1.UserRefR\x04user\"\xd8\a\n" +
 	"\fChatTurnView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x16\n" +
 	"\x06number\x18\x03 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x126\n" +
-	"\afailure\x18\x05 \x01(\v2\x1c.api.chat.v1.ChatTurnFailureR\afailure\x12)\n" +
-	"\x04user\x18\x06 \x01(\v2\x15.api.chat.v1.ChatUserR\x04user\x12\x16\n" +
+	"\afailure\x18\x05 \x01(\v2\x1c.api.chat.v1.ChatTurnFailureR\afailure\x12*\n" +
+	"\x04user\x18\x06 \x01(\v2\x16.api.common.v1.UserRefR\x04user\x12\x16\n" +
 	"\x06prompt\x18\a \x01(\tR\x06prompt\x122\n" +
 	"\x15target_environment_id\x18\b \x01(\tR\x13targetEnvironmentId\x126\n" +
 	"\x17target_environment_name\x18\t \x01(\tR\x15targetEnvironmentName\x12C\n" +
@@ -2183,84 +2127,84 @@ func file_api_chat_v1_chat_thread_proto_rawDescGZIP() []byte {
 	return file_api_chat_v1_chat_thread_proto_rawDescData
 }
 
-var file_api_chat_v1_chat_thread_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_api_chat_v1_chat_thread_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_api_chat_v1_chat_thread_proto_goTypes = []any{
-	(*ChatUser)(nil),                    // 0: api.chat.v1.ChatUser
-	(*ChatThreadView)(nil),              // 1: api.chat.v1.ChatThreadView
-	(*ActiveChatTurn)(nil),              // 2: api.chat.v1.ActiveChatTurn
-	(*ChatTurnView)(nil),                // 3: api.chat.v1.ChatTurnView
-	(*ChatTurnFailure)(nil),             // 4: api.chat.v1.ChatTurnFailure
-	(*ChatTurnRepository)(nil),          // 5: api.chat.v1.ChatTurnRepository
-	(*ChatItem)(nil),                    // 6: api.chat.v1.ChatItem
-	(*ChatToolUse)(nil),                 // 7: api.chat.v1.ChatToolUse
-	(*ChatTurnUsage)(nil),               // 8: api.chat.v1.ChatTurnUsage
-	(*ChatTurnAssets)(nil),              // 9: api.chat.v1.ChatTurnAssets
-	(*ChatAssetConflict)(nil),           // 10: api.chat.v1.ChatAssetConflict
-	(*ChatSkippedAsset)(nil),            // 11: api.chat.v1.ChatSkippedAsset
-	(*ListChatThreadsRequest)(nil),      // 12: api.chat.v1.ListChatThreadsRequest
-	(*ListChatThreadsResponse)(nil),     // 13: api.chat.v1.ListChatThreadsResponse
-	(*GetChatThreadRequest)(nil),        // 14: api.chat.v1.GetChatThreadRequest
-	(*CreateChatThreadRequest)(nil),     // 15: api.chat.v1.CreateChatThreadRequest
-	(*UpdateChatThreadRequest)(nil),     // 16: api.chat.v1.UpdateChatThreadRequest
-	(*DeleteChatThreadRequest)(nil),     // 17: api.chat.v1.DeleteChatThreadRequest
-	(*DeleteChatThreadResponse)(nil),    // 18: api.chat.v1.DeleteChatThreadResponse
-	(*CreateChatTurnRequest)(nil),       // 19: api.chat.v1.CreateChatTurnRequest
-	(*ListChatTurnsRequest)(nil),        // 20: api.chat.v1.ListChatTurnsRequest
-	(*ListChatTurnsResponse)(nil),       // 21: api.chat.v1.ListChatTurnsResponse
-	(*GetChatTurnRequest)(nil),          // 22: api.chat.v1.GetChatTurnRequest
-	(*CancelChatTurnRequest)(nil),       // 23: api.chat.v1.CancelChatTurnRequest
-	(*CreateChatEventLinkRequest)(nil),  // 24: api.chat.v1.CreateChatEventLinkRequest
-	(*CreateChatEventLinkResponse)(nil), // 25: api.chat.v1.CreateChatEventLinkResponse
-	(*v1.BranchOverride)(nil),           // 26: api.common.v1.BranchOverride
+	(*ChatThreadView)(nil),              // 0: api.chat.v1.ChatThreadView
+	(*ActiveChatTurn)(nil),              // 1: api.chat.v1.ActiveChatTurn
+	(*ChatTurnView)(nil),                // 2: api.chat.v1.ChatTurnView
+	(*ChatTurnFailure)(nil),             // 3: api.chat.v1.ChatTurnFailure
+	(*ChatTurnRepository)(nil),          // 4: api.chat.v1.ChatTurnRepository
+	(*ChatItem)(nil),                    // 5: api.chat.v1.ChatItem
+	(*ChatToolUse)(nil),                 // 6: api.chat.v1.ChatToolUse
+	(*ChatTurnUsage)(nil),               // 7: api.chat.v1.ChatTurnUsage
+	(*ChatTurnAssets)(nil),              // 8: api.chat.v1.ChatTurnAssets
+	(*ChatAssetConflict)(nil),           // 9: api.chat.v1.ChatAssetConflict
+	(*ChatSkippedAsset)(nil),            // 10: api.chat.v1.ChatSkippedAsset
+	(*ListChatThreadsRequest)(nil),      // 11: api.chat.v1.ListChatThreadsRequest
+	(*ListChatThreadsResponse)(nil),     // 12: api.chat.v1.ListChatThreadsResponse
+	(*GetChatThreadRequest)(nil),        // 13: api.chat.v1.GetChatThreadRequest
+	(*CreateChatThreadRequest)(nil),     // 14: api.chat.v1.CreateChatThreadRequest
+	(*UpdateChatThreadRequest)(nil),     // 15: api.chat.v1.UpdateChatThreadRequest
+	(*DeleteChatThreadRequest)(nil),     // 16: api.chat.v1.DeleteChatThreadRequest
+	(*DeleteChatThreadResponse)(nil),    // 17: api.chat.v1.DeleteChatThreadResponse
+	(*CreateChatTurnRequest)(nil),       // 18: api.chat.v1.CreateChatTurnRequest
+	(*ListChatTurnsRequest)(nil),        // 19: api.chat.v1.ListChatTurnsRequest
+	(*ListChatTurnsResponse)(nil),       // 20: api.chat.v1.ListChatTurnsResponse
+	(*GetChatTurnRequest)(nil),          // 21: api.chat.v1.GetChatTurnRequest
+	(*CancelChatTurnRequest)(nil),       // 22: api.chat.v1.CancelChatTurnRequest
+	(*CreateChatEventLinkRequest)(nil),  // 23: api.chat.v1.CreateChatEventLinkRequest
+	(*CreateChatEventLinkResponse)(nil), // 24: api.chat.v1.CreateChatEventLinkResponse
+	(*v1.BranchOverride)(nil),           // 25: api.common.v1.BranchOverride
+	(*v1.UserRef)(nil),                  // 26: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),       // 27: google.protobuf.Timestamp
 	(*v1.BranchOverrides)(nil),          // 28: api.common.v1.BranchOverrides
 }
 var file_api_chat_v1_chat_thread_proto_depIdxs = []int32{
-	26, // 0: api.chat.v1.ChatThreadView.branch_overrides:type_name -> api.common.v1.BranchOverride
-	0,  // 1: api.chat.v1.ChatThreadView.created_by:type_name -> api.chat.v1.ChatUser
-	2,  // 2: api.chat.v1.ChatThreadView.active_turn:type_name -> api.chat.v1.ActiveChatTurn
+	25, // 0: api.chat.v1.ChatThreadView.branch_overrides:type_name -> api.common.v1.BranchOverride
+	26, // 1: api.chat.v1.ChatThreadView.created_by:type_name -> api.common.v1.UserRef
+	1,  // 2: api.chat.v1.ChatThreadView.active_turn:type_name -> api.chat.v1.ActiveChatTurn
 	27, // 3: api.chat.v1.ChatThreadView.created_at:type_name -> google.protobuf.Timestamp
 	27, // 4: api.chat.v1.ChatThreadView.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 5: api.chat.v1.ActiveChatTurn.user:type_name -> api.chat.v1.ChatUser
-	4,  // 6: api.chat.v1.ChatTurnView.failure:type_name -> api.chat.v1.ChatTurnFailure
-	0,  // 7: api.chat.v1.ChatTurnView.user:type_name -> api.chat.v1.ChatUser
-	5,  // 8: api.chat.v1.ChatTurnView.repositories:type_name -> api.chat.v1.ChatTurnRepository
-	6,  // 9: api.chat.v1.ChatTurnView.items:type_name -> api.chat.v1.ChatItem
-	8,  // 10: api.chat.v1.ChatTurnView.usage:type_name -> api.chat.v1.ChatTurnUsage
-	9,  // 11: api.chat.v1.ChatTurnView.assets:type_name -> api.chat.v1.ChatTurnAssets
+	26, // 5: api.chat.v1.ActiveChatTurn.user:type_name -> api.common.v1.UserRef
+	3,  // 6: api.chat.v1.ChatTurnView.failure:type_name -> api.chat.v1.ChatTurnFailure
+	26, // 7: api.chat.v1.ChatTurnView.user:type_name -> api.common.v1.UserRef
+	4,  // 8: api.chat.v1.ChatTurnView.repositories:type_name -> api.chat.v1.ChatTurnRepository
+	5,  // 9: api.chat.v1.ChatTurnView.items:type_name -> api.chat.v1.ChatItem
+	7,  // 10: api.chat.v1.ChatTurnView.usage:type_name -> api.chat.v1.ChatTurnUsage
+	8,  // 11: api.chat.v1.ChatTurnView.assets:type_name -> api.chat.v1.ChatTurnAssets
 	27, // 12: api.chat.v1.ChatTurnView.created_at:type_name -> google.protobuf.Timestamp
 	27, // 13: api.chat.v1.ChatTurnView.started_at:type_name -> google.protobuf.Timestamp
 	27, // 14: api.chat.v1.ChatTurnView.ended_at:type_name -> google.protobuf.Timestamp
 	27, // 15: api.chat.v1.ChatTurnView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
-	7,  // 16: api.chat.v1.ChatItem.tool:type_name -> api.chat.v1.ChatToolUse
-	10, // 17: api.chat.v1.ChatTurnAssets.conflicts:type_name -> api.chat.v1.ChatAssetConflict
-	11, // 18: api.chat.v1.ChatTurnAssets.skipped:type_name -> api.chat.v1.ChatSkippedAsset
-	1,  // 19: api.chat.v1.ListChatThreadsResponse.items:type_name -> api.chat.v1.ChatThreadView
-	26, // 20: api.chat.v1.CreateChatThreadRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
+	6,  // 16: api.chat.v1.ChatItem.tool:type_name -> api.chat.v1.ChatToolUse
+	9,  // 17: api.chat.v1.ChatTurnAssets.conflicts:type_name -> api.chat.v1.ChatAssetConflict
+	10, // 18: api.chat.v1.ChatTurnAssets.skipped:type_name -> api.chat.v1.ChatSkippedAsset
+	0,  // 19: api.chat.v1.ListChatThreadsResponse.items:type_name -> api.chat.v1.ChatThreadView
+	25, // 20: api.chat.v1.CreateChatThreadRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
 	28, // 21: api.chat.v1.UpdateChatThreadRequest.branch_overrides:type_name -> api.common.v1.BranchOverrides
 	28, // 22: api.chat.v1.CreateChatTurnRequest.branch_overrides:type_name -> api.common.v1.BranchOverrides
-	3,  // 23: api.chat.v1.ListChatTurnsResponse.items:type_name -> api.chat.v1.ChatTurnView
+	2,  // 23: api.chat.v1.ListChatTurnsResponse.items:type_name -> api.chat.v1.ChatTurnView
 	27, // 24: api.chat.v1.CreateChatEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	12, // 25: api.chat.v1.ChatThreadService.ListChatThreads:input_type -> api.chat.v1.ListChatThreadsRequest
-	14, // 26: api.chat.v1.ChatThreadService.GetChatThread:input_type -> api.chat.v1.GetChatThreadRequest
-	15, // 27: api.chat.v1.ChatThreadService.CreateChatThread:input_type -> api.chat.v1.CreateChatThreadRequest
-	16, // 28: api.chat.v1.ChatThreadService.UpdateChatThread:input_type -> api.chat.v1.UpdateChatThreadRequest
-	17, // 29: api.chat.v1.ChatThreadService.DeleteChatThread:input_type -> api.chat.v1.DeleteChatThreadRequest
-	19, // 30: api.chat.v1.ChatThreadService.CreateChatTurn:input_type -> api.chat.v1.CreateChatTurnRequest
-	20, // 31: api.chat.v1.ChatThreadService.ListChatTurns:input_type -> api.chat.v1.ListChatTurnsRequest
-	22, // 32: api.chat.v1.ChatThreadService.GetChatTurn:input_type -> api.chat.v1.GetChatTurnRequest
-	23, // 33: api.chat.v1.ChatThreadService.CancelChatTurn:input_type -> api.chat.v1.CancelChatTurnRequest
-	24, // 34: api.chat.v1.ChatThreadService.CreateChatEventLink:input_type -> api.chat.v1.CreateChatEventLinkRequest
-	13, // 35: api.chat.v1.ChatThreadService.ListChatThreads:output_type -> api.chat.v1.ListChatThreadsResponse
-	1,  // 36: api.chat.v1.ChatThreadService.GetChatThread:output_type -> api.chat.v1.ChatThreadView
-	1,  // 37: api.chat.v1.ChatThreadService.CreateChatThread:output_type -> api.chat.v1.ChatThreadView
-	1,  // 38: api.chat.v1.ChatThreadService.UpdateChatThread:output_type -> api.chat.v1.ChatThreadView
-	18, // 39: api.chat.v1.ChatThreadService.DeleteChatThread:output_type -> api.chat.v1.DeleteChatThreadResponse
-	3,  // 40: api.chat.v1.ChatThreadService.CreateChatTurn:output_type -> api.chat.v1.ChatTurnView
-	21, // 41: api.chat.v1.ChatThreadService.ListChatTurns:output_type -> api.chat.v1.ListChatTurnsResponse
-	3,  // 42: api.chat.v1.ChatThreadService.GetChatTurn:output_type -> api.chat.v1.ChatTurnView
-	3,  // 43: api.chat.v1.ChatThreadService.CancelChatTurn:output_type -> api.chat.v1.ChatTurnView
-	25, // 44: api.chat.v1.ChatThreadService.CreateChatEventLink:output_type -> api.chat.v1.CreateChatEventLinkResponse
+	11, // 25: api.chat.v1.ChatThreadService.ListChatThreads:input_type -> api.chat.v1.ListChatThreadsRequest
+	13, // 26: api.chat.v1.ChatThreadService.GetChatThread:input_type -> api.chat.v1.GetChatThreadRequest
+	14, // 27: api.chat.v1.ChatThreadService.CreateChatThread:input_type -> api.chat.v1.CreateChatThreadRequest
+	15, // 28: api.chat.v1.ChatThreadService.UpdateChatThread:input_type -> api.chat.v1.UpdateChatThreadRequest
+	16, // 29: api.chat.v1.ChatThreadService.DeleteChatThread:input_type -> api.chat.v1.DeleteChatThreadRequest
+	18, // 30: api.chat.v1.ChatThreadService.CreateChatTurn:input_type -> api.chat.v1.CreateChatTurnRequest
+	19, // 31: api.chat.v1.ChatThreadService.ListChatTurns:input_type -> api.chat.v1.ListChatTurnsRequest
+	21, // 32: api.chat.v1.ChatThreadService.GetChatTurn:input_type -> api.chat.v1.GetChatTurnRequest
+	22, // 33: api.chat.v1.ChatThreadService.CancelChatTurn:input_type -> api.chat.v1.CancelChatTurnRequest
+	23, // 34: api.chat.v1.ChatThreadService.CreateChatEventLink:input_type -> api.chat.v1.CreateChatEventLinkRequest
+	12, // 35: api.chat.v1.ChatThreadService.ListChatThreads:output_type -> api.chat.v1.ListChatThreadsResponse
+	0,  // 36: api.chat.v1.ChatThreadService.GetChatThread:output_type -> api.chat.v1.ChatThreadView
+	0,  // 37: api.chat.v1.ChatThreadService.CreateChatThread:output_type -> api.chat.v1.ChatThreadView
+	0,  // 38: api.chat.v1.ChatThreadService.UpdateChatThread:output_type -> api.chat.v1.ChatThreadView
+	17, // 39: api.chat.v1.ChatThreadService.DeleteChatThread:output_type -> api.chat.v1.DeleteChatThreadResponse
+	2,  // 40: api.chat.v1.ChatThreadService.CreateChatTurn:output_type -> api.chat.v1.ChatTurnView
+	20, // 41: api.chat.v1.ChatThreadService.ListChatTurns:output_type -> api.chat.v1.ListChatTurnsResponse
+	2,  // 42: api.chat.v1.ChatThreadService.GetChatTurn:output_type -> api.chat.v1.ChatTurnView
+	2,  // 43: api.chat.v1.ChatThreadService.CancelChatTurn:output_type -> api.chat.v1.ChatTurnView
+	24, // 44: api.chat.v1.ChatThreadService.CreateChatEventLink:output_type -> api.chat.v1.CreateChatEventLinkResponse
 	35, // [35:45] is the sub-list for method output_type
 	25, // [25:35] is the sub-list for method input_type
 	25, // [25:25] is the sub-list for extension type_name
@@ -2273,17 +2217,17 @@ func file_api_chat_v1_chat_thread_proto_init() {
 	if File_api_chat_v1_chat_thread_proto != nil {
 		return
 	}
-	file_api_chat_v1_chat_thread_proto_msgTypes[12].OneofWrappers = []any{}
-	file_api_chat_v1_chat_thread_proto_msgTypes[16].OneofWrappers = []any{}
+	file_api_chat_v1_chat_thread_proto_msgTypes[11].OneofWrappers = []any{}
+	file_api_chat_v1_chat_thread_proto_msgTypes[15].OneofWrappers = []any{}
+	file_api_chat_v1_chat_thread_proto_msgTypes[18].OneofWrappers = []any{}
 	file_api_chat_v1_chat_thread_proto_msgTypes[19].OneofWrappers = []any{}
-	file_api_chat_v1_chat_thread_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_chat_v1_chat_thread_proto_rawDesc), len(file_api_chat_v1_chat_thread_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "api/project/v1/repository_explorer.proto";
 import "buf/validate/validate.proto";
@@ -83,19 +84,14 @@ message QaAssetChange {
 
 // QaAssetCommit is one change in the history of the QA Assets.
 message QaAssetCommit {
-  message Author {
-    // The user who made the change, or whose prompt made the agent do it.
-    // Empty when the platform did not make the commit.
-    string user_id = 1;
-    // The user's name at that time.
-    string name = 2;
-  }
-
   string sha = 1;
   // Empty for the first commit.
   string parent_sha = 2;
   string message = 3;
-  Author author = 4;
+  // The user who made the change, or whose prompt made the agent do it, with
+  // the name at that time. The ID is empty when the platform did not make the
+  // commit.
+  api.common.v1.UserRef author = 4;
   // The Chat Thread whose turn made the change. Empty for an edit in the
   // dashboard.
   string chat_thread_id = 5;

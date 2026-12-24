@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -111,9 +112,8 @@ func (x *TakeoverView) GetPausedMs() float64 {
 
 type TakeoverHolder struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	ClaimedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=claimed_at,json=claimedAt,proto3" json:"claimed_at,omitempty"`
+	User          *v1.UserRef            `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	ClaimedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=claimed_at,json=claimedAt,proto3" json:"claimed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -148,18 +148,11 @@ func (*TakeoverHolder) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_interactive_takeover_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *TakeoverHolder) GetUserId() string {
+func (x *TakeoverHolder) GetUser() *v1.UserRef {
 	if x != nil {
-		return x.UserId
+		return x.User
 	}
-	return ""
-}
-
-func (x *TakeoverHolder) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
+	return nil
 }
 
 func (x *TakeoverHolder) GetClaimedAt() *timestamppb.Timestamp {
@@ -176,8 +169,7 @@ type TakeoverEnd struct {
 	// permission); or run_ended.
 	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Who had control.
-	UserId        string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	User          *v1.UserRef `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -219,18 +211,11 @@ func (x *TakeoverEnd) GetReason() string {
 	return ""
 }
 
-func (x *TakeoverEnd) GetUserId() string {
+func (x *TakeoverEnd) GetUser() *v1.UserRef {
 	if x != nil {
-		return x.UserId
+		return x.User
 	}
-	return ""
-}
-
-func (x *TakeoverEnd) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
+	return nil
 }
 
 // HeldTakeoverView is a takeover as its holder sees it.
@@ -579,7 +564,7 @@ var File_api_project_v1_interactive_takeover_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_interactive_takeover_proto_rawDesc = "" +
 	"\n" +
-	")api/project/v1/interactive_takeover.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf6\x01\n" +
+	")api/project/v1/interactive_takeover.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf6\x01\n" +
 	"\fTakeoverView\x126\n" +
 	"\x06holder\x18\x01 \x01(\v2\x1e.api.project.v1.TakeoverHolderR\x06holder\x12\x1e\n" +
 	"\n" +
@@ -587,16 +572,14 @@ const file_api_project_v1_interactive_takeover_proto_rawDesc = "" +
 	"automation\x121\n" +
 	"\x05ended\x18\x03 \x01(\v2\x1b.api.project.v1.TakeoverEndR\x05ended\x12>\n" +
 	"\rtime_limit_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vtimeLimitAt\x12\x1b\n" +
-	"\tpaused_ms\x18\x05 \x01(\x01R\bpausedMs\"x\n" +
-	"\x0eTakeoverHolder\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
+	"\tpaused_ms\x18\x05 \x01(\x01R\bpausedMs\"w\n" +
+	"\x0eTakeoverHolder\x12*\n" +
+	"\x04user\x18\x01 \x01(\v2\x16.api.common.v1.UserRefR\x04user\x129\n" +
 	"\n" +
-	"claimed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tclaimedAt\"R\n" +
+	"claimed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tclaimedAt\"Q\n" +
 	"\vTakeoverEnd\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"\xa8\x01\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12*\n" +
+	"\x04user\x18\x02 \x01(\v2\x16.api.common.v1.UserRefR\x04user\"\xa8\x01\n" +
 	"\x10HeldTakeoverView\x12\x1f\n" +
 	"\vtakeover_id\x18\x01 \x01(\tR\n" +
 	"takeoverId\x128\n" +
@@ -656,27 +639,30 @@ var file_api_project_v1_interactive_takeover_proto_goTypes = []any{
 	(*ReleaseTakeoverRequest)(nil),  // 7: api.project.v1.ReleaseTakeoverRequest
 	(*ReleaseTakeoverResponse)(nil), // 8: api.project.v1.ReleaseTakeoverResponse
 	(*timestamppb.Timestamp)(nil),   // 9: google.protobuf.Timestamp
+	(*v1.UserRef)(nil),              // 10: api.common.v1.UserRef
 }
 var file_api_project_v1_interactive_takeover_proto_depIdxs = []int32{
 	1,  // 0: api.project.v1.TakeoverView.holder:type_name -> api.project.v1.TakeoverHolder
 	2,  // 1: api.project.v1.TakeoverView.ended:type_name -> api.project.v1.TakeoverEnd
 	9,  // 2: api.project.v1.TakeoverView.time_limit_at:type_name -> google.protobuf.Timestamp
-	9,  // 3: api.project.v1.TakeoverHolder.claimed_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: api.project.v1.HeldTakeoverView.takeover:type_name -> api.project.v1.TakeoverView
-	9,  // 5: api.project.v1.HeldTakeoverView.expires_at:type_name -> google.protobuf.Timestamp
-	4,  // 6: api.project.v1.InteractiveTakeoverService.GetTakeover:input_type -> api.project.v1.GetTakeoverRequest
-	5,  // 7: api.project.v1.InteractiveTakeoverService.ClaimTakeover:input_type -> api.project.v1.ClaimTakeoverRequest
-	6,  // 8: api.project.v1.InteractiveTakeoverService.RenewTakeover:input_type -> api.project.v1.RenewTakeoverRequest
-	7,  // 9: api.project.v1.InteractiveTakeoverService.ReleaseTakeover:input_type -> api.project.v1.ReleaseTakeoverRequest
-	0,  // 10: api.project.v1.InteractiveTakeoverService.GetTakeover:output_type -> api.project.v1.TakeoverView
-	3,  // 11: api.project.v1.InteractiveTakeoverService.ClaimTakeover:output_type -> api.project.v1.HeldTakeoverView
-	3,  // 12: api.project.v1.InteractiveTakeoverService.RenewTakeover:output_type -> api.project.v1.HeldTakeoverView
-	8,  // 13: api.project.v1.InteractiveTakeoverService.ReleaseTakeover:output_type -> api.project.v1.ReleaseTakeoverResponse
-	10, // [10:14] is the sub-list for method output_type
-	6,  // [6:10] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	10, // 3: api.project.v1.TakeoverHolder.user:type_name -> api.common.v1.UserRef
+	9,  // 4: api.project.v1.TakeoverHolder.claimed_at:type_name -> google.protobuf.Timestamp
+	10, // 5: api.project.v1.TakeoverEnd.user:type_name -> api.common.v1.UserRef
+	0,  // 6: api.project.v1.HeldTakeoverView.takeover:type_name -> api.project.v1.TakeoverView
+	9,  // 7: api.project.v1.HeldTakeoverView.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 8: api.project.v1.InteractiveTakeoverService.GetTakeover:input_type -> api.project.v1.GetTakeoverRequest
+	5,  // 9: api.project.v1.InteractiveTakeoverService.ClaimTakeover:input_type -> api.project.v1.ClaimTakeoverRequest
+	6,  // 10: api.project.v1.InteractiveTakeoverService.RenewTakeover:input_type -> api.project.v1.RenewTakeoverRequest
+	7,  // 11: api.project.v1.InteractiveTakeoverService.ReleaseTakeover:input_type -> api.project.v1.ReleaseTakeoverRequest
+	0,  // 12: api.project.v1.InteractiveTakeoverService.GetTakeover:output_type -> api.project.v1.TakeoverView
+	3,  // 13: api.project.v1.InteractiveTakeoverService.ClaimTakeover:output_type -> api.project.v1.HeldTakeoverView
+	3,  // 14: api.project.v1.InteractiveTakeoverService.RenewTakeover:output_type -> api.project.v1.HeldTakeoverView
+	8,  // 15: api.project.v1.InteractiveTakeoverService.ReleaseTakeover:output_type -> api.project.v1.ReleaseTakeoverResponse
+	12, // [12:16] is the sub-list for method output_type
+	8,  // [8:12] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_interactive_takeover_proto_init() }

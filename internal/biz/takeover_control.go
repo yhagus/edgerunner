@@ -63,24 +63,22 @@ type takeoverEvent struct {
 }
 
 type takeoverHolderEvent struct {
-	UserID    string    `json:"userId"`
-	Name      string    `json:"name"`
+	User      UserRef   `json:"user"`
 	ClaimedAt time.Time `json:"claimedAt"`
 }
 
 type takeoverEndEvent struct {
 	Reason TakeoverEndReason `json:"reason"`
-	UserID string            `json:"userId"`
-	Name   string            `json:"name"`
+	User   UserRef           `json:"user"`
 }
 
 func newTakeoverEvent(t Takeover, automation Automation) takeoverEvent {
 	event := takeoverEvent{Automation: automation}
 	if h := t.Holder; h != nil {
-		event.Holder = &takeoverHolderEvent{UserID: h.User.ID, Name: h.User.Name, ClaimedAt: h.ClaimedAt}
+		event.Holder = &takeoverHolderEvent{User: h.User, ClaimedAt: h.ClaimedAt}
 	}
 	if t.Ended != nil {
-		event.Ended = &takeoverEndEvent{Reason: t.Ended.Reason, UserID: t.Ended.User.ID, Name: t.Ended.User.Name}
+		event.Ended = &takeoverEndEvent{Reason: t.Ended.Reason, User: t.Ended.User}
 	}
 	return event
 }

@@ -111,7 +111,7 @@ func TestAgentRunsItsUncommittedTestSpecs(t *testing.T) {
 	if len(runs) != 3 || runs[2].ID != run.ID || runs[1].Mode != "ui_headless" {
 		t.Fatalf("runs of the thread = %+v, want 3", runs)
 	}
-	if run = runs[2]; run.Status != "failed" || run.Mode != "api_only" || run.AssetsCommit != "" || run.LaunchedBy == nil || run.LaunchedBy.UserID != c.account.ID {
+	if run = runs[2]; run.Status != "failed" || run.Mode != "api_only" || run.AssetsCommit != "" || run.LaunchedBy == nil || run.LaunchedBy.ID != c.account.ID {
 		t.Errorf("run = %+v", run)
 	}
 	for _, request := range stack.RunnerRequests(t) {

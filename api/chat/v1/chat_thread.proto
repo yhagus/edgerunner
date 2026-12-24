@@ -80,13 +80,6 @@ service ChatThreadService {
   }
 }
 
-// ChatUser is a user with the name they had at that time.
-message ChatUser {
-  // Empty when the account was deleted.
-  string id = 1;
-  string name = 2;
-}
-
 message ChatThreadView {
   string id = 1;
   string project_id = 2;
@@ -97,7 +90,8 @@ message ChatThreadView {
   // is empty after it was deleted.
   string target_environment_id = 4;
   repeated api.common.v1.BranchOverride branch_overrides = 5;
-  ChatUser created_by = 6;
+  // With the name at that time, as all users of a thread.
+  api.common.v1.UserRef created_by = 6;
   // The queued or running turn, which keeps others from sending one; null when
   // there is none.
   ActiveChatTurn active_turn = 7;
@@ -111,7 +105,7 @@ message ActiveChatTurn {
   int32 number = 2;
   // queued or running.
   string status = 3;
-  ChatUser user = 4;
+  api.common.v1.UserRef user = 4;
 }
 
 // ChatTurnView is one prompt with everything the agent did about it. All its
@@ -125,7 +119,7 @@ message ChatTurnView {
   string status = 4;
   // Set when the status is failed or timed_out, null otherwise.
   ChatTurnFailure failure = 5;
-  ChatUser user = 6;
+  api.common.v1.UserRef user = 6;
   string prompt = 7;
   // The environment is empty after it was deleted; its name stays.
   string target_environment_id = 8;

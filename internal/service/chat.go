@@ -192,23 +192,21 @@ func optionalOverrides(in *commonv1.BranchOverrides) (*map[string]string, error)
 	return &overrides, err
 }
 
-func chatUserView(user biz.UserRef) *v1.ChatUser { return &v1.ChatUser{Id: user.ID, Name: user.Name} }
-
 func chatThreadView(t biz.ChatThread) *v1.ChatThreadView {
 	out := &v1.ChatThreadView{Id: t.ID, ProjectId: t.ProjectID, Title: t.Title, TargetEnvironmentId: t.EnvironmentID,
-		CreatedBy: chatUserView(t.Creator), CreatedAt: timestamppb.New(t.CreatedAt), UpdatedAt: timestamppb.New(t.UpdatedAt)}
+		CreatedBy: userRef(t.Creator), CreatedAt: timestamppb.New(t.CreatedAt), UpdatedAt: timestamppb.New(t.UpdatedAt)}
 	for _, id := range slices.Sorted(maps.Keys(t.Overrides)) {
 		out.BranchOverrides = append(out.BranchOverrides, &commonv1.BranchOverride{RepositoryId: id, Ref: t.Overrides[id]})
 	}
 	if active := t.Active; active != nil {
-		out.ActiveTurn = &v1.ActiveChatTurn{Id: active.ID, Number: int32(active.Number), Status: string(active.Status), User: chatUserView(active.User)}
+		out.ActiveTurn = &v1.ActiveChatTurn{Id: active.ID, Number: int32(active.Number), Status: string(active.Status), User: userRef(active.User)}
 	}
 	return out
 }
 
 // chatTurnView returns a turn as the current user may see it.
 func chatTurnView(ctx context.Context, t biz.ChatTurn) *v1.ChatTurnView {
-	out := &v1.ChatTurnView{Id: t.ID, ThreadId: t.ThreadID, Number: int32(t.Number), Status: string(t.Status), User: chatUserView(t.User),
+	out := &v1.ChatTurnView{Id: t.ID, ThreadId: t.ThreadID, Number: int32(t.Number), Status: string(t.Status), User: userRef(t.User),
 		Prompt: t.Prompt, TargetEnvironmentId: t.EnvironmentID, TargetEnvironmentName: t.EnvironmentName, Model: t.Model,
 		SlowMotionMs: int32(t.SlowMotion.Milliseconds()),
 		ItemsSeq:     int32(t.Activity.Seq), ItemsTruncated: t.Activity.Truncated,

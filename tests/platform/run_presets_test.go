@@ -132,7 +132,7 @@ func TestRunPresetLaunch(t *testing.T) {
 
 	run := launch(nil)
 	if run.Mode != "ui_headless" || run.SlowMotionMs != 0 || run.Retries != 1 || !slices.Equal(run.Files, preset.Files) || !slices.Equal(run.Tags, preset.Tags) ||
-		run.Environment.ID != dev.id || run.RunPresetID != preset.ID || run.RunPresetName != "UAT" || run.ScheduledRunID != "" || run.LaunchedBy.UserID != dev.account.ID || run.Capture != preset.Capture {
+		run.Environment.ID != dev.id || run.RunPresetID != preset.ID || run.RunPresetName != "UAT" || run.ScheduledRunID != "" || run.LaunchedBy.ID != dev.account.ID || run.Capture != preset.Capture {
 		t.Errorf("launched run = %+v", run)
 	}
 	// "Run & Watch Live"

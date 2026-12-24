@@ -25,7 +25,7 @@ func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFind
 	for _, f := range findings {
 		out.Items = append(out.Items, &v1.QaFindingSummary{Id: f.ID, ProjectId: f.ProjectID, Title: f.Title, Severity: string(f.Severity),
 			Status: string(f.Status), Origin: string(f.Origin), TargetEnvironmentName: f.EnvironmentName, TestRunId: f.TestRunID,
-			ArtifactCount: int32(f.Artifacts), CodeReferenceCount: int32(f.References), CreatedBy: &v1.QaFindingUser{Id: f.CreatedBy.ID, Name: f.CreatedBy.Name},
+			ArtifactCount: int32(f.Artifacts), CodeReferenceCount: int32(f.References), CreatedBy: userRef(f.CreatedBy),
 			CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt)})
 	}
 	return out, nil
@@ -102,7 +102,7 @@ func qaFindingView(f biz.QAFinding, err error) (*v1.QaFindingView, error) {
 	}
 	view := &v1.QaFindingView{Id: f.ID, ProjectId: f.ProjectID, Title: f.Title, Severity: string(f.Severity), Status: string(f.Status),
 		Description: f.Description, Steps: f.Steps, Origin: string(f.Origin), ChatThreadId: f.ChatThreadID, ChatTurnId: f.ChatTurnID,
-		CreatedBy: &v1.QaFindingUser{Id: f.CreatedBy.ID, Name: f.CreatedBy.Name},
+		CreatedBy: userRef(f.CreatedBy),
 		CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt)}
 	if e := f.Environment; e.Name != "" {
 		view.Environment = &v1.QaFindingEnvironment{Id: e.ID, Name: e.Name, WebBaseUrl: e.WebBaseURL, ApiBaseUrl: e.APIBaseURL}

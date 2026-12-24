@@ -123,6 +123,60 @@ func (x *BranchOverrides) GetValues() []*BranchOverride {
 	return nil
 }
 
+// UserRef is a user where the API mentions one.
+type UserRef struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when the account was deleted but the name is still known.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserRef) Reset() {
+	*x = UserRef{}
+	mi := &file_api_common_v1_common_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserRef) ProtoMessage() {}
+
+func (x *UserRef) ProtoReflect() protoreflect.Message {
+	mi := &file_api_common_v1_common_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserRef.ProtoReflect.Descriptor instead.
+func (*UserRef) Descriptor() ([]byte, []int) {
+	return file_api_common_v1_common_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UserRef) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UserRef) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 var File_api_common_v1_common_proto protoreflect.FileDescriptor
 
 const file_api_common_v1_common_proto_rawDesc = "" +
@@ -132,7 +186,10 @@ const file_api_common_v1_common_proto_rawDesc = "" +
 	"\rrepository_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\frepositoryId\x121\n" +
 	"\x03ref\x18\x02 \x01(\tB\x1f\xbaH\x1cr\x1a\x10\x01\x18\xff\x012\x13^[^\\x00-\\x20\\x7f]+$R\x03ref\"S\n" +
 	"\x0fBranchOverrides\x12@\n" +
-	"\x06values\x18\x01 \x03(\v2\x1d.api.common.v1.BranchOverrideB\t\xbaH\x06\x92\x01\x03\x10\xc8\x01R\x06valuesB#Z!edgerunner/api/common/v1;commonv1b\x06proto3"
+	"\x06values\x18\x01 \x03(\v2\x1d.api.common.v1.BranchOverrideB\t\xbaH\x06\x92\x01\x03\x10\xc8\x01R\x06values\"-\n" +
+	"\aUserRef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04nameB#Z!edgerunner/api/common/v1;commonv1b\x06proto3"
 
 var (
 	file_api_common_v1_common_proto_rawDescOnce sync.Once
@@ -146,10 +203,11 @@ func file_api_common_v1_common_proto_rawDescGZIP() []byte {
 	return file_api_common_v1_common_proto_rawDescData
 }
 
-var file_api_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_api_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_api_common_v1_common_proto_goTypes = []any{
 	(*BranchOverride)(nil),  // 0: api.common.v1.BranchOverride
 	(*BranchOverrides)(nil), // 1: api.common.v1.BranchOverrides
+	(*UserRef)(nil),         // 2: api.common.v1.UserRef
 }
 var file_api_common_v1_common_proto_depIdxs = []int32{
 	0, // 0: api.common.v1.BranchOverrides.values:type_name -> api.common.v1.BranchOverride
@@ -171,7 +229,7 @@ func file_api_common_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_common_v1_common_proto_rawDesc), len(file_api_common_v1_common_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

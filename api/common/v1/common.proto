@@ -17,3 +17,10 @@ message BranchOverride {
 message BranchOverrides {
   repeated BranchOverride values = 1 [(buf.validate.field).repeated.max_items = 200];
 }
+
+// UserRef is a user where the API mentions one.
+message UserRef {
+  // Empty when the account was deleted but the name is still known.
+  string id = 1;
+  string name = 2;
+}

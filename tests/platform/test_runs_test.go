@@ -22,6 +22,9 @@ import (
 // testRunTimeout is ample for a scripted run on a busy machine.
 const testRunTimeout = 60 * time.Second
 
+// userRef is a user as the API mentions one.
+type userRef struct{ ID, Name string }
+
 // testRun is a Test Run as the API returns it.
 type testRun struct {
 	ID, ProjectID, Mode, Status, AssetsCommit, ChatThreadID string
@@ -32,7 +35,7 @@ type testRun struct {
 	Files, Tags                                             []string
 	Retries                                                 int
 	Refs                                                    []struct{ RepositoryID, RepositoryName, Ref, Source, Status, Commit string }
-	LaunchedBy                                              *struct{ UserID, Name string }
+	LaunchedBy                                              *userRef
 	Counts                                                  testCounts
 	DurationMS                                              float64
 	CreatedAt                                               time.Time
@@ -232,7 +235,7 @@ func TestTestRunKeepsResultsAndArtifactsWithoutSecrets(t *testing.T) {
 		writeStep("test-results/rejects/body.json", `{"p":`+string(inJSON)+`}`),
 	}})
 	launched := dev.launch(t, map[string]any{"files": []string{file}, "tags": []string{"@smoke", "@a.b"}, "retries": 1})
-	if launched.Status != "queued" || launched.StartedAt != nil || launched.LaunchedBy == nil || launched.LaunchedBy.UserID != dev.account.ID {
+	if launched.Status != "queued" || launched.StartedAt != nil || launched.LaunchedBy == nil || launched.LaunchedBy.ID != dev.account.ID {
 		t.Errorf("launched run = %+v", launched)
 	}
 	other1 := stg.launch(t, map[string]any{"mode": "ui_live"})

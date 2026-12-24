@@ -51,7 +51,7 @@ func browserAuthStateView(s biz.BrowserAuthState) *v1.BrowserAuthStateView {
 	view := &v1.BrowserAuthStateView{Id: s.ID, TargetEnvironmentId: s.EnvironmentID, Label: s.Label, Cookies: int32(s.Cookies), Origins: int32(s.Origins),
 		CapturedAt: timestamppb.New(s.CapturedAt)}
 	if s.CapturedBy.ID != "" {
-		view.CapturedBy = &v1.BrowserAuthStateUser{UserId: s.CapturedBy.ID, Name: s.CapturedBy.Name}
+		view.CapturedBy = userRef(s.CapturedBy)
 	}
 	return view
 }

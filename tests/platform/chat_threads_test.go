@@ -511,11 +511,11 @@ func TestChatTurnCommitsQAAssets(t *testing.T) {
 	var history struct {
 		Items []struct {
 			Sha, Message, ChatThreadID string
-			Author                     struct{ UserID string }
+			Author                     userRef
 		}
 	}
 	c.srv.Do(t, "GET", assets+"/commits", c.account.AccessToken, nil).Want(t, 200, &history)
-	if commit := history.Items[0]; commit.Sha != a.CommitSha || commit.ChatThreadID != thread.ID || commit.Author.UserID != c.account.ID || !strings.Contains(commit.Message, "Write tests") {
+	if commit := history.Items[0]; commit.Sha != a.CommitSha || commit.ChatThreadID != thread.ID || commit.Author.ID != c.account.ID || !strings.Contains(commit.Message, "Write tests") {
 		t.Errorf("latest commit = %+v, want %s by the user in the thread", commit, a.CommitSha)
 	}
 }

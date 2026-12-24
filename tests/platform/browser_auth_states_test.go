@@ -29,7 +29,7 @@ const (
 type authState struct {
 	ID, TargetEnvironmentID, Label string
 	Cookies, Origins               int
-	CapturedBy                     *struct{ UserID, Name string }
+	CapturedBy                     *userRef
 	CapturedAt                     string
 }
 
@@ -88,7 +88,7 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	p.save(t, run, other, map[string]any{"label": "theirs", "takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
 	var saved authState
 	p.save(t, run, by, map[string]any{"label": "QA user", "takeoverId": held.TakeoverID}).Want(t, http.StatusCreated, &saved)
-	if saved.ID == "" || saved.TargetEnvironmentID != p.id || saved.Label != "QA user" || saved.Cookies != 2 || saved.Origins != 1 || saved.CapturedBy == nil || saved.CapturedBy.UserID != by.ID {
+	if saved.ID == "" || saved.TargetEnvironmentID != p.id || saved.Label != "QA user" || saved.Cookies != 2 || saved.Origins != 1 || saved.CapturedBy == nil || saved.CapturedBy.ID != by.ID {
 		t.Errorf("saved = %+v", saved)
 	}
 	p.save(t, run, by, map[string]any{"label": "QA user", "takeoverId": held.TakeoverID}).WantError(t, 409, "BROWSER_AUTH_STATE_LABEL_TAKEN")
@@ -96,7 +96,7 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	// Without a takeover, anybody who may have one can save. The ID stays.
 	var replaced authState
 	p.save(t, run, other, map[string]any{"label": "QA user", "replace": true}).Want(t, http.StatusCreated, &replaced)
-	if replaced.ID != saved.ID || replaced.CapturedBy.UserID != other.ID || replaced.CapturedAt == saved.CapturedAt {
+	if replaced.ID != saved.ID || replaced.CapturedBy.ID != other.ID || replaced.CapturedAt == saved.CapturedAt {
 		t.Errorf("replaced = %+v, saved = %+v", replaced, saved)
 	}
 	p.stack.SignalRunner(t, "saved")

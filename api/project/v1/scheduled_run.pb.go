@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -36,7 +37,7 @@ type ScheduledRunView struct {
 	TimeZone      string                 `protobuf:"bytes,7,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	Enabled       bool                   `protobuf:"varint,8,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// The user the runs act for; null after the account was deleted.
-	Owner *ScheduledRunOwner `protobuf:"bytes,9,opt,name=owner,proto3" json:"owner,omitempty"`
+	Owner *v1.UserRef `protobuf:"bytes,9,opt,name=owner,proto3" json:"owner,omitempty"`
 	// null while the schedule is disabled.
 	NextRunAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=next_run_at,json=nextRunAt,proto3" json:"next_run_at,omitempty"`
 	// The latest Test Run of the schedule; null before the first one.
@@ -140,7 +141,7 @@ func (x *ScheduledRunView) GetEnabled() bool {
 	return false
 }
 
-func (x *ScheduledRunView) GetOwner() *ScheduledRunOwner {
+func (x *ScheduledRunView) GetOwner() *v1.UserRef {
 	if x != nil {
 		return x.Owner
 	}
@@ -196,58 +197,6 @@ func (x *ScheduledRunView) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type ScheduledRunOwner struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ScheduledRunOwner) Reset() {
-	*x = ScheduledRunOwner{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ScheduledRunOwner) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ScheduledRunOwner) ProtoMessage() {}
-
-func (x *ScheduledRunOwner) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ScheduledRunOwner.ProtoReflect.Descriptor instead.
-func (*ScheduledRunOwner) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *ScheduledRunOwner) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *ScheduledRunOwner) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
 type ScheduledTestRun struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -262,7 +211,7 @@ type ScheduledTestRun struct {
 
 func (x *ScheduledTestRun) Reset() {
 	*x = ScheduledTestRun{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[2]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +223,7 @@ func (x *ScheduledTestRun) String() string {
 func (*ScheduledTestRun) ProtoMessage() {}
 
 func (x *ScheduledTestRun) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[2]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +236,7 @@ func (x *ScheduledTestRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduledTestRun.ProtoReflect.Descriptor instead.
 func (*ScheduledTestRun) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ScheduledTestRun) GetId() string {
@@ -335,7 +284,7 @@ type DueTimeResult struct {
 
 func (x *DueTimeResult) Reset() {
 	*x = DueTimeResult{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[3]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +296,7 @@ func (x *DueTimeResult) String() string {
 func (*DueTimeResult) ProtoMessage() {}
 
 func (x *DueTimeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[3]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +309,7 @@ func (x *DueTimeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DueTimeResult.ProtoReflect.Descriptor instead.
 func (*DueTimeResult) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *DueTimeResult) GetDueAt() *timestamppb.Timestamp {
@@ -404,7 +353,7 @@ type WebhookView struct {
 
 func (x *WebhookView) Reset() {
 	*x = WebhookView{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[4]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -416,7 +365,7 @@ func (x *WebhookView) String() string {
 func (*WebhookView) ProtoMessage() {}
 
 func (x *WebhookView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[4]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -429,7 +378,7 @@ func (x *WebhookView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhookView.ProtoReflect.Descriptor instead.
 func (*WebhookView) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WebhookView) GetKind() string {
@@ -484,7 +433,7 @@ type WebhookDeliveryView struct {
 
 func (x *WebhookDeliveryView) Reset() {
 	*x = WebhookDeliveryView{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[5]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -496,7 +445,7 @@ func (x *WebhookDeliveryView) String() string {
 func (*WebhookDeliveryView) ProtoMessage() {}
 
 func (x *WebhookDeliveryView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[5]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -509,7 +458,7 @@ func (x *WebhookDeliveryView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhookDeliveryView.ProtoReflect.Descriptor instead.
 func (*WebhookDeliveryView) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WebhookDeliveryView) GetTestRunId() string {
@@ -614,7 +563,7 @@ type WebhookInput struct {
 
 func (x *WebhookInput) Reset() {
 	*x = WebhookInput{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[6]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +575,7 @@ func (x *WebhookInput) String() string {
 func (*WebhookInput) ProtoMessage() {}
 
 func (x *WebhookInput) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[6]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +588,7 @@ func (x *WebhookInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhookInput.ProtoReflect.Descriptor instead.
 func (*WebhookInput) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WebhookInput) GetKind() string {
@@ -674,7 +623,7 @@ type WebhookHeaderInput struct {
 
 func (x *WebhookHeaderInput) Reset() {
 	*x = WebhookHeaderInput{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[7]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -686,7 +635,7 @@ func (x *WebhookHeaderInput) String() string {
 func (*WebhookHeaderInput) ProtoMessage() {}
 
 func (x *WebhookHeaderInput) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[7]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -699,7 +648,7 @@ func (x *WebhookHeaderInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhookHeaderInput.ProtoReflect.Descriptor instead.
 func (*WebhookHeaderInput) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WebhookHeaderInput) GetName() string {
@@ -725,7 +674,7 @@ type ListScheduledRunsRequest struct {
 
 func (x *ListScheduledRunsRequest) Reset() {
 	*x = ListScheduledRunsRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[8]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -737,7 +686,7 @@ func (x *ListScheduledRunsRequest) String() string {
 func (*ListScheduledRunsRequest) ProtoMessage() {}
 
 func (x *ListScheduledRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[8]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -750,7 +699,7 @@ func (x *ListScheduledRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduledRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListScheduledRunsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListScheduledRunsRequest) GetProjectId() string {
@@ -769,7 +718,7 @@ type ListScheduledRunsResponse struct {
 
 func (x *ListScheduledRunsResponse) Reset() {
 	*x = ListScheduledRunsResponse{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[9]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -781,7 +730,7 @@ func (x *ListScheduledRunsResponse) String() string {
 func (*ListScheduledRunsResponse) ProtoMessage() {}
 
 func (x *ListScheduledRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[9]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -794,7 +743,7 @@ func (x *ListScheduledRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduledRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListScheduledRunsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListScheduledRunsResponse) GetItems() []*ScheduledRunView {
@@ -814,7 +763,7 @@ type GetScheduledRunRequest struct {
 
 func (x *GetScheduledRunRequest) Reset() {
 	*x = GetScheduledRunRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[10]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +775,7 @@ func (x *GetScheduledRunRequest) String() string {
 func (*GetScheduledRunRequest) ProtoMessage() {}
 
 func (x *GetScheduledRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[10]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +788,7 @@ func (x *GetScheduledRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScheduledRunRequest.ProtoReflect.Descriptor instead.
 func (*GetScheduledRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{10}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetScheduledRunRequest) GetProjectId() string {
@@ -874,7 +823,7 @@ type CreateScheduledRunRequest struct {
 
 func (x *CreateScheduledRunRequest) Reset() {
 	*x = CreateScheduledRunRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[11]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +835,7 @@ func (x *CreateScheduledRunRequest) String() string {
 func (*CreateScheduledRunRequest) ProtoMessage() {}
 
 func (x *CreateScheduledRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[11]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +848,7 @@ func (x *CreateScheduledRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScheduledRunRequest.ProtoReflect.Descriptor instead.
 func (*CreateScheduledRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{11}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateScheduledRunRequest) GetProjectId() string {
@@ -967,7 +916,7 @@ type UpdateScheduledRunRequest struct {
 
 func (x *UpdateScheduledRunRequest) Reset() {
 	*x = UpdateScheduledRunRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[12]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +928,7 @@ func (x *UpdateScheduledRunRequest) String() string {
 func (*UpdateScheduledRunRequest) ProtoMessage() {}
 
 func (x *UpdateScheduledRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[12]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +941,7 @@ func (x *UpdateScheduledRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScheduledRunRequest.ProtoReflect.Descriptor instead.
 func (*UpdateScheduledRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{12}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateScheduledRunRequest) GetProjectId() string {
@@ -1054,7 +1003,7 @@ type DeleteScheduledRunRequest struct {
 
 func (x *DeleteScheduledRunRequest) Reset() {
 	*x = DeleteScheduledRunRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[13]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1015,7 @@ func (x *DeleteScheduledRunRequest) String() string {
 func (*DeleteScheduledRunRequest) ProtoMessage() {}
 
 func (x *DeleteScheduledRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[13]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +1028,7 @@ func (x *DeleteScheduledRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduledRunRequest.ProtoReflect.Descriptor instead.
 func (*DeleteScheduledRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{13}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteScheduledRunRequest) GetProjectId() string {
@@ -1104,7 +1053,7 @@ type DeleteScheduledRunResponse struct {
 
 func (x *DeleteScheduledRunResponse) Reset() {
 	*x = DeleteScheduledRunResponse{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[14]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1116,7 +1065,7 @@ func (x *DeleteScheduledRunResponse) String() string {
 func (*DeleteScheduledRunResponse) ProtoMessage() {}
 
 func (x *DeleteScheduledRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[14]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1129,7 +1078,7 @@ func (x *DeleteScheduledRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduledRunResponse.ProtoReflect.Descriptor instead.
 func (*DeleteScheduledRunResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{14}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{13}
 }
 
 type SetScheduledRunWebhookRequest struct {
@@ -1146,7 +1095,7 @@ type SetScheduledRunWebhookRequest struct {
 
 func (x *SetScheduledRunWebhookRequest) Reset() {
 	*x = SetScheduledRunWebhookRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[15]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +1107,7 @@ func (x *SetScheduledRunWebhookRequest) String() string {
 func (*SetScheduledRunWebhookRequest) ProtoMessage() {}
 
 func (x *SetScheduledRunWebhookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[15]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1171,7 +1120,7 @@ func (x *SetScheduledRunWebhookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetScheduledRunWebhookRequest.ProtoReflect.Descriptor instead.
 func (*SetScheduledRunWebhookRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetScheduledRunWebhookRequest) GetProjectId() string {
@@ -1219,7 +1168,7 @@ type DeleteScheduledRunWebhookRequest struct {
 
 func (x *DeleteScheduledRunWebhookRequest) Reset() {
 	*x = DeleteScheduledRunWebhookRequest{}
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[16]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1180,7 @@ func (x *DeleteScheduledRunWebhookRequest) String() string {
 func (*DeleteScheduledRunWebhookRequest) ProtoMessage() {}
 
 func (x *DeleteScheduledRunWebhookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[16]
+	mi := &file_api_project_v1_scheduled_run_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,7 +1193,7 @@ func (x *DeleteScheduledRunWebhookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduledRunWebhookRequest.ProtoReflect.Descriptor instead.
 func (*DeleteScheduledRunWebhookRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_scheduled_run_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeleteScheduledRunWebhookRequest) GetProjectId() string {
@@ -1265,7 +1214,7 @@ var File_api_project_v1_scheduled_run_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_scheduled_run_proto_rawDesc = "" +
 	"\n" +
-	"\"api/project/v1/scheduled_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x05\n" +
+	"\"api/project/v1/scheduled_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x05\n" +
 	"\x10ScheduledRunView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1275,8 +1224,8 @@ const file_api_project_v1_scheduled_run_proto_rawDesc = "" +
 	"\x0frun_preset_name\x18\x05 \x01(\tR\rrunPresetName\x12\x12\n" +
 	"\x04cron\x18\x06 \x01(\tR\x04cron\x12\x1b\n" +
 	"\ttime_zone\x18\a \x01(\tR\btimeZone\x12\x18\n" +
-	"\aenabled\x18\b \x01(\bR\aenabled\x127\n" +
-	"\x05owner\x18\t \x01(\v2!.api.project.v1.ScheduledRunOwnerR\x05owner\x12:\n" +
+	"\aenabled\x18\b \x01(\bR\aenabled\x12,\n" +
+	"\x05owner\x18\t \x01(\v2\x16.api.common.v1.UserRefR\x05owner\x12:\n" +
 	"\vnext_run_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tnextRunAt\x12;\n" +
 	"\blast_run\x18\v \x01(\v2 .api.project.v1.ScheduledTestRunR\alastRun\x128\n" +
@@ -1287,10 +1236,7 @@ const file_api_project_v1_scheduled_run_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"@\n" +
-	"\x11ScheduledRunOwner\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xb2\x01\n" +
+	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xb2\x01\n" +
 	"\x10ScheduledTestRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x129\n" +
@@ -1405,57 +1351,57 @@ func file_api_project_v1_scheduled_run_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_scheduled_run_proto_rawDescData
 }
 
-var file_api_project_v1_scheduled_run_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_project_v1_scheduled_run_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_api_project_v1_scheduled_run_proto_goTypes = []any{
 	(*ScheduledRunView)(nil),                 // 0: api.project.v1.ScheduledRunView
-	(*ScheduledRunOwner)(nil),                // 1: api.project.v1.ScheduledRunOwner
-	(*ScheduledTestRun)(nil),                 // 2: api.project.v1.ScheduledTestRun
-	(*DueTimeResult)(nil),                    // 3: api.project.v1.DueTimeResult
-	(*WebhookView)(nil),                      // 4: api.project.v1.WebhookView
-	(*WebhookDeliveryView)(nil),              // 5: api.project.v1.WebhookDeliveryView
-	(*WebhookInput)(nil),                     // 6: api.project.v1.WebhookInput
-	(*WebhookHeaderInput)(nil),               // 7: api.project.v1.WebhookHeaderInput
-	(*ListScheduledRunsRequest)(nil),         // 8: api.project.v1.ListScheduledRunsRequest
-	(*ListScheduledRunsResponse)(nil),        // 9: api.project.v1.ListScheduledRunsResponse
-	(*GetScheduledRunRequest)(nil),           // 10: api.project.v1.GetScheduledRunRequest
-	(*CreateScheduledRunRequest)(nil),        // 11: api.project.v1.CreateScheduledRunRequest
-	(*UpdateScheduledRunRequest)(nil),        // 12: api.project.v1.UpdateScheduledRunRequest
-	(*DeleteScheduledRunRequest)(nil),        // 13: api.project.v1.DeleteScheduledRunRequest
-	(*DeleteScheduledRunResponse)(nil),       // 14: api.project.v1.DeleteScheduledRunResponse
-	(*SetScheduledRunWebhookRequest)(nil),    // 15: api.project.v1.SetScheduledRunWebhookRequest
-	(*DeleteScheduledRunWebhookRequest)(nil), // 16: api.project.v1.DeleteScheduledRunWebhookRequest
+	(*ScheduledTestRun)(nil),                 // 1: api.project.v1.ScheduledTestRun
+	(*DueTimeResult)(nil),                    // 2: api.project.v1.DueTimeResult
+	(*WebhookView)(nil),                      // 3: api.project.v1.WebhookView
+	(*WebhookDeliveryView)(nil),              // 4: api.project.v1.WebhookDeliveryView
+	(*WebhookInput)(nil),                     // 5: api.project.v1.WebhookInput
+	(*WebhookHeaderInput)(nil),               // 6: api.project.v1.WebhookHeaderInput
+	(*ListScheduledRunsRequest)(nil),         // 7: api.project.v1.ListScheduledRunsRequest
+	(*ListScheduledRunsResponse)(nil),        // 8: api.project.v1.ListScheduledRunsResponse
+	(*GetScheduledRunRequest)(nil),           // 9: api.project.v1.GetScheduledRunRequest
+	(*CreateScheduledRunRequest)(nil),        // 10: api.project.v1.CreateScheduledRunRequest
+	(*UpdateScheduledRunRequest)(nil),        // 11: api.project.v1.UpdateScheduledRunRequest
+	(*DeleteScheduledRunRequest)(nil),        // 12: api.project.v1.DeleteScheduledRunRequest
+	(*DeleteScheduledRunResponse)(nil),       // 13: api.project.v1.DeleteScheduledRunResponse
+	(*SetScheduledRunWebhookRequest)(nil),    // 14: api.project.v1.SetScheduledRunWebhookRequest
+	(*DeleteScheduledRunWebhookRequest)(nil), // 15: api.project.v1.DeleteScheduledRunWebhookRequest
+	(*v1.UserRef)(nil),                       // 16: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),            // 17: google.protobuf.Timestamp
 }
 var file_api_project_v1_scheduled_run_proto_depIdxs = []int32{
-	1,  // 0: api.project.v1.ScheduledRunView.owner:type_name -> api.project.v1.ScheduledRunOwner
+	16, // 0: api.project.v1.ScheduledRunView.owner:type_name -> api.common.v1.UserRef
 	17, // 1: api.project.v1.ScheduledRunView.next_run_at:type_name -> google.protobuf.Timestamp
-	2,  // 2: api.project.v1.ScheduledRunView.last_run:type_name -> api.project.v1.ScheduledTestRun
-	3,  // 3: api.project.v1.ScheduledRunView.last_due:type_name -> api.project.v1.DueTimeResult
-	4,  // 4: api.project.v1.ScheduledRunView.webhook:type_name -> api.project.v1.WebhookView
+	1,  // 2: api.project.v1.ScheduledRunView.last_run:type_name -> api.project.v1.ScheduledTestRun
+	2,  // 3: api.project.v1.ScheduledRunView.last_due:type_name -> api.project.v1.DueTimeResult
+	3,  // 4: api.project.v1.ScheduledRunView.webhook:type_name -> api.project.v1.WebhookView
 	17, // 5: api.project.v1.ScheduledRunView.created_at:type_name -> google.protobuf.Timestamp
 	17, // 6: api.project.v1.ScheduledRunView.updated_at:type_name -> google.protobuf.Timestamp
 	17, // 7: api.project.v1.ScheduledTestRun.created_at:type_name -> google.protobuf.Timestamp
 	17, // 8: api.project.v1.ScheduledTestRun.finished_at:type_name -> google.protobuf.Timestamp
 	17, // 9: api.project.v1.DueTimeResult.due_at:type_name -> google.protobuf.Timestamp
-	5,  // 10: api.project.v1.WebhookView.last_delivery:type_name -> api.project.v1.WebhookDeliveryView
+	4,  // 10: api.project.v1.WebhookView.last_delivery:type_name -> api.project.v1.WebhookDeliveryView
 	17, // 11: api.project.v1.WebhookDeliveryView.attempted_at:type_name -> google.protobuf.Timestamp
 	17, // 12: api.project.v1.WebhookDeliveryView.next_attempt_at:type_name -> google.protobuf.Timestamp
-	7,  // 13: api.project.v1.WebhookInput.headers:type_name -> api.project.v1.WebhookHeaderInput
+	6,  // 13: api.project.v1.WebhookInput.headers:type_name -> api.project.v1.WebhookHeaderInput
 	0,  // 14: api.project.v1.ListScheduledRunsResponse.items:type_name -> api.project.v1.ScheduledRunView
-	6,  // 15: api.project.v1.CreateScheduledRunRequest.webhook:type_name -> api.project.v1.WebhookInput
-	7,  // 16: api.project.v1.SetScheduledRunWebhookRequest.headers:type_name -> api.project.v1.WebhookHeaderInput
-	8,  // 17: api.project.v1.ScheduledRunService.ListScheduledRuns:input_type -> api.project.v1.ListScheduledRunsRequest
-	10, // 18: api.project.v1.ScheduledRunService.GetScheduledRun:input_type -> api.project.v1.GetScheduledRunRequest
-	11, // 19: api.project.v1.ScheduledRunService.CreateScheduledRun:input_type -> api.project.v1.CreateScheduledRunRequest
-	12, // 20: api.project.v1.ScheduledRunService.UpdateScheduledRun:input_type -> api.project.v1.UpdateScheduledRunRequest
-	13, // 21: api.project.v1.ScheduledRunService.DeleteScheduledRun:input_type -> api.project.v1.DeleteScheduledRunRequest
-	15, // 22: api.project.v1.ScheduledRunService.SetScheduledRunWebhook:input_type -> api.project.v1.SetScheduledRunWebhookRequest
-	16, // 23: api.project.v1.ScheduledRunService.DeleteScheduledRunWebhook:input_type -> api.project.v1.DeleteScheduledRunWebhookRequest
-	9,  // 24: api.project.v1.ScheduledRunService.ListScheduledRuns:output_type -> api.project.v1.ListScheduledRunsResponse
+	5,  // 15: api.project.v1.CreateScheduledRunRequest.webhook:type_name -> api.project.v1.WebhookInput
+	6,  // 16: api.project.v1.SetScheduledRunWebhookRequest.headers:type_name -> api.project.v1.WebhookHeaderInput
+	7,  // 17: api.project.v1.ScheduledRunService.ListScheduledRuns:input_type -> api.project.v1.ListScheduledRunsRequest
+	9,  // 18: api.project.v1.ScheduledRunService.GetScheduledRun:input_type -> api.project.v1.GetScheduledRunRequest
+	10, // 19: api.project.v1.ScheduledRunService.CreateScheduledRun:input_type -> api.project.v1.CreateScheduledRunRequest
+	11, // 20: api.project.v1.ScheduledRunService.UpdateScheduledRun:input_type -> api.project.v1.UpdateScheduledRunRequest
+	12, // 21: api.project.v1.ScheduledRunService.DeleteScheduledRun:input_type -> api.project.v1.DeleteScheduledRunRequest
+	14, // 22: api.project.v1.ScheduledRunService.SetScheduledRunWebhook:input_type -> api.project.v1.SetScheduledRunWebhookRequest
+	15, // 23: api.project.v1.ScheduledRunService.DeleteScheduledRunWebhook:input_type -> api.project.v1.DeleteScheduledRunWebhookRequest
+	8,  // 24: api.project.v1.ScheduledRunService.ListScheduledRuns:output_type -> api.project.v1.ListScheduledRunsResponse
 	0,  // 25: api.project.v1.ScheduledRunService.GetScheduledRun:output_type -> api.project.v1.ScheduledRunView
 	0,  // 26: api.project.v1.ScheduledRunService.CreateScheduledRun:output_type -> api.project.v1.ScheduledRunView
 	0,  // 27: api.project.v1.ScheduledRunService.UpdateScheduledRun:output_type -> api.project.v1.ScheduledRunView
-	14, // 28: api.project.v1.ScheduledRunService.DeleteScheduledRun:output_type -> api.project.v1.DeleteScheduledRunResponse
+	13, // 28: api.project.v1.ScheduledRunService.DeleteScheduledRun:output_type -> api.project.v1.DeleteScheduledRunResponse
 	0,  // 29: api.project.v1.ScheduledRunService.SetScheduledRunWebhook:output_type -> api.project.v1.ScheduledRunView
 	0,  // 30: api.project.v1.ScheduledRunService.DeleteScheduledRunWebhook:output_type -> api.project.v1.ScheduledRunView
 	24, // [24:31] is the sub-list for method output_type
@@ -1470,15 +1416,15 @@ func file_api_project_v1_scheduled_run_proto_init() {
 	if File_api_project_v1_scheduled_run_proto != nil {
 		return
 	}
+	file_api_project_v1_scheduled_run_proto_msgTypes[10].OneofWrappers = []any{}
 	file_api_project_v1_scheduled_run_proto_msgTypes[11].OneofWrappers = []any{}
-	file_api_project_v1_scheduled_run_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_scheduled_run_proto_rawDesc), len(file_api_project_v1_scheduled_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

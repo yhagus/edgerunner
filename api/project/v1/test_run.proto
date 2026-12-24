@@ -29,8 +29,8 @@ option go_package = "api/project/v1;projectv1";
 //     became known later, such as what a person typed, is hidden there but not
 //     in the events before
 //   preview {state}, where state is that of TestRunView.preview
-//   takeover {holder: {userId, name, claimedAt} or null, automation, ended:
-//     {reason, userId, name} or null}, as in TakeoverView
+//   takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:
+//     {reason, user: {id, name}} or null}, as in TakeoverView
 //   artifacts_saving {}
 //   run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //   reset {}: events are missing, load the run again
@@ -114,7 +114,7 @@ message TestRunView {
   // after the thread was deleted, which the run survives.
   string chat_thread_id = 12;
   // null after the user was deleted.
-  TestRunUser launched_by = 13;
+  api.common.v1.UserRef launched_by = 13;
   TestRunCounts counts = 14;
   // From the start to the end, 0 before that.
   double duration_ms = 15;
@@ -210,11 +210,6 @@ message TestRunRef {
   string status = 5;
   // Empty unless resolved.
   string commit = 6;
-}
-
-message TestRunUser {
-  string user_id = 1;
-  string name = 2;
 }
 
 // TestRunCounts counts tests, not attempts at them.

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -47,14 +48,9 @@ message BrowserAuthStateView {
   int32 cookies = 4;
   int32 origins = 5;
   // null after the user was deleted.
-  BrowserAuthStateUser captured_by = 6;
+  api.common.v1.UserRef captured_by = 6;
   // When it was saved, or replaced.
   google.protobuf.Timestamp captured_at = 7;
-}
-
-message BrowserAuthStateUser {
-  string user_id = 1;
-  string name = 2;
 }
 
 message ListBrowserAuthStatesRequest {
