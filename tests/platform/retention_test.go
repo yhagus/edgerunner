@@ -28,7 +28,7 @@ func TestWorkerDeletesExpiredArtifacts(t *testing.T) {
 		kept := put(t, &short, biz.NewArtifact{Kind: biz.ArtifactThreadTranscript, Name: "session.jsonl", Keep: true}, "{}")
 
 		stack.Start(t, "worker")
-		eventually(t, "the expired artifact is gone", func() bool { return artifactRows(t, stack) == 2 })
+		support.Eventually(t, "the expired artifact is gone", func() bool { return artifactRows(t, stack) == 2 })
 		if _, err := stack.Blobs(t).Open(t.Context(), blobs.keys[1]); !errors.Is(err, biz.ErrBlobMissing) {
 			t.Errorf("expired blob = %v, want ErrBlobMissing", err)
 		}
@@ -127,22 +127,12 @@ func TestPeriodicJobRunsOncePerInterval(t *testing.T) {
 			}
 		})
 	}
-	eventually(t, "the job ran in three intervals", func() bool { mu.Lock(); defer mu.Unlock(); return len(runs) >= 3 })
+	support.Eventually(t, "the job ran in three intervals", func() bool { mu.Lock(); defer mu.Unlock(); return len(runs) >= 3 })
 	mu.Lock()
 	defer mu.Unlock()
 	for slot, n := range runs {
 		if n != 1 || slot.Truncate(every) != slot {
 			t.Errorf("job ran %d times in the interval ending %v, want once with the deadline at its end", n, slot)
-		}
-	}
-}
-
-// eventually waits up to 20 seconds for done.
-func eventually(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); !done(); time.Sleep(50 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting until %s", what)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -73,15 +74,10 @@ func (e environment) scheduled(t *testing.T, id string) scheduledRun {
 // awaitSchedule polls the schedule until done accepts it.
 func (e environment) awaitSchedule(t *testing.T, id string, done func(scheduledRun) bool) scheduledRun {
 	t.Helper()
-	for deadline := time.Now().Add(testRunTimeout); ; time.Sleep(50 * time.Millisecond) {
-		s := e.scheduled(t, id)
-		if done(s) {
-			return s
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("schedule stays %+v %+v\n%s", s, s.LastDue, e.srv.Logs())
-		}
-	}
+	return support.Await(t, testRunTimeout, func() scheduledRun { return e.scheduled(t, id) }, done,
+		func(s scheduledRun) string {
+			return fmt.Sprintf("schedule stays %+v %+v\n%s", s, s.LastDue, e.srv.Logs())
+		})
 }
 
 // makeDue moves the next time of the schedule to at.

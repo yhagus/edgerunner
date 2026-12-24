@@ -68,7 +68,7 @@ func TestObservability(t *testing.T) {
 			}
 		}
 		event := s.register(t, p)
-		waitFor(t, "delivery attempt", func() bool {
+		support.Eventually(t, "there is a delivery attempt", func() bool {
 			return strings.Contains(p.scrape(t, "Bearer "+metricsToken), `jobs_total{job="outbox_delivery"`)
 		})
 
@@ -396,7 +396,7 @@ func start(t *testing.T, binary string, env ...string) *process {
 			p.stop()
 		}
 	})
-	waitFor(t, "liveness", func() bool {
+	support.Eventually(t, "the server is alive", func() bool {
 		res, err := http.Get("http://" + p.addr + "/livez")
 		if err != nil {
 			return false
@@ -519,15 +519,6 @@ func (p *process) shutdown(t *testing.T) string {
 		t.Fatalf("process did not stop\n%s", p.out.String())
 	}
 	return p.out.String()
-}
-
-func waitFor(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); !done(); time.Sleep(100 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-	}
 }
 
 func freeAddr(t *testing.T) string {

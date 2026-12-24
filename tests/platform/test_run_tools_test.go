@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/runner/fake"
@@ -26,14 +25,9 @@ func (c chatStage) runsOf(t *testing.T, thread string) []testRun {
 // awaitRunOf waits for a run of the thread that found its tests.
 func (c chatStage) awaitRunOf(t *testing.T, thread string) testRun {
 	t.Helper()
-	for deadline := time.Now().Add(testRunTimeout); ; time.Sleep(50 * time.Millisecond) {
-		if runs := c.runsOf(t, thread); len(runs) > 0 && runs[0].Counts.Total > 0 {
-			return runs[0]
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no Test Run started\n%s", c.srv.Logs())
-		}
-	}
+	return support.Await(t, testRunTimeout, func() []testRun { return c.runsOf(t, thread) },
+		func(runs []testRun) bool { return len(runs) > 0 && runs[0].Counts.Total > 0 },
+		func([]testRun) string { return "no Test Run started\n" + c.srv.Logs() })[0]
 }
 
 // assetsOf returns the directory that the runner with the label sees as the

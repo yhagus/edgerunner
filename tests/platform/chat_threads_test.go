@@ -128,15 +128,8 @@ func (c chatStage) turn(t *testing.T, thread, id string) chatTurn {
 // await polls the turn until done accepts it.
 func (c chatStage) await(t *testing.T, turn chatTurn, done func(chatTurn) bool) chatTurn {
 	t.Helper()
-	for deadline := time.Now().Add(90 * time.Second); ; time.Sleep(50 * time.Millisecond) {
-		turn = c.turn(t, turn.ThreadID, turn.ID)
-		if done(turn) {
-			return turn
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("turn stays %+v", turn)
-		}
-	}
+	return support.Await(t, 90*time.Second, func() chatTurn { return c.turn(t, turn.ThreadID, turn.ID) }, done,
+		func(turn chatTurn) string { return fmt.Sprintf("turn stays %+v", turn) })
 }
 
 // ask sends a prompt and waits for the end of the turn.

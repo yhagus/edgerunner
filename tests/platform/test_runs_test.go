@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -100,15 +101,8 @@ func (e environment) run(t *testing.T, id string) testRun {
 // awaitRun polls the run until done accepts it.
 func (e environment) awaitRun(t *testing.T, id string, done func(testRun) bool) testRun {
 	t.Helper()
-	for deadline := time.Now().Add(testRunTimeout); ; time.Sleep(50 * time.Millisecond) {
-		run := e.run(t, id)
-		if done(run) {
-			return run
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("run stays %+v\n%s", run, e.srv.Logs())
-		}
-	}
+	return support.Await(t, testRunTimeout, func() testRun { return e.run(t, id) }, done,
+		func(run testRun) string { return fmt.Sprintf("run stays %+v\n%s", run, e.srv.Logs()) })
 }
 
 func finished(r testRun) bool { return r.FinishedAt != nil }
