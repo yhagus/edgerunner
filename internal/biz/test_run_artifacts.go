@@ -23,6 +23,8 @@ const (
 	// reportViewer is the trace viewer that comes with a report. It cannot
 	// work in the sandbox that reports are shown in.
 	reportViewer = reportDir + "/trace/"
+	// lastRun is what Playwright notes for its option --last-failed.
+	lastRun = "test-results/.last-run.json"
 	// jsonReport is the output file of the JSON reporter.
 	jsonReport = "report.json"
 	// runLog is the name under which the output of the run is stored.
@@ -186,7 +188,7 @@ func (s *artifactSaver) list(ctx context.Context) ([]outputFile, error) {
 			s.omit(OmittedUnsupported, outputFile{name: name}) // For example a folder without permission to list it.
 			return nil
 		}
-		if entry.IsDir() || strings.HasPrefix(name, reportViewer) {
+		if entry.IsDir() || strings.HasPrefix(name, reportViewer) || name == lastRun {
 			return nil
 		}
 		file := outputFile{name: name, kind: outputKind(name)}

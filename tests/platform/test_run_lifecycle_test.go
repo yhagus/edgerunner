@@ -387,6 +387,7 @@ func TestTestRunReportsOmittedArtifacts(t *testing.T) {
 	stack.KeepSecret("omitted-secret")
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{
 		reported(protocol.Progress{Kind: "test_end", ID: "a", Status: "passed", Final: true}), {Stdout: "hello"},
+		writeStep("test-results/.last-run.json", "{}"), // Playwright's own.
 		writeStep("report.json", "{}"), writeStep("report/index.html", "page"), writeStep("report/data/large.md", strings.Repeat("x", 1<<20)),
 		writeStep("a/one.png", "1"), writeStep("a/trace.zip", "PK\x03\x04 not really"), writeStep("b/omitted-secret.webm", "2"), writeStep("c/three.webm", "3"),
 	}})

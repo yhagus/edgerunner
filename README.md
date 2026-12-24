@@ -801,7 +801,8 @@ Playwright leaves its files in the runner's `/artifacts`: the HTML report in
 `ARTIFACT_RUN_MAX_FILES` files and `ARTIFACT_RUN_MAX_MB`. What does not fit is
 listed on the run with a reason, and so is what cannot be stored for another
 one. The output of the run is `run.log`, up to 10 MiB. The trace viewer that
-Playwright copies into a report, `report/trace/`, is left out on purpose.
+Playwright copies into a report, `report/trace/`, and its own note
+`test-results/.last-run.json` are left out on purpose.
 
 ### Live preview
 
