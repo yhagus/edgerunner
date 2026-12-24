@@ -1,5 +1,8 @@
 import { isTemporary } from '~/api/api-error'
 
+/** Whether the page shows the agent's browser, a line that offers to, or nothing. */
+export type AgentBrowserView = 'none' | 'hidden' | 'shown'
+
 const retryMilliseconds = 3_000
 
 /**

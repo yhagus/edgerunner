@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { apiErrorOf } from '~/api/api-error'
 
 /** An open Chat Thread: its turns, live, and for those who may the next prompt. */
-const props = defineProps<{ threadId: string }>()
+const props = defineProps<{ threadId: string; browserView: AgentBrowserView }>()
 const emit = defineEmits<{
   changed: [thread: ChatThread]
   /** The agent may have opened or closed its browser. */
@@ -134,7 +134,12 @@ async function deleteOpenThread() {
       <USkeleton class="h-40 w-full" />
     </div>
     <template v-else>
-      <ChatTranscript :turns="turns" :has-older="hasOlderTurns" :load-older="loadOlderTurns" />
+      <ChatTranscript
+        :turns="turns"
+        :has-older="hasOlderTurns"
+        :load-older="loadOlderTurns"
+        :browser-view="browserView"
+      />
       <UAlert
         v-if="streamStatus === 'refused'"
         role="alert"

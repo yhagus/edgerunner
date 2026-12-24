@@ -5,11 +5,20 @@ const props = defineProps<{ run: TestRun }>()
 const { can } = usePermissions()
 
 const facts = computed(() => {
-  const { environment, files, tags, retries, durationMs, mode, slowMotionMs, capture } = props.run
+  const { environment, files, tags, retries, mode, slowMotionMs, capture } = props.run
+  const { authState, durationMs, pausedMs } = props.run
   return [
     { term: 'Mode', text: testRunMode(mode).label },
     ...(slowMotionMs > 0
       ? [{ term: 'Slow motion', text: `${slowMotionMs} ms before each action` }]
+      : []),
+    ...(authState
+      ? [
+          {
+            term: 'Signed in with',
+            text: authState.id ? authState.label : `${authState.label} (deleted)`,
+          },
+        ]
       : []),
     { term: 'Web base URL', text: environment.webBaseUrl },
     { term: 'API base URL', text: environment.apiBaseUrl },
@@ -18,6 +27,9 @@ const facts = computed(() => {
     { term: 'Retries', text: String(retries) },
     { term: 'Recordings', text: captureText(capture) },
     ...(durationMs > 0 ? [{ term: 'Duration', text: durationText(durationMs) }] : []),
+    ...(pausedMs > 0
+      ? [{ term: 'Paused while somebody had control', text: durationText(pausedMs) }]
+      : []),
   ]
 })
 

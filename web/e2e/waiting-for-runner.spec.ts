@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
 import { createChatStage } from './support/chats'
 import { scriptRunner, signalRunner } from './support/runner'
+import { launchControllableRun, saveAuthState } from './support/takeovers'
 import { expect, test } from './support/test'
 import { createTestRunStage, testsFound } from './support/test-runs'
 
@@ -87,4 +88,26 @@ test('a prompt and a Test Run can be cancelled while they wait', async ({
 
   await signalRunner(stack.runnerDirectory, prompt)
   await busy.waitUntilIdle()
+})
+
+test('a Test Run whose Browser Auth State is deleted while it waits says so', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+  const state = await saveAuthState(adminApi, live.run, 'Admin')
+  const run = await live.launch({ authStateId: state.id })
+  const page = await signIn('qa_engineer', run.path)
+  await expect(page.getByRole('region', { name: 'Progress' })).toContainText(waiting)
+  const states = `/api/v1/projects/${live.project.id}/target-environments/${live.environment.id}/auth-states`
+  expect((await adminApi.delete(`${states}/${state.id}`)).ok()).toBe(true)
+  await live.signal('acted')
+  await live.signal('over')
+
+  const reason = page.getByRole('region', { name: 'Why the Test Run did not pass' })
+  await expect(reason).toContainText('The Browser Auth State was deleted before the run started.')
+  await expect(reason).toContainText('It does not run signed out instead.')
+  await page.getByRole('link', { name: 'Run again' }).click()
+  await expect(page.getByText('Admin was deleted', { exact: true })).toBeVisible()
 })

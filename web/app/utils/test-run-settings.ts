@@ -7,6 +7,12 @@ import { testTagSchema } from './test-tag'
 /** What a Test Run and a Run Preset have in common, for `<TestRunSettingsFields>`. */
 export const testRunSettingsSchema = v.object({
   environmentId: v.pipe(v.string(), v.nonEmpty('Choose a Target Environment')),
+  authState: v.nullable(
+    v.pipe(
+      v.object({ id: v.string(), label: v.string() }),
+      v.check(({ id }) => id !== '', 'Choose another Browser Auth State, or none'),
+    ),
+  ),
   mode: v.picklist(['ui_headless', 'ui_live', 'api_only']),
   isSlowMotion: v.boolean(),
   files: v.pipe(
@@ -32,6 +38,7 @@ export function testRunSettingsOf(
     environments[0]
   return {
     environmentId: environment?.id ?? '',
+    authState: (environment?.id === draft.environmentId && draft.authState) || null,
     mode: draft.mode ?? 'ui_headless',
     isSlowMotion: draft.isSlowMotion ?? false,
     files: draft.files ?? [],
@@ -42,5 +49,8 @@ export function testRunSettingsOf(
 
 /** The API names the items of a list, such as `files.0`, and the form only the list. */
 export function testRunSettingsErrors(error: unknown): { name?: string; message: string }[] {
-  return formErrors(error).map(({ name, message }) => ({ name: name.split('.', 1)[0], message }))
+  return formErrors(error).map(({ name, message }) => {
+    const [field] = name.split('.', 1)
+    return { name: field === 'authStateId' ? 'authState' : field, message }
+  })
 }

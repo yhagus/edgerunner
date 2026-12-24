@@ -1,11 +1,18 @@
 <script setup lang="ts">
 /** The browser that the agent explores with, live. The user can put it away to read. */
-defineProps<{ run: TestRun }>()
+const props = defineProps<{ run: TestRun }>()
 const isShown = defineModel<boolean>('shown', { required: true })
+// Another browser renders this component anew.
+const latestTakeover = useTakeoverEvents(props.run.id)
 </script>
 
 <template>
-  <LiveBrowserPreview v-if="isShown" :run="run" title="Agent's browser">
+  <TakeoverPreview
+    v-if="isShown"
+    :run="run"
+    :latest-takeover="latestTakeover"
+    title="Agent's browser"
+  >
     <template #actions>
       <UButton
         :to="testRunLink(run.projectId, run.id)"
@@ -22,7 +29,7 @@ const isShown = defineModel<boolean>('shown', { required: true })
         @click="isShown = false"
       />
     </template>
-  </LiveBrowserPreview>
+  </TakeoverPreview>
   <section
     v-else
     aria-label="Agent's browser"

@@ -42,12 +42,13 @@ function newInput(): PresetInput {
 }
 
 function inputOf(preset: RunPreset): PresetInput {
-  const { name, description, environmentId, files, tags, retries, capture } = preset
+  const { name, description, environmentId, authState, files, tags, retries, capture } = preset
   return {
     name,
     description,
     // Stays empty after the Target Environment was deleted, so that the user chooses the next one.
     environmentId,
+    authState,
     mode: isLaunchMode(preset.mode) ? preset.mode : 'ui_headless',
     isSlowMotion: preset.slowMotionMs > 0,
     files: [...files],
@@ -74,17 +75,19 @@ async function handleSubmit({ data }: FormSubmitEvent<PresetInput>) {
     form.value?.setErrors(testRunSettingsErrors(error))
     failure.value = describeError(error, {
       ...runPresetErrors,
-      NOT_FOUND: 'The Run Preset or its Target Environment no longer exists.',
+      NOT_FOUND:
+        'The Run Preset, its Target Environment or its Browser Auth State no longer exists.',
     })
   } finally {
     saving.value = false
   }
 }
 
-function save({ isSlowMotion, ...data }: PresetInput) {
+function save({ isSlowMotion, authState, ...data }: PresetInput) {
   // Keeps a pause that somebody set to another length through the API.
   const pause = props.preset?.slowMotionMs || slowMotionMilliseconds
-  const body = { ...data, slowMotionMs: isSlowMotion ? pause : 0 }
+  const authStateId = authState?.id ?? ''
+  const body = { ...data, authStateId, slowMotionMs: isSlowMotion ? pause : 0 }
   return props.preset ? updatePreset(props.preset.id, body) : createPreset(body)
 }
 </script>

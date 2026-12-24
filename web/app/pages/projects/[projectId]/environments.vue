@@ -103,7 +103,7 @@ async function deleteEnvironment() {
     <ConfirmModal
       v-model:open="deletionOpen"
       :title="`Delete ${deletedEnvironment?.name}?`"
-      description="Its Branch Mappings and Environment Secrets are deleted with it. The values of the secrets are saved nowhere else on this platform. The deployment itself stays as it is."
+      description="Its Branch Mappings, Environment Secrets and Browser Auth States are deleted with it. The secret values and the browser sessions are nowhere else on this platform. Run Presets for it cannot run until they get another Target Environment. The deployment itself stays as it is."
       confirm-label="Delete"
       :action="deleteEnvironment"
     />
