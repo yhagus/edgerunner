@@ -73,7 +73,7 @@ type AssetTurnCommitter interface {
 type TurnScope struct {
 	ProjectID, ThreadID, TurnID string
 	// User sent the prompt.
-	User        ChatUser
+	User        UserRef
 	Environment TargetEnvironment
 	// SlowMotion is how slowly the user wants to see a browser act.
 	SlowMotion time.Duration

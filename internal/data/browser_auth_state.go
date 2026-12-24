@@ -25,7 +25,7 @@ type browserAuthState struct {
 
 func (s browserAuthState) entity() biz.BrowserAuthState {
 	return biz.BrowserAuthState{ID: s.ID, ProjectID: s.ProjectID, EnvironmentID: s.EnvironmentID, Label: s.Label, SealedState: s.StateCiphertext,
-		Cookies: s.Cookies, Origins: s.Origins, CapturedBy: biz.TestRunUser{ID: value(s.CapturedBy), Name: value(s.CapturedByName)}, CapturedAt: s.CapturedAt}
+		Cookies: s.Cookies, Origins: s.Origins, CapturedBy: biz.UserRef{ID: value(s.CapturedBy), Name: value(s.CapturedByName)}, CapturedAt: s.CapturedAt}
 }
 
 // browserAuthStates selects the states of an environment with the names of the

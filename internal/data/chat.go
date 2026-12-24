@@ -32,7 +32,7 @@ type chatThread struct {
 
 func (t chatThread) entity() biz.ChatThread {
 	return biz.ChatThread{ID: t.ID, ProjectID: t.ProjectID, Title: t.Title, EnvironmentID: text(t.EnvironmentID), Overrides: t.BranchOverrides,
-		Creator:      biz.ChatUser{ID: text(t.CreatedBy), Name: t.CreatedByName},
+		Creator:      biz.UserRef{ID: text(t.CreatedBy), Name: t.CreatedByName},
 		Conversation: biz.ChatConversation{SessionID: t.SessionID, TranscriptID: text(t.TranscriptID), SavedTurn: t.SavedTurn, CostUSD: t.SessionCostUSD},
 		CreatedAt:    t.CreatedAt, UpdatedAt: t.UpdatedAt}
 }
@@ -143,7 +143,7 @@ func (a chatAssets) entity() biz.ChatAssets {
 
 func (t chatTurn) entity() biz.ChatTurn {
 	out := biz.ChatTurn{ID: t.ID, ThreadID: t.ThreadID, ProjectID: t.ProjectID, Number: t.Number, Status: t.Status,
-		User: biz.ChatUser{ID: text(t.UserID), Name: t.UserName}, Prompt: t.Prompt,
+		User: biz.UserRef{ID: text(t.UserID), Name: t.UserName}, Prompt: t.Prompt,
 		EnvironmentID: text(t.EnvironmentID), EnvironmentName: t.EnvironmentName,
 		AuthProfileID: text(t.AuthProfileID), Model: t.Model, SlowMotion: time.Duration(t.SlowMotionMs) * time.Millisecond,
 		Activity: biz.ChatActivity{Items: t.Activity, Seq: t.ActivitySeq, Truncated: t.ActivityTruncated},

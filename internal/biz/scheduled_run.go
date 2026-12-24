@@ -37,7 +37,7 @@ type ScheduledRun struct {
 	Enabled        bool
 	// Owner is the user the runs act for: the one who saved the schedule last.
 	// It is zero after the account was deleted.
-	Owner TestRunUser
+	Owner UserRef
 	// NextRunAt is nil while the schedule is disabled.
 	NextRunAt *time.Time
 	// Pending is the due time that is being handled, or nil.
@@ -251,7 +251,7 @@ func (uc ScheduledRunUsecase) apply(ctx context.Context, by Profile, s *Schedule
 		if !may(by, "test_runs:create") {
 			return Forbidden
 		}
-		s.Owner = TestRunUser{ID: by.ID, Name: by.Name}
+		s.Owner = by.Ref()
 	}
 	if patch.PresetID != nil && *patch.PresetID != s.Preset.ID {
 		preset, err := uc.Presets.Find(ctx, s.ProjectID, *patch.PresetID)

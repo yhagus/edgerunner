@@ -47,7 +47,7 @@ func newScheduledRun(s biz.ScheduledRun) scheduledRun {
 
 func (row scheduledRun) entity() biz.ScheduledRun {
 	s := biz.ScheduledRun{ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Preset: biz.RunSource{ID: row.RunPresetID, Name: row.RunPresetName},
-		Cron: row.Cron, TimeZone: row.TimeZone, Enabled: row.Enabled, Owner: biz.TestRunUser{ID: value(row.OwnerID), Name: value(row.OwnerName)},
+		Cron: row.Cron, TimeZone: row.TimeZone, Enabled: row.Enabled, Owner: biz.UserRef{ID: value(row.OwnerID), Name: value(row.OwnerName)},
 		NextRunAt: row.NextRunAt, Webhook: biz.Webhook{Kind: row.WebhookKind, SealedURL: row.WebhookURL, SealedHeaders: row.WebhookHeaders, HeaderNames: row.WebhookHeaderNames},
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
 	if row.PendingRunID != nil {

@@ -89,7 +89,7 @@ func (uc QAFindingUsecase) draftForAgent(ctx context.Context, scope TurnScope, i
 // NotFound when the turn is gone, QAFindingLimitReached, or an *InvalidField.
 func (uc QAFindingUsecase) draft(ctx context.Context, scope TurnScope, in findingDraftInput) (f QAFinding, err error) {
 	f = QAFinding{ProjectID: scope.ProjectID, Status: FindingDraft, Origin: FindingByAgent, ChatThreadID: scope.ThreadID, ChatTurnID: scope.TurnID,
-		CreatedBy: FindingUser(scope.User), Environment: scope.Environment}
+		CreatedBy: scope.User, Environment: scope.Environment}
 	defer func() { uc.auditCreate(ctx, f, err) }()
 	user, err := uc.Repo.Profile(ctx, scope.User.ID)
 	if errors.Is(err, NotFound) || err == nil && !may(user, "qa_findings:create") {

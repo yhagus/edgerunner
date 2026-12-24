@@ -85,7 +85,7 @@ func (row qaFinding) entity() biz.QAFinding {
 		TestRun:   biz.FindingTestRun{ID: row.TestRun.ID, Mode: row.TestRun.Mode, Status: row.TestRun.Status, CreatedAt: row.TestRun.CreatedAt},
 		Artifacts: make([]biz.FindingArtifact, len(row.Artifacts)), CodeReferences: make([]biz.CodeReference, len(row.CodeReferences)),
 		Origin: row.Origin, ChatThreadID: value(row.ChatThreadID), ChatTurnID: value(row.ChatTurnID),
-		CreatedBy: biz.FindingUser{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
+		CreatedBy: biz.UserRef{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
 	for i, a := range row.Artifacts {
 		f.Artifacts[i] = biz.FindingArtifact{ID: a.ID, Kind: a.Kind, Name: a.Name}
 	}
@@ -152,7 +152,7 @@ func (s *Store) QAFindings(ctx context.Context, projectID string, filter biz.QAF
 	for i, row := range rows {
 		findings[i] = biz.QAFindingSummary{ID: row.ID, ProjectID: row.ProjectID, Title: row.Title, Severity: row.Severity, Status: row.Status,
 			Origin: row.Origin, EnvironmentName: row.EnvironmentName, TestRunID: row.TestRunID, Artifacts: row.ArtifactCount, References: row.ReferenceCount,
-			CreatedBy: biz.FindingUser{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+			CreatedBy: biz.UserRef{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	}
 	return findings, int(total), nil
 }

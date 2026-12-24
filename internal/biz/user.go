@@ -21,6 +21,16 @@ type User struct {
 // Active reports whether the user may sign in.
 func (u User) Active() bool { return u.DeactivatedAt == nil }
 
+// Ref returns what others see of the user.
+func (u User) Ref() UserRef { return UserRef{ID: u.ID, Name: u.Name} }
+
+// UserRef names a user, with the name they had when they did something where
+// that is known. ID is empty after the account was deleted.
+type UserRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
 // Profile is a user with the roles assigned to it and the permissions they

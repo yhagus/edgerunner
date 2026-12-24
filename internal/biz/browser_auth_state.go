@@ -32,7 +32,7 @@ type BrowserAuthState struct {
 	// Cookies and Origins count what is in it.
 	Cookies, Origins int
 	// CapturedBy is zero after the account was deleted.
-	CapturedBy TestRunUser
+	CapturedBy UserRef
 	CapturedAt time.Time
 	// SealedState is the storageState of Playwright, encrypted for the row ID.
 	// Lists leave it out.
@@ -259,7 +259,7 @@ func (uc TestRunUsecase) SaveAuthState(ctx context.Context, by Identity, project
 	case err != nil:
 		return BrowserAuthState{}, err
 	case answer.Failure == TakeoverHeld:
-		return BrowserAuthState{}, &TakeoverHeldError{Holder: TakeoverHolder{User: TestRunUser{Name: answer.HeldBy}}}
+		return BrowserAuthState{}, &TakeoverHeldError{Holder: TakeoverHolder{User: UserRef{Name: answer.HeldBy}}}
 	case answer.Failure != "":
 		return BrowserAuthState{}, answer.Failure
 	case answer.ID == "":
@@ -311,6 +311,6 @@ func (w TestRunWorker) saveAuthState(ctx context.Context, run TestRun, runner Ru
 		return "", err
 	}
 	state := BrowserAuthState{ID: id.String(), ProjectID: run.ProjectID, EnvironmentID: run.Environment.ID, Label: request.Label,
-		Cookies: len(session.Cookies), Origins: len(session.Origins), CapturedBy: TestRunUser{ID: request.UserID}, CapturedAt: time.Now().UTC()}
+		Cookies: len(session.Cookies), Origins: len(session.Origins), CapturedBy: UserRef{ID: request.UserID}, CapturedAt: time.Now().UTC()}
 	return w.AuthStates.Repo.SaveBrowserAuthState(ctx, state, func(id string) []byte { return w.AuthStates.Cipher.Seal(id, content) }, request.Replace)
 }

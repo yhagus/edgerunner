@@ -107,7 +107,7 @@ type ChatPrompt struct {
 //
 // It returns a *ChatThreadBusyError, an *UnresolvedRefsError, an
 // *InvalidField, or Unavailable when the queue is down.
-func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user ChatUser, prompt ChatPrompt) (_ ChatTurn, err error) {
+func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user UserRef, prompt ChatPrompt) (_ ChatTurn, err error) {
 	event := chatEvent(AuditChatTurnSend, projectID, threadID)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	thread, err := uc.Repo.ChatThread(ctx, projectID, threadID)

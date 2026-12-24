@@ -28,7 +28,7 @@ func takeoversOf(t *testing.T, stack *support.Stack, addr string) *data.Takeover
 }
 
 func holder(name string) biz.TakeoverHolder {
-	return biz.TakeoverHolder{ID: uuid.NewString(), User: biz.TestRunUser{ID: uuid.NewString(), Name: name},
+	return biz.TakeoverHolder{ID: uuid.NewString(), User: biz.UserRef{ID: uuid.NewString(), Name: name},
 		SessionID: uuid.NewString(), ViewerID: uuid.NewString(), ClaimedAt: time.Now().UTC().Truncate(time.Millisecond)}
 }
 

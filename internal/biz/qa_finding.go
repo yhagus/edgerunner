@@ -50,15 +50,12 @@ type QAFinding struct {
 	// are empty for any other one, and after the thread was deleted.
 	ChatThreadID, ChatTurnID string
 	// CreatedBy has no ID after the user was deleted.
-	CreatedBy            FindingUser
+	// CreatedBy is the author, or the user whose prompt made the agent draft it.
+	CreatedBy            UserRef
 	CreatedAt, UpdatedAt time.Time
 	// Version counts the changes.
 	Version int
 }
-
-// FindingUser is the author of a QA Finding, or the user whose prompt made the
-// agent draft it.
-type FindingUser struct{ ID, Name string }
 
 // FindingSeverity says how bad a QA Finding is.
 type FindingSeverity string
@@ -123,7 +120,7 @@ type QAFindingSummary struct {
 	EnvironmentName       string
 	TestRunID             string
 	Artifacts, References int
-	CreatedBy             FindingUser
+	CreatedBy             UserRef
 	CreatedAt, UpdatedAt  time.Time
 }
 
@@ -187,7 +184,7 @@ type QAFindingUsecase struct {
 // Create adds a finding of the user by to a Project. Its status is
 // FindingOpen unless in says otherwise.
 func (uc QAFindingUsecase) Create(ctx context.Context, by Profile, projectID string, in QAFindingPatch) (_ QAFinding, err error) {
-	f := QAFinding{ProjectID: projectID, Status: FindingOpen, Origin: FindingByUser, CreatedBy: FindingUser{ID: by.ID, Name: by.Name}}
+	f := QAFinding{ProjectID: projectID, Status: FindingOpen, Origin: FindingByUser, CreatedBy: by.Ref()}
 	defer func() { uc.auditCreate(ctx, f, err) }()
 	if err := uc.complete(ctx, by, &f, in, nothingHidden); err != nil {
 		return QAFinding{}, err

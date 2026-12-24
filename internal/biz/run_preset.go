@@ -192,7 +192,7 @@ type RunPresetLaunch struct {
 	Mode PlaywrightMode
 	// BranchOverrides are those of NewTestRun.
 	BranchOverrides map[string]string
-	LaunchedBy   string
+	LaunchedBy      string
 }
 
 // Launch queues a Test Run of a preset. Besides the failures of

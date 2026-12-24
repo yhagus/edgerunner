@@ -20,7 +20,7 @@ type TestRun struct {
 	Environment TargetEnvironment
 	// LaunchedBy is the user behind the run, zero after the account was
 	// deleted.
-	LaunchedBy TestRunUser
+	LaunchedBy UserRef
 	// ChatThreadID is the Chat Thread whose agent launched the run, or empty.
 	ChatThreadID string
 	// Preset and Schedule are zero for a run that was launched without them.
@@ -63,9 +63,6 @@ func (r TestRun) Duration() time.Duration {
 	}
 	return max(r.FinishedAt.Sub(*r.StartedAt), 0)
 }
-
-// TestRunUser names the user who launched a run.
-type TestRunUser struct{ ID, Name string }
 
 // TestSelection says which tests run and how.
 type TestSelection struct {
@@ -320,8 +317,8 @@ type NewTestRun struct {
 	// BranchOverrides are refs to record by Tracked Repository ID. See
 	// BranchMappingUsecase.Resolve.
 	BranchOverrides map[string]string
-	LaunchedBy   string
-	ChatThreadID string
+	LaunchedBy      string
+	ChatThreadID    string
 	// Preset and Schedule say where the run comes from.
 	Preset, Schedule RunSource
 }
@@ -393,7 +390,7 @@ func newTestRun(in NewTestRun, environment TargetEnvironment, refs []RepositoryR
 		}
 		in.ID = id.String()
 	}
-	run := TestRun{ID: in.ID, ProjectID: in.ProjectID, Environment: environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
+	run := TestRun{ID: in.ID, ProjectID: in.ProjectID, Environment: environment, LaunchedBy: UserRef{ID: in.LaunchedBy},
 		ChatThreadID: in.ChatThreadID, Preset: in.Preset, Schedule: in.Schedule, Selection: in.Selection, Refs: refs, Status: status, Preview: PreviewNone, CreatedAt: time.Now().UTC()}
 	if in.Selection.Mode.HasScreen() {
 		run.Preview = PreviewStarting

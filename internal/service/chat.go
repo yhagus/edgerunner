@@ -87,7 +87,7 @@ func (s *ChatThreadService) CreateChatThread(ctx context.Context, in *v1.CreateC
 		return nil, err
 	}
 	thread, err := s.Chats.Create(ctx, biz.ChatThread{ProjectID: in.ProjectId, Title: in.Title, EnvironmentID: in.TargetEnvironmentId,
-		Overrides: overrides, Creator: currentChatUser(ctx)})
+		Overrides: overrides, Creator: Current(ctx).Profile.Ref()})
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func (s *ChatThreadService) CreateChatTurn(ctx context.Context, in *v1.CreateCha
 	if err != nil {
 		return nil, err
 	}
-	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, currentChatUser(ctx), biz.ChatPrompt{Text: in.Prompt,
+	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, Current(ctx).Profile.Ref(), biz.ChatPrompt{Text: in.Prompt,
 		AuthProfileID: in.AuthProfileId, Model: in.Model, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides,
 		SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond})
 	if err != nil {
@@ -183,11 +183,6 @@ func (s *ChatThreadService) CreateChatEventLink(ctx context.Context, in *v1.Crea
 	return &v1.CreateChatEventLinkResponse{Url: url, ExpiresAt: timestamppb.New(expiresAt)}, nil
 }
 
-func currentChatUser(ctx context.Context) biz.ChatUser {
-	user := Current(ctx).Profile
-	return biz.ChatUser{ID: user.ID, Name: user.Name}
-}
-
 // optionalOverrides returns nil when the request leaves the overrides out.
 func optionalOverrides(in *commonv1.BranchOverrides) (*map[string]string, error) {
 	if in == nil {
@@ -197,7 +192,7 @@ func optionalOverrides(in *commonv1.BranchOverrides) (*map[string]string, error)
 	return &overrides, err
 }
 
-func chatUserView(user biz.ChatUser) *v1.ChatUser { return &v1.ChatUser{Id: user.ID, Name: user.Name} }
+func chatUserView(user biz.UserRef) *v1.ChatUser { return &v1.ChatUser{Id: user.ID, Name: user.Name} }
 
 func chatThreadView(t biz.ChatThread) *v1.ChatThreadView {
 	out := &v1.ChatThreadView{Id: t.ID, ProjectId: t.ProjectID, Title: t.Title, TargetEnvironmentId: t.EnvironmentID,
