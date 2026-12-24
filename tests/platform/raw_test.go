@@ -214,7 +214,7 @@ func TestRawRouteAnswersLikeAnOperation(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	api := stack.Start(t)
-	since := stack.State.Now(t)
+	since := support.AuditClock()
 	viewer, engineer := api.SignIn(t, biz.RoleViewer), api.SignIn(t, biz.RoleQAEngineer)
 	failing := func(err error) func(http.ResponseWriter, *http.Request) error {
 		return func(http.ResponseWriter, *http.Request) error { return err }

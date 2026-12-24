@@ -506,7 +506,7 @@ func TestAuthProfileAudit(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	admin, owner := srv.SignIn(t, biz.RoleAdmin), srv.SignIn(t, biz.RoleQAEngineer)
-	since := stack.State.Now(t)
+	since := support.AuditClock()
 	const token, rotated, password = "sk-audit-first", "sk-audit-second", "audit-url-password"
 	stack.KeepSecret(rotated, password)
 
