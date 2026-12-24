@@ -90,18 +90,24 @@ const { data, error, status, refresh } = useAsyncData('projects', () =>
 `formErrors(error)` gives `UForm` the field messages, and `<RequestError>`
 replaces content that did not load. `<ConfirmModal>` asks before a destructive
 action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
-with unsaved text, and `<MarkdownEditor>` edits Markdown. The API refuses unknown fields, so send exactly what the request takes.
+with unsaved text, and `<MarkdownEditor>` edits Markdown. The API refuses unknown
+fields, so send exactly what the request takes.
 
 **Code.** Link to a file, commit or comparison in the Repository Explorer with
 `explorerLink(projectId, repositoryId, { ref, path, lines })` from
 `app/utils/explorer-link.ts`. Name a commit SHA as `ref` when the link must keep
-showing the same code. These components take data and call no API:
+showing the same code. `qaAssetLink(projectId, { path })` from
+`app/utils/qa-asset-link.ts` does the same for QA Assets, with `view: 'edit'`,
+`'commits'` or `'commit'` for their editor and history. These components take
+data and call no API:
 
 - `<SourceViewer v-model:lines :content :path>` shows a file. It fills a flex
   column with a height.
 - `<FileTree v-model:expanded :label :nodes :selected-path @select>` shows a
   tree. Load a directory when its path appears in `expanded`.
 - `<DiffViewer :diff :load-file>` shows a `GitDiff` of the API, unified or split.
+- `<CodeEditor v-model :label :path :max-bytes>` edits a file and keeps its line
+  endings. It and `<MarkdownEditor>` are a `<TextEditor>` with a language.
 
 They use CodeMirror, which renders only the lines in sight and downloads the
 language of a file when it opens. Never render file content as HTML.
@@ -123,6 +129,9 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
   const commit = await remote.commit('staging', { 'src/cart.ts': '...' })
   await remote.tag('v1.0')
 ```
+
+`createQaAsset` and `commitAgentTurn` from `e2e/support/qa-assets.ts` add commits
+of a user and of a Chat Thread.
 
 Agent turns and Test Runs use fake runners: script one with
 `scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`.

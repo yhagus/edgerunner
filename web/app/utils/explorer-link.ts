@@ -35,15 +35,21 @@ export function explorerLink(
   repositoryId: string,
   target: ExplorerView,
 ): { path: string; query: Record<string, string> } {
+  const query = { repo: repositoryId, ...explorerQuery(target) }
+  return { path: `/projects/${projectId}/explorer`, query }
+}
+
+/** The part of a link that names the view. `explorerViewOf` reads it back. */
+export function explorerQuery(target: ExplorerView): Record<string, string> {
   const { view = 'files', ref, path } = target
-  const query: Record<string, string> = { repo: repositoryId }
+  const query: Record<string, string> = {}
   if (view !== 'files') query.view = view
   if (target.view === 'commit') query.commit = target.commit
   if (target.view === 'compare' && target.base) query.base = target.base
   if (ref) query.ref = ref
   if (path) query.path = path
   if ('lines' in target && target.lines) query.line = formatLines(target.lines)
-  return { path: `/projects/${projectId}/explorer`, query }
+  return query
 }
 
 /** Reads the view from the query of a link. Ignores what makes no sense. */

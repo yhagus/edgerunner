@@ -20,15 +20,6 @@ const {
     path ? readPath({ ref: commitSha, path }) : { kind: 'directory', tree: props.root },
 )
 
-const breadcrumbs = computed(() => {
-  const names = path ? path.split('/') : []
-  const ancestors = names.map((name, index) => ({
-    label: name,
-    to: linkTo({ ref: props.view.ref, path: names.slice(0, index + 1).join('/') }),
-  }))
-  return [{ label: 'Root', to: linkTo({ ref: props.view.ref }) }, ...ancestors]
-})
-
 /** Selecting lines is no step to go back to, so it replaces the address. */
 async function selectLines(lines: LineRange | undefined) {
   await navigateTo(linkTo({ ref: props.view.ref, path, lines }), { replace: true })
@@ -40,14 +31,10 @@ async function selectLines(lines: LineRange | undefined) {
     class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-default"
   >
     <div class="flex items-center gap-2 border-b border-default px-3 py-1.5">
-      <UBreadcrumb
-        :items="breadcrumbs"
+      <PathBreadcrumb
+        :path="path"
+        :link-to-path="(ancestor) => linkTo({ ref: view.ref, path: ancestor })"
         class="min-w-0 flex-1"
-        :ui="{
-          list: 'flex-wrap',
-          link: 'font-mono text-xs',
-          linkLabel: 'whitespace-normal wrap-anywhere',
-        }"
       />
       <UButton
         v-if="path"
