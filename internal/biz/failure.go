@@ -190,6 +190,15 @@ const (
 	// InvalidTestRun rejects a value that does not go with the mode of a Test
 	// Run.
 	InvalidTestRun Failure = "INVALID_TEST_RUN"
+	// RunPresetNameTaken rejects a name another Run Preset of the Project has.
+	RunPresetNameTaken Failure = "RUN_PRESET_NAME_TAKEN"
+	// RunPresetLimitReached rejects one more Run Preset in a Project.
+	RunPresetLimitReached Failure = "RUN_PRESET_LIMIT_REACHED"
+	// RunPresetEnvironmentMissing stops launching a Run Preset whose Target
+	// Environment was deleted.
+	RunPresetEnvironmentMissing Failure = "RUN_PRESET_ENVIRONMENT_MISSING"
+	// InvalidRunPreset rejects a value of a Run Preset.
+	InvalidRunPreset Failure = "INVALID_RUN_PRESET"
 	// TestRunHasNoPreview rejects watching a Test Run whose browser, if any,
 	// has no screen.
 	TestRunHasNoPreview Failure = "TEST_RUN_HAS_NO_PREVIEW"

@@ -68,7 +68,23 @@ func playwrightEnvironment(run biz.PlaywrightRun) map[string]string {
 	if run.Mode.HasScreen() {
 		env[protocol.VariableSlowMotion] = strconv.FormatInt(run.SlowMotion.Milliseconds(), 10)
 	}
+	setCapture(env, protocol.VariableTrace, run.Capture.Trace, "retain-on-failure")
+	setCapture(env, protocol.VariableVideo, run.Capture.Video, "retain-on-failure")
+	setCapture(env, protocol.VariableScreenshot, run.Capture.Screenshots, "only-on-failure")
 	return env
+}
+
+// setCapture sets variable to what Playwright calls mode. onFailure is its name
+// for biz.CaptureOnFailure.
+func setCapture(env map[string]string, variable string, mode biz.CaptureMode, onFailure string) {
+	switch mode {
+	case biz.CaptureOn:
+		env[variable] = "on"
+	case biz.CaptureOff:
+		env[variable] = "off"
+	case biz.CaptureOnFailure:
+		env[variable] = onFailure
+	}
 }
 
 // playwrightProgress turns what the reporter sends into events and a result.

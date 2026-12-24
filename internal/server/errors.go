@@ -61,6 +61,7 @@ func describe(err error) problem {
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
 		biz.TrackedRepositoryNotSynced, biz.TestRunFinished, biz.TestRunHasNoPreview,
 		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
+		biz.RunPresetNameTaken, biz.RunPresetLimitReached, biz.RunPresetEnvironmentMissing,
 		biz.ChatThreadBusy, biz.ChatThreadIdle:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:

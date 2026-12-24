@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/project/v1/test_run.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// RunPresetService manages saved Test Run configurations of a Project, and
+// launches them. A Project can have 100; one more is a conflict,
+// RUN_PRESET_LIMIT_REACHED. A name in use is RUN_PRESET_NAME_TAKEN. Everything
+// below another Project is NOT_FOUND.
+service RunPresetService {
+  // ListRunPresets orders the presets by name.
+  rpc ListRunPresets(ListRunPresetsRequest) returns (ListRunPresetsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/run-presets"};
+    option (api.policy.v1.access) = {permission: "run_presets:read"};
+  }
+  rpc GetRunPreset(GetRunPresetRequest) returns (RunPresetView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/run-presets/{id}"};
+    option (api.policy.v1.access) = {permission: "run_presets:read"};
+  }
+  rpc CreateRunPreset(CreateRunPresetRequest) returns (RunPresetView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/run-presets" body: "*"};
+    option (api.policy.v1.access) = {permission: "run_presets:create"};
+  }
+  // UpdateRunPreset changes the fields that are present, also for the Scheduled
+  // Runs of the preset. Test Runs that exist stay as they are.
+  rpc UpdateRunPreset(UpdateRunPresetRequest) returns (RunPresetView) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/run-presets/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "run_presets:update"};
+  }
+  // DeleteRunPreset keeps the Test Runs of the preset. A preset with Scheduled
+  // Runs is a conflict, RUN_PRESET_IN_USE.
+  rpc DeleteRunPreset(DeleteRunPresetRequest) returns (DeleteRunPresetResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/run-presets/{id}"};
+    option (api.policy.v1.access) = {permission: "run_presets:delete"};
+  }
+  // LaunchRunPreset queues a Test Run and returns it at once. It fails with
+  // RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+  rpc LaunchRunPreset(LaunchRunPresetRequest) returns (TestRunView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/run-presets/{id}/launch" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+}
+
+message RunPresetView {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string description = 4;
+  // Both empty after the Target Environment was deleted.
+  string environment_id = 5;
+  string environment_name = 6;
+  // ui_headless, ui_live or api_only.
+  string mode = 7;
+  // The selection. No files or tags means all.
+  repeated string files = 8;
+  repeated string tags = 9;
+  int32 retries = 10;
+  // How long a browser that can be watched waits before each action. Runs in
+  // another mode than ui_live ignore it.
+  int32 slow_motion_ms = 11;
+  CaptureSettings capture = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message ListRunPresetsRequest { string project_id = 1; }
+message ListRunPresetsResponse { repeated RunPresetView items = 1; }
+message GetRunPresetRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateRunPresetRequest {
+  string project_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string description = 3 [(buf.validate.field).string.max_len = 500];
+  string environment_id = 4;
+  string mode = 5 [(buf.validate.field).string = {in: ["ui_headless", "ui_live", "api_only"]}];
+  // Paths of Test Specs in the QA Assets, which need not exist yet. None means
+  // all of the mode.
+  repeated string files = 6 [(buf.validate.field).repeated = {max_items: 200 unique: true}];
+  // Tags with their @, such as @smoke. A test needs one of them.
+  repeated string tags = 7 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
+  }];
+  // How often a failed test is tried again.
+  int32 retries = 8 [(buf.validate.field).int32 = {gte: 0 lte: 5}];
+  // Allowed for every mode, because a launch can choose ui_live.
+  int32 slow_motion_ms = 9 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
+  // Defaults to project_default for all three.
+  CaptureSettings capture = 10;
+}
+message PresetFiles { repeated string values = 1 [(buf.validate.field).repeated = {max_items: 200 unique: true}]; }
+message PresetTags {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
+  }];
+}
+message UpdateRunPresetRequest {
+  string project_id = 1;
+  string id = 2;
+  optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 4 [(buf.validate.field).string.max_len = 500];
+  optional string environment_id = 5 [(buf.validate.field).string.uuid = true];
+  optional string mode = 6 [(buf.validate.field).string = {in: ["ui_headless", "ui_live", "api_only"]}];
+  // Replaces all files; an empty list removes them.
+  PresetFiles files = 7;
+  // Replaces all tags; an empty list removes them.
+  PresetTags tags = 8;
+  optional int32 retries = 9 [(buf.validate.field).int32 = {gte: 0 lte: 5}];
+  optional int32 slow_motion_ms = 10 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
+  // Replaces all three settings.
+  CaptureSettings capture = 11;
+}
+message DeleteRunPresetRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message DeleteRunPresetResponse {}
+message LaunchRunPresetRequest {
+  string project_id = 1;
+  string id = 2;
+  // Replaces the mode of the preset for this run, for example by ui_live to
+  // watch it. Empty keeps it.
+  string mode = 3 [(buf.validate.field).string = {in: ["", "ui_headless", "ui_live", "api_only"]}];
+  // Refs to record instead of the Branch Mappings, for this run only.
+  repeated TestRunRefOverride ref_overrides = 4 [(buf.validate.field).repeated.max_items = 100];
+}

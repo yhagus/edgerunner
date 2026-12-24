@@ -20,6 +20,10 @@ type testRun struct {
 	// LaunchedByName comes from the users table.
 	LaunchedByName    *string `gorm:"->"`
 	ChatThreadID      *string
+	RunPresetID       *string
+	RunPresetName     string
+	ScheduledRunID    *string
+	ScheduledRunName  string
 	Mode              biz.PlaywrightMode
 	Files             []string `gorm:"serializer:json"`
 	Tags              []string `gorm:"serializer:json"`
@@ -29,6 +33,9 @@ type testRun struct {
 	Status            biz.TestRunStatus
 	Preview           biz.PreviewState
 	SlowMotionMs      int64
+	Trace             biz.CaptureMode
+	Video             biz.CaptureMode
+	Screenshots       biz.CaptureMode
 	FailureCode       biz.TestRunFailureCode
 	FailureDetail     string
 	Total             int
@@ -65,8 +72,10 @@ func (row testRun) entity() biz.TestRun {
 		Environment: biz.TargetEnvironment{ID: value(row.EnvironmentID), ProjectID: row.ProjectID, Name: row.EnvironmentName,
 			WebBaseURL: row.WebBaseURL, APIBaseURL: row.APIBaseURL},
 		LaunchedBy: biz.TestRunUser{ID: value(row.LaunchedBy), Name: value(row.LaunchedByName)}, ChatThreadID: value(row.ChatThreadID),
+		Preset: biz.RunSource{ID: value(row.RunPresetID), Name: row.RunPresetName}, Schedule: biz.RunSource{ID: value(row.ScheduledRunID), Name: row.ScheduledRunName},
 		Selection: biz.TestSelection{Mode: row.Mode, Files: row.Files, Tags: row.Tags, Retries: row.Retries,
-			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond},
+			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond,
+			Capture:    biz.CaptureSettings{Trace: row.Trace, Video: row.Video, Screenshots: row.Screenshots}},
 		Refs: refs, AssetsCommit: row.AssetsCommit, Status: row.Status, Preview: row.Preview,
 		Failure:          biz.TestRunFailure{Code: row.FailureCode, Detail: row.FailureDetail},
 		Counts:           biz.TestCounts{Total: row.Total, Passed: row.Passed, Failed: row.Failed, Skipped: row.Skipped, Flaky: row.Flaky},
@@ -99,6 +108,8 @@ func (s *Store) InsertTestRun(ctx context.Context, r biz.TestRun) error {
 	err := s.db.WithContext(ctx).Create(&testRun{ID: r.ID, ProjectID: r.ProjectID,
 		EnvironmentID: optional(r.Environment.ID), EnvironmentName: r.Environment.Name, WebBaseURL: r.Environment.WebBaseURL, APIBaseURL: r.Environment.APIBaseURL,
 		LaunchedBy: optional(r.LaunchedBy.ID), ChatThreadID: optional(r.ChatThreadID),
+		RunPresetID: optional(r.Preset.ID), RunPresetName: r.Preset.Name, ScheduledRunID: optional(r.Schedule.ID), ScheduledRunName: r.Schedule.Name,
+		Trace: r.Selection.Capture.Trace, Video: r.Selection.Capture.Video, Screenshots: r.Selection.Capture.Screenshots,
 		Mode: r.Selection.Mode, Files: notNil(r.Selection.Files), Tags: notNil(r.Selection.Tags), Retries: r.Selection.Retries,
 		SlowMotionMs: r.Selection.SlowMotion.Milliseconds(), Refs: refs, Status: r.Status, Preview: r.Preview, Omitted: []biz.OmittedArtifact{}, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt}).Error
 	if errors.Is(err, gorm.ErrForeignKeyViolated) {
@@ -147,7 +158,8 @@ func (s *Store) TestRuns(ctx context.Context, projectID string, filter biz.TestR
 	matching := func(q *gorm.DB) *gorm.DB {
 		q = q.Where("test_runs.project_id = ?", projectID)
 		for column, value := range map[string]string{"status": string(filter.Status), "mode": string(filter.Mode),
-			"environment_id": filter.EnvironmentID, "chat_thread_id": filter.ChatThreadID} {
+			"environment_id": filter.EnvironmentID, "chat_thread_id": filter.ChatThreadID,
+			"run_preset_id": filter.PresetID, "scheduled_run_id": filter.ScheduleID} {
 			if value != "" {
 				q = q.Where(clause.Eq{Column: clause.Column{Table: "test_runs", Name: column}, Value: value})
 			}

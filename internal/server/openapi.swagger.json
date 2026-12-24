@@ -65,16 +65,20 @@
       "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
     },
     {
+      "name": "TestRunService",
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+    },
+    {
+      "name": "RunPresetService",
+      "description": "RunPresetService manages saved Test Run configurations of a Project, and\nlaunches them. A Project can have 100; one more is a conflict,\nRUN_PRESET_LIMIT_REACHED. A name in use is RUN_PRESET_NAME_TAKEN. Everything\nbelow another Project is NOT_FOUND."
+    },
+    {
       "name": "ScenarioService",
       "description": "ScenarioService shows what the QA Assets of a Project test: its Scenarios\nwith their cases, and its Test Specs with their tags. The answers always come\nfrom the latest commit, whoever made it, and name it.\n\nTitles and tags are untrusted plain text. A file that cannot be read\ncompletely is listed all the same, and its `problems` say what is missing:\n\n  no_title: the Scenario has no heading; its title is the file name\n  unclassified_cases: a case names no known classification\n  no_tests: no test was found in the Test Spec\n  computed_titles, computed_tags: the code computes titles or tags, which\n    only running it could tell. Tags in them are missing here, but a Test Run\n    still selects by them\n  unusable_tags: a tag has characters that a Test Run does not accept\n  truncated: there are more cases or tests than the 200 that are listed\n  unreadable: the file is binary, over 1 MiB, or beyond the first 64 MiB of\n    the Project"
     },
     {
       "name": "TargetEnvironmentService",
       "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
-    },
-    {
-      "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "TrackedRepositoryService"
@@ -2617,6 +2621,232 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/run-presets": {
+      "get": {
+        "summary": "ListRunPresets orders the presets by name.",
+        "operationId": "RunPresetService_ListRunPresets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRunPresetsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      },
+      "post": {
+        "operationId": "RunPresetService_CreateRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunPresetView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunPresetServiceCreateRunPresetBody"
+            }
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/run-presets/{id}": {
+      "get": {
+        "operationId": "RunPresetService_GetRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunPresetView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteRunPreset keeps the Test Runs of the preset. A preset with Scheduled\nRuns is a conflict, RUN_PRESET_IN_USE.",
+        "operationId": "RunPresetService_DeleteRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteRunPresetResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateRunPreset changes the fields that are present, also for the Scheduled\nRuns of the preset. Test Runs that exist stay as they are.",
+        "operationId": "RunPresetService_UpdateRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunPresetView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunPresetServiceUpdateRunPresetBody"
+            }
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/run-presets/{id}/launch": {
+      "post": {
+        "summary": "LaunchRunPreset queues a Test Run and returns it at once. It fails with\nRUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.",
+        "operationId": "RunPresetService_LaunchRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunPresetServiceLaunchRunPresetBody"
+            }
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/scenarios": {
       "get": {
         "summary": "ListScenarios lists the Markdown files in scenarios/, ordered by path. A\nScenario matches when it matches every filter that is set.",
@@ -3225,6 +3455,18 @@
           },
           {
             "name": "chatThreadId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "runPresetId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "scheduledRunId",
             "in": "query",
             "required": false,
             "type": "string"
@@ -5232,6 +5474,105 @@
         }
       }
     },
+    "RunPresetServiceCreateRunPresetBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths of Test Specs in the QA Assets, which need not exist yet. None means\nall of the mode."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tags with their @, such as @smoke. A test needs one of them."
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How often a failed test is tried again."
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Allowed for every mode, because a launch can choose ui_live."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings",
+          "description": "Defaults to project_default for all three."
+        }
+      }
+    },
+    "RunPresetServiceLaunchRunPresetBody": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "Replaces the mode of the preset for this run, for example by ui_live to\nwatch it. Empty keeps it."
+        },
+        "refOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestRunRefOverride"
+          },
+          "description": "Refs to record instead of the Branch Mappings, for this run only."
+        }
+      }
+    },
+    "RunPresetServiceUpdateRunPresetBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "files": {
+          "$ref": "#/definitions/v1PresetFiles",
+          "description": "Replaces all files; an empty list removes them."
+        },
+        "tags": {
+          "$ref": "#/definitions/v1PresetTags",
+          "description": "Replaces all tags; an empty list removes them."
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings",
+          "description": "Replaces all three settings."
+        }
+      }
+    },
     "TargetEnvironmentServiceCreateTargetEnvironmentBody": {
       "type": "object",
       "properties": {
@@ -5597,6 +5938,21 @@
           }
         }
       }
+    },
+    "v1CaptureSettings": {
+      "type": "object",
+      "properties": {
+        "trace": {
+          "type": "string"
+        },
+        "video": {
+          "type": "string"
+        },
+        "screenshots": {
+          "type": "string"
+        }
+      },
+      "description": "CaptureSettings say what Playwright records. Each is project_default (what\nthe Playwright configuration in the QA Assets says), on, on_failure or off;\nin a request, empty stands for project_default. A Test Spec that sets one of\nthem for itself with test.use wins."
     },
     "v1CatalogParameterValue": {
       "type": "object",
@@ -6308,6 +6664,9 @@
     "v1DeleteRoleResponse": {
       "type": "object"
     },
+    "v1DeleteRunPresetResponse": {
+      "type": "object"
+    },
     "v1DeleteSkillResponse": {
       "type": "object"
     },
@@ -6916,6 +7275,18 @@
         }
       }
     },
+    "v1ListRunPresetsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RunPresetView"
+          }
+        }
+      }
+    },
     "v1ListScenariosResponse": {
       "type": "object",
       "properties": {
@@ -7311,6 +7682,28 @@
         },
         "defaultModel": {
           "type": "string"
+        }
+      }
+    },
+    "v1PresetFiles": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1PresetTags": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -7845,6 +8238,67 @@
         },
         "isSystem": {
           "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1RunPresetView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string",
+          "description": "Both empty after the Target Environment was deleted."
+        },
+        "environmentName": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "description": "ui_headless, ui_live or api_only."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The selection. No files or tags means all."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How long a browser that can be watched waits before each action. Runs in\nanother mode than ui_live ignore it."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings"
         },
         "createdAt": {
           "type": "string",
@@ -8409,6 +8863,22 @@
           "type": "integer",
           "format": "int32",
           "description": "How long the browser waits before each action."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings"
+        },
+        "runPresetId": {
+          "type": "string",
+          "description": "The Run Preset and the Scheduled Run that launched it, both empty for any\nother run. The run survives them: after a deletion the ID is empty and the\nname stays."
+        },
+        "runPresetName": {
+          "type": "string"
+        },
+        "scheduledRunId": {
+          "type": "string"
+        },
+        "scheduledRunName": {
+          "type": "string"
         }
       }
     },

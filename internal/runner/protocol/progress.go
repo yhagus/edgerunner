@@ -54,6 +54,11 @@ const (
 	// VariableSlowMotion is how many milliseconds a browser waits before each
 	// action.
 	VariableSlowMotion = "RUNNER_SLOW_MOTION"
+	// VariableTrace, VariableVideo and VariableScreenshot hold a mode of
+	// Playwright. Without one, the configuration in the QA Assets decides.
+	VariableTrace      = "RUNNER_TRACE"
+	VariableVideo      = "RUNNER_VIDEO"
+	VariableScreenshot = "RUNNER_SCREENSHOT"
 	VariableWebBaseURL = "WEB_BASE_URL"
 	VariableAPIBaseURL = "API_BASE_URL"
 )

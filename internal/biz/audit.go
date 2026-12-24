@@ -77,6 +77,10 @@ const (
 	AuditTestRunCreate AuditAction = "test_run.create"
 	AuditTestRunCancel AuditAction = "test_run.cancel"
 
+	AuditRunPresetCreate AuditAction = "run_preset.create"
+	AuditRunPresetUpdate AuditAction = "run_preset.update"
+	AuditRunPresetDelete AuditAction = "run_preset.delete"
+
 	AuditQAFindingCreate AuditAction = "qa_finding.create"
 	AuditQAFindingUpdate AuditAction = "qa_finding.update"
 	AuditQAFindingDelete AuditAction = "qa_finding.delete"
@@ -119,7 +123,8 @@ const (
 	// TargetChatThread is also the target of operations on its turns.
 	TargetChatThread = "chat_thread"
 
-	TargetTestRun = "test_run"
+	TargetTestRun   = "test_run"
+	TargetRunPreset = "run_preset"
 
 	TargetQAFinding = "qa_finding"
 

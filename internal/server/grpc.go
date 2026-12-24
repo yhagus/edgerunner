@@ -52,6 +52,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterTestRunServiceServer(srv, services.TestRuns)
 	projectv1.RegisterQaFindingServiceServer(srv, services.QAFindings)
 	projectv1.RegisterScenarioServiceServer(srv, services.Scenarios)
+	projectv1.RegisterRunPresetServiceServer(srv, services.RunPresets)
 	chatv1.RegisterChatThreadServiceServer(srv, services.ChatThreads)
 	runnerv1.RegisterRunnerSettingsServiceServer(srv, services.RunnerSettings)
 	usagev1.RegisterUsageServiceServer(srv, services.Usage)
@@ -73,7 +74,7 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 		switch biz.Failure(p.Code) {
 		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken,
 			biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken,
-			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken:
+			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken, biz.RunPresetNameTaken:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)
