@@ -15,8 +15,11 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { required: true })
 
+/** Adds to the reason why the action failed. */
+defineSlots<{ 'failure-details'?(props: { error: unknown }): unknown }>()
+
 const running = ref(false)
-const failure = ref<string>()
+const failure = shallowRef<{ error: unknown }>()
 
 watch(open, () => (failure.value = undefined))
 
@@ -27,7 +30,7 @@ async function handleConfirm() {
     await props.action()
     open.value = false
   } catch (error) {
-    failure.value = describeError(error, props.errorMessages)
+    failure.value = { error }
   } finally {
     running.value = false
   }
@@ -43,7 +46,13 @@ async function handleConfirm() {
     :ui="{ content: 'max-w-md', footer: 'justify-end' }"
   >
     <template v-if="failure" #body>
-      <UAlert role="alert" color="error" variant="subtle" :title="failure" />
+      <UAlert
+        role="alert"
+        color="error"
+        variant="subtle"
+        :title="describeError(failure.error, errorMessages)"
+      />
+      <slot name="failure-details" :error="failure.error" />
     </template>
     <template #footer>
       <UButton
