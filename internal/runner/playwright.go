@@ -42,11 +42,10 @@ func playwrightArgs(run biz.PlaywrightRun) []string {
 	if run.Grep != "" {
 		args = append(args, "--grep="+run.Grep) // One argument, so that it cannot be an option.
 	}
-	if len(run.Files) > 0 {
-		args = append(args, "--")
-	}
 	for _, name := range run.Files {
 		// Playwright takes a regular expression to find in the absolute path.
+		// The path starts with a slash, so it cannot be an option. After "--",
+		// Playwright would ignore it and run every test.
 		args = append(args, regexp.QuoteMeta(protocol.AssetsDir+"/"+name)+"$")
 	}
 	return args

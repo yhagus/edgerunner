@@ -1,5 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 IMAGE ?= qa-web-agent:latest
+RUNNER_IMAGE ?= qa-web-agent-runner:latest
 AGAINST ?= .git\#branch=main
 
 GOIMPORTS := go run golang.org/x/tools/cmd/goimports@v0.54.0
@@ -33,11 +34,15 @@ imports-check:
 	@out=$$($(EDITED_GO_FILES) | xargs $(GOIMPORTS) -local edgerunner -l); \
 	if [ -n "$$out" ]; then echo "Imports not organized (run make imports):"; echo "$$out"; exit 1; fi
 
+# The daemon inside the runner builds for Linux only.
 lint:
 	$(GOLANGCI_LINT) run ./...
+	$(subst go run,go run -exec 'env GOOS=linux',$(GOLANGCI_LINT)) run ./runner/...
 
 vet:
 	go vet ./...
+	go vet -tags contract ./tests/contract/
+	GOOS=linux go vet ./runner/...
 
 # Scans with the Go toolchain on PATH: update Go when the standard library
 # is affected.
@@ -63,6 +68,20 @@ build:
 .PHONY: image
 image:
 	docker build -t "$(IMAGE)" .
+
+# Build the image of the runner containers, for the architecture of the Docker
+# host unless DOCKER_DEFAULT_PLATFORM names another.
+.PHONY: runner-image
+runner-image:
+	docker build -t "$(RUNNER_IMAGE)" -f runner/Dockerfile .
+
+# Test real runners against a fake LLM endpoint. This needs Docker, but not
+# the image, which it builds. RUNNER_CONTRACT_PARALLEL limits the containers
+# at a time.
+RUNNER_CONTRACT_PARALLEL ?= 4
+.PHONY: runner-contract
+runner-contract: runner-image
+	RUNNER_IMAGE="$(RUNNER_IMAGE)" go test -count=1 -tags contract -parallel $(RUNNER_CONTRACT_PARALLEL) ./tests/contract/
 
 proto:
 	$(BUF) generate --path api --path internal/conf $(if $(OUT),--output "$(OUT)")

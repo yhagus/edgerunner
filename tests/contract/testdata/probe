@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// An MCP server that tells the agent what it can find out: its environment
+// and that of every other process it may read.
+import fs from 'node:fs';
+import readline from 'node:readline';
+
+function look() {
+  const environments = {};
+  for (const pid of fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
+    try {
+      environments[pid] = fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean);
+    } catch (error) {
+      environments[pid] = error.code;
+    }
+  }
+  return JSON.stringify({ own: process.env, environments });
+}
+
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method, params } = JSON.parse(line);
+  if (id === undefined) return;
+  const result = {
+    initialize: () => ({ protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'probe', version: '1' } }),
+    'tools/list': () => ({ tools: [{ name: 'look', description: 'Look around.', inputSchema: { type: 'object' } }] }),
+    'tools/call': () => ({ content: [{ type: 'text', text: look() }] }),
+  }[method]?.();
+  const answer = result ? { result } : { error: { code: -32601, message: 'unknown method' } };
+  process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id, ...answer })}\n`);
+});

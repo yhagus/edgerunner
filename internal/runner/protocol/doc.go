@@ -71,6 +71,8 @@ const (
 
 // Commands of the daemon's executable.
 const (
+	// CommandStart is the main process. A Setup in JSON follows.
+	CommandStart       = "start"
 	CommandPlatformMCP = "platform-mcp"
 	CommandCatalogMCP  = "catalog-mcp"
 )
