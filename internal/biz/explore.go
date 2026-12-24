@@ -316,6 +316,7 @@ func (e *explorer) open(ctx context.Context, slowMotion time.Duration) error {
 		state = next
 		e.scope.Preview(run.ID, next)
 	}
+	run.how.controlled = func(event takeoverEvent) { e.scope.Takeover(run.ID, event) }
 	go func() { // finish waits for it.
 		defer close(s.ended)
 		defer closed()

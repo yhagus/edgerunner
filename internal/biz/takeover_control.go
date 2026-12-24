@@ -286,8 +286,10 @@ type steering struct {
 	run     TestRun
 	runner  Runner
 	control *browserControl
-	hide    *redact.Redactor
-	logger  *slog.Logger
+	// controlled is that of the execution.
+	controlled func(takeoverEvent)
+	hide       *redact.Redactor
+	logger     *slog.Logger
 
 	// takeover is the latest state, and holder the ID that has control here.
 	takeover Takeover
@@ -314,8 +316,8 @@ type pause struct {
 
 // steer lets people take over the browser of a live run until work ends or
 // the returned function is called. Then nobody has control any more.
-func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runner, control *browserControl, hide *redact.Redactor) (stop func()) {
-	s := &steering{worker: w, run: run, runner: runner, control: control, hide: hide, logger: w.Logger.With("test_run_id", run.ID)}
+func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runner, how execution, hide *redact.Redactor) (stop func()) {
+	s := &steering{worker: w, run: run, runner: runner, control: how.control, controlled: how.controlled, hide: hide, logger: w.Logger.With("test_run_id", run.ID)}
 	work, cancel := context.WithCancel(work)
 	var steering sync.WaitGroup
 	states := make(chan Takeover)
@@ -336,7 +338,7 @@ func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runn
 	return func() {
 		cancel()
 		steering.Wait()
-		if control.count() > 0 { // The session may have changed since then.
+		if how.control.count() > 0 { // The session may have changed since then.
 			s.learnSessions(context.WithoutCancel(ctx))
 		}
 	}
@@ -460,6 +462,9 @@ func (s *steering) publish(ctx context.Context, automation Automation) {
 	s.published = event
 	if err := s.worker.Events.Publish(ctx, testRunKey(s.run.ID), eventTakeover, event); err != nil {
 		s.logger.WarnContext(ctx, "progress of a test run not published", "error", err)
+	}
+	if s.controlled != nil {
+		s.controlled(event)
 	}
 }
 

@@ -84,6 +84,8 @@ type TurnScope struct {
 	// Preview tells the viewers of the Chat Thread about the live preview of a
 	// Test Run that the turn started.
 	Preview func(testRunID string, state PreviewState)
+	// Takeover tells them who has control of the browser of that Test Run.
+	Takeover func(testRunID string, event takeoverEvent)
 	// Reservation is the slot of the turn's runner. A tool that needs a runner
 	// of its own reserves it within this one, see LimitedRunners.
 	Reservation *RunnerReservation
@@ -389,6 +391,9 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 	scope.AfterTurn = func(finish func(context.Context)) { afterTurn = append(afterTurn, finish) }
 	scope.Preview = func(testRunID string, state PreviewState) {
 		uc.publish(context.WithoutCancel(ctx), turn.ThreadID, chatEventPreview, chatPreviewEvent{TurnID: turn.ID, TestRunID: testRunID, State: state})
+	}
+	scope.Takeover = func(testRunID string, event takeoverEvent) {
+		uc.publish(context.WithoutCancel(ctx), turn.ThreadID, eventTakeover, chatTakeoverEvent{TurnID: turn.ID, TestRunID: testRunID, takeoverEvent: event})
 	}
 	for _, tools := range uc.Tools {
 		prepared.turn.Tools = append(prepared.turn.Tools, tools(scope)...)

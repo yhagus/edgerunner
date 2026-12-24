@@ -196,6 +196,9 @@ type execution struct {
 	stopped TestRunEnd
 	// previewed is called when the live preview changes its state, or is nil.
 	previewed func(state PreviewState)
+	// controlled is called when somebody gets or loses control of the browser,
+	// or the automation stops or goes on, or is nil.
+	controlled func(event takeoverEvent)
 	// prepared is called before the runner starts, or is nil.
 	prepared func(hide *redact.Redactor, secrets map[string]Secret)
 	// explorations are what the browser of an exploratory run does.
@@ -365,7 +368,7 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	defer context.AfterFunc(lease.Held(), destroy)()
 	if run.Selection.Mode.HasScreen() {
 		defer w.showScreen(ctx, run, runner, how.control, secrets.hide, how.previewed)()
-		defer w.steer(ctx, work, run, runner, how.control, secrets.hide)()
+		defer w.steer(ctx, work, run, runner, how, secrets.hide)()
 	}
 	timeout := how.reservation.Settings.RunTimeout
 	if err := w.Repo.SetTestRunTimeLimit(work, run.ID, time.Now().UTC().Add(timeout)); err != nil {

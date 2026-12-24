@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -107,4 +108,50 @@ func TestAgentWaitsWhileAPersonHasControl(t *testing.T) {
 		t.Errorf("turn = %+v, run = %+v", turn, ended)
 	}
 	c.srv.Do(t, "GET", testRunsPath(c.project)+"/"+run.ID+"/takeover", c.account.AccessToken, nil).Want(t, http.StatusOK, nil)
+}
+
+// Whoever reads a Chat Thread learns who has control of the agent's browser
+// without a stream of the run.
+func TestThreadTellsWhoHasControlOfTheAgentsBrowser(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	c := newChatStage(t, stack, stack.Start(t))
+	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{paint("#ff0000"), view(protocol.Answer{Title: "Login"})}})
+	stack.ScriptRunner(t, fake.Script{Match: "Look", Turn: []fake.Step{explore(map[string]any{}), {WaitFor: "over"}}})
+	thread := c.thread(t)
+	events := c.watch(t, thread.ID, c.account, "")
+	var turn chatTurn
+	c.post(t, thread.ID, c.account, "Look", nil).Want(t, http.StatusCreated, &turn)
+	previewedRun(t, events, turn.ID, "starting")
+	run := testRun{ID: previewedRun(t, events, turn.ID, "live")}
+	next := func(automation, reason string) takeoverView {
+		t.Helper()
+		for {
+			event, ok := events.next()
+			if !ok {
+				t.Fatalf("the stream ended without a takeover that is %s", automation)
+			}
+			if event.Type != "takeover" {
+				continue
+			}
+			var got struct {
+				TurnID, TestRunID string
+				takeoverView
+			}
+			if err := json.Unmarshal([]byte(event.Data), &got); err != nil || got.TurnID != turn.ID || got.TestRunID != run.ID || got.Automation != automation || got.reason() != reason {
+				t.Fatalf("event = %s, %v, want %s %s", event.Data, err, automation, reason)
+			}
+			return got.takeoverView
+		}
+	}
+	p := previewStage{environment: c.target(), stack: stack, api: c.srv}
+	held := p.claim(t, run, c.account, "")
+	if view := next("paused", ""); view.Holder == nil || view.Holder.User.ID != c.account.ID {
+		t.Errorf("event = %+v", view)
+	}
+	p.release(t, run, c.account, held.TakeoverID)
+	if view := next("running", "released"); view.Holder != nil || view.Ended.User.ID != c.account.ID {
+		t.Errorf("event = %+v", view)
+	}
+	stack.SignalRunner(t, "over")
 }

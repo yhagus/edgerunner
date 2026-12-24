@@ -1154,6 +1154,7 @@ Target Environment are replaced by `[REDACTED]`, except for short ones, see
 | `tool_result` | `{turnId, seq, item, status, output, outputTruncated}`: completes the call |
 | `notice` | `{turnId, seq, item, notice, text}`: a new item |
 | `preview` | `{turnId, testRunId, state}`: the agent's browser is `starting`, `live` or `ended`; watch the [live preview](#live-preview) of the run |
+| `takeover` | `{turnId, testRunId, holder, automation, ended}`: who has [control](#interactive-takeover) of that browser, as in the event of the run |
 | `deleted` | `{threadId}`: the final event |
 
 `item` is an index in the `items` of the turn. A new stream starts with the

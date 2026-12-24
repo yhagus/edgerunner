@@ -320,6 +320,14 @@ type chatPreviewEvent struct {
 	State     PreviewState `json:"state"`
 }
 
+// chatTakeoverEvent repeats the eventTakeover of a Test Run that the agent
+// started, for viewers who follow only the thread.
+type chatTakeoverEvent struct {
+	TurnID    string `json:"turnId"`
+	TestRunID string `json:"testRunId"`
+	takeoverEvent
+}
+
 func newChatTurnEvent(turn ChatTurn) chatTurnEvent {
 	return chatTurnEvent{TurnID: turn.ID, Number: turn.Number, Status: turn.Status, User: turn.User,
 		WaitingSince: turn.WaitingSince}
