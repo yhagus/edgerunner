@@ -10,8 +10,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ syncRequested: []; edit: []; delete: [] }>()
 
-const shortCommitLength = 8
-
 const api = useApi()
 const toast = useToast()
 const { can } = usePermissions()
@@ -120,7 +118,7 @@ const actions = computed(() => {
         <div>
           <dt class="text-xs text-muted">Commit</dt>
           <dd class="font-mono text-xs leading-5" :title="repository.lastSyncedCommit">
-            {{ repository.lastSyncedCommit.slice(0, shortCommitLength) }}
+            {{ shortSha(repository.lastSyncedCommit) }}
           </dd>
         </div>
         <div>

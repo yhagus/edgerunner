@@ -63,6 +63,7 @@ test('registers two repositories and follows their first sync', async ({
   const [web, backend] = await Promise.all([newGitRemote(), newGitRemote()])
   const webCommit = await web.commit('main', { 'src/app.ts': 'export {}\n' })
   const page = await signIn('qa_engineer', `/projects/${id}`)
+  await page.getByRole('link', { name: 'Tracked Repositories', exact: true }).click()
   await expect(page).toHaveURL(`/projects/${id}/tracked-repositories`)
 
   await registerRepository(page, 'Web', web.url)

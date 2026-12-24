@@ -84,7 +84,7 @@ export function describeError(error: unknown, messagesByCode: Record<string, str
 }
 
 /** Finds the ApiError in what `useAsyncData` and `createError` wrap. */
-function apiErrorOf(error: unknown): ApiError | undefined {
+export function apiErrorOf(error: unknown): ApiError | undefined {
   if (error instanceof ApiError) return error
   return error instanceof Error && error.cause !== undefined ? apiErrorOf(error.cause) : undefined
 }

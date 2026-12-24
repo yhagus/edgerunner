@@ -92,6 +92,20 @@ replaces content that did not load. `<ConfirmModal>` asks before a destructive
 action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
 with unsaved text, and `<MarkdownEditor>` edits Markdown. The API refuses unknown fields, so send exactly what the request takes.
 
+**Code.** Link to a file, commit or comparison in the Repository Explorer with
+`explorerLink(projectId, repositoryId, { ref, path, lines })` from
+`app/utils/explorer-link.ts`. Name a commit SHA as `ref` when the link must keep
+showing the same code. These components take data and call no API:
+
+- `<SourceViewer v-model:lines :content :path>` shows a file. It fills a flex
+  column with a height.
+- `<FileTree v-model:expanded :label :nodes :selected-path @select>` shows a
+  tree. Load a directory when its path appears in `expanded`.
+- `<DiffViewer :diff :load-file>` shows a `GitDiff` of the API, unified or split.
+
+They use CodeMirror, which renders only the lines in sight and downloads the
+language of a file when it opens. Never render file content as HTML.
+
 A field that can be null has a wrapper type in the proto, or a comment that
 says "null" when it is a timestamp or message. Without either, its generated
 type is wrong.
@@ -107,6 +121,7 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
   const remote = await newGitRemote() // branches main, staging and feature/login
   const repository = await createSyncedRepository(adminApi, project.id, remote.url)
   const commit = await remote.commit('staging', { 'src/cart.ts': '...' })
+  await remote.tag('v1.0')
 ```
 
 `recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
