@@ -106,16 +106,7 @@ const testRunLinkOfSpecs = computed(() => {
               <span class="font-mono text-xs break-all">{{ spec.path }}</span>
               <span class="text-muted"> does not exist yet</span>
             </template>
-            <span v-if="spec.tags.length > 0" class="ms-2 inline-flex flex-wrap gap-1">
-              <UBadge
-                v-for="tag in spec.tags"
-                :key="tag"
-                :label="tag"
-                color="neutral"
-                variant="outline"
-                size="sm"
-              />
-            </span>
+            <TestTagList :tags="spec.tags" class="ms-2" />
             <p v-for="problem in spec.problems" :key="problem" class="text-muted">{{ problem }}</p>
           </li>
         </ul>

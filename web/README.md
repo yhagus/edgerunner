@@ -154,9 +154,15 @@ together, with their examples. The server decides, so a form never refuses an
 expression by itself. `<SecretHeaderFields>` with `secretHeaderSchema` edits headers
 that the API never shows again.
 
-**Scenarios.** `scenariosLink(projectId, { classification, tags, search })` in
-`app/utils/scenario.ts` links to them. `useScenarios()` reads the index of Scenarios,
-Test Specs and tags.
+**Scenarios and Test Specs.** `scenariosLink(projectId, { classification, tags, search })`
+in `app/utils/scenario.ts` and `testSpecsLink(projectId, { kind, tags, search })` in
+`app/utils/test-spec.ts` link to the lists of them. `useScenarios()` reads the index of
+Scenarios, Test Specs and tags. `<TestTagFilter v-model>` narrows a list down to tags,
+and `<TestTagInput v-model>` takes the tags of a Test Run and suggests known ones.
+
+**Filters in the address.** A filtered list keeps its filters and page in the query.
+Read them with `queryText`, `queryTexts` and `queryPage` from `app/utils/route-query.ts`,
+and use `useSearchText` for a search field.
 
 **Live preview.** `<LiveBrowserPreview :run>` shows the browser of a Test Run with
 noVNC, from its start to its end, and says in words what it waits for or why it

@@ -53,8 +53,8 @@ test('launches chosen Test Specs and follows them until the result', async ({
   await picker.getByRole('button', { name: 'shop' }).click()
   await picker.getByRole('checkbox', { name: 'tests/browser/shop/cart.spec.ts' }).check()
   await picker.getByRole('button', { name: 'Done' }).click()
-  await page.getByLabel('Tags').fill(stage.tag.slice(1))
-  await page.getByLabel('Tags').press('Enter')
+  await page.getByLabel('Tags', { exact: true }).fill(stage.tag.slice(1))
+  await page.getByLabel('Tags', { exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Start Test Run' }).click()
 
   // Everything up to the signals shows while the run goes on.
