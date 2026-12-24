@@ -60,6 +60,12 @@ ARTIFACT_S3_REGION: us-east-1
 RUNNER_EXECUTOR: docker
 RUNNER_IMAGE: "qa-web-agent-runner:latest"
 RUNNER_NETWORK: qa-web-agent-runner
+# Runners reach the public internet and what this lists: addresses or CIDR
+# networks with an optional port, such as 10.1.0.0/16,10.2.3.4:8443.
+RUNNER_ALLOWED_NETWORKS: ""
+# WORKSPACE_ROOT as the Docker host sees it, when the server runs in a
+# container and the path differs.
+RUNNER_HOST_WORKSPACE_ROOT: ""
 RUNNER_MAX_CONCURRENT: 2
 RUNNER_TURN_TIMEOUT: 15m
 RUNNER_RUN_TIMEOUT: 30m

@@ -1,6 +1,9 @@
 # golangci-lint v2 configuration, run by `make lint` with the version pinned
 # in the Makefile.
 version: "2"
+run:
+  # The tests of real runners.
+  build-tags: [contract]
 linters:
   # errcheck, govet, ineffassign, staticcheck and unused.
   default: standard

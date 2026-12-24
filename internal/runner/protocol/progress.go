@@ -39,8 +39,11 @@ const ProgressSocket = "/run/runnerd/progress.sock"
 // Environment variables of the Playwright process beside the Environment
 // Secrets, which cannot have these names.
 const (
-	// VariableMode holds a biz.PlaywrightMode.
+	// VariableMode holds a biz.PlaywrightMode. ModeLive needs a screen, and
+	// ModeAPI gets no browser.
 	VariableMode       = "RUNNER_MODE"
+	ModeLive           = "ui_live"
+	ModeAPI            = "api_only"
 	VariableWebBaseURL = "WEB_BASE_URL"
 	VariableAPIBaseURL = "API_BASE_URL"
 )

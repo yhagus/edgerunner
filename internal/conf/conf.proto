@@ -107,6 +107,11 @@ message Runner {
   string executor = 8;
   // Absolute directory that tests share with the fake executor.
   string fake_dir = 9;
+  // What runners may reach besides the public internet: addresses or CIDR
+  // networks, each with an optional port.
+  repeated string allowed_networks = 10;
+  // The workspace root as the Docker host sees it, if that differs.
+  string host_workspace_root = 11;
 }
 
 // Artifacts selects where Test Artifacts are stored and for how long.
