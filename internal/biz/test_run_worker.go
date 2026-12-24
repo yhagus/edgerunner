@@ -371,7 +371,7 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	}
 	return runner.Playwright(work, PlaywrightRun{Mode: run.Selection.Mode, Files: run.Selection.Files, Grep: tagPattern(run.Selection.Tags),
 		Retries: run.Selection.Retries, WebBaseURL: withSlash(run.Environment.WebBaseURL), APIBaseURL: withSlash(run.Environment.APIBaseURL),
-		SlowMotion: run.Selection.SlowMotion, Explorations: how.explorations, Secrets: secrets.environment, AuthState: secrets.authState, Timeout: timeout}, event)
+		SlowMotion: run.Selection.SlowMotion, Capture: run.Selection.Capture, Explorations: how.explorations, Secrets: secrets.environment, AuthState: secrets.authState, Timeout: timeout}, event)
 }
 
 // tagPattern returns the regular expression that finds one of tags as a whole

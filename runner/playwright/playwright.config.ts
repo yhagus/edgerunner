@@ -20,6 +20,13 @@ const slowMotion = Number(process.env.RUNNER_SLOW_MOTION) || 0;
 // The Browser Auth State that whoever launched the run chose. It replaces that
 // of the QA Assets, but a Test Spec can still ask for another one.
 const signedIn = process.env.RUNNER_AUTH_STATE ? { storageState: process.env.RUNNER_AUTH_STATE } : {};
+// What the run records, whatever the QA Assets say. They decide where a
+// variable is not set.
+const capture = definedOnly({
+  trace: process.env.RUNNER_TRACE,
+  video: process.env.RUNNER_VIDEO,
+  screenshot: process.env.RUNNER_SCREENSHOT,
+}) as PlaywrightTestConfig['use'];
 
 const own = await loadOwn();
 // Playwright resolves paths against the folder of this file, but their author
@@ -30,7 +37,7 @@ const allInAssets = (value: string | string[] | undefined) => (Array.isArray(val
 let projects = own.projects?.map(({ outputDir: _, ...project }) => ({
   ...project,
   ...definedOnly({ testDir: inAssets(project.testDir), snapshotDir: inAssets(project.snapshotDir) }),
-  use: { ...project.use, ...signedIn, ...shown({ ...own.use?.launchOptions, ...project.use?.launchOptions }) },
+  use: { ...project.use, ...capture, ...signedIn, ...shown({ ...own.use?.launchOptions, ...project.use?.launchOptions }) },
 }));
 if (mode === 'api_only' && projects?.some((project) => project.name === API_PROJECT)) {
   projects = projects.filter((project) => project.name === API_PROJECT);
@@ -58,7 +65,7 @@ const deterministic = {
   }),
   testDir: path.resolve(ASSETS, own.testDir ?? '.'),
   ...output,
-  use: { trace: 'on', screenshot: 'on', video: 'on', ...own.use, ...signedIn, ...shown(own.use?.launchOptions) },
+  use: { trace: 'on', screenshot: 'on', video: 'on', ...own.use, ...capture, ...signedIn, ...shown(own.use?.launchOptions) },
 } satisfies PlaywrightTestConfig;
 
 // An agent drives the browser through explore/session.spec.ts. Of the QA

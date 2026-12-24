@@ -20,12 +20,9 @@ type TestRunService struct {
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
-	overrides := make(map[string]string, len(in.RefOverrides))
-	for i, override := range in.RefOverrides {
-		if _, ok := overrides[override.RepositoryId]; ok {
-			return nil, &biz.InvalidField{Code: biz.InvalidGitRef, Field: "refOverrides." + strconv.Itoa(i) + ".repositoryId", Reason: "Must not be repeated"}
-		}
-		overrides[override.RepositoryId] = override.Ref
+	overrides, err := refOverrides(in.RefOverrides)
+	if err != nil {
+		return nil, err
 	}
 	run, err := s.Runs.Create(ctx, biz.NewTestRun{ProjectID: in.ProjectId, EnvironmentID: in.EnvironmentId, RefOverrides: overrides,
 		LaunchedBy: Current(ctx).Profile.ID,
@@ -37,9 +34,22 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 	return testRunView(run), nil
 }
 
+// refOverrides returns the refs by Tracked Repository ID.
+func refOverrides(in []*v1.TestRunRefOverride) (map[string]string, error) {
+	overrides := make(map[string]string, len(in))
+	for i, override := range in {
+		if _, ok := overrides[override.RepositoryId]; ok {
+			return nil, &biz.InvalidField{Code: biz.InvalidGitRef, Field: "refOverrides." + strconv.Itoa(i) + ".repositoryId", Reason: "Must not be repeated"}
+		}
+		overrides[override.RepositoryId] = override.Ref
+	}
+	return overrides, nil
+}
+
 func (s *TestRunService) ListTestRuns(ctx context.Context, in *v1.ListTestRunsRequest) (*v1.ListTestRunsResponse, error) {
 	runs, total, err := s.Runs.Repo.TestRuns(ctx, in.ProjectId, biz.TestRunFilter{Status: biz.TestRunStatus(in.Status), Mode: biz.PlaywrightMode(in.Mode),
-		EnvironmentID: in.TargetEnvironmentId, ChatThreadID: in.ChatThreadId}, offset(in), int(in.GetLimit()))
+		EnvironmentID: in.TargetEnvironmentId, ChatThreadID: in.ChatThreadId,
+		PresetID: in.RunPresetId, ScheduleID: in.ScheduledRunId}, offset(in), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +150,10 @@ func (s *TestRunService) CreateTestRunPreviewLink(ctx context.Context, in *v1.Cr
 	return &v1.CreateTestRunPreviewLinkResponse{Url: url + "?" + PreviewViewer + "=" + viewerID, ExpiresAt: timestamppb.New(expiresAt), ViewerId: viewerID}, nil
 }
 
+func captureView(c biz.CaptureSettings) *v1.CaptureSettings {
+	return &v1.CaptureSettings{Trace: string(c.Trace), Video: string(c.Video), Screenshots: string(c.Screenshots)}
+}
+
 func testRunView(run biz.TestRun) *v1.TestRunView {
 	view := &v1.TestRunView{Id: run.ID, ProjectId: run.ProjectID,
 		Environment: &v1.TestRunEnvironment{Id: run.Environment.ID, Name: run.Environment.Name,
@@ -152,7 +166,9 @@ func testRunView(run biz.TestRun) *v1.TestRunView {
 		WaitingForRunnerSince: optionalTime(run.WaitingSince),
 		CancelRequestedAt:     optionalTime(run.CancelRequestedAt), FinishedAt: optionalTime(run.FinishedAt),
 		OmittedArtifactCount: int32(run.Omitted.Count), ResultsTruncated: run.ResultsTruncated,
-		Preview: string(run.Preview), SlowMotionMs: int32(run.Selection.SlowMotion.Milliseconds())}
+		Preview: string(run.Preview), SlowMotionMs: int32(run.Selection.SlowMotion.Milliseconds()),
+		Capture: captureView(run.Selection.Capture), RunPresetId: run.Preset.ID, RunPresetName: run.Preset.Name,
+		ScheduledRunId: run.Schedule.ID, ScheduledRunName: run.Schedule.Name}
 	view.TimeLimitAt, view.PausedMs = optionalTime(run.TimeLimitAt), float64(run.Paused.Milliseconds())
 	if run.AuthStateLabel != "" {
 		view.AuthState = &v1.TestRunAuthState{Id: run.Selection.AuthStateID, Label: run.AuthStateLabel}

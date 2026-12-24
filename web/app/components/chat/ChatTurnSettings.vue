@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { SelectItem } from '@nuxt/ui'
 
-/** Chooses the Target Environment, branches, Auth Profile and model of the next prompt. */
+/**
+ * Chooses what the next prompt runs with, and how fast the agent's browser works.
+ * All fits in one row, unless that is very narrow: a second one would move the
+ * prompt while the user types and the agent opens its browser.
+ */
 const props = defineProps<{
   environments: TargetEnvironment[]
   /** Undefined while they load. */
@@ -11,6 +15,7 @@ const environmentId = defineModel<string>('environmentId', { required: true })
 const overrides = defineModel<Record<string, string>>('overrides', { required: true })
 const authProfileId = defineModel<string | undefined>('authProfileId', { required: true })
 const model = defineModel<string | undefined>('model', { required: true })
+const isSlowMotion = defineModel<boolean>('slowMotion', { required: true })
 
 const environmentItems = computed(() =>
   props.environments.map(({ id, name }) => ({ value: id, label: name })),
@@ -34,7 +39,7 @@ const modelItems = computed(
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1 @sm:flex-nowrap [&>button]:min-w-0">
     <USelect
       v-model="environmentId"
       :items="environmentItems"
@@ -42,7 +47,7 @@ const modelItems = computed(
       variant="ghost"
       placeholder="Target Environment"
       aria-label="Target Environment"
-      class="max-w-44"
+      class="max-w-44 shrink-0 @sm:max-w-24 @2xl:max-w-44"
       :ui="{ content: 'min-w-48' }"
     />
     <ChatBranchOverrides
@@ -81,5 +86,16 @@ const modelItems = computed(
         :ui="{ content: 'min-w-48' }"
       />
     </template>
+    <UButton
+      icon="i-lucide-turtle"
+      :color="isSlowMotion ? 'primary' : 'neutral'"
+      :variant="isSlowMotion ? 'soft' : 'ghost'"
+      :aria-pressed="isSlowMotion"
+      title="Slow motion: the agent's browser waits half a second before each action, so that you can follow it."
+      class="shrink-0"
+      @click="isSlowMotion = !isSlowMotion"
+    >
+      <span class="@sm:@max-2xl:sr-only">Slow<span class="@max-sm:sr-only"> motion</span></span>
+    </UButton>
   </div>
 </template>

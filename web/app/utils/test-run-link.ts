@@ -11,6 +11,7 @@ export interface TestRunDraft {
   /** With their @, such as `@smoke`. */
   tags?: string[]
   retries?: number
+  isSlowMotion?: boolean
 }
 
 interface Link {
@@ -41,7 +42,7 @@ export function testRunsLink(projectId: string, filter: { chatThreadId?: string 
  *     newTestRunLink(project.id, { mode: 'api_only', files: ['tests/api/cart.spec.ts'] })
  */
 export function newTestRunLink(projectId: string, draft: TestRunDraft = {}): Link {
-  const { environmentId, mode, files = [], tags = [], retries } = draft
+  const { environmentId, mode, files = [], tags = [], retries, isSlowMotion } = draft
   return {
     path: `/projects/${projectId}/test-runs/new`,
     query: {
@@ -50,6 +51,7 @@ export function newTestRunLink(projectId: string, draft: TestRunDraft = {}): Lin
       ...(files.length > 0 && { file: files }),
       ...(tags.length > 0 && { tag: tags }),
       ...(retries && { retries: String(retries) }),
+      ...(isSlowMotion && { slow: 'true' }),
     },
   }
 }
@@ -65,6 +67,7 @@ export function testRunDraftOf(query: LocationQuery): TestRunDraft {
     files: textsOf(query.file),
     tags: textsOf(query.tag),
     ...(Number.isInteger(retries) && retries > 0 && { retries }),
+    ...(textsOf(query.slow)[0] === 'true' && { isSlowMotion: true }),
   }
 }
 

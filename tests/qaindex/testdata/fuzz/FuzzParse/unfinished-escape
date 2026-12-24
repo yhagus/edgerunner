@@ -1,0 +1,2 @@
+go test fuzz v1
+string("test\\u{1$0000}('\\u{11000Q}\\ud800')")

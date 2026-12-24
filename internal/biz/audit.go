@@ -83,6 +83,16 @@ const (
 	AuditBrowserAuthStateSave   AuditAction = "browser_auth_state.save"
 	AuditBrowserAuthStateDelete AuditAction = "browser_auth_state.delete"
 
+	AuditRunPresetCreate AuditAction = "run_preset.create"
+	AuditRunPresetUpdate AuditAction = "run_preset.update"
+	AuditRunPresetDelete AuditAction = "run_preset.delete"
+
+	AuditScheduledRunCreate AuditAction = "scheduled_run.create"
+	AuditScheduledRunUpdate AuditAction = "scheduled_run.update"
+	AuditScheduledRunDelete AuditAction = "scheduled_run.delete"
+	AuditWebhookSet         AuditAction = "scheduled_run.webhook_set"
+	AuditWebhookDelete      AuditAction = "scheduled_run.webhook_delete"
+
 	AuditQAFindingCreate AuditAction = "qa_finding.create"
 	AuditQAFindingUpdate AuditAction = "qa_finding.update"
 	AuditQAFindingDelete AuditAction = "qa_finding.delete"
@@ -125,7 +135,10 @@ const (
 	// TargetChatThread is also the target of operations on its turns.
 	TargetChatThread = "chat_thread"
 
-	TargetTestRun = "test_run"
+	TargetTestRun   = "test_run"
+	TargetRunPreset = "run_preset"
+	// TargetScheduledRun is also the target of changes to its webhook.
+	TargetScheduledRun = "scheduled_run"
 
 	TargetQAFinding = "qa_finding"
 

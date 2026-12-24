@@ -133,6 +133,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	defer runners.close()
 	testRuns := newTestRunFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
 	defer testRuns.close()
+	schedules := newScheduledRunFeature(cfg, logger, store, secrets, testRuns.service.Runs, audit)
+	defer schedules.close()
 	findings := newQAFindingService(cfg, store, artifacts, git, audit)
 	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
 	defer chat.close()
@@ -149,6 +151,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		ChatThreads:    chat.threads,
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
 		QAFindings: findings,
+		Scenarios:  &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
+		RunPresets: schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server
@@ -157,10 +161,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}
 	if role != roleAPI {
 		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover},
-			runners.sweep, chat.jobs)
+			runners.sweep, chat.jobs, schedules.jobs)
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)
 		defer cleanup()
-		servers = append(servers, worker, git.worker, testRuns.worker, chat.worker)
+		servers = append(servers, worker, git.worker, testRuns.worker, chat.worker, schedules.webhooks)
 	}
 	app := kratos.New(
 		kratos.Name(appName),

@@ -344,6 +344,8 @@ type PlaywrightRun struct {
 	Retries int
 	// SlowMotion is how long a browser with a screen waits before each action.
 	SlowMotion time.Duration
+	// Capture overrides what the QA Assets say about recordings.
+	Capture CaptureSettings
 	// Explorations are what the browser of an exploratory run does, one after
 	// the other. The run ends when the channel is closed.
 	Explorations           <-chan Exploration

@@ -31,6 +31,8 @@ const eventSchemas = [
     outputTruncated: v.boolean(),
   }),
   v.object({ type: v.literal('notice'), ...activity, notice: v.string(), text: v.string() }),
+  /** The browser that the agent explores with opened, can be watched, or closed. */
+  v.object({ type: v.literal('preview'), testRunId: v.string(), state: v.string() }),
   /** The thread is gone. Nothing follows. */
   v.object({ type: v.literal('deleted'), threadId: v.string() }),
 ] as const

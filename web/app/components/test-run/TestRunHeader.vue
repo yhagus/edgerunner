@@ -27,9 +27,10 @@ async function handleCancel() {
 
 /** What the form starts with. An exploration by the agent cannot be launched there. */
 const relaunchDraft = computed((): TestRunDraft | undefined => {
-  const { mode, environment, files, tags, retries } = props.run
+  const { mode, environment, files, tags, retries, slowMotionMs } = props.run
   if (!can('test_runs:create') || !isLaunchMode(mode)) return undefined
-  return { mode, environmentId: environment.id, files, tags, retries }
+  const isSlowMotion = slowMotionMs > 0
+  return { mode, environmentId: environment.id, files, tags, retries, isSlowMotion }
 })
 </script>
 

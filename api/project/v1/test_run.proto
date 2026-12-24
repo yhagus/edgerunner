@@ -138,14 +138,22 @@ message TestRunView {
   string preview = 24;
   // How long the browser waits before each action.
   int32 slow_motion_ms = 25;
+  CaptureSettings capture = 26;
+  // The Run Preset and the Scheduled Run that launched it, both empty for any
+  // other run. The run survives them: after a deletion the ID is empty and the
+  // name stays.
+  string run_preset_id = 27;
+  string run_preset_name = 28;
+  string scheduled_run_id = 29;
+  string scheduled_run_name = 30;
   // The Browser Auth State that the tests started with; null without one.
-  TestRunAuthState auth_state = 26;
+  TestRunAuthState auth_state = 31;
   // When the run is stopped at the latest, also during an Interactive Takeover;
   // null before its tests start.
-  google.protobuf.Timestamp time_limit_at = 27;
+  google.protobuf.Timestamp time_limit_at = 32;
   // For how long Interactive Takeovers held the automation. It is part of
   // duration_ms, and no part of the durations of the tests.
-  double paused_ms = 28;
+  double paused_ms = 33;
 }
 
 message TestRunAuthState {
@@ -153,6 +161,17 @@ message TestRunAuthState {
   string id = 1;
   // The label at the launch.
   string label = 2;
+}
+
+// CaptureSettings say what Playwright records. Each is project_default (what
+// the Playwright configuration in the QA Assets says, and on where it says
+// nothing), on, on_failure or off; in a request, empty stands for
+// project_default. A Test Spec that sets one of
+// them for itself with test.use wins.
+message CaptureSettings {
+  string trace = 1 [(buf.validate.field).string = {in: ["", "project_default", "on", "on_failure", "off"]}];
+  string video = 2 [(buf.validate.field).string = {in: ["", "project_default", "on", "on_failure", "off"]}];
+  string screenshots = 3 [(buf.validate.field).string = {in: ["", "project_default", "on", "on_failure", "off"]}];
 }
 
 // TestRunEnvironment is the Target Environment as it was when the run started.
@@ -254,6 +273,8 @@ message ListTestRunsRequest {
   string mode = 5 [(buf.validate.field).string = {in: ["", "exploratory", "ui_headless", "ui_live", "api_only"]}];
   string target_environment_id = 6 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
   string chat_thread_id = 7 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  string run_preset_id = 8 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  string scheduled_run_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
 }
 message ListTestRunsResponse {
   repeated TestRunView items = 1;

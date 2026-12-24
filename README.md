@@ -438,7 +438,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
-| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links and exported QA Findings open |
+| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links, exported QA Findings and failure webhooks open |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty (off) | OTLP/HTTP collector for traces |
 | `METRICS_ENABLED` | `false` | Serve Prometheus `/metrics` |
 | `METRICS_TOKEN` | empty | Bearer token for `/metrics`, 24 characters or more |
@@ -451,6 +451,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `GIT_CA_FILE` | empty | PEM file of private certificate authorities that `https` remotes may use |
 | `GIT_SSH_KNOWN_HOSTS` | empty | `known_hosts` file of the trusted SSH hosts; empty trusts the key a host presents first |
 | `GIT_ALLOW_LOCAL_REMOTES` | `false` | Accept `file://` remotes and hosts on loopback or link-local addresses; refused in production |
+| `WEBHOOK_ALLOW_LOCAL_RECEIVERS` | `false` | Accept failure webhooks on `http://127.0.0.1`; accepted under `APP_ENV=test` only |
 | `RUNNER_EXECUTOR` | `docker` | What runs agent turns and Test Runs. `fake` follows test scripts instead and is accepted under `APP_ENV=test` only |
 | `RUNNER_FAKE_DIR` | empty | Directory that tests share with the fake runners |
 | `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
@@ -873,6 +874,74 @@ purpose. These still show a secret:
 
 A file that cannot be searched, because it is damaged or has more than 64 MiB
 of text, is not stored.
+
+## Scenarios and tags
+
+`/api/v1/projects/{projectId}/scenarios`, `/test-specs` and `/test-tags` list what
+the QA Assets test. `api/project/v1/scenario.proto` describes them, and the
+README of every Project's QA Assets describes the format of a Scenario.
+
+- Nothing is stored. Each request compares the latest commit with the index in
+  memory and reads the files that changed, so an edit, an agent turn and a
+  revert all show at once.
+- Test Specs are untrusted code, so `internal/qaindex` only reads them. It finds
+  tags in titles and in `tag`, also those of `test.describe` blocks around a
+  test. It cannot know titles and tags that the code computes, the number of
+  tests that a loop makes, tests declared through a wrapper function, or tags
+  that the Playwright configuration adds. The file then has a `problem` where
+  that can be told. `--grep` still finds these tags when the tests run.
+- A malformed file is listed with its problems. One index reads files up to
+  1 MiB and 64 MiB of them, and lists 200 entries per file and 10,000 per Project.
+
+## Run Presets and Scheduled Runs
+
+A Run Preset saves the Target Environment, selection, mode, retries, slow motion
+and capture settings of a Test Run. `POST .../run-presets/{id}/launch` starts one,
+in another mode if the request names it: `ui_live` is "Run & Watch Live". Slow
+motion applies to live runs only. The capture settings override the Playwright
+configuration of the Project, but not a `test.use` in a Test Spec.
+
+A Scheduled Run launches a preset by a cron expression in a time zone. Workers
+look for due schedules every ten seconds.
+
+| Situation | What happens |
+| --- | --- |
+| Mode | `ui_headless`, or `api_only` when the preset is, always with traces, videos and screenshots |
+| The previous run has not ended | The time is skipped, `PREVIOUS_RUN_ACTIVE` |
+| No worker ran for a while | One run makes up for all missed times, then the schedule goes on |
+| Clocks go forward | A time that is skipped runs once, right after the change |
+| Clocks go back | A time that is repeated runs the first time. With `*` for the hour, both hours count |
+| A worker crashes | Another one finishes. The ID of a run is stored before the run, so there is never a second one |
+| The platform cannot create the run | `INTERNAL`, and it is tried again for an hour |
+| The Target Environment was deleted | `ENVIRONMENT_MISSING`, until the preset has another one |
+| The owner is deactivated, deleted or may not launch Test Runs | No run, `OWNER_DEACTIVATED`, `OWNER_DELETED` or `OWNER_NOT_PERMITTED`. The schedule stays enabled and works again when the owner does, or after somebody else saves it |
+
+The owner is the user who saved the schedule last, because its runs act for that
+user: otherwise a change could use the rights of somebody else. Saving needs
+`test_runs:create`. Disabling a schedule and changing its webhook keep the owner.
+A change of the preset applies to its schedules at once, whoever makes it.
+`lastDue` on the schedule says what came of the latest time. A preset with
+schedules cannot be deleted, and runs survive both.
+
+### Failure webhooks
+
+A schedule can report runs that end as `failed`, `timed_out` or `error` to Slack,
+Discord or any other receiver of JSON. A cancelled run is not reported, nor is a
+time without a run.
+
+- The end of a run and its message are stored together. Up to five attempts
+  follow, after pauses of 1, 5, 30 and 120 minutes; answers such as `404` end them at
+  once. A message can arrive twice, with the same `deliveryId`.
+- The URL and the headers are write-only and encrypted with
+  `SECRETS_ENCRYPTION_KEY`. They are in no response, log or error, and who cannot
+  change a schedule only sees `hasWebhook`.
+- The message has names, counts, up to ten failed tests and a link. What tests
+  printed stays in the dashboard. Texts were redacted before, and cannot mention
+  anybody or change the layout.
+- The address is checked when connecting, like that of a Git remote: loopback,
+  link-local and cloud metadata addresses are refused, private networks are not.
+  Redirects are not followed, `HTTP_PROXY` is ignored because it would hide the
+  address, and an attempt takes at most ten seconds.
 
 ## Chat Threads
 

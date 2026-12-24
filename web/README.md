@@ -33,7 +33,8 @@ calls the API under `/api` on its own origin; pass that path to the server. To
 use another origin of the same site, build with `NUXT_PUBLIC_API_BASE_URL` and
 add the dashboard to the API's `CORS_ORIGINS`. Serve it over HTTP/2: every open
 Chat Thread keeps a connection, and with HTTP/1.1 browsers open only six per
-host. A proxy must not buffer answers of the type `text/event-stream`.
+host. A proxy must not buffer answers of the type `text/event-stream`, and has to
+pass on WebSocket upgrades, which the live preview of a browser needs.
 
 Use HTTPS too: browsers refuse the service worker that the trace viewer needs on
 every plain HTTP address but `localhost`.
@@ -142,6 +143,16 @@ a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
 
+**Live preview.** `<LiveBrowserPreview :run>` shows the browser of a Test Run with
+noVNC, from its start to its end, and says in words what it waits for or why it
+stopped. It fills the width it gets, up to a height of
+`--live-preview-max-height`. A dialog shows the same connection in full size.
+Everybody only watches: with `interactive` it passes on keys and the pointer, which
+the API still has to let through. The slots `controls`, a row that stays with the
+screen in full size, and `actions` take what belongs beside it. `useAgentBrowser`
+finds the browser that the agent of a Chat Thread has open. Never log the URL of a
+preview: whoever has it can watch.
+
 **Runners and usage.** `<RunnerWait :since>` says since when a queued turn or Test
 Run waits for a runner. `app/utils/usage.ts` words tokens and costs: use
 `costText(null)` for an unknown cost, never a zero. Only users with `usage:read`
@@ -205,6 +216,10 @@ of its own, because the limits hold for the whole server.
 Agent turns and Test Runs use fake runners: script one with
 `scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`. A
 `waitFor` step holds it until `signalRunner`, so no test has to sleep.
+`scriptAgentBrowser` says what the browser of `browser_explore` shows; call
+`forgetAgentBrowser` after the test. `expectScreen` from
+`e2e/support/live-preview.ts` compares a pixel of a preview, and
+`stack.dashboard.cutWebSockets()` breaks its connection.
 `createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
 a prompt needs. `stack.dashboard.cutEventStreams({ refusals })` breaks live
 streams, as an expired signed URL does. `createTestRunStage` from

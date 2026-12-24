@@ -36,6 +36,13 @@ describe('progress of a Test Run', () => {
     expect(after(event).waitingForRunnerSince).toBe('2026-12-24T10:00:00Z')
   })
 
+  it('knows that people can watch the browser', () => {
+    const event = testRunEventOf('preview', { state: 'live' })
+    if (!event) throw new Error('not an event')
+
+    expect(after({ type: 'preview', state: 'starting' }, event).preview).toBe('live')
+  })
+
   it('lists a test once while it is tried again', () => {
     const progress = after({ type: 'test_started', ...cart }, { type: 'test_started', ...cart })
 
