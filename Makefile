@@ -66,6 +66,7 @@ image:
 
 proto:
 	$(BUF) generate --path api --path internal/conf $(if $(OUT),--output "$(OUT)")
+	$(BUF) generate --template buf.gen.runner.yaml --path internal/runner $(if $(OUT),--output "$(OUT)")
 
 proto-lint:
 	$(BUF) lint

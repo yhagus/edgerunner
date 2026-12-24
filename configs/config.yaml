@@ -54,6 +54,7 @@ ARTIFACT_DRIVER: local
 ARTIFACT_ROOT: .data/artifacts
 ARTIFACT_RETENTION_DAYS: 30
 ARTIFACT_S3_REGION: us-east-1
+RUNNER_EXECUTOR: docker
 RUNNER_IMAGE: "qa-web-agent-runner:latest"
 RUNNER_NETWORK: qa-web-agent-runner
 RUNNER_MAX_CONCURRENT: 2

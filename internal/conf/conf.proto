@@ -102,6 +102,11 @@ message Runner {
   int32 idle_timeout_seconds = 6;
   // Most agent turns that one prompt may take.
   int32 max_prompt_turns = 7;
+  // docker or fake. The fake one runs scripts of tests instead of containers
+  // and is refused outside the test mode.
+  string executor = 8;
+  // Absolute directory that tests share with the fake executor.
+  string fake_dir = 9;
 }
 
 // Artifacts selects where Test Artifacts are stored and for how long.

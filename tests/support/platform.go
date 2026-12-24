@@ -151,7 +151,7 @@ func (p *platform) command(ctx context.Context, env map[string]string, name stri
 }
 
 // processEnv returns the default environment with storage directories of its
-// own, removed when t ends.
+// own and fake runners, removed when t ends.
 func (p *platform) processEnv(t *testing.T) map[string]string {
 	t.Helper()
 	env, storage := maps.Clone(p.env), t.TempDir()
@@ -159,6 +159,8 @@ func (p *platform) processEnv(t *testing.T) map[string]string {
 	env["GIT_MIRROR_ROOT"] = filepath.Join(storage, "mirrors")
 	env["QA_ASSET_ROOT"] = filepath.Join(storage, "qa-assets")
 	env["ARTIFACT_ROOT"] = filepath.Join(storage, "artifacts")
+	env["RUNNER_EXECUTOR"] = "fake" // See ScriptRunner.
+	env["RUNNER_FAKE_DIR"] = filepath.Join(storage, "fake-runner")
 	return env
 }
 

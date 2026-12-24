@@ -307,7 +307,7 @@ func (uc GitSyncUsecase) login(ctx context.Context, r TrackedRepository) (*GitLo
 	if err != nil {
 		return nil, fmt.Errorf("open git credential: %w", err)
 	}
-	return &GitLogin{Kind: c.Kind, Username: c.Username, Secret: newSecret(string(secret))}, nil
+	return &GitLogin{Kind: c.Kind, Username: c.Username, Secret: NewSecret(string(secret))}, nil
 }
 
 // report logs a failed sync and returns the code to record. Only failures of

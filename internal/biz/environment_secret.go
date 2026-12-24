@@ -101,7 +101,7 @@ func (uc EnvironmentSecretUsecase) ForPlaywright(ctx context.Context, projectID,
 		if err != nil {
 			return nil, fmt.Errorf("environment secret %s of %s: %w", s.Key, environmentID, err)
 		}
-		secrets[s.Key] = newSecret(string(value))
+		secrets[s.Key] = NewSecret(string(value))
 	}
 	return secrets, nil
 }

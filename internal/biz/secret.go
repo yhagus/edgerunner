@@ -15,7 +15,8 @@ type Secret struct {
 	reveal func() string
 }
 
-func newSecret(value string) Secret {
+// NewSecret wraps a decrypted credential.
+func NewSecret(value string) Secret {
 	return Secret{reveal: func() string { return value }}
 }
 

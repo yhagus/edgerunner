@@ -63,7 +63,7 @@ func (p CatalogParameter) value() Secret {
 	if p.HasValue {
 		return p.own
 	}
-	return newSecret(p.DefaultValue)
+	return NewSecret(p.DefaultValue)
 }
 
 // MissingParameters names the required parameters without any value.
@@ -254,7 +254,7 @@ func newCatalogServer(entry MCPCatalogEntry, s CatalogSelection, values map[stri
 	server := CatalogServer{Entry: entry, Enabled: s.Enabled}
 	for _, p := range entry.Parameters {
 		value, ok := values[p.Name]
-		parameter := CatalogParameter{MCPParameter: p, HasValue: ok, own: newSecret(value.Value)}
+		parameter := CatalogParameter{MCPParameter: p, HasValue: ok, own: NewSecret(value.Value)}
 		if !p.Secret && !value.Secret {
 			parameter.VisibleValue = value.Value
 		}
