@@ -27,10 +27,10 @@ const (
 )
 
 type authState struct {
-	ID, EnvironmentID, Label string
-	Cookies, Origins         int
-	CapturedBy               *struct{ UserID, Name string }
-	CapturedAt               string
+	ID, TargetEnvironmentID, Label string
+	Cookies, Origins               int
+	CapturedBy                     *struct{ UserID, Name string }
+	CapturedAt                     string
 }
 
 func (e environment) authStatesPath() string {
@@ -88,7 +88,7 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	p.save(t, run, other, map[string]any{"label": "theirs", "takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
 	var saved authState
 	p.save(t, run, by, map[string]any{"label": "QA user", "takeoverId": held.TakeoverID}).Want(t, http.StatusCreated, &saved)
-	if saved.ID == "" || saved.EnvironmentID != p.id || saved.Label != "QA user" || saved.Cookies != 2 || saved.Origins != 1 || saved.CapturedBy == nil || saved.CapturedBy.UserID != by.ID {
+	if saved.ID == "" || saved.TargetEnvironmentID != p.id || saved.Label != "QA user" || saved.Cookies != 2 || saved.Origins != 1 || saved.CapturedBy == nil || saved.CapturedBy.UserID != by.ID {
 		t.Errorf("saved = %+v", saved)
 	}
 	p.save(t, run, by, map[string]any{"label": "QA user", "takeoverId": held.TakeoverID}).WantError(t, 409, "BROWSER_AUTH_STATE_LABEL_TAKEN")
@@ -196,7 +196,7 @@ func TestBrowserAuthStateBelongsToItsEnvironment(t *testing.T) {
 		t.Errorf("states of another environment = %+v", states)
 	}
 	launch := func(e environment, id string) support.Response {
-		return e.srv.Do(t, "POST", testRunsPath(e.project), by.AccessToken, map[string]any{"environmentId": e.id, "mode": "api_only", "authStateId": id})
+		return e.srv.Do(t, "POST", testRunsPath(e.project), by.AccessToken, map[string]any{"targetEnvironmentId": e.id, "mode": "api_only", "authStateId": id})
 	}
 	for _, res := range []support.Response{launch(staging, a.ID), launch(p.environment, uuid.NewString()), launch(p.environment, "nonsense")} {
 		res.WantError(t, 400, "VALIDATION_FAILED")

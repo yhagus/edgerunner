@@ -24,7 +24,7 @@ func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFind
 	out := &v1.ListQaFindingsResponse{Total: int32(total), Page: in.GetPage(), Limit: in.GetLimit()}
 	for _, f := range findings {
 		out.Items = append(out.Items, &v1.QaFindingSummary{Id: f.ID, ProjectId: f.ProjectID, Title: f.Title, Severity: string(f.Severity),
-			Status: string(f.Status), Origin: string(f.Origin), EnvironmentName: f.EnvironmentName, TestRunId: f.TestRunID,
+			Status: string(f.Status), Origin: string(f.Origin), TargetEnvironmentName: f.EnvironmentName, TestRunId: f.TestRunID,
 			ArtifactCount: int32(f.Artifacts), CodeReferenceCount: int32(f.References), CreatedBy: &v1.QaFindingUser{Id: f.CreatedBy.ID, Name: f.CreatedBy.Name},
 			CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt)})
 	}

@@ -154,7 +154,7 @@ func (uc RunPresetUsecase) check(ctx context.Context, by Profile, projectID stri
 	}
 	_, err := uc.Repo.TargetEnvironments(ctx, projectID, *patch.EnvironmentID)
 	if errors.Is(err, NotFound) {
-		return &InvalidField{Code: InvalidRunPreset, Field: "environmentId", Reason: "Must be a Target Environment of the Project"}
+		return &InvalidField{Code: InvalidRunPreset, Field: "targetEnvironmentId", Reason: "Must be a Target Environment of the Project"}
 	}
 	return err
 }

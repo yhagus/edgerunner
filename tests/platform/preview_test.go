@@ -174,9 +174,9 @@ func TestLivePreviewAccess(t *testing.T) {
 	p := newPreviewStage(t)
 	p.stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{{Hang: fake.HangUntilCancelled}}})
 	p.api.Do(t, "POST", testRunsPath(p.project), p.account.AccessToken,
-		map[string]any{"environmentId": p.id, "mode": "ui_headless", "slowMotionMs": 100}).WantError(t, 400, "VALIDATION_FAILED")
+		map[string]any{"targetEnvironmentId": p.id, "mode": "ui_headless", "slowMotionMs": 100}).WantError(t, 400, "VALIDATION_FAILED")
 	p.api.Do(t, "POST", testRunsPath(p.project), p.account.AccessToken,
-		map[string]any{"environmentId": p.id, "mode": "ui_live", "slowMotionMs": 60_000}).WantError(t, 400, "VALIDATION_FAILED")
+		map[string]any{"targetEnvironmentId": p.id, "mode": "ui_live", "slowMotionMs": 60_000}).WantError(t, 400, "VALIDATION_FAILED")
 	run, headless := p.launch(t, map[string]any{"mode": "ui_live"}), p.launch(t, map[string]any{"mode": "ui_headless"})
 	p.awaitPreview(t, run, "live")
 	viewer := p.api.SignIn(t, biz.RoleViewer)

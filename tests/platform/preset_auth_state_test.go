@@ -49,10 +49,10 @@ func TestRunPresetSignsIn(t *testing.T) {
 		return p.api.Do(t, "PATCH", path+"/"+preset.ID, p.account.AccessToken, fields)
 	}
 	for name, res := range map[string]support.Response{
-		"unknown state": p.api.Do(t, "POST", path, p.account.AccessToken, map[string]any{"name": "x", "environmentId": p.id, "mode": "api_only", "authStateId": uuid.NewString()}),
+		"unknown state": p.api.Do(t, "POST", path, p.account.AccessToken, map[string]any{"name": "x", "targetEnvironmentId": p.id, "mode": "api_only", "authStateId": uuid.NewString()}),
 		"state of another environment": p.api.Do(t, "POST", path, p.account.AccessToken,
-			map[string]any{"name": "x", "environmentId": staging.id, "mode": "api_only", "authStateId": state.ID}),
-		"environment without the state": change(map[string]any{"environmentId": staging.id}),
+			map[string]any{"name": "x", "targetEnvironmentId": staging.id, "mode": "api_only", "authStateId": state.ID}),
+		"environment without the state": change(map[string]any{"targetEnvironmentId": staging.id}),
 	} {
 		if res.Status != 400 || !json.Valid(res.Body) {
 			t.Errorf("%s = %d %s, want 400", name, res.Status, res.Body)
@@ -60,7 +60,7 @@ func TestRunPresetSignsIn(t *testing.T) {
 	}
 	var got runPreset
 	change(map[string]any{"retries": 1}).Want(t, 200, &got)
-	if got.AuthState == nil || got.AuthState.ID != state.ID || got.EnvironmentID != p.id {
+	if got.AuthState == nil || got.AuthState.ID != state.ID || got.TargetEnvironmentID != p.id {
 		t.Errorf("preset after another change = %+v", got)
 	}
 
@@ -108,7 +108,7 @@ func TestRunPresetSignsIn(t *testing.T) {
 	p.stack.State.ReplaceGrants(t, biz.RoleViewer, "run_presets:update", "run_presets:read", "test_runs:create", "test_runs:read", "scheduled_runs:update")
 	limited := p.api.SignIn(t, biz.RoleViewer)
 	p.api.Do(t, "POST", path+"/"+preset.ID+"/launch", limited.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
-	p.api.Do(t, "POST", testRunsPath(p.project), limited.AccessToken, map[string]any{"environmentId": p.id, "mode": "api_only", "authStateId": state.ID}).WantError(t, 403, "AUTH_FORBIDDEN")
+	p.api.Do(t, "POST", testRunsPath(p.project), limited.AccessToken, map[string]any{"targetEnvironmentId": p.id, "mode": "api_only", "authStateId": state.ID}).WantError(t, 403, "AUTH_FORBIDDEN")
 	p.api.Do(t, "PATCH", path+"/"+preset.ID, limited.AccessToken, map[string]any{"authStateId": state.ID}).WantError(t, 403, "AUTH_FORBIDDEN")
 	p.api.Do(t, "PATCH", path+"/"+preset.ID, limited.AccessToken, map[string]any{"description": "Still possible"}).Want(t, 200, nil)
 	p.api.Do(t, "PATCH", schedulesPath(p.project)+"/"+s.ID, limited.AccessToken, map[string]any{"cron": "0 3 * * *"}).Want(t, 200, nil)
@@ -126,10 +126,10 @@ func TestRunPresetSignsIn(t *testing.T) {
 	if got.AuthState == nil || got.AuthState.ID != "" || got.AuthState.Label != "QA user" {
 		t.Errorf("preset without its state = %+v", got)
 	}
-	change(map[string]any{"environmentId": staging.id}).Want(t, 200, nil)
+	change(map[string]any{"targetEnvironmentId": staging.id}).Want(t, 200, nil)
 	launch().WantError(t, 409, "RUN_PRESET_AUTH_STATE_MISSING")
 	next := save("Next user", false)
-	change(map[string]any{"environmentId": p.id, "authStateId": next.ID}).Want(t, 200, &got)
+	change(map[string]any{"targetEnvironmentId": p.id, "authStateId": next.ID}).Want(t, 200, &got)
 	if got.AuthState == nil || got.AuthState.ID != next.ID || got.AuthState.Label != "Next user" {
 		t.Errorf("preset with another state = %+v", got)
 	}

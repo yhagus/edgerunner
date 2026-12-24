@@ -182,7 +182,7 @@ A base URL is http or https, also on a private address. The rest follows the
 link-local or cloud metadata address. The path keeps its final slash, because
 Playwright resolves `./login` differently without it.
 
-**Branch Mappings** (`.../{environmentId}/branch-mappings`) say which branch
+**Branch Mappings** (`.../{targetEnvironmentId}/branch-mappings`) say which branch
 of each Tracked Repository is deployed there. The list has one item per
 repository, and one without a mapping uses its default branch. `status` tells
 whether the last sync saw the branch:
@@ -196,7 +196,7 @@ whether the last sync saw the branch:
 A mapping to a missing branch is accepted and kept. It never falls back to
 another branch.
 
-**Environment Secrets** (`.../{environmentId}/secrets`) are write-only
+**Environment Secrets** (`.../{targetEnvironmentId}/secrets`) are write-only
 credentials that tests read as environment variables. The API returns keys and
 times. A key is upper case, such as `QA_PASSWORD`. Names that configure the
 test process are refused, for example `PATH`, `DEBUG`, `CI`, `NODE_*`, `LD_*`,

@@ -219,7 +219,7 @@ type QaFindingSummary struct {
 	Status    string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
 	Origin    string                 `protobuf:"bytes,6,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Empty when it is not known.
-	EnvironmentName string `protobuf:"bytes,7,opt,name=environment_name,json=environmentName,proto3" json:"environment_name,omitempty"`
+	TargetEnvironmentName string `protobuf:"bytes,7,opt,name=target_environment_name,json=targetEnvironmentName,proto3" json:"target_environment_name,omitempty"`
 	// Empty without a Test Run.
 	TestRunId          string                 `protobuf:"bytes,8,opt,name=test_run_id,json=testRunId,proto3" json:"test_run_id,omitempty"`
 	ArtifactCount      int32                  `protobuf:"varint,9,opt,name=artifact_count,json=artifactCount,proto3" json:"artifact_count,omitempty"`
@@ -303,9 +303,9 @@ func (x *QaFindingSummary) GetOrigin() string {
 	return ""
 }
 
-func (x *QaFindingSummary) GetEnvironmentName() string {
+func (x *QaFindingSummary) GetTargetEnvironmentName() string {
 	if x != nil {
-		return x.EnvironmentName
+		return x.TargetEnvironmentName
 	}
 	return ""
 }
@@ -1652,7 +1652,7 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xfb\x03\n" +
+	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x88\x04\n" +
 	"\x10QaFindingSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1660,8 +1660,8 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
 	"\bseverity\x18\x04 \x01(\tR\bseverity\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
-	"\x06origin\x18\x06 \x01(\tR\x06origin\x12)\n" +
-	"\x10environment_name\x18\a \x01(\tR\x0fenvironmentName\x12\x1e\n" +
+	"\x06origin\x18\x06 \x01(\tR\x06origin\x126\n" +
+	"\x17target_environment_name\x18\a \x01(\tR\x15targetEnvironmentName\x12\x1e\n" +
 	"\vtest_run_id\x18\b \x01(\tR\ttestRunId\x12%\n" +
 	"\x0eartifact_count\x18\t \x01(\x05R\rartifactCount\x120\n" +
 	"\x14code_reference_count\x18\n" +

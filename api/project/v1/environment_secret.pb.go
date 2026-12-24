@@ -87,11 +87,11 @@ func (x *EnvironmentSecretView) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 type ListEnvironmentSecretsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListEnvironmentSecretsRequest) Reset() {
@@ -131,9 +131,9 @@ func (x *ListEnvironmentSecretsRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *ListEnvironmentSecretsRequest) GetEnvironmentId() string {
+func (x *ListEnvironmentSecretsRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -183,9 +183,9 @@ func (x *ListEnvironmentSecretsResponse) GetItems() []*EnvironmentSecretView {
 }
 
 type CreateEnvironmentSecretRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
 	// The name of the environment variable that tests read. Names that
 	// configure the test process are refused.
 	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
@@ -232,9 +232,9 @@ func (x *CreateEnvironmentSecretRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *CreateEnvironmentSecretRequest) GetEnvironmentId() string {
+func (x *CreateEnvironmentSecretRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -254,10 +254,10 @@ func (x *CreateEnvironmentSecretRequest) GetValue() string {
 }
 
 type RotateEnvironmentSecretRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Key           string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Key                 string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
 	// Follows the rules of CreateEnvironmentSecretRequest.value.
 	Value         string `protobuf:"bytes,4,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -301,9 +301,9 @@ func (x *RotateEnvironmentSecretRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *RotateEnvironmentSecretRequest) GetEnvironmentId() string {
+func (x *RotateEnvironmentSecretRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -323,12 +323,12 @@ func (x *RotateEnvironmentSecretRequest) GetValue() string {
 }
 
 type DeleteEnvironmentSecretRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Key           string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Key                 string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DeleteEnvironmentSecretRequest) Reset() {
@@ -368,9 +368,9 @@ func (x *DeleteEnvironmentSecretRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *DeleteEnvironmentSecretRequest) GetEnvironmentId() string {
+func (x *DeleteEnvironmentSecretRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -428,38 +428,38 @@ const file_api_project_v1_environment_secret_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"e\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"r\n" +
 	"\x1dListEnvironmentSecretsRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\"]\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\"]\n" +
 	"\x1eListEnvironmentSecretsResponse\x12;\n" +
-	"\x05items\x18\x01 \x03(\v2%.api.project.v1.EnvironmentSecretViewR\x05items\"\xc1\x01\n" +
+	"\x05items\x18\x01 \x03(\v2%.api.project.v1.EnvironmentSecretViewR\x05items\"\xce\x01\n" +
 	"\x1eCreateEnvironmentSecretRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12,\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12,\n" +
 	"\x03key\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15\x18d2\x11^[A-Z][A-Z0-9_]*$R\x03key\x12+\n" +
 	"\x05value\x18\x04 \x01(\tB\x15\xbaH\x12r\x10(\x80\x80\x012\n" +
-	"^[^\\x00]+$R\x05value\"\xc1\x01\n" +
+	"^[^\\x00]+$R\x05value\"\xce\x01\n" +
 	"\x1eRotateEnvironmentSecretRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12,\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12,\n" +
 	"\x03key\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15\x18d2\x11^[A-Z][A-Z0-9_]*$R\x03key\x12+\n" +
 	"\x05value\x18\x04 \x01(\tB\x15\xbaH\x12r\x10(\x80\x80\x012\n" +
-	"^[^\\x00]+$R\x05value\"\x94\x01\n" +
+	"^[^\\x00]+$R\x05value\"\xa1\x01\n" +
 	"\x1eDeleteEnvironmentSecretRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12,\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12,\n" +
 	"\x03key\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15\x18d2\x11^[A-Z][A-Z0-9_]*$R\x03key\"!\n" +
-	"\x1fDeleteEnvironmentSecretResponse2\xd7\a\n" +
-	"\x18EnvironmentSecretService\x12\xe9\x01\n" +
-	"\x16ListEnvironmentSecrets\x12-.api.project.v1.ListEnvironmentSecretsRequest\x1a..api.project.v1.ListEnvironmentSecretsResponse\"p\xca\xf3\x18\x1a\x1a\x18environment_secrets:read\x82\xd3\xe4\x93\x02L\x12J/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets\x12\xe7\x01\n" +
-	"\x17CreateEnvironmentSecret\x12..api.project.v1.CreateEnvironmentSecretRequest\x1a%.api.project.v1.EnvironmentSecretView\"u\xca\xf3\x18\x1c\x1a\x1aenvironment_secrets:create\x82\xd3\xe4\x93\x02O:\x01*\"J/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets\x12\xed\x01\n" +
-	"\x17RotateEnvironmentSecret\x12..api.project.v1.RotateEnvironmentSecretRequest\x1a%.api.project.v1.EnvironmentSecretView\"{\xca\xf3\x18\x1c\x1a\x1aenvironment_secrets:update\x82\xd3\xe4\x93\x02U:\x01*2P/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets/{key}\x12\xf4\x01\n" +
-	"\x17DeleteEnvironmentSecret\x12..api.project.v1.DeleteEnvironmentSecretRequest\x1a/.api.project.v1.DeleteEnvironmentSecretResponse\"x\xca\xf3\x18\x1c\x1a\x1aenvironment_secrets:delete\x82\xd3\xe4\x93\x02R*P/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets/{key}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"\x1fDeleteEnvironmentSecretResponse2\xf4\a\n" +
+	"\x18EnvironmentSecretService\x12\xf0\x01\n" +
+	"\x16ListEnvironmentSecrets\x12-.api.project.v1.ListEnvironmentSecretsRequest\x1a..api.project.v1.ListEnvironmentSecretsResponse\"w\xca\xf3\x18\x1a\x1a\x18environment_secrets:read\x82\xd3\xe4\x93\x02S\x12Q/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets\x12\xee\x01\n" +
+	"\x17CreateEnvironmentSecret\x12..api.project.v1.CreateEnvironmentSecretRequest\x1a%.api.project.v1.EnvironmentSecretView\"|\xca\xf3\x18\x1c\x1a\x1aenvironment_secrets:create\x82\xd3\xe4\x93\x02V:\x01*\"Q/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets\x12\xf5\x01\n" +
+	"\x17RotateEnvironmentSecret\x12..api.project.v1.RotateEnvironmentSecretRequest\x1a%.api.project.v1.EnvironmentSecretView\"\x82\x01\xca\xf3\x18\x1c\x1a\x1aenvironment_secrets:update\x82\xd3\xe4\x93\x02\\:\x01*2W/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets/{key}\x12\xfb\x01\n" +
+	"\x17DeleteEnvironmentSecret\x12..api.project.v1.DeleteEnvironmentSecretRequest\x1a/.api.project.v1.DeleteEnvironmentSecretResponse\"\x7f\xca\xf3\x18\x1c\x1a\x1aenvironment_secrets:delete\x82\xd3\xe4\x93\x02Y*W/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets/{key}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_environment_secret_proto_rawDescOnce sync.Once

@@ -3257,385 +3257,6 @@
         ]
       }
     },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states": {
-      "get": {
-        "summary": "ListBrowserAuthStates returns the states ordered by label.",
-        "operationId": "BrowserAuthStateService_ListBrowserAuthStates",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListBrowserAuthStatesResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "BrowserAuthStateService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states/{id}": {
-      "delete": {
-        "summary": "DeleteBrowserAuthState deletes a state. Test Runs that are queued with it\nend with BROWSER_AUTH_STATE_DELETED.",
-        "operationId": "BrowserAuthStateService_DeleteBrowserAuthState",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1DeleteBrowserAuthStateResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "BrowserAuthStateService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings": {
-      "get": {
-        "summary": "ListBranchMappings returns one item per Tracked Repository of the\nProject, ordered by its name, with or without a stored mapping.",
-        "operationId": "TargetEnvironmentService_ListBranchMappings",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListBranchMappingsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "TargetEnvironmentService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings/{repositoryId}": {
-      "delete": {
-        "summary": "DeleteBranchMapping returns the Tracked Repository to its default branch.",
-        "operationId": "TargetEnvironmentService_DeleteBranchMapping",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1DeleteBranchMappingResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "repositoryId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "TargetEnvironmentService"
-        ]
-      },
-      "put": {
-        "summary": "SetBranchMapping creates or replaces the mapping of one Tracked\nRepository. It accepts a branch the mirror does not have, because it may\nbe synced later: check the status of the response.",
-        "operationId": "TargetEnvironmentService_SetBranchMapping",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1BranchMappingView"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "repositoryId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/TargetEnvironmentServiceSetBranchMappingBody"
-            }
-          }
-        ],
-        "tags": [
-          "TargetEnvironmentService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets": {
-      "get": {
-        "summary": "ListEnvironmentSecrets returns the secrets ordered by key.",
-        "operationId": "EnvironmentSecretService_ListEnvironmentSecrets",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListEnvironmentSecretsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      },
-      "post": {
-        "operationId": "EnvironmentSecretService_CreateEnvironmentSecret",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1EnvironmentSecretView"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/EnvironmentSecretServiceCreateEnvironmentSecretBody"
-            }
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets/{key}": {
-      "delete": {
-        "operationId": "EnvironmentSecretService_DeleteEnvironmentSecret",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1DeleteEnvironmentSecretResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      },
-      "patch": {
-        "summary": "RotateEnvironmentSecret replaces the value. Keys are permanent.",
-        "operationId": "EnvironmentSecretService_RotateEnvironmentSecret",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1EnvironmentSecretView"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/EnvironmentSecretServiceRotateEnvironmentSecretBody"
-            }
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      }
-    },
     "/api/v1/projects/{projectId}/target-environments/{id}": {
       "get": {
         "operationId": "TargetEnvironmentService_GetTargetEnvironment",
@@ -3746,6 +3367,385 @@
         ],
         "tags": [
           "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/auth-states": {
+      "get": {
+        "summary": "ListBrowserAuthStates returns the states ordered by label.",
+        "operationId": "BrowserAuthStateService_ListBrowserAuthStates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBrowserAuthStatesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/auth-states/{id}": {
+      "delete": {
+        "summary": "DeleteBrowserAuthState deletes a state. Test Runs that are queued with it\nend with BROWSER_AUTH_STATE_DELETED.",
+        "operationId": "BrowserAuthStateService_DeleteBrowserAuthState",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteBrowserAuthStateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/branch-mappings": {
+      "get": {
+        "summary": "ListBranchMappings returns one item per Tracked Repository of the\nProject, ordered by its name, with or without a stored mapping.",
+        "operationId": "TargetEnvironmentService_ListBranchMappings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBranchMappingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/branch-mappings/{repositoryId}": {
+      "delete": {
+        "summary": "DeleteBranchMapping returns the Tracked Repository to its default branch.",
+        "operationId": "TargetEnvironmentService_DeleteBranchMapping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteBranchMappingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "put": {
+        "summary": "SetBranchMapping creates or replaces the mapping of one Tracked\nRepository. It accepts a branch the mirror does not have, because it may\nbe synced later: check the status of the response.",
+        "operationId": "TargetEnvironmentService_SetBranchMapping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BranchMappingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceSetBranchMappingBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets": {
+      "get": {
+        "summary": "ListEnvironmentSecrets returns the secrets ordered by key.",
+        "operationId": "EnvironmentSecretService_ListEnvironmentSecrets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListEnvironmentSecretsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "post": {
+        "operationId": "EnvironmentSecretService_CreateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceCreateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets/{key}": {
+      "delete": {
+        "operationId": "EnvironmentSecretService_DeleteEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteEnvironmentSecretResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "patch": {
+        "summary": "RotateEnvironmentSecret replaces the value. Keys are permanent.",
+        "operationId": "EnvironmentSecretService_RotateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceRotateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
         ]
       }
     },
@@ -6096,7 +6096,7 @@
         "description": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "mode": {
@@ -6162,7 +6162,7 @@
         "description": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "mode": {
@@ -6190,7 +6190,7 @@
         },
         "authStateId": {
           "type": "string",
-          "description": "An empty one makes the runs start signed out. A preset with a state needs\nanother one, or none, together with another environment_id."
+          "description": "An empty one makes the runs start signed out. A preset with a state needs\nanother one, or none, together with another target_environment_id."
         }
       }
     },
@@ -6313,7 +6313,7 @@
     "TestRunServiceCreateTestRunBody": {
       "type": "object",
       "properties": {
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "mode": {
@@ -6647,7 +6647,7 @@
         "id": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "label": {
@@ -8755,7 +8755,7 @@
         "origin": {
           "type": "string"
         },
-        "environmentName": {
+        "targetEnvironmentName": {
           "type": "string",
           "description": "Empty when it is not known."
         },
@@ -9074,11 +9074,11 @@
         "description": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string",
           "description": "Both empty after the Target Environment was deleted."
         },
-        "environmentName": {
+        "targetEnvironmentName": {
           "type": "string"
         },
         "mode": {

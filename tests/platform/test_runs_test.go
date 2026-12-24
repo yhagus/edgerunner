@@ -78,7 +78,7 @@ func testRunsPath(p project) string { return "/api/v1/projects/" + p.ID + "/test
 // launch starts a run on the environment. selection adds to its body.
 func (e environment) launch(t *testing.T, selection map[string]any) testRun {
 	t.Helper()
-	body := map[string]any{"environmentId": e.id, "mode": "api_only"}
+	body := map[string]any{"targetEnvironmentId": e.id, "mode": "api_only"}
 	for key, value := range selection {
 		body[key] = value
 	}

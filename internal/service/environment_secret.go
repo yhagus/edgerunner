@@ -17,7 +17,7 @@ type EnvironmentSecretService struct {
 }
 
 func (s *EnvironmentSecretService) ListEnvironmentSecrets(ctx context.Context, in *v1.ListEnvironmentSecretsRequest) (*v1.ListEnvironmentSecretsResponse, error) {
-	secrets, err := s.Secrets.Repo.EnvironmentSecrets(ctx, in.ProjectId, in.EnvironmentId)
+	secrets, err := s.Secrets.Repo.EnvironmentSecrets(ctx, in.ProjectId, in.TargetEnvironmentId)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +29,7 @@ func (s *EnvironmentSecretService) ListEnvironmentSecrets(ctx context.Context, i
 }
 
 func (s *EnvironmentSecretService) CreateEnvironmentSecret(ctx context.Context, in *v1.CreateEnvironmentSecretRequest) (*v1.EnvironmentSecretView, error) {
-	secret, err := s.Secrets.Create(ctx, in.ProjectId, in.EnvironmentId, in.Key, in.Value)
+	secret, err := s.Secrets.Create(ctx, in.ProjectId, in.TargetEnvironmentId, in.Key, in.Value)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s *EnvironmentSecretService) CreateEnvironmentSecret(ctx context.Context, 
 }
 
 func (s *EnvironmentSecretService) RotateEnvironmentSecret(ctx context.Context, in *v1.RotateEnvironmentSecretRequest) (*v1.EnvironmentSecretView, error) {
-	secret, err := s.Secrets.Rotate(ctx, in.ProjectId, in.EnvironmentId, in.Key, in.Value)
+	secret, err := s.Secrets.Rotate(ctx, in.ProjectId, in.TargetEnvironmentId, in.Key, in.Value)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (s *EnvironmentSecretService) RotateEnvironmentSecret(ctx context.Context, 
 }
 
 func (s *EnvironmentSecretService) DeleteEnvironmentSecret(ctx context.Context, in *v1.DeleteEnvironmentSecretRequest) (*v1.DeleteEnvironmentSecretResponse, error) {
-	if err := s.Secrets.Delete(ctx, in.ProjectId, in.EnvironmentId, in.Key); err != nil {
+	if err := s.Secrets.Delete(ctx, in.ProjectId, in.TargetEnvironmentId, in.Key); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteEnvironmentSecretResponse{}, nil

@@ -40,8 +40,8 @@ type BrowserAuthStateServiceHTTPServer interface {
 
 func RegisterBrowserAuthStateServiceHTTPServer(s *http.Server, srv BrowserAuthStateServiceHTTPServer) {
 	r := s.Route("/")
-	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states", _BrowserAuthStateService_ListBrowserAuthStates0_HTTP_Handler(srv))
-	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states/{id}", _BrowserAuthStateService_DeleteBrowserAuthState0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states", _BrowserAuthStateService_ListBrowserAuthStates0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states/{id}", _BrowserAuthStateService_DeleteBrowserAuthState0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{test_run_id}/auth-states", _BrowserAuthStateService_CreateBrowserAuthState0_HTTP_Handler(srv))
 }
 
@@ -165,7 +165,7 @@ func (c *BrowserAuthStateServiceHTTPClientImpl) CreateBrowserAuthState(ctx conte
 // end with BROWSER_AUTH_STATE_DELETED.
 func (c *BrowserAuthStateServiceHTTPClientImpl) DeleteBrowserAuthState(ctx context.Context, in *DeleteBrowserAuthStateRequest, opts ...http.CallOption) (*DeleteBrowserAuthStateResponse, error) {
 	var out DeleteBrowserAuthStateResponse
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states/{id}"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states/{id}"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -182,7 +182,7 @@ func (c *BrowserAuthStateServiceHTTPClientImpl) DeleteBrowserAuthState(ctx conte
 // ListBrowserAuthStates ListBrowserAuthStates returns the states ordered by label.
 func (c *BrowserAuthStateServiceHTTPClientImpl) ListBrowserAuthStates(ctx context.Context, in *ListBrowserAuthStatesRequest, opts ...http.CallOption) (*ListBrowserAuthStatesResponse, error) {
 	var out ListBrowserAuthStatesResponse
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),

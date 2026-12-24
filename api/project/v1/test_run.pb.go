@@ -904,10 +904,10 @@ func (x *OmittedArtifact) GetReason() string {
 }
 
 type CreateTestRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Mode          string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Mode                string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Paths of Test Specs in the QA Assets. None means all of the mode.
 	Files []string `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`
 	// Tags with their @, such as @smoke. A test needs one of them.
@@ -964,9 +964,9 @@ func (x *CreateTestRunRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *CreateTestRunRequest) GetEnvironmentId() string {
+func (x *CreateTestRunRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -2107,11 +2107,11 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\x0fOmittedArtifact\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x01R\x04size\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xd4\x03\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xe1\x03\n" +
 	"\x14CreateTestRunRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x129\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x129\n" +
 	"\x04mode\x18\x03 \x01(\tB%\xbaH\"r R\vui_headlessR\aui_liveR\bapi_onlyR\x04mode\x12!\n" +
 	"\x05files\x18\x04 \x03(\tB\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x05files\x12=\n" +
 	"\x04tags\x18\x05 \x03(\tB)\xbaH&\x92\x01#\x10\x14\x18\x01\"\x1dr\x1b2\x19^@[A-Za-z0-9_:./-]{1,60}$R\x04tags\x12Q\n" +

@@ -616,11 +616,11 @@ func (x *BranchMappingView) GetCommit() string {
 }
 
 type ListBranchMappingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListBranchMappingsRequest) Reset() {
@@ -660,9 +660,9 @@ func (x *ListBranchMappingsRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *ListBranchMappingsRequest) GetEnvironmentId() string {
+func (x *ListBranchMappingsRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -712,10 +712,10 @@ func (x *ListBranchMappingsResponse) GetItems() []*BranchMappingView {
 }
 
 type SetBranchMappingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	RepositoryId  string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	RepositoryId        string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
 	// A branch name such as release/2, without refs/heads/.
 	Branch        string `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -759,9 +759,9 @@ func (x *SetBranchMappingRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *SetBranchMappingRequest) GetEnvironmentId() string {
+func (x *SetBranchMappingRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -781,12 +781,12 @@ func (x *SetBranchMappingRequest) GetBranch() string {
 }
 
 type DeleteBranchMappingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	RepositoryId  string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	RepositoryId        string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DeleteBranchMappingRequest) Reset() {
@@ -826,9 +826,9 @@ func (x *DeleteBranchMappingRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *DeleteBranchMappingRequest) GetEnvironmentId() string {
+func (x *DeleteBranchMappingRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -945,35 +945,35 @@ const file_api_project_v1_target_environment_proto_rawDesc = "" +
 	"\x06branch\x18\x03 \x01(\tR\x06branch\x12\x16\n" +
 	"\x06source\x18\x04 \x01(\tR\x06source\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
-	"\x06commit\x18\x06 \x01(\tR\x06commit\"a\n" +
+	"\x06commit\x18\x06 \x01(\tR\x06commit\"n\n" +
 	"\x19ListBranchMappingsRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\"U\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\"U\n" +
 	"\x1aListBranchMappingsResponse\x127\n" +
-	"\x05items\x18\x01 \x03(\v2!.api.project.v1.BranchMappingViewR\x05items\"\xa8\x01\n" +
+	"\x05items\x18\x01 \x03(\v2!.api.project.v1.BranchMappingViewR\x05items\"\xb5\x01\n" +
 	"\x17SetBranchMappingRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12#\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12#\n" +
 	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\x12\"\n" +
 	"\x06branch\x18\x04 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06branch\"\x87\x01\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06branch\"\x94\x01\n" +
 	"\x1aDeleteBranchMappingRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12#\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12#\n" +
 	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\"\x1d\n" +
-	"\x1bDeleteBranchMappingResponse2\x93\x0e\n" +
+	"\x1bDeleteBranchMappingResponse2\xa8\x0e\n" +
 	"\x18TargetEnvironmentService\x12\xd0\x01\n" +
 	"\x16ListTargetEnvironments\x12-.api.project.v1.ListTargetEnvironmentsRequest\x1a..api.project.v1.ListTargetEnvironmentsResponse\"W\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x023\x121/api/v1/projects/{project_id}/target-environments\x12\xc8\x01\n" +
 	"\x14GetTargetEnvironment\x12+.api.project.v1.GetTargetEnvironmentRequest\x1a%.api.project.v1.TargetEnvironmentView\"\\\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x028\x126/api/v1/projects/{project_id}/target-environments/{id}\x12\xce\x01\n" +
 	"\x17CreateTargetEnvironment\x12..api.project.v1.CreateTargetEnvironmentRequest\x1a%.api.project.v1.TargetEnvironmentView\"\\\xca\xf3\x18\x1c\x1a\x1atarget_environments:create\x82\xd3\xe4\x93\x026:\x01*\"1/api/v1/projects/{project_id}/target-environments\x12\xd3\x01\n" +
 	"\x17UpdateTargetEnvironment\x12..api.project.v1.UpdateTargetEnvironmentRequest\x1a%.api.project.v1.TargetEnvironmentView\"a\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02;:\x01*26/api/v1/projects/{project_id}/target-environments/{id}\x12\xda\x01\n" +
-	"\x17DeleteTargetEnvironment\x12..api.project.v1.DeleteTargetEnvironmentRequest\x1a/.api.project.v1.DeleteTargetEnvironmentResponse\"^\xca\xf3\x18\x1c\x1a\x1atarget_environments:delete\x82\xd3\xe4\x93\x028*6/api/v1/projects/{project_id}/target-environments/{id}\x12\xe5\x01\n" +
-	"\x12ListBranchMappings\x12).api.project.v1.ListBranchMappingsRequest\x1a*.api.project.v1.ListBranchMappingsResponse\"x\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x02T\x12R/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings\x12\xee\x01\n" +
-	"\x10SetBranchMapping\x12'.api.project.v1.SetBranchMappingRequest\x1a!.api.project.v1.BranchMappingView\"\x8d\x01\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02g:\x01*\x1ab/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}\x12\xfb\x01\n" +
-	"\x13DeleteBranchMapping\x12*.api.project.v1.DeleteBranchMappingRequest\x1a+.api.project.v1.DeleteBranchMappingResponse\"\x8a\x01\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02d*b/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"\x17DeleteTargetEnvironment\x12..api.project.v1.DeleteTargetEnvironmentRequest\x1a/.api.project.v1.DeleteTargetEnvironmentResponse\"^\xca\xf3\x18\x1c\x1a\x1atarget_environments:delete\x82\xd3\xe4\x93\x028*6/api/v1/projects/{project_id}/target-environments/{id}\x12\xec\x01\n" +
+	"\x12ListBranchMappings\x12).api.project.v1.ListBranchMappingsRequest\x1a*.api.project.v1.ListBranchMappingsResponse\"\x7f\xca\xf3\x18\x1a\x1a\x18target_environments:read\x82\xd3\xe4\x93\x02[\x12Y/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings\x12\xf5\x01\n" +
+	"\x10SetBranchMapping\x12'.api.project.v1.SetBranchMappingRequest\x1a!.api.project.v1.BranchMappingView\"\x94\x01\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02n:\x01*\x1ai/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}\x12\x82\x02\n" +
+	"\x13DeleteBranchMapping\x12*.api.project.v1.DeleteBranchMappingRequest\x1a+.api.project.v1.DeleteBranchMappingResponse\"\x91\x01\xca\xf3\x18\x1c\x1a\x1atarget_environments:update\x82\xd3\xe4\x93\x02k*i/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_target_environment_proto_rawDescOnce sync.Once

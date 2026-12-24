@@ -242,7 +242,7 @@ message OmittedArtifact {
 
 message CreateTestRunRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
   string mode = 3 [(buf.validate.field).string = {in: ["ui_headless", "ui_live", "api_only"]}];
   // Paths of Test Specs in the QA Assets. None means all of the mode.
   repeated string files = 4 [(buf.validate.field).repeated = {max_items: 200 unique: true}];

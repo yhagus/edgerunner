@@ -26,10 +26,10 @@ const (
 )
 
 type BrowserAuthStateView struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Label               string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
 	// How many cookies are in it, and how many origins with storage.
 	Cookies int32 `protobuf:"varint,4,opt,name=cookies,proto3" json:"cookies,omitempty"`
 	Origins int32 `protobuf:"varint,5,opt,name=origins,proto3" json:"origins,omitempty"`
@@ -78,9 +78,9 @@ func (x *BrowserAuthStateView) GetId() string {
 	return ""
 }
 
-func (x *BrowserAuthStateView) GetEnvironmentId() string {
+func (x *BrowserAuthStateView) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -173,11 +173,11 @@ func (x *BrowserAuthStateUser) GetName() string {
 }
 
 type ListBrowserAuthStatesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListBrowserAuthStatesRequest) Reset() {
@@ -217,9 +217,9 @@ func (x *ListBrowserAuthStatesRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *ListBrowserAuthStatesRequest) GetEnvironmentId() string {
+func (x *ListBrowserAuthStatesRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -269,12 +269,12 @@ func (x *ListBrowserAuthStatesResponse) GetItems() []*BrowserAuthStateView {
 }
 
 type DeleteBrowserAuthStateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Id            string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Id                  string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DeleteBrowserAuthStateRequest) Reset() {
@@ -314,9 +314,9 @@ func (x *DeleteBrowserAuthStateRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *DeleteBrowserAuthStateRequest) GetEnvironmentId() string {
+func (x *DeleteBrowserAuthStateRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -448,10 +448,10 @@ var File_api_project_v1_browser_auth_state_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_browser_auth_state_proto_rawDesc = "" +
 	"\n" +
-	"'api/project/v1/browser_auth_state.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x02\n" +
+	"'api/project/v1/browser_auth_state.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa8\x02\n" +
 	"\x14BrowserAuthStateView\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x18\n" +
 	"\acookies\x18\x04 \x01(\x05R\acookies\x12\x18\n" +
 	"\aorigins\x18\x05 \x01(\x05R\aorigins\x12E\n" +
@@ -461,17 +461,17 @@ const file_api_project_v1_browser_auth_state_proto_rawDesc = "" +
 	"capturedAt\"C\n" +
 	"\x14BrowserAuthStateUser\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"d\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"q\n" +
 	"\x1cListBrowserAuthStatesRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\"[\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\"[\n" +
 	"\x1dListBrowserAuthStatesResponse\x12:\n" +
-	"\x05items\x18\x01 \x03(\v2$.api.project.v1.BrowserAuthStateViewR\x05items\"u\n" +
+	"\x05items\x18\x01 \x03(\v2$.api.project.v1.BrowserAuthStateViewR\x05items\"\x82\x01\n" +
 	"\x1dDeleteBrowserAuthStateRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x0e\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\" \n" +
 	"\x1eDeleteBrowserAuthStateResponse\"\xf7\x01\n" +
 	"\x1dCreateBrowserAuthStateRequest\x12\x1d\n" +
@@ -481,10 +481,10 @@ const file_api_project_v1_browser_auth_state_proto_rawDesc = "" +
 	"\x05label\x18\x03 \x01(\tB9\xbaH6r4\x10\x01\x18d2.^[^\\s\\x00-\\x1f]([^\\x00-\\x1f]*[^\\s\\x00-\\x1f])?$R\x05label\x12\x18\n" +
 	"\areplace\x18\x04 \x01(\bR\areplace\x12,\n" +
 	"\vtakeover_id\x18\x05 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\n" +
-	"takeoverId2\xdb\x05\n" +
-	"\x17BrowserAuthStateService\x12\xea\x01\n" +
-	"\x15ListBrowserAuthStates\x12,.api.project.v1.ListBrowserAuthStatesRequest\x1a-.api.project.v1.ListBrowserAuthStatesResponse\"t\xca\xf3\x18\x1a\x1a\x18browser_auth_states:read\x82\xd3\xe4\x93\x02P\x12N/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states\x12\xf4\x01\n" +
-	"\x16DeleteBrowserAuthState\x12-.api.project.v1.DeleteBrowserAuthStateRequest\x1a..api.project.v1.DeleteBrowserAuthStateResponse\"{\xca\xf3\x18\x1c\x1a\x1abrowser_auth_states:delete\x82\xd3\xe4\x93\x02U*S/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states/{id}\x12\xdb\x01\n" +
+	"takeoverId2\xea\x05\n" +
+	"\x17BrowserAuthStateService\x12\xf1\x01\n" +
+	"\x15ListBrowserAuthStates\x12,.api.project.v1.ListBrowserAuthStatesRequest\x1a-.api.project.v1.ListBrowserAuthStatesResponse\"{\xca\xf3\x18\x1a\x1a\x18browser_auth_states:read\x82\xd3\xe4\x93\x02W\x12U/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states\x12\xfc\x01\n" +
+	"\x16DeleteBrowserAuthState\x12-.api.project.v1.DeleteBrowserAuthStateRequest\x1a..api.project.v1.DeleteBrowserAuthStateResponse\"\x82\x01\xca\xf3\x18\x1c\x1a\x1abrowser_auth_states:delete\x82\xd3\xe4\x93\x02\\*Z/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states/{id}\x12\xdb\x01\n" +
 	"\x16CreateBrowserAuthState\x12-.api.project.v1.CreateBrowserAuthStateRequest\x1a$.api.project.v1.BrowserAuthStateView\"l\xca\xf3\x18\x1c\x1a\x1abrowser_auth_states:create\x82\xd3\xe4\x93\x02F:\x01*\"A/api/v1/projects/{project_id}/test-runs/{test_run_id}/auth-statesB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (

@@ -63,7 +63,7 @@ func (s *TargetEnvironmentService) DeleteTargetEnvironment(ctx context.Context, 
 }
 
 func (s *TargetEnvironmentService) ListBranchMappings(ctx context.Context, in *v1.ListBranchMappingsRequest) (*v1.ListBranchMappingsResponse, error) {
-	refs, err := s.Branches.List(ctx, in.ProjectId, in.EnvironmentId)
+	refs, err := s.Branches.List(ctx, in.ProjectId, in.TargetEnvironmentId)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (s *TargetEnvironmentService) ListBranchMappings(ctx context.Context, in *v
 }
 
 func (s *TargetEnvironmentService) SetBranchMapping(ctx context.Context, in *v1.SetBranchMappingRequest) (*v1.BranchMappingView, error) {
-	ref, err := s.Branches.Set(ctx, in.ProjectId, in.EnvironmentId, in.RepositoryId, in.Branch)
+	ref, err := s.Branches.Set(ctx, in.ProjectId, in.TargetEnvironmentId, in.RepositoryId, in.Branch)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (s *TargetEnvironmentService) SetBranchMapping(ctx context.Context, in *v1.
 }
 
 func (s *TargetEnvironmentService) DeleteBranchMapping(ctx context.Context, in *v1.DeleteBranchMappingRequest) (*v1.DeleteBranchMappingResponse, error) {
-	if err := s.Branches.Delete(ctx, in.ProjectId, in.EnvironmentId, in.RepositoryId); err != nil {
+	if err := s.Branches.Delete(ctx, in.ProjectId, in.TargetEnvironmentId, in.RepositoryId); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteBranchMappingResponse{}, nil

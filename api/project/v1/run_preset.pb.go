@@ -32,8 +32,8 @@ type RunPresetView struct {
 	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// Both empty after the Target Environment was deleted.
-	EnvironmentId   string `protobuf:"bytes,5,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	EnvironmentName string `protobuf:"bytes,6,opt,name=environment_name,json=environmentName,proto3" json:"environment_name,omitempty"`
+	TargetEnvironmentId   string `protobuf:"bytes,5,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	TargetEnvironmentName string `protobuf:"bytes,6,opt,name=target_environment_name,json=targetEnvironmentName,proto3" json:"target_environment_name,omitempty"`
 	// ui_headless, ui_live or api_only.
 	Mode string `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
 	// The selection. No files or tags means all.
@@ -112,16 +112,16 @@ func (x *RunPresetView) GetDescription() string {
 	return ""
 }
 
-func (x *RunPresetView) GetEnvironmentId() string {
+func (x *RunPresetView) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
 
-func (x *RunPresetView) GetEnvironmentName() string {
+func (x *RunPresetView) GetTargetEnvironmentName() string {
 	if x != nil {
-		return x.EnvironmentName
+		return x.TargetEnvironmentName
 	}
 	return ""
 }
@@ -330,12 +330,12 @@ func (x *GetRunPresetRequest) GetId() string {
 }
 
 type CreateRunPresetRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,4,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Mode          string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Name                string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description         string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,4,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Mode                string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Paths of Test Specs in the QA Assets, which need not exist yet. None means
 	// all of the mode.
 	Files []string `protobuf:"bytes,6,rep,name=files,proto3" json:"files,omitempty"`
@@ -405,9 +405,9 @@ func (x *CreateRunPresetRequest) GetDescription() string {
 	return ""
 }
 
-func (x *CreateRunPresetRequest) GetEnvironmentId() string {
+func (x *CreateRunPresetRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -550,13 +550,13 @@ func (x *PresetTags) GetValues() []string {
 }
 
 type UpdateRunPresetRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	Name          *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Description   *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	EnvironmentId *string                `protobuf:"bytes,5,opt,name=environment_id,json=environmentId,proto3,oneof" json:"environment_id,omitempty"`
-	Mode          *string                `protobuf:"bytes,6,opt,name=mode,proto3,oneof" json:"mode,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id                  string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Name                *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Description         *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	TargetEnvironmentId *string                `protobuf:"bytes,5,opt,name=target_environment_id,json=targetEnvironmentId,proto3,oneof" json:"target_environment_id,omitempty"`
+	Mode                *string                `protobuf:"bytes,6,opt,name=mode,proto3,oneof" json:"mode,omitempty"`
 	// Replaces all files; an empty list removes them.
 	Files *PresetFiles `protobuf:"bytes,7,opt,name=files,proto3" json:"files,omitempty"`
 	// Replaces all tags; an empty list removes them.
@@ -566,7 +566,7 @@ type UpdateRunPresetRequest struct {
 	// Replaces all three settings.
 	Capture *CaptureSettings `protobuf:"bytes,11,opt,name=capture,proto3" json:"capture,omitempty"`
 	// An empty one makes the runs start signed out. A preset with a state needs
-	// another one, or none, together with another environment_id.
+	// another one, or none, together with another target_environment_id.
 	AuthStateId   *string `protobuf:"bytes,12,opt,name=auth_state_id,json=authStateId,proto3,oneof" json:"auth_state_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -630,9 +630,9 @@ func (x *UpdateRunPresetRequest) GetDescription() string {
 	return ""
 }
 
-func (x *UpdateRunPresetRequest) GetEnvironmentId() string {
-	if x != nil && x.EnvironmentId != nil {
-		return *x.EnvironmentId
+func (x *UpdateRunPresetRequest) GetTargetEnvironmentId() string {
+	if x != nil && x.TargetEnvironmentId != nil {
+		return *x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -849,15 +849,15 @@ var File_api_project_v1_run_preset_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/project/v1/run_preset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb6\x04\n" +
+	"\x1fapi/project/v1/run_preset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd0\x04\n" +
 	"\rRunPresetView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\x12%\n" +
-	"\x0eenvironment_id\x18\x05 \x01(\tR\renvironmentId\x12)\n" +
-	"\x10environment_name\x18\x06 \x01(\tR\x0fenvironmentName\x12\x12\n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x122\n" +
+	"\x15target_environment_id\x18\x05 \x01(\tR\x13targetEnvironmentId\x126\n" +
+	"\x17target_environment_name\x18\x06 \x01(\tR\x15targetEnvironmentName\x12\x12\n" +
 	"\x04mode\x18\a \x01(\tR\x04mode\x12\x14\n" +
 	"\x05files\x18\b \x03(\tR\x05files\x12\x12\n" +
 	"\x04tags\x18\t \x03(\tR\x04tags\x12\x18\n" +
@@ -879,13 +879,13 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\x13GetRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\x89\x04\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\x96\x04\n" +
 	"\x16CreateRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
 	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12*\n" +
-	"\vdescription\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\vdescription\x12%\n" +
-	"\x0eenvironment_id\x18\x04 \x01(\tR\renvironmentId\x129\n" +
+	"\vdescription\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\vdescription\x122\n" +
+	"\x15target_environment_id\x18\x04 \x01(\tR\x13targetEnvironmentId\x129\n" +
 	"\x04mode\x18\x05 \x01(\tB%\xbaH\"r R\vui_headlessR\aui_liveR\bapi_onlyR\x04mode\x12!\n" +
 	"\x05files\x18\x06 \x03(\tB\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x05files\x12=\n" +
 	"\x04tags\x18\a \x03(\tB)\xbaH&\x92\x01#\x10\x14\x18\x01\"\x1dr\x1b2\x19^@[A-Za-z0-9_:./-]{1,60}$R\x04tags\x12#\n" +
@@ -899,14 +899,14 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\tB\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x06values\"O\n" +
 	"\n" +
 	"PresetTags\x12A\n" +
-	"\x06values\x18\x01 \x03(\tB)\xbaH&\x92\x01#\x10\x14\x18\x01\"\x1dr\x1b2\x19^@[A-Za-z0-9_:./-]{1,60}$R\x06values\"\xa9\x05\n" +
+	"\x06values\x18\x01 \x03(\tB)\xbaH&\x92\x01#\x10\x14\x18\x01\"\x1dr\x1b2\x19^@[A-Za-z0-9_:./-]{1,60}$R\x06values\"\xbd\x05\n" +
 	"\x16UpdateRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\"\n" +
 	"\x04name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dH\x00R\x04name\x88\x01\x01\x12/\n" +
-	"\vdescription\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x01R\vdescription\x88\x01\x01\x124\n" +
-	"\x0eenvironment_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\renvironmentId\x88\x01\x01\x12>\n" +
+	"\vdescription\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x01R\vdescription\x88\x01\x01\x12A\n" +
+	"\x15target_environment_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\x13targetEnvironmentId\x88\x01\x01\x12>\n" +
 	"\x04mode\x18\x06 \x01(\tB%\xbaH\"r R\vui_headlessR\aui_liveR\bapi_onlyH\x03R\x04mode\x88\x01\x01\x121\n" +
 	"\x05files\x18\a \x01(\v2\x1b.api.project.v1.PresetFilesR\x05files\x12.\n" +
 	"\x04tags\x18\b \x01(\v2\x1a.api.project.v1.PresetTagsR\x04tags\x12(\n" +
@@ -917,8 +917,8 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\acapture\x18\v \x01(\v2\x1f.api.project.v1.CaptureSettingsR\acapture\x120\n" +
 	"\rauth_state_id\x18\f \x01(\tB\a\xbaH\x04r\x02\x18$H\x06R\vauthStateId\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
-	"\f_descriptionB\x11\n" +
-	"\x0f_environment_idB\a\n" +
+	"\f_descriptionB\x18\n" +
+	"\x16_target_environment_idB\a\n" +
 	"\x05_modeB\n" +
 	"\n" +
 	"\b_retriesB\x11\n" +

@@ -319,7 +319,7 @@ func TestTestRunRecordsRefsItCannotResolve(t *testing.T) {
 		}
 	}
 	body := override("01930000-0000-7000-8000-000000000009", "main")
-	body["environmentId"], body["mode"] = dev.id, "api_only"
+	body["targetEnvironmentId"], body["mode"] = dev.id, "api_only"
 	dev.srv.Do(t, "POST", testRunsPath(dev.project), dev.account.AccessToken, body).WantError(t, 404, "NOT_FOUND")
 }
 
@@ -331,7 +331,7 @@ func TestTestRunAccess(t *testing.T) {
 	viewer := tr.srv.SignIn(t, biz.RoleViewer)
 	run := dev.awaitRun(t, dev.launch(t, nil).ID, finished)
 	path := testRunsPath(tr.project)
-	launch := map[string]any{"environmentId": dev.id, "mode": "api_only"}
+	launch := map[string]any{"targetEnvironmentId": dev.id, "mode": "api_only"}
 
 	tr.srv.Do(t, "POST", path, viewer.AccessToken, launch).WantError(t, 403, "AUTH_FORBIDDEN")
 	tr.srv.Do(t, "POST", path+"/"+run.ID+"/cancel", viewer.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
@@ -357,7 +357,7 @@ func TestTestRunAccess(t *testing.T) {
 	tr.srv.Do(t, "POST", elsewhere, tr.account.AccessToken, launch).WantError(t, 404, "NOT_FOUND")
 
 	for field, value := range map[string]any{"mode": "exploratory", "tags": []string{"smoke"}, "retries": 9, "files": []string{"../../etc/passwd"}} {
-		body := map[string]any{"environmentId": dev.id, "mode": "api_only"}
+		body := map[string]any{"targetEnvironmentId": dev.id, "mode": "api_only"}
 		body[field] = value
 		tr.srv.Do(t, "POST", path, tr.account.AccessToken, body).WantError(t, 400, "VALIDATION_FAILED")
 	}

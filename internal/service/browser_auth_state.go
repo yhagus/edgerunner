@@ -18,7 +18,7 @@ type BrowserAuthStateService struct {
 
 // ListBrowserAuthStates implements v1.BrowserAuthStateServiceServer.
 func (s *BrowserAuthStateService) ListBrowserAuthStates(ctx context.Context, in *v1.ListBrowserAuthStatesRequest) (*v1.ListBrowserAuthStatesResponse, error) {
-	states, err := s.Runs.AuthStates.Repo.BrowserAuthStates(ctx, in.ProjectId, in.EnvironmentId)
+	states, err := s.Runs.AuthStates.Repo.BrowserAuthStates(ctx, in.ProjectId, in.TargetEnvironmentId)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (s *BrowserAuthStateService) ListBrowserAuthStates(ctx context.Context, in 
 
 // DeleteBrowserAuthState implements v1.BrowserAuthStateServiceServer.
 func (s *BrowserAuthStateService) DeleteBrowserAuthState(ctx context.Context, in *v1.DeleteBrowserAuthStateRequest) (*v1.DeleteBrowserAuthStateResponse, error) {
-	if err := s.Runs.AuthStates.Delete(ctx, in.ProjectId, in.EnvironmentId, in.Id); err != nil {
+	if err := s.Runs.AuthStates.Delete(ctx, in.ProjectId, in.TargetEnvironmentId, in.Id); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteBrowserAuthStateResponse{}, nil
@@ -48,7 +48,7 @@ func (s *BrowserAuthStateService) CreateBrowserAuthState(ctx context.Context, in
 }
 
 func browserAuthStateView(s biz.BrowserAuthState) *v1.BrowserAuthStateView {
-	view := &v1.BrowserAuthStateView{Id: s.ID, EnvironmentId: s.EnvironmentID, Label: s.Label, Cookies: int32(s.Cookies), Origins: int32(s.Origins),
+	view := &v1.BrowserAuthStateView{Id: s.ID, TargetEnvironmentId: s.EnvironmentID, Label: s.Label, Cookies: int32(s.Cookies), Origins: int32(s.Origins),
 		CapturedAt: timestamppb.New(s.CapturedAt)}
 	if s.CapturedBy.ID != "" {
 		view.CapturedBy = &v1.BrowserAuthStateUser{UserId: s.CapturedBy.ID, Name: s.CapturedBy.Name}

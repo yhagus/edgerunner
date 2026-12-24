@@ -52,9 +52,9 @@ func RegisterTargetEnvironmentServiceHTTPServer(s *http.Server, srv TargetEnviro
 	r.Handle("POST", "/api/v1/projects/{project_id}/target-environments", _TargetEnvironmentService_CreateTargetEnvironment0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/target-environments/{id}", _TargetEnvironmentService_UpdateTargetEnvironment0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{id}", _TargetEnvironmentService_DeleteTargetEnvironment0_HTTP_Handler(srv))
-	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings", _TargetEnvironmentService_ListBranchMappings0_HTTP_Handler(srv))
-	r.Handle("PUT", "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}", _TargetEnvironmentService_SetBranchMapping0_HTTP_Handler(srv))
-	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}", _TargetEnvironmentService_DeleteBranchMapping0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings", _TargetEnvironmentService_ListBranchMappings0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}", _TargetEnvironmentService_SetBranchMapping0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}", _TargetEnvironmentService_DeleteBranchMapping0_HTTP_Handler(srv))
 }
 
 func _TargetEnvironmentService_ListTargetEnvironments0_HTTP_Handler(srv TargetEnvironmentServiceHTTPServer) func(ctx http.Context) error {
@@ -280,7 +280,7 @@ func (c *TargetEnvironmentServiceHTTPClientImpl) CreateTargetEnvironment(ctx con
 // DeleteBranchMapping DeleteBranchMapping returns the Tracked Repository to its default branch.
 func (c *TargetEnvironmentServiceHTTPClientImpl) DeleteBranchMapping(ctx context.Context, in *DeleteBranchMappingRequest, opts ...http.CallOption) (*DeleteBranchMappingResponse, error) {
 	var out DeleteBranchMappingResponse
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -332,7 +332,7 @@ func (c *TargetEnvironmentServiceHTTPClientImpl) GetTargetEnvironment(ctx contex
 // Project, ordered by its name, with or without a stored mapping.
 func (c *TargetEnvironmentServiceHTTPClientImpl) ListBranchMappings(ctx context.Context, in *ListBranchMappingsRequest, opts ...http.CallOption) (*ListBranchMappingsResponse, error) {
 	var out ListBranchMappingsResponse
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -367,7 +367,7 @@ func (c *TargetEnvironmentServiceHTTPClientImpl) ListTargetEnvironments(ctx cont
 // be synced later: check the status of the response.
 func (c *TargetEnvironmentServiceHTTPClientImpl) SetBranchMapping(ctx context.Context, in *SetBranchMappingRequest, opts ...http.CallOption) (*BranchMappingView, error) {
 	var out BranchMappingView
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),

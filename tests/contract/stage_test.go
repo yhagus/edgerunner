@@ -80,7 +80,7 @@ type testRun struct {
 // launch starts a Test Run. selection adds to the request.
 func (s stage) launch(t *testing.T, mode biz.PlaywrightMode, selection map[string]any) testRun {
 	t.Helper()
-	body := map[string]any{"environmentId": s.environment, "mode": mode}
+	body := map[string]any{"targetEnvironmentId": s.environment, "mode": mode}
 	for name, value := range selection {
 		body[name] = value
 	}
