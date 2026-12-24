@@ -258,7 +258,7 @@ func TestAgentProfileAudit(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	admin, owner := srv.SignIn(t, biz.RoleAdmin), srv.SignIn(t, biz.RoleQAEngineer)
-	since := stack.State.Now(t)
+	since := support.AuditClock()
 	const token, urlSecret, prose = "agent-audit-value", "path-audit-value", "confidential-prose"
 	stack.KeepSecret(urlSecret, prose)
 

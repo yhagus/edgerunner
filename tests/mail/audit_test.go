@@ -39,7 +39,7 @@ func TestAudit(t *testing.T) {
 			for _, key := range []string{"WORKSPACE_ROOT", "GIT_MIRROR_ROOT", "QA_ASSET_ROOT", "ARTIFACT_ROOT"} {
 				t.Setenv(key, filepath.Join(storage, key))
 			}
-			since := s.state.Now(t)
+			since := support.AuditClock()
 			api := start(t, s.binary, "api")
 			worker := start(t, s.binary, "worker")
 			api.waitHealthy(t)

@@ -89,15 +89,10 @@ func (s *State) exec(t *testing.T, query string, args ...any) {
 	}
 }
 
-// Now returns the database clock.
-func (s *State) Now(t *testing.T) time.Time {
-	t.Helper()
-	var now time.Time
-	if err := s.db.QueryRowContext(t.Context(), "SELECT now()").Scan(&now); err != nil {
-		t.Fatal(err)
-	}
-	return now
-}
+// AuditClock returns the time from which AuditEvents finds the events that
+// follow. The server stamps them with this host's clock, which can differ from
+// that of the database container.
+func AuditClock() time.Time { return time.Now().Truncate(time.Microsecond) }
 
 // User is a stored account.
 type User struct {

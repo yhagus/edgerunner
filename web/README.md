@@ -63,7 +63,7 @@ so a new tab takes only its own file. The page has no `<AppPage>` of its own:
 <script setup lang="ts">
 definePageMeta({
   permission: 'target_environments:read',
-  navigation: { section: 'project', label: 'Environments', icon: 'i-lucide-server', order: 50 },
+  navigation: { section: 'project', label: 'Environments', icon: 'i-lucide-server', order: 70 },
 })
 
 const project = useProject()
