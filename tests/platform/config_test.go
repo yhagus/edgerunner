@@ -57,6 +57,9 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		{"fake runners in production", with(production, map[string]string{"RUNNER_EXECUTOR": "fake"}), "RUNNER_EXECUTOR"},
 		{"fake runners in development", map[string]string{"APP_ENV": "development", "RUNNER_EXECUTOR": "fake"}, "RUNNER_EXECUTOR"},
 		{"fake runners without a directory", map[string]string{"RUNNER_FAKE_DIR": ""}, "RUNNER_FAKE_DIR"},
+		{"no artifacts per run", map[string]string{"ARTIFACT_RUN_MAX_FILES": "0"}, "ARTIFACT_RUN_MAX_FILES"},
+		{"artifact size per run", map[string]string{"ARTIFACT_RUN_MAX_MB": "1GB"}, "ARTIFACT_RUN_MAX_MB"},
+		{"artifact throttle", map[string]string{"ARTIFACT_THROTTLE": "many"}, "ARTIFACT_THROTTLE"},
 		{"no runners", map[string]string{"RUNNER_MAX_CONCURRENT": "0"}, "RUNNER_MAX_CONCURRENT"},
 		{"turn timeout", map[string]string{"RUNNER_TURN_TIMEOUT": "soon"}, "RUNNER_TURN_TIMEOUT"},
 		{"run timeout", map[string]string{"RUNNER_RUN_TIMEOUT": "-1m"}, "RUNNER_RUN_TIMEOUT"},
@@ -122,7 +125,7 @@ func TestPlatformSettings(t *testing.T) {
 		QaAssetRoot: filepath.Join(root, ".data/qa-assets"), GitSyncIntervalSeconds: 300, GitSyncTimeoutSeconds: 600,
 		Runner: &conf.Runner{Executor: "docker", Image: "qa-web-agent-runner:latest", Network: "qa-web-agent-runner", MaxConcurrent: 2,
 			TurnTimeoutSeconds: 900, RunTimeoutSeconds: 1800, IdleTimeoutSeconds: 600, MaxPromptTurns: 50},
-		Artifacts: &conf.Artifacts{Driver: "local", Root: filepath.Join(root, ".data/artifacts"), RetentionDays: 30},
+		Artifacts: &conf.Artifacts{Driver: "local", Root: filepath.Join(root, ".data/artifacts"), RetentionDays: 30, RunMaxFiles: 1000, RunMaxMb: 500},
 	}
 	if got := load(); !proto.Equal(got, want) {
 		t.Errorf("default settings = %v, want %v", got, want)
@@ -134,7 +137,7 @@ func TestPlatformSettings(t *testing.T) {
 		"RUNNER_EXECUTOR": "fake", "RUNNER_FAKE_DIR": "/srv/qa/fake",
 		"RUNNER_IMAGE": "registry.acme.internal/runner:2", "RUNNER_NETWORK": "qa", "RUNNER_MAX_CONCURRENT": "8",
 		"RUNNER_TURN_TIMEOUT": "20m", "RUNNER_RUN_TIMEOUT": "1h", "RUNNER_IDLE_TIMEOUT": "2m", "RUNNER_MAX_PROMPT_TURNS": "12",
-		"ARTIFACT_DRIVER": "s3", "ARTIFACT_RETENTION_DAYS": "7", "ARTIFACT_S3_ENDPOINT": "https://s3.acme.internal/", "ARTIFACT_S3_REGION": "auto",
+		"ARTIFACT_DRIVER": "s3", "ARTIFACT_RETENTION_DAYS": "7", "ARTIFACT_RUN_MAX_FILES": "20", "ARTIFACT_RUN_MAX_MB": "30", "ARTIFACT_S3_ENDPOINT": "https://s3.acme.internal/", "ARTIFACT_S3_REGION": "auto",
 		"ARTIFACT_S3_BUCKET": "qa-artifacts", "ARTIFACT_S3_ACCESS_KEY_ID": "qa-writer", "ARTIFACT_S3_SECRET_ACCESS_KEY": "s3-signing-value",
 	} {
 		t.Setenv(key, value)
@@ -145,7 +148,7 @@ func TestPlatformSettings(t *testing.T) {
 		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowLocalRemotes: true,
 		Runner: &conf.Runner{Executor: "fake", FakeDir: "/srv/qa/fake", Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
 			TurnTimeoutSeconds: 1200, RunTimeoutSeconds: 3600, IdleTimeoutSeconds: 120, MaxPromptTurns: 12},
-		Artifacts: &conf.Artifacts{Driver: "s3", RetentionDays: 7, S3: &conf.S3{Endpoint: "https://s3.acme.internal", Region: "auto",
+		Artifacts: &conf.Artifacts{Driver: "s3", RetentionDays: 7, RunMaxFiles: 20, RunMaxMb: 30, S3: &conf.S3{Endpoint: "https://s3.acme.internal", Region: "auto",
 			Bucket: "qa-artifacts", AccessKeyId: "qa-writer", SecretAccessKey: "s3-signing-value"}},
 	}
 	if got := load(); !proto.Equal(got, want) {

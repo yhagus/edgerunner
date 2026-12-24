@@ -44,7 +44,7 @@ const (
 func ArtifactRoutes(store *biz.ArtifactStore, dashboards []string) []RawRoute {
 	files := artifactFiles{store: store, framedBy: strings.Join(dashboards, " ")}
 	return []RawRoute{{
-		Operation: "artifacts.file", Path: service.ArtifactFilesPath + "{id}/files/{name:.+}",
+		Operation: artifactFileOperation, Path: service.ArtifactFilesPath + "{id}/files/{name:.+}",
 		Permission: "test_runs:read", Serve: files.serve,
 	}}
 }

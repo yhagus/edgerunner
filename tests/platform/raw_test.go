@@ -71,7 +71,13 @@ func startRaw(t *testing.T, stack *support.Stack, limit int32, routes ...server.
 // get opens path without reading the body, which a live route never ends.
 func (s rawServer) get(t *testing.T, path, accessToken string) *http.Response {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), "GET", s.URL+path, nil)
+	return openStream(t, s.URL+path, accessToken)
+}
+
+// openStream opens url without reading the body.
+func openStream(t *testing.T, url, accessToken string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), "GET", url, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

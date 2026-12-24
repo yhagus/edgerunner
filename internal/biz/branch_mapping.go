@@ -51,7 +51,7 @@ type RepositoryRef struct {
 type ResolvedEnvironment struct {
 	Environment TargetEnvironment
 	// Repositories holds every Tracked Repository of the Project, ordered by
-	// name, each with a commit.
+	// name, each with a commit unless Record returned it.
 	Repositories []RepositoryRef
 }
 
@@ -146,6 +146,25 @@ func (uc BranchMappingUsecase) Delete(ctx context.Context, projectID, environmen
 // because a run on other code than was asked for would mislead. The caller
 // has already checked the user's permission.
 func (uc BranchMappingUsecase) Resolve(ctx context.Context, projectID, environmentID string, overrides map[string]string) (ResolvedEnvironment, error) {
+	resolved, err := uc.Record(ctx, projectID, environmentID, overrides)
+	if err != nil {
+		return ResolvedEnvironment{}, err
+	}
+	var unresolved []RepositoryRef
+	for _, ref := range resolved.Repositories {
+		if ref.Status != RefResolved {
+			unresolved = append(unresolved, ref)
+		}
+	}
+	if len(unresolved) > 0 {
+		return ResolvedEnvironment{}, &UnresolvedRefsError{Refs: unresolved}
+	}
+	return resolved, nil
+}
+
+// Record is Resolve for a run that does not read product code: it returns the
+// repositories without a commit among the others, and their Status says why.
+func (uc BranchMappingUsecase) Record(ctx context.Context, projectID, environmentID string, overrides map[string]string) (ResolvedEnvironment, error) {
 	if uuid.Validate(projectID) != nil || uuid.Validate(environmentID) != nil {
 		return ResolvedEnvironment{}, NotFound
 	}
@@ -161,15 +180,6 @@ func (uc BranchMappingUsecase) Resolve(ctx context.Context, projectID, environme
 		if !slices.ContainsFunc(refs, func(ref RepositoryRef) bool { return ref.RepositoryID == id }) {
 			return ResolvedEnvironment{}, NotFound
 		}
-	}
-	var unresolved []RepositoryRef
-	for _, ref := range refs {
-		if ref.Status != RefResolved {
-			unresolved = append(unresolved, ref)
-		}
-	}
-	if len(unresolved) > 0 {
-		return ResolvedEnvironment{}, &UnresolvedRefsError{Refs: unresolved}
 	}
 	return ResolvedEnvironment{Environment: environments[0], Repositories: refs}, nil
 }

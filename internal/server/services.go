@@ -29,6 +29,7 @@ type Services struct {
 	ChatThreads *service.ChatThreadService
 
 	Artifacts *service.ArtifactService
+	TestRuns  *service.TestRunService
 
 	// Raw lists the HTTP routes that are not Protobuf operations.
 	Raw []RawRoute

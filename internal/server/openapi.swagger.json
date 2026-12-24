@@ -65,6 +65,10 @@
       "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
     {
+      "name": "TestRunService",
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again"
+    },
+    {
       "name": "TrackedRepositoryService"
     },
     {
@@ -2823,6 +2827,334 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/test-runs": {
+      "get": {
+        "summary": "ListTestRuns returns the latest run first.",
+        "operationId": "TestRunService_ListTestRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestRunsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "status",
+            "description": "Filters. An empty one matches every run.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "chatThreadId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      },
+      "post": {
+        "summary": "CreateTestRun queues a run and returns it at once.",
+        "operationId": "TestRunService_CreateTestRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceCreateTestRunBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}": {
+      "get": {
+        "operationId": "TestRunService_GetTestRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/artifacts": {
+      "get": {
+        "summary": "ListTestRunArtifacts returns the Test Artifacts of the run that have not\nexpired. GET /api/v1/artifacts/{id}/files/{name} serves their content.",
+        "operationId": "TestRunService_ListTestRunArtifacts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestRunArtifactsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/cancel": {
+      "post": {
+        "summary": "CancelTestRun cancels a queued run at once. It asks a running one to stop,\nwhich takes a few seconds: until then cancel_requested_at is set. A run\nthat has ended is a conflict, TEST_RUN_FINISHED.",
+        "operationId": "TestRunService_CancelTestRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceCancelTestRunBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/event-links": {
+      "post": {
+        "summary": "CreateTestRunEventLink returns a short-lived URL of the event stream for\nEventSource, which cannot send an Authorization header.",
+        "operationId": "TestRunService_CreateTestRunEventLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateTestRunEventLinkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceCreateTestRunEventLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/results": {
+      "get": {
+        "summary": "ListTestRunResults returns the tests in the order in which they started,\nalso while the run is going on.",
+        "operationId": "TestRunService_ListTestRunResults",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestRunResultsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "status",
+            "description": "Empty matches every test.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/tracked-repositories": {
       "get": {
         "operationId": "TrackedRepositoryService_ListTrackedRepositories",
@@ -4231,6 +4563,50 @@
         }
       }
     },
+    "TestRunServiceCancelTestRunBody": {
+      "type": "object"
+    },
+    "TestRunServiceCreateTestRunBody": {
+      "type": "object",
+      "properties": {
+        "environmentId": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths of Test Specs in the QA Assets. None means all of the mode."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tags with their @, such as @smoke. A test needs one of them."
+        },
+        "refOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestRunRefOverride"
+          },
+          "description": "Refs to record instead of the Branch Mappings, for this run only."
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How often a failed test is tried again."
+        }
+      }
+    },
+    "TestRunServiceCreateTestRunEventLinkBody": {
+      "type": "object"
+    },
     "TrackedRepositoryServiceCreateTrackedRepositoryBody": {
       "type": "object",
       "properties": {
@@ -5119,6 +5495,19 @@
         }
       }
     },
+    "v1CreateTestRunEventLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Path and token, relative to the origin of the API."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1CreateUserRequest": {
       "type": "object",
       "properties": {
@@ -5756,6 +6145,66 @@
         }
       }
     },
+    "v1ListTestRunArtifactsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestArtifactView"
+          }
+        }
+      }
+    },
+    "v1ListTestRunResultsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestRunResultView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1ListTestRunsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestRunView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListTrackedRepositoriesResponse": {
       "type": "object",
       "properties": {
@@ -5919,6 +6368,22 @@
             "type": "object",
             "$ref": "#/definitions/v1McpParameter"
           }
+        }
+      }
+    },
+    "v1OmittedArtifact": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "format": "double"
+        },
+        "reason": {
+          "type": "string",
+          "description": "limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),\nnot_redactable (Environment Secrets could not be removed from it: too\nlarge or damaged), unsupported (not a regular file, or a name that cannot\nbe served), storage_failed or interrupted (the worker was stopped)."
         }
       }
     },
@@ -6315,6 +6780,296 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1TestArtifactView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "report (HTML or JSON, see content_type), trace, video, screenshot, log,\nagent_log or attachment (any other file of a test)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The path below the output folder of the run, whose folders say which test\nthe file is from. run.log is the output of Playwright and the tests."
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "format": "double",
+          "description": "In bytes. For the HTML report, only its page."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null for an artifact that is kept."
+        }
+      }
+    },
+    "v1TestRunCounts": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What Playwright found. The others add up to less until the run ended, or\nwhen it was cut short."
+        },
+        "passed": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "failed": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "skipped": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "flaky": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Failed first and passed on a retry."
+        }
+      },
+      "description": "TestRunCounts counts tests, not attempts at them."
+    },
+    "v1TestRunEnvironment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty after the Target Environment was deleted."
+        },
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        }
+      },
+      "description": "TestRunEnvironment is the Target Environment as it was when the run started."
+    },
+    "v1TestRunFailure": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,\nTIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, RUNNER_UNAVAILABLE,\nRUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL."
+        },
+        "message": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        },
+        "detail": {
+          "type": "string",
+          "description": "What Playwright printed last, or the files that are missing. Often empty."
+        }
+      }
+    },
+    "v1TestRunRef": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryName": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string",
+          "description": "A branch, a tag or a commit. Empty for the default branch of a repository\nthat was never synced."
+        },
+        "source": {
+          "type": "string",
+          "description": "override, mapping or default_branch."
+        },
+        "status": {
+          "type": "string",
+          "description": "resolved, not_synced or missing, as for a Branch Mapping."
+        },
+        "commit": {
+          "type": "string",
+          "description": "Empty unless resolved."
+        }
+      }
+    },
+    "v1TestRunRefOverride": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string",
+          "description": "A branch, a tag, a full ref name or a full commit ID."
+        }
+      }
+    },
+    "v1TestRunResultView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Playwright's ID of the test, as in the JSON report."
+        },
+        "title": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string",
+          "description": "The path in the QA Assets."
+        },
+        "line": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string",
+          "description": "running, passed, failed, skipped, flaky or interrupted (the run ended\nbefore the test did)."
+        },
+        "attempts": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double",
+          "description": "Of the latest attempt."
+        },
+        "error": {
+          "type": "string",
+          "description": "The first failure of the latest attempt that failed, or empty."
+        }
+      }
+    },
+    "v1TestRunUser": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1TestRunView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "environment": {
+          "$ref": "#/definitions/v1TestRunEnvironment"
+        },
+        "mode": {
+          "type": "string",
+          "description": "ui_headless, ui_live or api_only. exploratory is reserved for runs of the\nagent."
+        },
+        "status": {
+          "type": "string",
+          "description": "queued, running, passed, failed (a test failed, or Playwright did),\ncancelled, timed_out or error (the platform could not finish the run)."
+        },
+        "failure": {
+          "$ref": "#/definitions/v1TestRunFailure",
+          "description": "Why the run did not pass; null for a run that passed or has not ended."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The selection. No files or tags means all."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestRunRef"
+          },
+          "description": "One item per Tracked Repository, ordered by its name, as it was at the\nlaunch. A deterministic run does not read product code: a ref that was not\nresolved is only recorded."
+        },
+        "assetsCommit": {
+          "type": "string",
+          "description": "The commit of the QA Assets that ran. Empty before the start, and for a\nrun by the agent, which tests files that are not committed yet."
+        },
+        "chatThreadId": {
+          "type": "string",
+          "description": "The Chat Thread whose agent launched the run. Empty for any other run, and\nafter the thread was deleted, which the run survives."
+        },
+        "launchedBy": {
+          "$ref": "#/definitions/v1TestRunUser",
+          "description": "null after the user was deleted."
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double",
+          "description": "From the start to the end, 0 before that."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null while the run is queued, and for one that never started."
+        },
+        "cancelRequestedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null unless a user cancelled the run while it was running."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null until the run ended."
+        },
+        "omittedArtifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OmittedArtifact"
+          },
+          "description": "Files of the run that are not among its Test Artifacts. The list names at\nmost 50 of them, the count has all."
+        },
+        "omittedArtifactCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "resultsTruncated": {
+          "type": "boolean",
+          "description": "The run had more tests than ListTestRunResults keeps. The counts and the\nreports have them all."
         }
       }
     },
