@@ -113,6 +113,9 @@ const columns: TableColumn<TestRun>[] = [
             {{ testRunSelection(run) }}
           </ULink>
           <p class="text-muted">{{ testRunMode(run.mode).label }} on {{ run.environment.name }}</p>
+          <p v-if="run.status === 'queued' && run.waitingForRunnerSince" class="text-muted">
+            Waiting for a runner since <RunnerWaitStart :since="run.waitingForRunnerSince" />
+          </p>
           <p class="text-muted md:hidden">
             <TestRunSummary :counts="run.counts" /> ·
             <NuxtTime :datetime="run.createdAt" relative numeric="auto" title />

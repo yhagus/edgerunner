@@ -19,21 +19,23 @@ async function handleCancel() {
   }
 }
 
-const text = computed(() => {
-  const { status, user } = props.turn
-  if (isCancelling.value) return 'Stopping the agent…'
-  return status === 'queued'
-    ? `The prompt of ${user.name} waits for a runner`
-    : `The agent is working for ${user.name}`
-})
+const isQueued = computed(() => props.turn.status === 'queued')
 </script>
 
 <template>
   <div
     class="mx-auto flex w-full max-w-3xl shrink-0 items-center gap-2 rounded-md bg-elevated px-3 py-1.5 text-sm"
   >
-    <UIcon name="i-lucide-loader-circle" class="shrink-0 animate-spin text-primary" />
-    <p role="status" class="min-w-0 flex-1 wrap-anywhere">{{ text }}</p>
+    <UIcon v-if="isQueued" name="i-lucide-clock" class="shrink-0 text-muted" />
+    <UIcon v-else name="i-lucide-loader-circle" class="shrink-0 animate-spin text-primary" />
+    <div role="status" class="min-w-0 flex-1 wrap-anywhere">
+      <template v-if="isCancelling">Stopping the agent…</template>
+      <template v-else-if="isQueued">
+        The prompt of {{ turn.user.name }} is queued
+        <RunnerWait v-if="turn.waitingForRunnerSince" :since="turn.waitingForRunnerSince" />
+      </template>
+      <template v-else>The agent is working for {{ turn.user.name }}</template>
+    </div>
     <UButton
       v-if="can('chat_threads:prompt')"
       label="Cancel turn"

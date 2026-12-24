@@ -95,11 +95,3 @@ function parsedObject(text: string): Record<string, unknown> {
     return {}
   }
 }
-
-/** Words a duration, such as "0.4 s", "12 s" or "3 min 5 s". */
-export function durationText(milliseconds: number): string {
-  const seconds = milliseconds / 1_000
-  if (seconds < 10) return `${seconds.toFixed(1)} s`
-  const whole = Math.round(seconds)
-  return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${whole % 60} s`
-}

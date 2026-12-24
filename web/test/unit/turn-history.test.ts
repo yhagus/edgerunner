@@ -191,6 +191,18 @@ describe('turns of a thread', () => {
     expect([...receive(running, status('failed')).awaited.keys()]).toEqual(['t1'])
   })
 
+  it('knows since when a queued turn waits, even when an older record arrives late', () => {
+    const queued = turnRecord({ status: 'queued' })
+    const since = '2026-12-24T10:00:05Z'
+    const waiting = receive(mergeTurns(emptyHistory, [queued]), [
+      'turn',
+      { turnId: 't1', number: 1, status: 'queued', user, waitingForRunnerSince: since },
+    ])
+
+    expect(waiting.turns[0]?.waitingForRunnerSince).toBe(since)
+    expect(mergeTurns(waiting, [queued]).turns[0]?.waitingForRunnerSince).toBe(since)
+  })
+
   it('ignores the replayed past of turns that are not loaded', () => {
     const history = receive(
       mergeTurns(emptyHistory, [turnRecord({ id: 't9', number: 9 })]),

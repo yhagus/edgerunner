@@ -7,12 +7,13 @@ const activity = { turnId: v.string(), seq: v.number(), item: v.number() }
 const eventSchemas = [
   /** The title, the settings or the active turn of the thread changed. */
   v.object({ type: v.literal('thread'), threadId: v.string() }),
-  /** The status of a turn changed. */
+  /** The status of a turn changed, or a queued turn began to wait for a runner. */
   v.object({
     type: v.literal('turn'),
     turnId: v.string(),
     number: v.number(),
     status: v.string(),
+    waitingForRunnerSince: v.nullish(v.string(), null),
   }),
   v.object({ type: v.literal('text'), ...activity, text: v.string() }),
   v.object({

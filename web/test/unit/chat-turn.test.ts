@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { durationText, readableToolName, toolTarget } from '~/utils/chat-turn'
+import { readableToolName, toolTarget } from '~/utils/chat-turn'
 
 describe('tools', () => {
   it('names the MCP server behind the tool', () => {
@@ -16,13 +16,4 @@ describe('tools', () => {
   ])('finds what %s works on', (input, target) => {
     expect(toolTarget(input)).toBe(target)
   })
-})
-
-it.each([
-  [420, '0.4 s'],
-  [12_300, '12 s'],
-  [59_900, '1 min 0 s'],
-  [185_000, '3 min 5 s'],
-])('words %i milliseconds as %s', (milliseconds, text) => {
-  expect(durationText(milliseconds)).toBe(text)
 })

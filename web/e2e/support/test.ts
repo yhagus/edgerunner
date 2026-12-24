@@ -40,6 +40,8 @@ interface TestFixtures {
    * never share a stored one, because replaying its refresh cookie revokes it.
    */
   signIn: (as: SystemRole | Account, path?: string) => Promise<Page>
+  /** Calls the API as somebody, to arrange what they did. */
+  apiAs: (account: Account) => Promise<APIRequestContext>
   /** Calls the API as the administrator, to arrange data. */
   adminApi: APIRequestContext
   /** Creates a Git remote with several branches, see `createGitRemote`. */
@@ -112,16 +114,22 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await Promise.all(contexts.map((context) => context.close()))
   },
 
-  adminApi: async ({ playwright, stack }, use) => {
-    const signedOut = await playwright.request.newContext({ baseURL: stack.url })
-    const { accessToken } = await logIn(signedOut, roleAccounts.admin)
-    const adminApi = await playwright.request.newContext({
-      baseURL: stack.url,
-      extraHTTPHeaders: { Authorization: `Bearer ${accessToken}` },
+  apiAs: async ({ playwright, stack }, use) => {
+    const contexts: APIRequestContext[] = []
+    await use(async (account) => {
+      const signedOut = await playwright.request.newContext({ baseURL: stack.url })
+      const { accessToken } = await logIn(signedOut, account)
+      const signedIn = await playwright.request.newContext({
+        baseURL: stack.url,
+        extraHTTPHeaders: { Authorization: `Bearer ${accessToken}` },
+      })
+      contexts.push(signedOut, signedIn)
+      return signedIn
     })
-    await use(adminApi)
-    await Promise.all([signedOut.dispose(), adminApi.dispose()])
+    await Promise.all(contexts.map((context) => context.dispose()))
   },
+
+  adminApi: async ({ apiAs }, use) => use(await apiAs(roleAccounts.admin)),
 
   newGitRemote: async ({ stack }, use) => use(() => createGitRemote(stack.storage)),
 
