@@ -1,10 +1,23 @@
 <script setup lang="ts">
-/** Names the Chat Thread whose agent turn made a commit. */
+/** Links to the Chat Thread whose agent turn made a commit. */
 defineProps<{ threadId: string }>()
 
-// Chat Threads have no page yet. Link to it from here once there is one.
+const { can } = usePermissions()
+const projectId = useProject().value.id
 </script>
 
 <template>
-  <span> in Chat Thread <code :title="threadId">{{ threadId.slice(-8) }}</code> </span>
+  <span>
+    in
+    <NuxtLink
+      v-if="can('chat_threads:read')"
+      :to="chatThreadLink(projectId, threadId)"
+      :title="threadId"
+      class="text-primary hover:underline"
+      >Chat Thread <code>{{ threadId.slice(-8) }}</code></NuxtLink
+    >
+    <template v-else>
+      Chat Thread <code :title="threadId">{{ threadId.slice(-8) }}</code>
+    </template>
+  </span>
 </template>

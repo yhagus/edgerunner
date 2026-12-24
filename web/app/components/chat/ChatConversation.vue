@@ -1,0 +1,165 @@
+<script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+import { apiErrorOf } from '~/api/api-error'
+
+/** An open Chat Thread: its turns, live, and for those who may the next prompt. */
+const props = defineProps<{ threadId: string }>()
+const emit = defineEmits<{ changed: [thread: ChatThread]; deleted: [] }>()
+
+const { can } = usePermissions()
+const toast = useToast()
+const { deleteThread, projectId } = useChatThreads()
+const {
+  thread,
+  turns,
+  activeTurn,
+  hasOlderTurns,
+  error,
+  isDeleted,
+  streamStatus,
+  load,
+  loadOlderTurns,
+  send,
+  cancel,
+  rename,
+} = useChatConversation(props.threadId)
+
+watch(thread, (changed) => changed && emit('changed', changed))
+watch(isDeleted, () => emit('deleted'))
+
+const isGone = computed(() => isDeleted.value || apiErrorOf(error.value)?.status === 404)
+const title = computed(() => (thread.value ? chatThreadTitle(thread.value) : 'Chat Thread'))
+const mayPrompt = computed(() => can('chat_threads:prompt'))
+
+const renameOpen = ref(false)
+const deletionOpen = ref(false)
+
+const actions = computed(() => {
+  const items: DropdownMenuItem[] = []
+  if (can('chat_threads:update')) {
+    items.push({
+      label: 'Rename',
+      icon: 'i-lucide-pencil',
+      onSelect: () => (renameOpen.value = true),
+    })
+  }
+  if (can('chat_threads:delete')) {
+    items.push({
+      label: 'Delete',
+      icon: 'i-lucide-trash-2',
+      color: 'error',
+      onSelect: () => (deletionOpen.value = true),
+    })
+  }
+  return items
+})
+
+async function deleteOpenThread() {
+  await deleteThread(props.threadId)
+  toast.add({ title: `Deleted ${title.value}`, color: 'success' })
+  emit('deleted')
+  await navigateTo(`/projects/${projectId}/chat`)
+}
+</script>
+
+<template>
+  <section :aria-label="title" class="flex min-h-0 flex-col gap-3">
+    <header class="flex shrink-0 items-center gap-2">
+      <UButton
+        :to="`/projects/${projectId}/chat`"
+        icon="i-lucide-arrow-left"
+        color="neutral"
+        variant="ghost"
+        aria-label="All Chat Threads"
+        class="lg:hidden"
+      />
+      <h2 class="min-w-0 flex-1 truncate font-semibold text-highlighted" :title="title">
+        {{ title }}
+      </h2>
+      <p
+        v-if="streamStatus === 'reconnecting'"
+        role="status"
+        class="flex items-center gap-1 text-xs text-muted"
+      >
+        <UIcon name="i-lucide-wifi-off" class="shrink-0" /> Reconnecting…
+      </p>
+      <UDropdownMenu
+        v-if="thread && !isGone && actions.length > 0"
+        :items="actions"
+        :content="{ align: 'end' }"
+      >
+        <UButton
+          icon="i-lucide-ellipsis"
+          color="neutral"
+          variant="ghost"
+          aria-label="Actions for this Chat Thread"
+        />
+      </UDropdownMenu>
+    </header>
+
+    <UEmpty
+      v-if="isGone"
+      role="alert"
+      variant="naked"
+      icon="i-lucide-message-square-off"
+      title="This Chat Thread no longer exists"
+      description="Someone deleted it with all of its turns. QA Assets that the agent changed are still there."
+      :actions="[
+        {
+          label: 'All Chat Threads',
+          color: 'neutral',
+          variant: 'outline',
+          to: `/projects/${projectId}/chat`,
+        },
+      ]"
+    />
+    <RequestError
+      v-else-if="error"
+      title="The Chat Thread could not load"
+      :error="error"
+      @retry="load()"
+    />
+    <div
+      v-else-if="!thread"
+      role="status"
+      aria-label="Loading the Chat Thread"
+      class="mx-auto w-full max-w-3xl space-y-3"
+    >
+      <USkeleton class="h-16 w-full" />
+      <USkeleton class="h-40 w-full" />
+    </div>
+    <template v-else>
+      <ChatTranscript :turns="turns" :has-older="hasOlderTurns" :load-older="loadOlderTurns" />
+      <UAlert
+        v-if="streamStatus === 'refused'"
+        role="alert"
+        color="warning"
+        variant="subtle"
+        title="This page no longer updates by itself"
+        description="Your access may have changed. Reload the page to see what is new."
+        class="mx-auto w-full max-w-3xl shrink-0"
+      />
+      <ChatActiveTurn v-if="activeTurn" :key="activeTurn.id" :turn="activeTurn" :cancel="cancel" />
+      <ChatComposer
+        v-if="mayPrompt"
+        :thread="thread"
+        :turns="turns"
+        :is-busy="activeTurn !== undefined"
+        :send="send"
+      />
+      <p v-else class="mx-auto w-full max-w-3xl shrink-0 text-sm text-muted">
+        You can read this Chat Thread and watch it live. Your role does not allow sending prompts.
+      </p>
+    </template>
+
+    <ChatThreadRename v-model:open="renameOpen" :title="thread?.title ?? ''" :rename="rename" />
+    <ConfirmModal
+      v-model:open="deletionOpen"
+      :title="`Delete ${title}?`"
+      description="All of its prompts and answers are deleted for the whole team, and nobody can bring them back. QA Assets that the agent changed stay."
+      confirm-label="Delete Chat Thread"
+      :error-messages="chatErrors"
+      :action="deleteOpenThread"
+    />
+  </section>
+</template>

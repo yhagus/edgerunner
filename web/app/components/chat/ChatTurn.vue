@@ -1,0 +1,61 @@
+<script setup lang="ts">
+/** One prompt with everything the agent did about it. */
+const props = defineProps<{ turn: ChatTurn }>()
+
+const isActive = computed(() => isActiveTurn(props.turn))
+
+/** Why the turn has no regular end, if so. */
+const ending = computed(() => {
+  const { failure, status } = props.turn
+  if (status === 'cancelled') {
+    return {
+      color: 'neutral' as const,
+      icon: 'i-lucide-circle-stop',
+      title: 'This turn was cancelled',
+      description: 'What the agent did until then is kept.',
+    }
+  }
+  if (!failure) return undefined
+  return {
+    color: 'error' as const,
+    icon: 'i-lucide-circle-alert',
+    title: failureTitles[failure.code] ?? 'This turn failed',
+    description: failure.message,
+  }
+})
+</script>
+
+<template>
+  <article :aria-label="`Turn ${turn.number} by ${turn.user.name}`" class="space-y-3 text-sm">
+    <header class="space-y-1 rounded-md border border-default bg-muted px-3 py-2">
+      <p class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
+        <span class="text-sm font-medium wrap-anywhere text-highlighted">{{ turn.user.name }}</span>
+        <NuxtTime :datetime="turn.createdAt" date-style="medium" time-style="short" />
+      </p>
+      <p class="whitespace-pre-wrap wrap-anywhere">{{ turn.prompt }}</p>
+      <ChatTurnContext :turn="turn" />
+    </header>
+
+    <div class="space-y-2">
+      <template v-for="(item, index) in turn.items" :key="index">
+        <ChatToolCall v-if="item.tool" :tool="item.tool" :is-turn-active="isActive" />
+        <ChatNotice v-else-if="item.type === 'notice'" :kind="item.notice" :text="item.text" />
+        <AgentMarkdown v-else :source="item.text" :repositories="turn.repositories" />
+      </template>
+    </div>
+
+    <p v-if="turn.itemsTruncated" class="text-sm text-muted">
+      The agent did more than fits here. Some of it is left out, but its last answer is complete.
+    </p>
+    <UAlert
+      v-if="ending"
+      :role="ending.color === 'error' ? 'alert' : undefined"
+      variant="subtle"
+      v-bind="ending"
+    />
+    <template v-if="!isActive">
+      <ChatTurnAssets :assets="turn.assets" />
+      <ChatTurnUsage :turn="turn" />
+    </template>
+  </article>
+</template>

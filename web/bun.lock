@@ -17,6 +17,7 @@
         "@lezer/highlight": "1.2.5",
         "@nuxt/ui": "4.13.3",
         "@vueuse/core": "14.4.0",
+        "marked": "17.0.6",
         "nuxt": "4.7.1",
         "openapi-fetch": "0.17.0",
         "tailwindcss": "4.3.5",

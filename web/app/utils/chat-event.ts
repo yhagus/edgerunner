@@ -1,0 +1,52 @@
+import * as v from 'valibot'
+
+const activity = { turnId: v.string(), seq: v.number(), item: v.number() }
+
+// Mirrors the table in "Chat Threads" in the README of the repository. The
+// API's specification does not describe the events of a stream.
+const eventSchemas = [
+  /** The title, the settings or the active turn of the thread changed. */
+  v.object({ type: v.literal('thread'), threadId: v.string() }),
+  /** The status of a turn changed. */
+  v.object({
+    type: v.literal('turn'),
+    turnId: v.string(),
+    number: v.number(),
+    status: v.string(),
+  }),
+  v.object({ type: v.literal('text'), ...activity, text: v.string() }),
+  v.object({
+    type: v.literal('tool_call'),
+    ...activity,
+    name: v.string(),
+    input: v.string(),
+    inputTruncated: v.boolean(),
+  }),
+  v.object({
+    type: v.literal('tool_result'),
+    ...activity,
+    status: v.string(),
+    output: v.string(),
+    outputTruncated: v.boolean(),
+  }),
+  v.object({ type: v.literal('notice'), ...activity, notice: v.string(), text: v.string() }),
+  /** The thread is gone. Nothing follows. */
+  v.object({ type: v.literal('deleted'), threadId: v.string() }),
+] as const
+const eventSchema = v.variant('type', eventSchemas)
+
+/** Something that happened in a Chat Thread. */
+export type ChatEvent = v.InferOutput<typeof eventSchema>
+/** Something that a turn showed. `seq` counts these events of one turn from 1. */
+export type ChatActivityEvent = Extract<ChatEvent, { seq: number }>
+export type ChatTurnEvent = Extract<ChatEvent, { type: 'turn' }>
+
+export const chatEventTypes = eventSchemas.map(({ entries }) => entries.type.literal)
+export const finalChatEventTypes: ChatEvent['type'][] = ['deleted']
+
+/** Reads an event of the stream, or returns undefined for one that is not known here. */
+export function chatEventOf(type: string, data: unknown): ChatEvent | undefined {
+  if (typeof data !== 'object') return undefined
+  const { success, output } = v.safeParse(eventSchema, { ...data, type })
+  return success ? output : undefined
+}

@@ -4,7 +4,12 @@ import { refDebounced } from '@vueuse/core'
 import { describeError } from '~/api/api-error'
 
 /** Chooses a branch or tag. Loads them when it opens for the first time. */
-const props = defineProps<{ repositoryId: string; label: string }>()
+const props = defineProps<{
+  repositoryId: string
+  label: string
+  /** Also takes the full SHA of a commit that the user types. */
+  takesCommits?: boolean
+}>()
 /** Can also be a commit SHA, from a link. */
 const selected = defineModel<string>({ required: true })
 
@@ -71,6 +76,16 @@ const items = computed((): SelectMenuItem[][] => {
   return groups.filter((group) => group.length > 1)
 })
 
+const typedCommit = computed(
+  () => props.takesCommits && /^[0-9a-f]{40}$/i.test(searchTerm.value.trim()),
+)
+
+function handleTypedCommit(sha: string) {
+  selected.value = sha.trim().toLowerCase()
+  searchTerm.value = ''
+  opened.value = false
+}
+
 const icon = computed(() => {
   if (isCommitSha(selected.value)) return 'i-lucide-git-commit-horizontal'
   const isTag =
@@ -90,12 +105,19 @@ const icon = computed(() => {
     value-key="value"
     :icon="icon"
     :loading="status === 'pending'"
-    :search-input="{ placeholder: 'Find a branch or tag' }"
+    :search-input="{
+      placeholder: takesCommits
+        ? 'Find a branch or tag, or paste a commit'
+        : 'Find a branch or tag',
+    }"
+    :create-item="typedCommit && 'always'"
     virtualize
     class="w-56 max-w-full"
     :ui="{ content: 'w-80 max-w-[calc(100vw-1rem)]' }"
+    @create="handleTypedCommit"
   >
     <span class="truncate">{{ refLabel(selected) }}</span>
+    <template #create-item-label="{ item }">Use commit {{ shortSha(item) }}</template>
     <template #empty>{{ emptyText }}</template>
     <template v-if="isIncomplete" #content-bottom>
       <p class="border-t border-default px-3 py-2 text-xs text-muted">

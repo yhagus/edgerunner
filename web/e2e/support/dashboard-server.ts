@@ -26,6 +26,11 @@ export interface DashboardServer {
    * the dashboard sends Request objects.
    */
   sentBodies: (method: string, path: string) => string[]
+  /**
+   * Ends all open event streams and answers the next requests for one with 401,
+   * as after a long pause that outlived the signed URL.
+   */
+  cutEventStreams: (options: { refusals: number }) => void
   close: () => Promise<void>
 }
 
@@ -37,6 +42,20 @@ export interface DashboardServer {
 export async function startDashboardServer(apiAddress: () => string): Promise<DashboardServer> {
   const answerDelays = new Map<string, number>()
   const bodies = new Map<string, string[]>()
+  const eventStreams = new Set<ServerResponse>()
+  let refusalsLeft = 0
+
+  /** Returns whether it answered a request for an event stream itself. */
+  function refuseEventStream(outgoing: ServerResponse): boolean {
+    if (refusalsLeft > 0) {
+      refusalsLeft -= 1
+      outgoing.writeHead(401).end()
+      return true
+    }
+    eventStreams.add(outgoing)
+    outgoing.on('close', () => eventStreams.delete(outgoing))
+    return false
+  }
 
   async function recordBody(incoming: IncomingMessage, pathname: string) {
     const route = `${incoming.method} ${pathname}`
@@ -48,6 +67,7 @@ export async function startDashboardServer(apiAddress: () => string): Promise<Da
   const server = createServer((incoming, outgoing) => {
     const { pathname } = new URL(incoming.url ?? '/', 'http://localhost')
     if (pathname.startsWith('/api/')) {
+      if (pathname.endsWith('/events') && refuseEventStream(outgoing)) return
       forward(incoming, outgoing, apiAddress(), answerDelays.get(pathname))
       void recordBody(incoming, pathname)
     } else void serveFile(pathname, outgoing)
@@ -59,6 +79,10 @@ export async function startDashboardServer(apiAddress: () => string): Promise<Da
     url: `http://127.0.0.1:${address.port}`,
     delayAnswers: (path, milliseconds) => void answerDelays.set(path, milliseconds),
     sentBodies: (method, path) => bodies.get(`${method} ${path}`) ?? [],
+    cutEventStreams: ({ refusals }) => {
+      refusalsLeft = refusals
+      for (const stream of eventStreams) stream.destroy()
+    },
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())
