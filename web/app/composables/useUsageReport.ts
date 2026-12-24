@@ -21,13 +21,13 @@ export function useUsageReport() {
   const route = useRoute()
 
   const view = computed((): UsageView => {
-    const { group, page, project, user } = route.query
+    const { group, project, user } = route.query
     return {
       grouping: isUsageGrouping(group) ? group : 'project',
       period: usagePeriodOf(route.query),
-      projectId: textOf(project),
-      userId: textOf(user),
-      page: Math.max(1, Math.trunc(Number(page)) || 1),
+      projectId: queryText(project),
+      userId: queryText(user),
+      page: queryPage(route.query),
     }
   })
 
@@ -80,8 +80,4 @@ export function useUsageReport() {
   )
 
   return { view, report: data, choices, error, status, refresh, groupsPerPage }
-}
-
-function textOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined
 }

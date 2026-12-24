@@ -1,5 +1,6 @@
-import type { LocationQuery, LocationQueryValue } from 'vue-router'
+import type { LocationQuery } from 'vue-router'
 import type { RefOverrides } from './branch-mapping'
+import { queryText, queryTexts } from './route-query'
 import { isLaunchMode } from './test-run'
 import type { LaunchMode } from './test-run'
 
@@ -100,20 +101,20 @@ function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
 
 /** Reads the draft from the query of a link. Ignores what makes no sense. */
 export function testRunDraftOf(query: LocationQuery): TestRunDraft {
-  const [environmentId] = textsOf(query.environment)
-  const [authStateId = ''] = textsOf(query.authState)
-  const [authStateLabel] = textsOf(query.authStateLabel)
-  const [mode] = textsOf(query.mode)
-  const retries = Number(textsOf(query.retries)[0])
-  const refOverrides = refOverridesOf(textsOf(query.ref))
+  const environmentId = queryText(query.environment)
+  const authStateId = queryText(query.authState) ?? ''
+  const authStateLabel = queryText(query.authStateLabel)
+  const mode = queryText(query.mode)
+  const retries = Number(queryText(query.retries))
+  const refOverrides = refOverridesOf(queryTexts(query.ref))
   return {
     ...(environmentId && { environmentId }),
     ...(authStateLabel && { authState: { id: authStateId, label: authStateLabel } }),
     ...(isLaunchMode(mode) && { mode }),
-    files: textsOf(query.file),
-    tags: textsOf(query.tag),
+    files: queryTexts(query.file),
+    tags: queryTexts(query.tag),
     ...(Number.isInteger(retries) && retries > 0 && { retries }),
-    ...(textsOf(query.slow)[0] === 'true' && { isSlowMotion: true }),
+    ...(queryText(query.slow) === 'true' && { isSlowMotion: true }),
     ...(Object.keys(refOverrides).length > 0 && { refOverrides }),
   }
 }
@@ -125,8 +126,4 @@ function refOverridesOf(texts: string[]): RefOverrides {
     return [text.slice(0, Math.max(0, separator)), text.slice(separator + 1)] as const
   })
   return Object.fromEntries(pairs.filter(([id, name]) => id && name))
-}
-
-function textsOf(value: LocationQueryValue | LocationQueryValue[] | undefined): string[] {
-  return [value].flat().filter((text): text is string => typeof text === 'string' && text !== '')
 }
