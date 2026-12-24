@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { describeError } from '~/api/api-error'
 
-/** Names a Test Run, and lets the user cancel it or launch the same again. */
+/** Names a Test Run, and lets the user cancel it, launch the same again or report a defect. */
 const props = defineProps<{ run: TestRun; cancel: () => Promise<void> }>()
 
 const toast = useToast()
@@ -48,7 +48,15 @@ const relaunchDraft = computed((): TestRunDraft | undefined => {
         <TestRunLauncher :run="run" class="ms-1" />
       </p>
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
+      <UButton
+        v-if="!isActiveTestRun(run) && can('qa_findings:create')"
+        label="New QA Finding"
+        icon="i-lucide-bug"
+        color="neutral"
+        variant="outline"
+        :to="newQaFindingLink(run.projectId, { testRunId: run.id })"
+      />
       <UButton
         v-if="isActiveTestRun(run) && can('test_runs:cancel')"
         :label="isStopping ? 'Stopping…' : 'Cancel Test Run'"

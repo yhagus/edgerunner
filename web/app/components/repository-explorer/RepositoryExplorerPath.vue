@@ -7,6 +7,8 @@ const props = defineProps<{
 }>()
 
 const { linkTo, readPath } = useRepositoryExplorer(props.repositoryId)
+const { can } = usePermissions()
+const projectId = useProject().value.id
 const { commitSha } = props.root
 const path = props.view.path ?? ''
 
@@ -35,6 +37,19 @@ async function selectLines(lines: LineRange | undefined) {
         :path="path"
         :link-to-path="(ancestor) => linkTo({ ref: view.ref, path: ancestor })"
         class="min-w-0 flex-1"
+      />
+      <UButton
+        v-if="view.lines && content?.kind === 'file' && can('qa_findings:create')"
+        label="New QA Finding"
+        icon="i-lucide-bug"
+        color="neutral"
+        variant="outline"
+        :to="
+          newQaFindingLink(projectId, {
+            code: { repositoryId, commit: commitSha, ref: view.ref, path, lines: view.lines },
+          })
+        "
+        :ui="{ label: 'max-sm:sr-only' }"
       />
       <UButton
         v-if="path"
