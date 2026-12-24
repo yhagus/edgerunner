@@ -9,6 +9,7 @@
 //	scripts/<name>.json   a Script, see WriteScript
 //	signals/<name>        lets a script go on that waits for it, see Signal
 //	requests/<n>.json     what a runner was asked to run, see ReadRequests
+//	commands/<n>.json     what an agent asked a browser to do, see ReadCommands
 //	input/<n>.json        what a screen got from a keyboard or pointer, see ReadInput
 //
 // A Playwright run in a mode with a screen shows a small one, which Script
@@ -35,6 +36,7 @@ const (
 	scriptsDir  = "scripts"
 	signalsDir  = "signals"
 	requestsDir = "requests"
+	commandsDir = "commands"
 	inputDir    = "input"
 )
 
@@ -65,6 +67,11 @@ type Step struct {
 	// Screen paints on the screen of a live run. The screen appears with the
 	// first such step or, in a script without any, at the start, all grey.
 	Screen *Screen `json:"screen,omitempty"`
+	// Answer waits for the next steps of an agent and answers them with this
+	// view. Its ID is filled in, and so are the outcomes of the steps when they
+	// are left out. After the script, an exploratory run answers with an empty
+	// page until it is closed.
+	Answer *protocol.Answer `json:"answer,omitempty"`
 	// Progress is an event of the Playwright reporter.
 	Progress *protocol.Progress `json:"progress,omitempty"`
 	// Stdout and Stderr are raw output. A line feed is added.
@@ -142,6 +149,12 @@ type Input struct {
 // ReadInput returns what reached the screens so far, oldest first.
 func ReadInput(dir string) ([]Input, error) {
 	return readAll[Input](filepath.Join(dir, inputDir))
+}
+
+// ReadCommands returns what the browsers of exploratory runs were asked to do,
+// oldest first.
+func ReadCommands(dir string) ([]protocol.Command, error) {
+	return readAll[protocol.Command](filepath.Join(dir, commandsDir))
 }
 
 // Request is what a runner was asked to run.

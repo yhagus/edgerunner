@@ -19,11 +19,16 @@ func (r *runner) Playwright(ctx context.Context, run biz.PlaywrightRun, event fu
 		return biz.PlaywrightResult{}, errors.New("a Playwright run needs a timeout")
 	}
 	progress := &playwrightProgress{event: event}
+	var messenger messenger
+	if run.Mode == biz.PlaywrightExploratory {
+		messenger = newExplorer(run.Explorations)
+	}
 	stdout, stderr := &lines{line: progress.log(false)}, &lines{line: progress.log(true)}
 	end, err := r.run(ctx, program{
-		start:    &protocol.Start{Program: protocol.Program_PROGRAM_PLAYWRIGHT, Args: playwrightArgs(run), Env: playwrightEnvironment(run)},
-		timeout:  run.Timeout,
-		progress: progress.line,
+		start:     &protocol.Start{Program: protocol.Program_PROGRAM_PLAYWRIGHT, Args: playwrightArgs(run), Env: playwrightEnvironment(run)},
+		timeout:   run.Timeout,
+		progress:  progress.line,
+		messenger: messenger,
 		output: func(data []byte, isStderr bool) {
 			if isStderr {
 				stderr.write(data)

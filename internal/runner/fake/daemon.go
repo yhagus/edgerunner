@@ -185,8 +185,11 @@ type process struct {
 	files map[string][]byte
 	// interrupted is closed by an interrupt.
 	interrupted chan struct{}
-	// answers gets the messages from the Platform MCP server.
+	// answers gets the messages of the control plane: from the Platform MCP
+	// server, or the steps of an exploratory run.
 	answers chan []byte
+	// closed is set when an exploratory run was told to end.
+	closed bool
 
 	sending sync.Mutex
 	calls   int
@@ -259,6 +262,9 @@ var (
 // the stream.
 func (p *process) run(start *protocol.Start, script Script) (int, error) {
 	if start.GetProgram() == protocol.Program_PROGRAM_PLAYWRIGHT {
+		if start.GetEnv()[protocol.VariableMode] == protocol.ModeExploratory {
+			return p.explore(script.Playwright)
+		}
 		return p.playwright(script.Playwright)
 	}
 	return p.claude(start, script.Turn)
@@ -279,6 +285,8 @@ func (p *process) playwright(steps []Step) (int, error) {
 			}
 		case step.Write != nil, step.Delete != "":
 			err = p.change(protocol.ArtifactsDir, step)
+		case step.Answer != nil:
+			err = p.answerNext(*step.Answer)
 		case step.Screen != nil:
 			err = p.paint(*step.Screen)
 		case step.Exit != 0:
@@ -286,10 +294,12 @@ func (p *process) playwright(steps []Step) (int, error) {
 		default:
 			err = p.common(step)
 		}
-		if errors.Is(err, errInterrupted) {
+		switch {
+		case errors.Is(err, errInterrupted):
 			return exitInterrupted, nil
-		}
-		if err != nil {
+		case errors.Is(err, errClosed):
+			return code, nil
+		case err != nil:
 			return 0, err
 		}
 	}
