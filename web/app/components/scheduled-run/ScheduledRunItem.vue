@@ -135,7 +135,7 @@ const actions = computed(() => {
       </div>
       <div>
         <dt class="text-xs text-muted">Uses the permission of</dt>
-        <dd class="wrap-anywhere">{{ schedule.owner?.name ?? 'an account that was deleted' }}</dd>
+        <dd class="wrap-anywhere">{{ schedule.owner?.name ?? deletedUserName }}</dd>
       </div>
       <div>
         <dt class="text-xs text-muted">Failure webhook</dt>

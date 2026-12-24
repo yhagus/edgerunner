@@ -3,14 +3,14 @@
 const props = defineProps<{ reference: QaFindingCodeReference }>()
 
 const { can } = usePermissions()
-const { hasCommit, linkTo } = useRepositoryExplorer(props.reference.repositoryId)
+const { hasRef, linkTo } = useRepositoryExplorer(props.reference.repositoryId)
 
 const { repositoryId, commit } = props.reference
 const mayReadCode = can('tracked_repositories:read')
 
 // Several references often name the same commit, and share the answer by this key.
 const { data: isCommitThere } = useAsyncData(`code-commit-${repositoryId}-${commit}`, async () =>
-  mayReadCode && props.reference.available ? await hasCommit(commit) : null,
+  mayReadCode && props.reference.available ? await hasRef(commit) : null,
 )
 
 const problem = computed(() => {

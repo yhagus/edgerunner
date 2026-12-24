@@ -14,7 +14,7 @@ const explanation = computed(() => {
 </script>
 
 <template>
-  <p class="flex items-start gap-1.5 text-sm text-muted">
+  <p v-if="explanation" class="flex items-start gap-1.5 text-sm text-muted">
     <UIcon name="i-lucide-info" class="mt-0.5 shrink-0" />
     <span class="min-w-0 whitespace-pre-wrap wrap-anywhere">{{ explanation }}</span>
   </p>

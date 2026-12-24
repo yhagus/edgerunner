@@ -7,7 +7,7 @@ type Project = Schemas['ProjectView']
 
 definePageMeta({
   permission: 'projects:read',
-  navigation: { section: 'workspace', label: 'Projects', icon: 'i-lucide-folder', order: 10 },
+  navigation: { section: 'general', label: 'Projects', icon: 'i-lucide-folder', order: 10 },
 })
 
 const api = useApi()

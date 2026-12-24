@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import type { APIRequestContext, Page, Response } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import type { components } from '../app/api/schema.gen'
 import { createAccount, logIn, newAccount } from './support/accounts'
 import type { Account } from './support/accounts'
+import { recordApiResponses } from './support/api-responses'
 import { createCatalogEntry } from './support/mcp-catalog'
 import { expect, test } from './support/test'
 
@@ -31,16 +32,6 @@ async function profileApi(request: APIRequestContext, account: Account) {
 function catalogEntry(page: Page, name: string) {
   const catalog = page.getByRole('list', { name: 'MCP Catalog' })
   return catalog.getByRole('listitem').filter({ hasText: name })
-}
-
-/** Collects what the API answers from now on, to look for secrets in it. */
-function recordAnswers(page: Page): () => Promise<string[]> {
-  const responses: Response[] = []
-  page.on('response', (response) => {
-    if (response.url().includes('/api/')) responses.push(response)
-  })
-  // A page that has gone away takes the bodies of its answers with it.
-  return () => Promise.all(responses.map((response) => response.text().catch(() => '')))
 }
 
 test('keeps extra instructions', async ({ adminApi, signIn }) => {
@@ -132,7 +123,7 @@ test('never shows the header values of a Remote MCP server again', async ({ admi
     await createEngineer(adminApi),
     '/account/agent-profile/remote-mcp-servers',
   )
-  const answers = recordAnswers(page)
+  const answers = recordApiResponses(page)
   await page.getByRole('button', { name: 'Add server' }).click()
   const form = page.getByRole('dialog', { name: 'Add Remote MCP server' })
   await form.getByLabel('Name', { exact: true }).fill('issues')
@@ -233,7 +224,7 @@ test('opts in to a catalog entry and never shows its secret again', async ({
     ],
   })
   const page = await signIn(await createEngineer(adminApi), '/account/agent-profile/mcp-catalog')
-  const answers = recordAnswers(page)
+  const answers = recordApiResponses(page)
   const entry = catalogEntry(page, name)
   await expect(entry).toContainText('It needs a value for API_TOKEN')
   await entry.getByRole('switch', { name: `Use ${name}` }).click()

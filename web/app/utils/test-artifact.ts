@@ -63,7 +63,8 @@ export function groupTestArtifacts(stored: readonly TestArtifact[]): TestArtifac
   ].filter((group) => group.artifacts.length > 0)
 }
 
-/** The HTML report has a generic name, so this says what it is. */
+/** Some files have a generic name, so this says what they are. */
 export function testArtifactTitle(artifact: TestArtifact): string {
+  if (artifact.kind === 'agent_log') return 'Agent transcript'
   return viewerOf(artifact) === 'report' ? 'Playwright report' : artifact.name
 }

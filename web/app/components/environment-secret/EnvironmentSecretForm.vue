@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Adds an Environment Secret, or replaces the value of `secret` when there is one. */
 const props = defineProps<{ environment: TargetEnvironment; secret?: EnvironmentSecret }>()
@@ -12,9 +11,13 @@ const toast = useToast()
 
 const draft = reactive<EnvironmentSecretInput>({ key: '', value: '' })
 const hasSeveralLines = ref(false)
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({
+  open,
+  errorMessages: {
+    ENVIRONMENT_SECRET_KEY_TAKEN:
+      'This Target Environment already has a secret with this key name. Rotate that one to change its value.',
+  },
+})
 
 const schema = computed(() => (props.secret ? secretRotationSchema : newSecretSchema))
 
@@ -22,7 +25,6 @@ watch(open, (isOpen) => {
   // Also on closing, so that the page does not hold on to a secret.
   draft.value = ''
   if (!isOpen) return
-  failure.value = undefined
   hasSeveralLines.value = false
   draft.key = props.secret?.key ?? ''
 })
@@ -34,26 +36,15 @@ function handleLinesChange() {
 }
 
 async function handleSubmit({ data }: FormSubmitEvent<EnvironmentSecretInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     await save(data)
     toast.add({
       title: props.secret ? `Rotated ${data.key}` : `Added ${data.key}`,
       color: 'success',
     })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, {
-      ENVIRONMENT_SECRET_KEY_TAKEN:
-        'This Target Environment already has a secret with this key name. Rotate that one to change its value.',
-    })
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save({ key, value }: EnvironmentSecretInput) {
@@ -74,6 +65,7 @@ function save({ key, value }: EnvironmentSecretInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="secret ? `Rotate ${secret.key}` : 'Add Environment Secret'"
     :description="
       secret
@@ -141,7 +133,13 @@ function save({ key, value }: EnvironmentSecretInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="environment-secret-form"

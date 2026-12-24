@@ -157,6 +157,31 @@ test('runs when it is due, skips a time meanwhile and reports the failure', asyn
   expect(everything).not.toMatch(/url-secret|header-secret/)
 })
 
+test('reports a time without a Test Run, and says why', async ({
+  adminApi,
+  receiver,
+  signIn,
+  stack,
+}) => {
+  test.setTimeout(2 * dispatchTimeout)
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  const preset = await createRunPreset(adminApi, stage.environment)
+  const schedule = await createScheduledRun(adminApi, preset, {
+    name: 'Every night',
+    webhook: { kind: 'generic', url: `${receiver.origin}/qa` },
+  })
+  const { projectId, id } = stage.environment
+  const deleted = await adminApi.delete(`/api/v1/projects/${projectId}/target-environments/${id}`)
+  expect(deleted.ok(), await deleted.text()).toBe(true)
+  await makeScheduledRunDue(stack.database, schedule.id)
+
+  const page = await signIn('qa_engineer', `${stage.path}/schedules`)
+  const report = scheduleItem(page, 'Every night').getByRole('definition').last()
+  await expect(report).toContainText('Latest report delivered', { timeout: dispatchTimeout })
+  await expect(report).toContainText(/Target Environment .* deleted/)
+  await expect(report.getByRole('link')).toHaveCount(0)
+})
+
 test('replaces and removes a failure webhook', async ({ adminApi, receiver, signIn, stack }) => {
   const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
   const preset = await createRunPreset(adminApi, stage.environment)

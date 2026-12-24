@@ -66,7 +66,7 @@ it appears, so no shared file changes:
 <script setup lang="ts">
 definePageMeta({
   permission: 'projects:read',
-  navigation: { section: 'workspace', label: 'Projects', icon: 'i-lucide-folder', order: 10 },
+  navigation: { section: 'general', label: 'Projects', icon: 'i-lucide-folder', order: 10 },
 })
 </script>
 
@@ -75,7 +75,7 @@ definePageMeta({
 </template>
 ```
 
-Sections are `workspace`, `administration`, `account` and `project`. `/` opens
+Sections are `general`, `administration`, `account` and `project`. `/` opens
 the first entry that the user may see. Write icons as literals: the build
 bundles the ones it finds in the sources.
 
@@ -111,11 +111,13 @@ const { data, error, status, refresh } = useAsyncData('projects', () =>
 )
 ```
 
-`describeError(error, { PROJECT_NAME_TAKEN: '...' })` words a failure,
-`formErrors(error)` gives `UForm` the field messages, and `<RequestError>`
-replaces content that did not load. `<ConfirmModal>` asks before a destructive
+`describeError(error, { PROJECT_NAME_TAKEN: '...' })` words a failure, and
+`<RequestError>` replaces content that did not load. A form saves with
+`useSaveForm({ open, errorMessages })`: it needs `<UForm ref="form">`, shows the messages
+of the API at their fields, and keeps the dialog open until the answer is there, once its
+`dialog` is bound to `<USlideover>` or `<UModal>`. `<ConfirmModal>` asks before a destructive
 action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
-with unsaved text, and `<MarkdownEditor>` edits Markdown. The API refuses unknown
+with unsaved text; `<LeavePageGuard>` asks the same for another reason. `<MarkdownEditor>` edits Markdown. The API refuses unknown
 fields, so send exactly what the request takes.
 
 **Code.** Link to a file, commit or comparison in the Repository Explorer with
@@ -137,8 +139,8 @@ data and call no API:
 **Test Runs.** `app/utils/test-run-link.ts` links to them:
 `testRunLink(projectId, runId)`, `testArtifactLink(projectId, runId, artifactId)`,
 `testRunsLink(projectId, { chatThreadId })`, and `newTestRunLink(projectId, {
-environmentId, authState, mode, files, tags, retries })` for the launch form, already
-filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
+environmentId, authState, mode, files, tags, retries, refOverrides })` for the launch
+form, already filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
 a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
@@ -154,9 +156,15 @@ together, with their examples. The server decides, so a form never refuses an
 expression by itself. `<SecretHeaderFields>` with `secretHeaderSchema` edits headers
 that the API never shows again.
 
-**Scenarios.** `scenariosLink(projectId, { classification, tags, search })` in
-`app/utils/scenario.ts` links to them. `useScenarios()` reads the index of Scenarios,
-Test Specs and tags.
+**Scenarios and Test Specs.** `scenariosLink(projectId, { classification, tags, search })`
+in `app/utils/scenario.ts` and `testSpecsLink(projectId, { kind, tags, search })` in
+`app/utils/test-spec.ts` link to the lists of them. `useScenarios()` reads the index of
+Scenarios, Test Specs and tags. `<TestTagFilter v-model>` narrows a list down to tags,
+and `<TestTagInput v-model>` takes the tags of a Test Run and suggests known ones.
+
+**Filters in the address.** A filtered list keeps its filters and page in the query.
+Read them with `queryText`, `queryTexts` and `queryPage` from `app/utils/route-query.ts`,
+and use `useSearchText` for a search field.
 
 **Live preview.** `<LiveBrowserPreview :run>` shows the browser of a Test Run with
 noVNC, from its start to its end, and says in words what it waits for or why it
@@ -168,12 +176,14 @@ screen in full size, and `actions` take what belongs beside it. `useAgentBrowser
 finds the browser that the agent of a Chat Thread has open. Never log the URL of a
 preview: whoever has it can watch.
 
-**Interactive Takeover.** `<TakeoverPreview :run :latest-takeover>` is that preview
-with who has control, taking it and handing it back. `latest-takeover` is what the
-events of the run told last: `progress.takeover` of `useTestRun`, or
-`useTakeoverEvents(runId)` on a page that does not follow the run. `useTakeover` keeps
-the `takeoverId` in the tab, moves control to each new connection, and releases it
-when the component or the page is gone. The screen gets every key of the holder, also
+**Interactive Takeover.** `<TakeoverPreview :run :takeover>` is that preview with who
+has control, taking it and handing it back. `takeover` comes from `useTakeover(runId,
+latest)`, where `latest` returns what the events of the run told last:
+`progress.takeover` of `useTestRun`, or `useTakeoverEvents(runId)` on a page that does
+not follow the run. `useTakeover` keeps the `takeoverId` in the tab, moves control to
+each new connection, and releases it when its component or the page is gone; the user is
+asked before leaving. Control needs the connection, so hide the preview with `v-show`
+while `isHolder`. The screen gets every key of the holder, also
 Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
 
 **Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,
@@ -261,7 +271,8 @@ both. `makeScheduledRunDue(stack.database, id)` lets the next time of a schedule
 workers notice within ten seconds, so wait with `dispatchTimeout`.
 `startWebhookReceiver` from `e2e/support/webhook-receiver.ts` records webhook messages.
 `recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
-API answered, to prove that a secret is not in it.
+API answered, to prove that a secret is not in it. `holdRequests(page, method, path)`
+from `e2e/support/held-requests.ts` keeps an answer back, to see what a page does until then.
 
 ## Staying signed in
 

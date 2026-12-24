@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { unwrap } from '~/api/api-client'
 import { describeError, formErrors } from '~/api/api-error'
 
 /** The Branch Mappings of a Target Environment, one per Tracked Repository. */
@@ -11,17 +10,7 @@ const headingId = useId()
 // Opening another Target Environment creates this component anew.
 const { projectId, id: environmentId } = props.environment
 
-const {
-  data: mappings,
-  error,
-  refresh,
-} = useAsyncData(`branch-mappings-${environmentId}`, () =>
-  unwrap(
-    api.GET('/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings', {
-      params: { path: { projectId, environmentId } },
-    }),
-  ),
-)
+const { mappings, error, refresh } = useBranchMappings(environmentId)
 
 const savingRepositoryId = ref<string>()
 

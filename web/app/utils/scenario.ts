@@ -1,9 +1,10 @@
-import type { LocationQuery, LocationQueryValue } from 'vue-router'
+import type { LocationQuery } from 'vue-router'
 import type { Schemas } from '~/api/api-client'
+import { queryText } from './route-query'
+import { queryTags } from './test-tag'
 
 export type Scenario = Schemas['ScenarioView']
 export type ScenarioCase = Schemas['ScenarioCase']
-export type IndexedTestSpec = Schemas['TestSpecView']
 
 /** The API's limit for the text filter, see api/project/v1/scenario.proto. */
 export const scenarioSearchLength = 200
@@ -91,16 +92,12 @@ export function scenarioQuery({ classification, tags = [], search }: ScenarioFil
 
 /** Reads what `scenarioQuery` wrote. Ignores what makes no sense. */
 export function scenarioFilterOf(query: LocationQuery): ScenarioFilter {
-  const [classification] = textsOf(query.classification)
-  const [search] = textsOf(query.search)
-  const tags = textsOf(query.tag).filter((tag) => tag.startsWith('@'))
+  const classification = queryText(query.classification)
+  const search = queryText(query.search)
+  const tags = queryTags(query)
   return {
     ...(isCaseClassification(classification) && { classification }),
     ...(tags.length > 0 && { tags }),
     ...(search && { search }),
   }
-}
-
-function textsOf(value: LocationQueryValue | LocationQueryValue[] | undefined): string[] {
-  return [value].flat().filter((text): text is string => typeof text === 'string' && text !== '')
 }

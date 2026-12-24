@@ -115,6 +115,13 @@ test('a second tab of the holder only watches, and leaving the page hands contro
   await expect.poll(input.pressedKeys).toEqual(codesOf('ok'))
 
   await page.getByRole('link', { name: 'All Test Runs' }).click()
+  const question = page.getByRole('dialog', { name: 'Hand control back?' })
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toBeHidden()
+  await expect(livePreview(page)).toContainText('You have control.')
+  await page.getByRole('link', { name: 'All Test Runs' }).click()
+  await question.getByRole('button', { name: 'Hand back and leave' }).click()
+  await expect(page.getByRole('link', { name: 'New Test Run' })).toBeVisible()
   await expect(livePreview(secondTab)).toContainText('You handed control back.')
 
   await takeControl(secondTab)
@@ -238,6 +245,20 @@ test("takes control of the agent's browser while the agent waits", async ({
   await preview.locator('canvas').click()
   await page.keyboard.type('ok')
   await expect.poll(input.pressedKeys).toEqual(codesOf('ok'))
+
+  // Reading the conversation in between does not cost control.
+  await preview.getByRole('button', { name: 'Hide the browser' }).click()
+  await expect(preview).toContainText('You still have control')
+  await expect(preview.locator('canvas')).toBeHidden()
+  await preview.getByRole('button', { name: 'Show' }).click()
+  await expect(preview).toContainText('You have control. The agent waits')
+  await preview.locator('canvas').click()
+  await page.keyboard.type('go')
+  await expect.poll(input.pressedKeys).toEqual(codesOf('okgo'))
+  await preview.getByRole('link', { name: 'Open its Test Run' }).click()
+  const question = page.getByRole('dialog', { name: 'Hand control back?' })
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(livePreview(viewer, "Agent's browser")).toContainText('Quinn Engineer has control.')
 
   await signalRunner(stack.runnerDirectory, `${prompt} acted`)
   await preview.getByRole('button', { name: 'Hand back' }).click()

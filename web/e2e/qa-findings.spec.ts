@@ -2,7 +2,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { createChatStage } from './support/chats'
-import { createProject, createSyncedRepository } from './support/projects'
+import { createProject, createSyncedRepository, syncRepository } from './support/projects'
 import { createQaFinding } from './support/qa-findings'
 import { scriptRunner } from './support/runner'
 import { createTargetEnvironment } from './support/target-environments'
@@ -361,11 +361,7 @@ test('keeps code whose commit or repository is gone, also through an edit', asyn
   // A mirror that is downloaded afresh lacks the commits of deleted branches.
   await remote.deleteBranch('fix/discount')
   await rm(join(stack.storage, 'mirrors', repository.id), { recursive: true })
-  const synced = await adminApi.post(`${repositoryPath}/sync`, { data: {} })
-  expect(synced.ok(), await synced.text()).toBe(true)
-  await expect
-    .poll(async () => (await (await adminApi.get(repositoryPath)).json()).syncStatus)
-    .toBe('synced')
+  await syncRepository(adminApi, repository)
   const page = await signIn('qa_engineer', finding.path)
   const code = codeItem(page, 'src/cart.ts:3')
   await expect(code).toContainText('This commit is no longer in the Tracked Repository.')

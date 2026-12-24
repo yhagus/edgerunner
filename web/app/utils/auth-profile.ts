@@ -1,21 +1,14 @@
 import * as v from 'valibot'
+import { nameSchema } from './name'
 
 /** Whose Auth Profiles: the ones of the whole team, or the user's own. */
 export type AuthProfileScope = 'shared' | 'personal'
 
 // The API's limits, see api/authprofile/v1/auth_profile.proto.
-const nameLength = 100
 const tokenLength = 8192
 const allowedModelLimit = 50
 const modelNamePattern = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]{0,199}$/
 const visibleAscii = /^[!-~]+$/
-
-const nameSchema = v.pipe(
-  v.string(),
-  v.trim(),
-  v.nonEmpty('Enter a name'),
-  v.maxLength(nameLength, `Use at most ${nameLength} characters`),
-)
 
 // The API decides which addresses the agent may call and words the refusal.
 const baseUrlSchema = v.pipe(

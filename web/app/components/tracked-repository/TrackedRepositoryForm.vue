@@ -2,7 +2,6 @@
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Registers a Tracked Repository, or edits `repository` when there is one. */
 const props = defineProps<{
@@ -35,9 +34,12 @@ const api = useApi()
 const toast = useToast()
 
 const draft = reactive<RepositoryInput>({ name: '', remoteUrl: '', gitCredentialId: noCredential })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({
+  open,
+  errorMessages: {
+    TRACKED_REPOSITORY_NAME_TAKEN: 'Another Tracked Repository of this Project has this name.',
+  },
+})
 
 const credentialOptions = computed(() => {
   const options = props.gitCredentials.map((credential) => ({
@@ -58,7 +60,6 @@ const credentialOptions = computed(() => {
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  failure.value = undefined
   Object.assign(draft, {
     name: props.repository?.name ?? '',
     remoteUrl: props.repository?.remoteUrl ?? '',
@@ -67,25 +68,15 @@ watch(open, (isOpen) => {
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<RepositoryInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const { name } = await save(data)
     toast.add({
       title: props.repository ? `Saved ${name}` : `Registered ${name}`,
       color: 'success',
     })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, {
-      TRACKED_REPOSITORY_NAME_TAKEN: 'Another Tracked Repository of this Project has this name.',
-    })
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save({ name, remoteUrl, gitCredentialId }: RepositoryInput) {
@@ -109,6 +100,7 @@ function save({ name, remoteUrl, gitCredentialId }: RepositoryInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="repository ? `Edit ${repository.name}` : 'Register Tracked Repository'"
     description="The platform only reads from the remote and never pushes to it."
     :ui="{ footer: 'justify-end' }"
@@ -159,7 +151,13 @@ function save({ name, remoteUrl, gitCredentialId }: RepositoryInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="tracked-repository-form"

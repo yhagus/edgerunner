@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { createProject } from './support/projects'
 import { createQaAsset } from './support/qa-assets'
+import { createTargetEnvironment } from './support/target-environments'
 import { expect, test } from './support/test'
 
 function scenarioItem(page: Page, name: string) {
@@ -25,6 +26,7 @@ test('leads from a filtered Scenario to its Test Spec and to a Test Run', async 
   signIn,
 }) => {
   const project = await createProject(adminApi)
+  await createTargetEnvironment(adminApi, project.id)
   await createQaAsset(adminApi, project.id, 'scenarios/checkout.md', checkout)
   await createQaAsset(
     adminApi,
@@ -63,6 +65,7 @@ test('leads from a filtered Scenario to its Test Spec and to a Test Run', async 
 
   await item.getByRole('link', { name: 'Run the Test Specs of Checkout' }).click()
   await expect(page.getByRole('heading', { name: 'New Test Run' })).toBeVisible()
+  await expect(page.getByRole('main').getByText('@regression', { exact: true })).toBeVisible()
   await page.goBack()
   await item.getByRole('link', { name: 'tests/browser/checkout.spec.ts' }).click()
   await expect(

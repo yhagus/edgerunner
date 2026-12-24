@@ -3,36 +3,24 @@
 const props = defineProps<{ filter: ScenarioFilter }>()
 
 const router = useRouter()
-const { listTags, projectId } = useScenarios()
 
 /** USelect takes no empty value. */
 const anyValue = 'any'
-/** The API's limit, see api/project/v1/scenario.proto. */
-const maxTags = 20
 
 const classificationItems = [
   { label: 'Any classification', value: anyValue },
   ...Object.entries(caseClassifications).map(([value, { label }]) => ({ label, value })),
 ]
 
-const { data: tags } = useAsyncData(`test-tags-${projectId}`, () => listTags())
-const tagItems = computed(() => {
-  const items = (tags.value ?? []).map(({ tag, testCount }) => ({
-    value: tag,
-    label: tag,
-    description: testCount === 1 ? '1 test' : `${testCount} tests`,
-  }))
-  // A link can name a tag that no Test Spec has any more.
-  const unknown = chosenTags.value.filter((tag) => !items.some(({ value }) => value === tag))
-  return [...items, ...unknown.map((tag) => ({ value: tag, label: tag, description: 'No tests' }))]
-})
-const chosenTags = computed(() => props.filter.tags ?? [])
-
 /** Starts at the first page again. */
 function change(changed: ScenarioFilter) {
   void router.replace({ query: scenarioQuery({ ...props.filter, ...changed }) })
 }
 
+const tags = computed({
+  get: () => props.filter.tags ?? [],
+  set: (chosen) => change({ tags: chosen }),
+})
 const search = useSearchText(
   () => props.filter.search,
   (text) => change({ search: text }),
@@ -40,10 +28,6 @@ const search = useSearchText(
 
 function chooseClassification(value: string) {
   change({ classification: isCaseClassification(value) ? value : undefined })
-}
-
-function chooseTags(chosen: string[]) {
-  change({ tags: chosen.slice(0, maxTags) })
 }
 </script>
 
@@ -65,17 +49,6 @@ function chooseTags(chosen: string[]) {
       class="w-44"
       @update:model-value="chooseClassification"
     />
-    <USelectMenu
-      :model-value="chosenTags"
-      :items="tagItems"
-      value-key="value"
-      multiple
-      icon="i-lucide-tag"
-      placeholder="Any tag"
-      aria-label="Tags of the Test Specs"
-      :search-input="{ placeholder: 'Find a tag' }"
-      class="w-52"
-      @update:model-value="chooseTags"
-    />
+    <TestTagFilter v-model="tags" />
   </div>
 </template>

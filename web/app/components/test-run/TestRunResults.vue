@@ -33,6 +33,12 @@ watch(
   () => void refreshSoon(),
 )
 
+/** The state of the tests without an end. How many of them started is not known. */
+const unfinishedStatus = computed((): TestResultStatus | undefined => {
+  if (props.run.counts.total <= endedTests(props.run.counts)) return undefined
+  return isActiveTestRun(props.run) ? 'running' : 'interrupted'
+})
+
 /** Every state that tests of this run are in. */
 const filters = computed(() => {
   const { total, passed, failed, flaky, skipped } = props.run.counts
@@ -42,14 +48,16 @@ const filters = computed(() => {
     { value: 'passed', count: passed },
     { value: 'skipped', count: skipped },
   ]
-  const unfinished = total - endedTests(props.run.counts)
   return {
     total,
     statuses: statuses.filter(({ count, value }) => count > 0 || value === status.value),
-    // How many of the others started is not known, so this one has no number.
-    unfinished:
-      unfinished > 0 ? (isActiveTestRun(props.run) ? 'running' : 'interrupted') : undefined,
-  } as const
+    unfinished: unfinishedStatus.value,
+  }
+})
+
+const emptyText = computed(() => {
+  if (status.value) return 'No test has this status.'
+  return isActiveTestRun(props.run) ? 'No test has started yet.' : 'No test ran.'
 })
 
 const iconClasses: Partial<Record<TestResultStatus, string>> = {
@@ -120,13 +128,7 @@ const linksToSpecs = computed(() => can('qa_assets:read') && props.run.assetsCom
       <USkeleton class="h-32 w-full" />
     </div>
     <p v-else-if="data.items.length === 0" class="py-6 text-center text-sm text-muted">
-      {{
-        status
-          ? 'No test has this status.'
-          : isActiveTestRun(run)
-            ? 'No test has started yet.'
-            : 'No test ran.'
-      }}
+      {{ emptyText }}
     </p>
     <ul
       v-else

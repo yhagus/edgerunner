@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { apiErrorOf, describeError, formErrors } from '~/api/api-error'
+import { apiErrorOf, formErrors } from '~/api/api-error'
 
 /** Writes a new file. */
 const props = defineProps<{ folder?: string }>()
@@ -29,40 +29,28 @@ const hasChanges = computed(
   () => !created.value && (draft.path !== initialPath || draft.content !== ''),
 )
 
-const saving = ref(false)
-const failure = ref<string>()
+const { failure, form, saving, submit } = useSaveForm({ errorMessages: qaAssetErrors })
 const contentError = ref<string>()
-const form = useTemplateRef('form')
 
 async function handleSubmit({ data }: FormSubmitEvent<NewFile>) {
-  if (saving.value) return
-  saving.value = true
-  failure.value = undefined
-  contentError.value = undefined
-  try {
-    await createFile(data)
-  } catch (error) {
-    showFailure(error)
-    return
-  } finally {
-    saving.value = false
-  }
-  created.value = true
-  toast.add({ title: `Created ${data.path}`, color: 'success' })
-  // Lets UnsavedChangesGuard see that nothing is left to lose.
-  await nextTick()
-  await navigateTo(linkTo({ path: data.path }))
-}
-
-function showFailure(error: unknown) {
-  if (apiErrorOf(error)?.code === 'QA_ASSET_PATH_TAKEN') {
-    form.value?.setErrors([{ name: 'path', message: qaAssetErrors.QA_ASSET_PATH_TAKEN }])
-    return
-  }
-  const errors = formErrors(error)
-  form.value?.setErrors(errors)
-  contentError.value = errors.find(({ name }) => name === 'content')?.message
-  failure.value = describeError(error, qaAssetErrors)
+  await submit(async () => {
+    contentError.value = undefined
+    try {
+      await createFile(data)
+    } catch (error) {
+      if (apiErrorOf(error)?.code !== 'QA_ASSET_PATH_TAKEN') {
+        contentError.value = formErrors(error).find(({ name }) => name === 'content')?.message
+        throw error
+      }
+      form.value?.setErrors([{ name: 'path', message: qaAssetErrors.QA_ASSET_PATH_TAKEN }])
+      return
+    }
+    created.value = true
+    toast.add({ title: `Created ${data.path}`, color: 'success' })
+    // Lets UnsavedChangesGuard see that nothing is left to lose.
+    await nextTick()
+    await navigateTo(linkTo({ path: data.path }))
+  })
 }
 
 defineShortcuts({ meta_s: { usingInput: true, handler: () => form.value?.submit() } })

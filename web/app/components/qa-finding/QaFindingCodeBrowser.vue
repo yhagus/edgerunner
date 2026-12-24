@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { describeError } from '~/api/api-error'
-
 /** Picks lines of code in one repository. Key it by repository and ref. */
 const props = defineProps<{
   repository: Pick<TrackedRepository, 'id' | 'name'>
@@ -8,6 +6,11 @@ const props = defineProps<{
   gitRef: string
 }>()
 const emit = defineEmits<{ pick: [reference: LinkedCode] }>()
+
+const errorMessages = {
+  GIT_REF_NOT_FOUND: 'This branch, tag or commit is not in the repository.',
+  GIT_READ_TIMED_OUT: 'Reading the repository took too long. Try again.',
+}
 
 const { branchOf, readTree } = useRepositoryExplorer(props.repository.id)
 
@@ -39,21 +42,12 @@ function handlePick(path: string, lines: LineRange) {
 </script>
 
 <template>
-  <UEmpty
+  <RequestError
     v-if="error"
-    role="alert"
-    variant="naked"
-    icon="i-lucide-circle-alert"
     title="The files could not load"
-    :description="
-      describeError(error, {
-        GIT_REF_NOT_FOUND: 'This branch, tag or commit is not in the repository.',
-        GIT_READ_TIMED_OUT: 'Reading the repository took too long. Try again.',
-      })
-    "
-    :actions="[
-      { label: 'Try again', color: 'neutral', variant: 'outline', onClick: () => refresh() },
-    ]"
+    :error="error"
+    :error-messages="errorMessages"
+    @retry="refresh()"
   />
   <USkeleton v-else-if="!snapshot" role="status" aria-label="Loading the files" class="flex-1" />
   <QaFindingCodeFiles

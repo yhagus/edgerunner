@@ -2,7 +2,6 @@
 import type { ParameterDraft } from '~/utils/catalog-server'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Sets the caller's parameter values for an MCP Catalog entry. */
 const props = defineProps<{
@@ -16,16 +15,13 @@ const api = useApi()
 const toast = useToast()
 
 const draft = reactive({ enabled: false, parameters: [] as ParameterDraft[] })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open, errorMessages: mcpServerErrors })
 
 /** Nobody can opt in to a disabled entry, but everyone can leave it. */
 const maySwitch = computed(() => props.server?.available || props.server?.enabled)
 
 // Also runs on closing, so that no secret stays in memory.
 watch(open, () => {
-  failure.value = undefined
   draft.enabled = props.switchOn || (props.server?.enabled ?? false)
   draft.parameters = (props.server?.parameters ?? []).map((parameter) => ({
     parameter,
@@ -42,28 +38,21 @@ function placeholderFor({ parameter, deletesSaved }: ParameterDraft): string {
 async function handleSubmit() {
   if (!props.server) return
   const { id, name } = props.server
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const body = { enabled: draft.enabled, parameters: catalogValueChanges(draft.parameters) }
     const params = { path: { id } }
     await unwrap(api.PATCH('/api/v1/agent-profile/catalog-servers/{id}', { params, body }))
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, mcpServerErrors)
-    return
-  } finally {
-    saving.value = false
-  }
-  toast.add({ title: `Saved ${name}`, color: 'success' })
-  open.value = false
-  await reloadAgentProfile()
+    toast.add({ title: `Saved ${name}`, color: 'success' })
+    open.value = false
+    void reloadAgentProfile()
+  })
 }
 </script>
 
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="`Set up ${server?.name}`"
     :description="server?.description || 'Your values for this server.'"
     :ui="{ footer: 'justify-end' }"
@@ -124,7 +113,13 @@ async function handleSubmit() {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton type="submit" form="catalog-server-form" label="Save" :loading="saving" />
     </template>
   </USlideover>

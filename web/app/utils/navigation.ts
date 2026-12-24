@@ -5,7 +5,7 @@ import type { Permission } from './permission'
  * Sections of the sidebar, plus `project`: the tabs of an open Project, whose
  * pages live under `pages/projects/[projectId]/`.
  */
-export type NavigationSection = 'workspace' | 'project' | 'administration' | 'account'
+export type NavigationSection = 'general' | 'project' | 'administration' | 'account'
 
 /** A page's place in the navigation, declared in its own `definePageMeta`. */
 export interface NavigationEntry {

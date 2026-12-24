@@ -2,7 +2,6 @@
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Creates a Target Environment, or edits `environment` when there is one. */
 const props = defineProps<{ projectId: string; environment?: TargetEnvironment }>()
@@ -36,13 +35,15 @@ const draft = reactive<EnvironmentInput>({
   apiBaseUrl: '',
   isDefault: false,
 })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({
+  open,
+  errorMessages: {
+    TARGET_ENVIRONMENT_NAME_TAKEN: 'Another Target Environment of this Project has this name.',
+  },
+})
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  failure.value = undefined
   Object.assign(draft, {
     name: props.environment?.name ?? '',
     webBaseUrl: props.environment?.webBaseUrl ?? '',
@@ -52,22 +53,12 @@ watch(open, (isOpen) => {
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<EnvironmentInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const { name } = await save(data)
     toast.add({ title: props.environment ? `Saved ${name}` : `Created ${name}`, color: 'success' })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, {
-      TARGET_ENVIRONMENT_NAME_TAKEN: 'Another Target Environment of this Project has this name.',
-    })
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save(body: EnvironmentInput) {
@@ -86,6 +77,7 @@ function save(body: EnvironmentInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="environment ? `Edit ${environment.name}` : 'Create Target Environment'"
     description="A published deployment of the product that tests run against."
     :ui="{ footer: 'justify-end' }"
@@ -143,7 +135,13 @@ function save(body: EnvironmentInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="target-environment-form"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newTestRunLink, testRunDraftOf } from '~/utils/test-run-link'
+import { newRunPresetLink, newTestRunLink, testRunDraftOf } from '~/utils/test-run-link'
 
 describe('link to the launch form', () => {
   it.each(['a1', ''])('names a Browser Auth State, also a deleted one (ID "%s")', (id) => {
@@ -28,8 +28,23 @@ describe('link to the launch form', () => {
     })
   })
 
+  it('keeps the refs of the code for a Test Run only', () => {
+    const refOverrides = { r1: 'feature/login', r2: 'refs/tags/v1:2' }
+
+    expect(testRunDraftOf(newTestRunLink('p1', { refOverrides }).query ?? {})).toMatchObject({
+      refOverrides,
+    })
+    expect(newRunPresetLink('p1', { refOverrides }).query).toEqual({})
+  })
+
   it('ignores what makes no sense', () => {
-    const query = { mode: 'exploratory', retries: '-1', file: [null, ''], tag: null }
+    const query = {
+      mode: 'exploratory',
+      retries: '-1',
+      file: [null, ''],
+      tag: null,
+      ref: ['r1', ':main', 'r2:'],
+    }
 
     expect(testRunDraftOf(query)).toEqual({ files: [], tags: [] })
   })
