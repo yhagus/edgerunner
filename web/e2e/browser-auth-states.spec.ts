@@ -79,7 +79,9 @@ test('saves the login of a live browser, and Test Runs start signed in with it',
   const requests = await runnerRequests(stack.runnerDirectory, '@signed-in')
   expect(requests.length).toBeGreaterThan(0)
   for (const { files } of requests) expect(files['auth-state.json']).toContain(secret)
-  expect((await apiResponses()).join('\n')).not.toContain(secret)
+  const answers = (await apiResponses()).join('\n')
+  expect(answers).toContain('Admin with SSO')
+  expect(answers).not.toContain(secret)
 })
 
 test('offers only the logins of the chosen Target Environment', async ({
