@@ -14,3 +14,8 @@ export function refLabel(ref: string): string {
   if (isCommitSha(ref)) return shortSha(ref)
   return ref.replace(/^refs\/(heads|tags)\//, '')
 }
+
+/** The first line of a commit's message. */
+export function commitSubject({ message }: { message: string }): string {
+  return message.split('\n', 1)[0]?.trim() || 'Commit without a message'
+}

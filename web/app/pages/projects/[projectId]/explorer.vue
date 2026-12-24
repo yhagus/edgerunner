@@ -18,6 +18,13 @@ const { repositories, error, refresh } = useTrackedRepositories(projectId)
 const view = computed(() => explorerViewOf(route.query))
 const repository = computed(() => repositories.value?.find(({ id }) => id === route.query.repo))
 
+/** Another place is another component. Only the files keep their tree when the path changes. */
+const viewKey = computed(() => {
+  const { repo, view: name, ref: gitRef, base, commit, path } = route.query
+  const isFiles = view.value.view === 'files'
+  return JSON.stringify([repo, name, gitRef, base, commit, isFiles ? undefined : path])
+})
+
 // A shared link must name its repository, also when the first one was implied.
 watch(
   [repositories, () => route.query.repo],
@@ -76,11 +83,24 @@ watch(
       description="It may have been deleted. Choose another one above."
     />
     <RepositoryExplorerUnsynced v-else-if="!repository.lastSyncedAt" :repository="repository" />
-    <RepositoryExplorerFiles
-      v-else-if="!view.view || view.view === 'files'"
-      :key="`${repository.id} ${view.ref}`"
+    <RepositoryExplorerCommits
+      v-else-if="view.view === 'commits'"
+      :key="viewKey"
       :repository-id="repository.id"
       :view="view"
     />
+    <RepositoryExplorerCommit
+      v-else-if="view.view === 'commit'"
+      :key="viewKey"
+      :repository-id="repository.id"
+      :view="view"
+    />
+    <RepositoryExplorerComparison
+      v-else-if="view.view === 'compare'"
+      :key="viewKey"
+      :repository-id="repository.id"
+      :view="view"
+    />
+    <RepositoryExplorerFiles v-else :key="viewKey" :repository-id="repository.id" :view="view" />
   </div>
 </template>

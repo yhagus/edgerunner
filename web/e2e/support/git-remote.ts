@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { run } from './run'
@@ -8,10 +8,13 @@ export interface GitRemote {
   /** The `file://` address to register. */
   url: string
   /**
-   * Writes files by path on a branch and pushes them. A new branch starts at
-   * the latest commit. Returns the commit's full ID.
+   * Writes files by path on a branch and pushes them, and deletes those that
+   * are null. A new branch starts at the latest commit. Returns the commit's
+   * full ID.
    */
-  commit: (branch: string, files: Record<string, string>) => Promise<string>
+  commit: (branch: string, files: Record<string, string | Uint8Array | null>) => Promise<string>
+  /** Tags the latest commit. */
+  tag: (name: string) => Promise<void>
 }
 
 /** Keeps the settings of the person who runs the tests out of the commits. */
@@ -38,11 +41,15 @@ export async function createEmptyGitRemote(directory: string): Promise<GitRemote
 
   const branches = new Set<string>()
 
-  async function commit(branch: string, files: Record<string, string>) {
+  async function commit(branch: string, files: Record<string, string | Uint8Array | null>) {
     await inWork('checkout', '--quiet', ...(branches.has(branch) ? [branch] : ['-b', branch]))
     branches.add(branch)
     for (const [path, content] of Object.entries(files)) {
       const file = join(work, path)
+      if (content === null) {
+        await rm(file)
+        continue
+      }
       await mkdir(dirname(file), { recursive: true })
       await writeFile(file, content)
     }
@@ -52,7 +59,12 @@ export async function createEmptyGitRemote(directory: string): Promise<GitRemote
     return inWork('rev-parse', 'HEAD')
   }
 
-  return { url: pathToFileURL(bare).href, commit }
+  async function tag(name: string) {
+    await inWork('tag', name)
+    await inWork('push', '--quiet', 'origin', `refs/tags/${name}`)
+  }
+
+  return { url: pathToFileURL(bare).href, commit, tag }
 }
 
 /**

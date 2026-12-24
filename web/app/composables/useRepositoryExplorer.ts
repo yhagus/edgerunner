@@ -1,6 +1,6 @@
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { errorCodeOf } from '~/api/api-error'
+import { apiErrorOf } from '~/api/api-error'
 
 export type GitTree = Schemas['GetTreeResponse']
 export type GitFile = Schemas['GetFileResponse']
@@ -36,12 +36,12 @@ export function useRepositoryExplorer(repositoryId: string) {
       const file = await unwrap(api.GET(`${base}/file`, { params: { path, query } }))
       return { kind: 'file', file }
     } catch (error) {
-      if (errorCodeOf(error) !== 'GIT_PATH_NOT_FILE') throw error
+      if (apiErrorOf(error)?.code !== 'GIT_PATH_NOT_FILE') throw error
     }
     try {
       return { kind: 'directory', tree: await readTree(query) }
     } catch (error) {
-      if (errorCodeOf(error) !== 'GIT_PATH_NOT_DIRECTORY') throw error
+      if (apiErrorOf(error)?.code !== 'GIT_PATH_NOT_DIRECTORY') throw error
       return { kind: 'submodule' }
     }
   }

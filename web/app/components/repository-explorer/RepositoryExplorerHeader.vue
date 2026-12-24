@@ -19,9 +19,16 @@ async function openRepository(repositoryId: string) {
 
 async function openRef(ref: string) {
   if (!props.repository) return
+  // Lines of one version mean nothing in another.
+  const target =
+    props.view.view === 'files' ? { ref, path: props.view.path } : { ...props.view, ref }
+  await navigateTo(explorerLink(props.projectId, props.repository.id, target))
+}
+
+async function openComparison(base?: string, ref?: string) {
+  if (!props.repository) return
   const { path } = props.view
-  const target: ExplorerView =
-    props.view.view === 'commits' ? { view: 'commits', ref, path } : { ref, path }
+  const target = { view: 'compare' as const, base, ref, path }
   await navigateTo(explorerLink(props.projectId, props.repository.id, target))
 }
 
@@ -53,9 +60,6 @@ const tabs = computed(() => {
     },
   ]
 })
-
-/** A commit and a comparison name their own refs. */
-const hasRefSelect = computed(() => props.view.view !== 'commit' && props.view.view !== 'compare')
 </script>
 
 <template>
@@ -71,14 +75,39 @@ const hasRefSelect = computed(() => props.view.view !== 'commit' && props.view.v
       class="w-56 max-w-full"
       @update:model-value="openRepository"
     />
-    <RepositoryExplorerRefSelect
-      v-if="repository?.lastSyncedAt && hasRefSelect"
-      :key="repository.id"
-      :model-value="view.ref ?? repository.defaultBranch"
-      :repository-id="repository.id"
-      label="Branch or tag"
-      @update:model-value="openRef"
-    />
+    <!-- A single commit is the same in every branch. -->
+    <template v-if="repository?.lastSyncedAt && view.view !== 'commit'">
+      <template v-if="view.view === 'compare'">
+        <RepositoryExplorerRefSelect
+          :key="`base ${repository.id}`"
+          :model-value="view.base ?? repository.defaultBranch"
+          :repository-id="repository.id"
+          label="Base"
+          @update:model-value="(base) => openComparison(base, view.ref)"
+        />
+        <UTooltip text="Swap both sides">
+          <UButton
+            icon="i-lucide-arrow-left-right"
+            color="neutral"
+            variant="ghost"
+            aria-label="Swap both sides"
+            @click="
+              openComparison(
+                view.ref ?? repository.defaultBranch,
+                view.base ?? repository.defaultBranch,
+              )
+            "
+          />
+        </UTooltip>
+      </template>
+      <RepositoryExplorerRefSelect
+        :key="repository.id"
+        :model-value="view.ref ?? repository.defaultBranch"
+        :repository-id="repository.id"
+        :label="view.view === 'compare' ? 'Compared' : 'Branch or tag'"
+        @update:model-value="openRef"
+      />
+    </template>
     <nav v-if="tabs.length > 0" aria-label="Views of the repository" class="ms-auto flex gap-1">
       <UButton
         v-for="{ label, icon, to, isCurrent } in tabs"

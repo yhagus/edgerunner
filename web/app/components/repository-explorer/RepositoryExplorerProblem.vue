@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { describeError, errorCodeOf } from '~/api/api-error'
+import { apiErrorOf, describeError } from '~/api/api-error'
 
 /** Says why a ref or path cannot be shown, and where to go instead. */
 const props = defineProps<{
@@ -17,8 +17,18 @@ const refName = computed(() => (props.view.ref ? refLabel(props.view.ref) : 'the
 const problem = computed(() => {
   const { view, error } = props
   const defaultBranch = { label: 'Open the default branch', to: linkTo({}) }
-  switch (errorCodeOf(error)) {
+  const failure = apiErrorOf(error)
+  if (failure?.fields.some(({ field }) => field === 'path')) {
+    return {
+      icon: 'i-lucide-file-question-mark',
+      title: 'This is not a path inside the repository',
+      description: 'Check the link, or look for the file from the root directory.',
+      action: { label: 'Open the root directory', to: linkTo({ ref: view.ref }) },
+    }
+  }
+  switch (failure?.code) {
     case 'GIT_REF_NOT_FOUND':
+    // Only a malformed ref is left of the fields.
     case 'VALIDATION_FAILED':
       return {
         icon: 'i-lucide-git-branch',
