@@ -54,15 +54,24 @@ func (r Redactor) Redact(text string) string {
 // safe to show, and a rest that could be the beginning of a secret, to put in
 // front of the next piece.
 func (r Redactor) Split(text string) (safe, rest string) {
-	text = r.Redact(text)
-	held := 0
+	cut := len(text)
 	for _, secret := range r.secrets {
-		for n := min(len(secret)-1, len(text)); n > held; n-- {
+		for n := min(len(secret)-1, len(text)); n > len(text)-cut; n-- {
 			if strings.HasSuffix(text, secret[:n]) {
-				held = n
+				cut = len(text) - n
 				break
 			}
 		}
 	}
-	return text[:len(text)-held], text[len(text)-held:]
+	// A complete secret must not be cut in two.
+	for moved := true; moved; {
+		moved = false
+		for _, secret := range r.secrets {
+			from := max(0, cut-len(secret)+1)
+			if i := strings.Index(text[from:], secret); i >= 0 && from+i < cut {
+				cut, moved = from+i, true
+			}
+		}
+	}
+	return r.Redact(text[:cut]), text[cut:]
 }
