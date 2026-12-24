@@ -47,6 +47,50 @@ export async function screenInputs(directory: string): Promise<string[]> {
   return readdir(join(directory, 'input')).catch(() => [])
 }
 
+/** An event of a keyboard or pointer, see Input in internal/runner/fake/script.go. */
+interface ScreenInput {
+  /** The X11 keysym, which is the character code for Latin text. */
+  key?: number
+  down?: boolean
+  buttons?: number
+  x?: number
+  y?: number
+}
+
+/**
+ * Follows what reaches the screens of fake browsers from now on. A worker runs
+ * one test at a time, so all of it belongs to the test.
+ */
+export async function followScreenInput(directory: string) {
+  const past = new Set(await screenInputs(directory))
+
+  async function inputs(): Promise<ScreenInput[]> {
+    const names = (await screenInputs(directory)).filter((name) => name.endsWith('.json'))
+    const files = names.filter((name) => !past.has(name)).toSorted()
+    return Promise.all(
+      files.map(async (name) => JSON.parse(await readFile(join(directory, 'input', name), 'utf8'))),
+    )
+  }
+
+  return {
+    inputs,
+    /** The keysyms that were pressed, in order. */
+    async pressedKeys(): Promise<number[]> {
+      return (await inputs()).flatMap(({ key, down }) => (key && down ? [key] : []))
+    },
+    /** The keysyms that are still down. */
+    async heldKeys(): Promise<number[]> {
+      const held = new Set<number>()
+      for (const { key, down } of await inputs()) {
+        if (!key) continue
+        if (down) held.add(key)
+        else held.delete(key)
+      }
+      return [...held]
+    },
+  }
+}
+
 /** Lets the scripts go on that wait for `name` with a `waitFor` step. */
 export async function signalRunner(directory: string, name: string) {
   await writeInOneStep(join(directory, 'signals'), name, null)
