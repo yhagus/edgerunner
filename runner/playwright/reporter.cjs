@@ -36,6 +36,9 @@ module.exports = class Reporter {
   }
 
   onTestEnd(test, result) {
+    // It was stopped together with the run and has no outcome. The control
+    // plane marks what never ended.
+    if (result.status === 'interrupted') return;
     const error = result.errors[0];
     const status = statusOf(test, result);
     const final = !this.counted.has(test.id) && (status !== 'failed' || result.retry >= test.retries);
@@ -86,8 +89,7 @@ function describe(test, result) {
 }
 
 function statusOf(test, result) {
-  // An interrupted test was stopped together with the run.
-  if (result.status === 'skipped' || result.status === 'interrupted') return 'skipped';
+  if (result.status === 'skipped') return 'skipped';
   if (result.status !== test.expectedStatus) return 'failed';
   return test.outcome() === 'flaky' ? 'flaky' : 'passed';
 }

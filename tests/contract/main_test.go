@@ -4,6 +4,9 @@
 // by the Docker launcher and used through biz.RunnerExecutor. A fake LLM
 // endpoint answers Claude Code. Run it with `make runner-contract`.
 //
+// The tests on a stage go through the API of whole servers instead, whose
+// worker starts the same containers.
+//
 // The daemon's own view of a container is not enough evidence, so most tests
 // look from inside: Playwright runs a Test Spec that tries what must fail,
 // and writes down what happened.
@@ -32,6 +35,7 @@ import (
 	"edgerunner/internal/runner"
 	"edgerunner/internal/runner/docker"
 	"edgerunner/internal/runner/protocol"
+	"edgerunner/tests/support"
 )
 
 // What the tests share. Everything has a name of its own, so that suites can
@@ -68,6 +72,11 @@ func testMain(m *testing.M) (int, error) {
 	if probeImage, err = buildProbeImage(); err != nil {
 		return 0, err
 	}
+	stopPlatform, err := support.StartPlatform()
+	if err != nil {
+		return 0, err
+	}
+	defer stopPlatform()
 	code := m.Run()
 	_, imageErr := dockerCLI("image", "rm", probeImage)
 	_, networkErr := dockerCLI("network", "rm", dockerNetwork)

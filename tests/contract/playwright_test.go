@@ -23,10 +23,6 @@ import (
 // newShop serves the product under test: a page and an API.
 func newShop(t *testing.T) (baseURL string, rule protocol.Destination) {
 	t.Helper()
-	listener, err := net.Listen("tcp4", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
-	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -36,7 +32,18 @@ func newShop(t *testing.T) (baseURL string, rule protocol.Destination) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `[{"name":"Brown Betty"}]`)
 	})
-	server := httptest.NewUnstartedServer(mux)
+	return serveOnHost(t, mux)
+}
+
+// serveOnHost serves handler at an address that a runner with the rule can
+// reach.
+func serveOnHost(t *testing.T, handler http.Handler) (baseURL string, rule protocol.Destination) {
+	t.Helper()
+	listener, err := net.Listen("tcp4", "0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewUnstartedServer(handler)
 	server.Listener.Close()
 	server.Listener = listener
 	server.Start()
