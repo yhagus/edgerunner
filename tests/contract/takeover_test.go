@@ -563,17 +563,18 @@ func TestSessionThatCannotBeReadIsReported(t *testing.T) {
 	t.Parallel()
 	for name, spec := range map[string]string{
 		"the browser does not answer": `context.storageState = () => new Promise(() => {});
-  await page.goto(shop); mark('open'); await hold('go');`,
-		"the process is killed": `await page.goto(shop); mark('open'); await hold('go');
+  await page.goto(shop); mark('open'); await hold('go'); await page.getByRole('button').hover();`,
+		"the process is killed": `await page.goto(shop); mark('open'); await hold('go'); await page.getByRole('button').hover();
   process.kill(process.pid, 'SIGKILL');`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			l, let := playLive(t, "test('shops', async ({ page, context }) => {\n  void context;\n  "+spec+"\n});\n")
 			l.awaitMark(t, "open")
-			_, resume := l.pause(t)
-			resume()
+			states, resume := l.pause(t)
 			let("go")
+			awaitPaused(t, states)
+			resume()
 			select {
 			case <-l.ended:
 			case <-time.After(time.Minute):

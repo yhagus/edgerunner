@@ -178,17 +178,20 @@ func TestLiveRunCanBeWatched(t *testing.T) {
 // see than an empty screen.
 func TestScreenOpensWithTheBrowser(t *testing.T) {
 	t.Parallel()
-	black := func(p *image.RGBA) int {
-		return count(p, p.Bounds(), func(c color.RGBA) bool { return c.R == 0 && c.G == 0 && c.B == 0 })
+	wantWindow := func(t *testing.T, screen *support.Screen) {
+		t.Helper()
+		first := screen.Await(t, "a whole picture", func(p *image.RGBA) bool {
+			return count(p, p.Bounds(), func(c color.RGBA) bool { return c.A == 0 }) == 0
+		})
+		// The bars of the window alone have 100,000 pixels, and the pointer a few.
+		if got := count(first, first.Bounds(), func(c color.RGBA) bool { return c != color.RGBA{A: 255} }); got < 50_000 {
+			t.Errorf("the first picture is black but for %d pixels", got)
+		}
 	}
-	const pixels = 1280 * 808
 	t.Run("Test Run", func(t *testing.T) {
 		t.Parallel()
 		l, let := playLive(t, "test('shops', async ({ page }) => { await hold('end'); void page; });\n")
-		time.Sleep(500 * time.Millisecond) // The first picture arrives.
-		if got := black(l.screen.Picture()); got > pixels/10 {
-			t.Errorf("%d of %d pixels are black", got, pixels)
-		}
+		wantWindow(t, l.screen)
 		let("end")
 		l.wantEnd(t, biz.RunCompleted, 1)
 	})
@@ -208,11 +211,7 @@ func TestScreenOpensWithTheBrowser(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		screen := support.WatchScreen(t, conn)
-		time.Sleep(500 * time.Millisecond)
-		if got := black(screen.Picture()); got > pixels/10 {
-			t.Errorf("%d of %d pixels are black", got, pixels)
-		}
+		wantWindow(t, support.WatchScreen(t, conn))
 		close(explorations)
 		l.wantEnd(t, biz.RunCompleted, 1)
 	})
