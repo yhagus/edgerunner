@@ -134,11 +134,22 @@ func TestRunnerCeilingSpansProcesses(t *testing.T) {
 
 	// The earliest request goes first, whenever it got in line.
 	start := time.Now()
-	late := other.queue(t, start.Add(time.Second))
-	early := one.queue(t, start)
-	first.Release(t.Context())
-	first.Release(t.Context()) // Frees nothing else.
-	second := granted(t, early)
+	line := make([]<-chan *biz.RunnerReservation, 5)
+	for i := len(line) - 1; i >= 0; i-- {
+		line[i] = []runnerLimit{one, other}[i%2].queue(t, start.Add(time.Duration(i)*time.Millisecond))
+	}
+	latest := first
+	for i, next := range line[:4] {
+		latest.Release(t.Context())
+		latest.Release(t.Context()) // Frees nothing else.
+		latest = granted(t, next)
+		for _, later := range line[i+1:] {
+			if len(later) > 0 {
+				t.Fatalf("a later request than %d got a slot", i)
+			}
+		}
+	}
+	late, second := line[4], latest
 	select {
 	case <-late:
 		t.Fatal("two slots were granted for one")
