@@ -146,6 +146,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		ChatThreads:    chat.threads,
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
 		QAFindings: findings,
+		Scenarios:  &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server

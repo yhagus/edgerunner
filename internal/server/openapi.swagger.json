@@ -65,6 +65,10 @@
       "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
     },
     {
+      "name": "ScenarioService",
+      "description": "ScenarioService shows what the QA Assets of a Project test: its Scenarios\nwith their cases, and its Test Specs with their tags. The answers always come\nfrom the latest commit, whoever made it, and name it.\n\nTitles and tags are untrusted plain text. A file that cannot be read\ncompletely is listed all the same, and its `problems` say what is missing:\n\n  no_title: the Scenario has no heading; its title is the file name\n  unclassified_cases: a case names no known classification\n  no_tests: no test was found in the Test Spec\n  computed_titles, computed_tags: the code computes titles or tags, which\n    only running it could tell. Tags in them are missing here, but a Test Run\n    still selects by them\n  unusable_tags: a tag has characters that a Test Run does not accept\n  truncated: there are more cases or tests than the 200 that are listed\n  unreadable: the file is binary, over 1 MiB, or beyond the first 64 MiB of\n    the Project"
+    },
+    {
       "name": "TargetEnvironmentService",
       "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
@@ -2613,6 +2617,76 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/scenarios": {
+      "get": {
+        "summary": "ListScenarios lists the Markdown files in scenarios/, ordered by path. A\nScenario matches when it matches every filter that is set.",
+        "operationId": "ScenarioService_ListScenarios",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScenariosResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "classification",
+            "description": "Scenarios with a case of this classification. Empty matches all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "description": "Scenarios with a Test Spec that has one of these tags.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "search",
+            "description": "Text in the path, the title or the title of a case, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments": {
       "get": {
         "operationId": "TargetEnvironmentService_ListTargetEnvironments",
@@ -3416,6 +3490,107 @@
         ],
         "tags": [
           "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-specs": {
+      "get": {
+        "summary": "ListTestSpecs lists the files that end in .spec or .test and a JavaScript\nor TypeScript extension, ordered by path. Their code is read and never run.",
+        "operationId": "ScenarioService_ListTestSpecs",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestSpecsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "tags",
+            "description": "Test Specs with a test that has one of these tags.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "kind",
+            "description": "Empty matches all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "Text in the path or in the title of a test, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-tags": {
+      "get": {
+        "summary": "ListTestTags lists the platform's tags, also unused ones, and then the\nothers in the Test Specs by name.",
+        "operationId": "ScenarioService_ListTestTags",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestTagsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
         ]
       }
     },
@@ -6437,6 +6612,19 @@
         }
       }
     },
+    "v1LinkedAsset": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "exists": {
+          "type": "boolean",
+          "description": "False when there is no such file."
+        }
+      },
+      "description": "LinkedAsset is a Scenario or Test Spec that another one belongs to."
+    },
     "v1ListAuthProfilesResponse": {
       "type": "object",
       "properties": {
@@ -6652,6 +6840,34 @@
         }
       }
     },
+    "v1ListScenariosResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "commitSha": {
+          "type": "string",
+          "description": "The commit of the QA Assets that the answer is about. Empty without one."
+        }
+      }
+    },
     "v1ListTagsResponse": {
       "type": "object",
       "properties": {
@@ -6737,6 +6953,45 @@
         "limit": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "v1ListTestSpecsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestSpecView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "commitSha": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListTestTagsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestTagView"
+          }
         }
       }
     },
@@ -7565,6 +7820,62 @@
         }
       }
     },
+    "v1ScenarioCase": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "classification": {
+          "type": "string",
+          "description": "Empty when the heading has no known classification."
+        },
+        "line": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1ScenarioView": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path in the QA Assets."
+        },
+        "title": {
+          "type": "string"
+        },
+        "classifications": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The classifications of its cases, each once: positive, negative, edge or\nsecurity."
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioCase"
+          }
+        },
+        "testSpecs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LinkedAsset"
+          },
+          "description": "The Test Specs that the Scenario names, and those with a comment that names\nit."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "v1SessionView": {
       "type": "object",
       "properties": {
@@ -7727,6 +8038,30 @@
           "type": "string",
           "format": "date-time",
           "description": "null for an artifact that is kept."
+        }
+      }
+    },
+    "v1TestDeclaration": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Starts with the titles of the describe blocks around the test. What is\ncomputed shows as an ellipsis."
+        },
+        "line": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Those of the describe blocks around the test count too."
+        },
+        "computed": {
+          "type": "boolean",
+          "description": "The title or the tags are not complete."
         }
       }
     },
@@ -7989,6 +8324,73 @@
           "type": "string",
           "format": "date-time",
           "description": "When the queued run began to wait because as many runners as allowed were\nbusy; null when it did not have to. The run waits as long as its status is\nqueued. It can be cancelled, and its timeout has not begun."
+        }
+      }
+    },
+    "v1TestSpecView": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path in the QA Assets, as the files of a Test Run name it."
+        },
+        "kind": {
+          "type": "string",
+          "description": "browser or api by the folder below tests/, else empty."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tags of its tests, by name."
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestDeclaration"
+          },
+          "description": "The first 200 declarations of a test, in the order of the file. One in a\nloop counts once, however many tests it makes."
+        },
+        "testCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LinkedAsset"
+          },
+          "description": "The Scenarios that comments in the file name, and those that name it."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1TestTagView": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "string",
+          "description": "With its @."
+        },
+        "platform": {
+          "type": "boolean",
+          "description": "One of the platform's: @smoke, @regression, @uat, @edge, @api or @ui."
+        },
+        "testSpecCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "testCount": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
