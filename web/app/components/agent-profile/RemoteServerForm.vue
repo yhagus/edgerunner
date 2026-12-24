@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import type { EditableHeader } from './RemoteHeaders.vue'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
 import { describeError, formErrors } from '~/api/api-error'
@@ -10,27 +9,8 @@ import { describeError, formErrors } from '~/api/api-error'
 const props = defineProps<{ server?: Schemas['RemoteMcpServerView'] }>()
 const open = defineModel<boolean>('open', { required: true })
 
-// The API's limits, see api/agentprofile/v1/agent_profile.proto.
+/** The API's limit, see api/agentprofile/v1/agent_profile.proto. */
 const urlLength = 2048
-const headerNameLength = 100
-const headerValueLength = 8192
-
-const headerSchema = v.object({
-  name: v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty('Enter a name'),
-    v.maxLength(headerNameLength, `Use at most ${headerNameLength} characters`),
-    v.regex(/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/, 'Use letters, digits and hyphens'),
-  ),
-  value: v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty('Enter a value'),
-    v.maxLength(headerValueLength, `Use at most ${headerValueLength} characters`),
-    v.regex(/^[ -~]+$/, 'Use letters, digits and symbols of a US keyboard'),
-  ),
-})
 
 const schema = v.object({
   name: slugSchema(mcpServerNameLength),
@@ -43,7 +23,7 @@ const schema = v.object({
   ),
   enabled: v.boolean(),
   /** Left out to keep the saved headers. */
-  headers: v.optional(v.array(headerSchema)),
+  headers: v.optional(v.array(secretHeaderSchema)),
 })
 type ServerInput = v.InferOutput<typeof schema>
 
@@ -92,7 +72,7 @@ watch(open, () => {
     transport: props.server?.transport ?? 'http',
     url: props.server?.url ?? '',
     enabled: props.server?.enabled ?? true,
-    headers: savedHeaderNames.value.map((name) => ({ key: crypto.randomUUID(), name, value: '' })),
+    headers: emptyHeaders(savedHeaderNames.value),
   })
 })
 
@@ -219,7 +199,7 @@ function save(body: ServerInput) {
                 },
               ]"
             />
-            <AgentProfileRemoteHeaders v-model="draft.headers" />
+            <SecretHeaderFields v-model="draft.headers" />
           </template>
           <!-- Shows errors about the list. Around the list it would give all inputs one ID. -->
           <UFormField name="headers" />
