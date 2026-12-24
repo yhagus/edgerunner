@@ -112,8 +112,11 @@ func (s *Store) InsertTestRun(ctx context.Context, r biz.TestRun) error {
 		Trace: r.Selection.Capture.Trace, Video: r.Selection.Capture.Video, Screenshots: r.Selection.Capture.Screenshots,
 		Mode: r.Selection.Mode, Files: notNil(r.Selection.Files), Tags: notNil(r.Selection.Tags), Retries: r.Selection.Retries,
 		SlowMotionMs: r.Selection.SlowMotion.Milliseconds(), Refs: refs, Status: r.Status, Preview: r.Preview, Omitted: []biz.OmittedArtifact{}, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt}).Error
-	if errors.Is(err, gorm.ErrForeignKeyViolated) {
+	switch {
+	case errors.Is(err, gorm.ErrForeignKeyViolated):
 		return biz.NotFound
+	case errors.Is(err, gorm.ErrDuplicatedKey):
+		return biz.ErrTestRunExists
 	}
 	return err
 }
@@ -268,6 +271,11 @@ func (s *Store) FinishTestRun(ctx context.Context, id string, from biz.TestRunSt
 		}
 		if err := tx.Model(&testRun{}).Where("id = ? AND preview <> ?", id, biz.PreviewNone).Update("preview", biz.PreviewEnded).Error; err != nil {
 			return err
+		}
+		if end.Status.Failed() {
+			if err := addDelivery(tx, id, end.At); err != nil {
+				return err
+			}
 		}
 		return tx.Model(&testRunResult{}).Where("run_id = ? AND status = ?", id, biz.TestRunning).Update("status", biz.TestInterrupted).Error
 	})

@@ -68,6 +68,7 @@ type RunPresetRepo interface {
 	// UpdateRunPreset stores what change makes of the Run Preset. Changes of one
 	// preset take turns. It returns RunPresetNameTaken for a name in use.
 	UpdateRunPreset(ctx context.Context, projectID, id string, change func(p *RunPreset)) error
+	// DeleteRunPreset returns RunPresetInUse while a Scheduled Run uses it.
 	DeleteRunPreset(ctx context.Context, projectID, id string) error
 
 	TargetEnvironments(ctx context.Context, projectID, id string) ([]TargetEnvironment, error)

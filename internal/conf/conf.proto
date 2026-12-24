@@ -85,6 +85,8 @@ message Config {
   // Accepts remotes on the server's own machine: file:// ones and hosts with
   // a loopback or link-local address. Refused in production.
   bool git_allow_local_remotes = 71;
+  // Accept failure webhooks on http://127.0.0.1. For tests only.
+  bool webhook_allow_local_receivers = 72;
 }
 
 // Runner holds the Docker runner settings. Limits and timeouts are the

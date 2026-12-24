@@ -52,6 +52,12 @@ func loadPlatform(cfg *Config, lookup func(string) string) error {
 	if err := loadRunner(cfg, lookup); err != nil {
 		return err
 	}
+	if cfg.WebhookAllowLocalReceivers, err = strconv.ParseBool(lookup("WEBHOOK_ALLOW_LOCAL_RECEIVERS")); err != nil {
+		return errors.New("WEBHOOK_ALLOW_LOCAL_RECEIVERS must be true or false")
+	}
+	if cfg.WebhookAllowLocalReceivers && cfg.AppEnv != "test" {
+		return errors.New("WEBHOOK_ALLOW_LOCAL_RECEIVERS must be false outside APP_ENV=test")
+	}
 	return loadArtifacts(cfg, lookup)
 }
 

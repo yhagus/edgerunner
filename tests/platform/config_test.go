@@ -50,6 +50,7 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		{"artifacts share the QA Assets", map[string]string{"QA_ASSET_ROOT": storage, "ARTIFACT_ROOT": storage}, "ARTIFACT_ROOT"},
 		{"sync timeout", map[string]string{"GIT_SYNC_TIMEOUT": "never"}, "GIT_SYNC_TIMEOUT"},
 		{"file remotes in production", with(production, map[string]string{"GIT_ALLOW_LOCAL_REMOTES": "true"}), "GIT_ALLOW_LOCAL_REMOTES"},
+		{"local webhooks outside tests", with(production, map[string]string{"WEBHOOK_ALLOW_LOCAL_RECEIVERS": "true"}), "WEBHOOK_ALLOW_LOCAL_RECEIVERS"},
 		{"sync interval", map[string]string{"GIT_SYNC_INTERVAL": "0s"}, "GIT_SYNC_INTERVAL"},
 		{"runner image", map[string]string{"RUNNER_IMAGE": ""}, "RUNNER_IMAGE"},
 		{"runner network", map[string]string{"RUNNER_NETWORK": "two words"}, "RUNNER_NETWORK"},

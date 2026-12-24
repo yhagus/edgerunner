@@ -125,6 +125,9 @@ func (s *Store) UpdateRunPreset(ctx context.Context, projectID, id string, chang
 // DeleteRunPreset implements biz.RunPresetRepo.
 func (s *Store) DeleteRunPreset(ctx context.Context, projectID, id string) error {
 	result := s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&runPreset{})
+	if errors.Is(result.Error, gorm.ErrForeignKeyViolated) {
+		return biz.RunPresetInUse
+	}
 	if result.Error == nil && result.RowsAffected == 0 {
 		return biz.NotFound
 	}

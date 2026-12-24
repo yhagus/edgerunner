@@ -1,0 +1,216 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ScheduledRunService manages the cron schedules of Run Presets. A Project can
+// have 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is
+// SCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.
+//
+// Rules of a schedule:
+//
+//   - Its runs are ui_headless, or api_only when the preset is, and record
+//     traces, videos and screenshots, whatever the preset says.
+//   - A time at which the previous run has not ended is skipped.
+//   - However many times passed without a worker, one run makes up for them.
+//   - When the clocks change, a time that is skipped runs once, right after the
+//     change, and one that is repeated runs the first time. A schedule with *
+//     for the hour goes by elapsed time.
+//   - The runs act for the owner, who is the user that saved the schedule last.
+//     While the account is deactivated or may not launch Test Runs, no run is
+//     created and last_due says why. The schedule stays enabled.
+service ScheduledRunService {
+  // ListScheduledRuns orders the schedules by name.
+  rpc ListScheduledRuns(ListScheduledRunsRequest) returns (ListScheduledRunsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/scheduled-runs"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:read"};
+  }
+  rpc GetScheduledRun(GetScheduledRunRequest) returns (ScheduledRunView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/scheduled-runs/{id}"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:read"};
+  }
+  // CreateScheduledRun also needs test_runs:create.
+  rpc CreateScheduledRun(CreateScheduledRunRequest) returns (ScheduledRunView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/scheduled-runs" body: "*"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:create"};
+  }
+  // UpdateScheduledRun changes the fields that are present and makes the caller
+  // the owner, which needs test_runs:create too. Only disabling the schedule
+  // does neither.
+  rpc UpdateScheduledRun(UpdateScheduledRunRequest) returns (ScheduledRunView) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/scheduled-runs/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:update"};
+  }
+  // DeleteScheduledRun keeps the Test Runs of the schedule.
+  rpc DeleteScheduledRun(DeleteScheduledRunRequest) returns (DeleteScheduledRunResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/scheduled-runs/{id}"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:delete"};
+  }
+  // SetScheduledRunWebhook replaces the failure webhook. The URL and the headers
+  // are write-only, so every change enters all of them. The owner stays.
+  rpc SetScheduledRunWebhook(SetScheduledRunWebhookRequest) returns (ScheduledRunView) {
+    option (google.api.http) = {put: "/api/v1/projects/{project_id}/scheduled-runs/{id}/webhook" body: "*"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:update"};
+  }
+  // DeleteScheduledRunWebhook also drops messages that wait for another attempt.
+  rpc DeleteScheduledRunWebhook(DeleteScheduledRunWebhookRequest) returns (ScheduledRunView) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/scheduled-runs/{id}/webhook"};
+    option (api.policy.v1.access) = {permission: "scheduled_runs:update"};
+  }
+}
+
+message ScheduledRunView {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string run_preset_id = 4;
+  string run_preset_name = 5;
+  string cron = 6;
+  string time_zone = 7;
+  bool enabled = 8;
+  // The user the runs act for; null after the account was deleted.
+  ScheduledRunOwner owner = 9;
+  // null while the schedule is disabled.
+  google.protobuf.Timestamp next_run_at = 10;
+  // The latest Test Run of the schedule; null before the first one.
+  ScheduledTestRun last_run = 11;
+  // What came of the latest due time; null before the first one.
+  DueTimeResult last_due = 12;
+  // Whether failures are reported to a webhook.
+  bool has_webhook = 13;
+  // The webhook without its URL and header values. null without one, and for
+  // callers without scheduled_runs:update.
+  WebhookView webhook = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+message ScheduledRunOwner {
+  string user_id = 1;
+  string name = 2;
+}
+
+message ScheduledTestRun {
+  string id = 1;
+  // The status of a TestRunView.
+  string status = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // null until the run ended.
+  google.protobuf.Timestamp finished_at = 4;
+}
+
+message DueTimeResult {
+  google.protobuf.Timestamp due_at = 1;
+  // launched, skipped or failed (no Test Run could be created).
+  string outcome = 2;
+  // Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,
+  // OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING, or INTERNAL,
+  // which is tried again for an hour.
+  string code = 3;
+  // Explains the code to a user.
+  string message = 4;
+}
+
+message WebhookView {
+  // slack, discord or generic.
+  string kind = 1;
+  repeated string header_names = 2;
+  // The latest message; null before the first one.
+  WebhookDeliveryView last_delivery = 3;
+}
+
+message WebhookDeliveryView {
+  string test_run_id = 1;
+  // pending (also between attempts), delivered or failed.
+  string status = 2;
+  // At most 5, over about 2.5 hours.
+  int32 attempts = 3;
+  // null before the first attempt.
+  google.protobuf.Timestamp attempted_at = 4;
+  // null unless the status is pending.
+  google.protobuf.Timestamp next_attempt_at = 5;
+  // The HTTP status of the latest answer, 0 without one.
+  int32 response_status = 6;
+  // Why the latest attempt failed, or empty: ADDRESS_FORBIDDEN, UNREACHABLE,
+  // TIMED_OUT, CERTIFICATE_UNTRUSTED, REDIRECTED, REJECTED, RECEIVER_FAILED or
+  // INTERNAL.
+  string failure_code = 7;
+  // Explains the code to a user.
+  string failure_message = 8;
+}
+
+// WebhookInput is a failure webhook. After a run of the schedule ended as
+// failed, timed_out or error, it gets a POST request: a message in the format of
+// Slack or Discord, or this JSON for generic:
+//
+//   {event: "scheduled_run.failed", deliveryId, project: {id, name},
+//    scheduledRun: {id, name}, runPreset: {id, name}, environment: {id, name},
+//    testRun: {id, url, status, mode, reason, message, counts, startedAt,
+//    finishedAt}, failedTests: [{title, file, line}], failedTestCount}
+//
+// failedTests has at most 10. A message can arrive twice, with the same
+// deliveryId.
+message WebhookInput {
+  string kind = 1 [(buf.validate.field).string = {in: ["slack", "discord", "generic"]}];
+  // Must be https, or http when the host is a private IP address or an internal
+  // name. It may have a query. Redirects are not followed.
+  string url = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  repeated WebhookHeaderInput headers = 3 [(buf.validate.field).repeated.max_items = 20];
+}
+message WebhookHeaderInput {
+  string name = 1 [(buf.validate.field).string = {max_len: 100 pattern: "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"}];
+  // Visible ASCII, with spaces only between other characters.
+  string value = 2 [(buf.validate.field).string = {max_len: 8192 pattern: "^[!-~]([ -~]*[!-~])?$"}];
+}
+
+message ListScheduledRunsRequest { string project_id = 1; }
+message ListScheduledRunsResponse { repeated ScheduledRunView items = 1; }
+message GetScheduledRunRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateScheduledRunRequest {
+  string project_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string run_preset_id = 3 [(buf.validate.field).string.uuid = true];
+  // Five fields: minute, hour, day of the month, month and day of the week.
+  string cron = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  // An IANA name, such as Asia/Jakarta or UTC.
+  string time_zone = 5 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  // Defaults to true.
+  optional bool enabled = 6;
+  WebhookInput webhook = 7;
+}
+message UpdateScheduledRunRequest {
+  string project_id = 1;
+  string id = 2;
+  optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string run_preset_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string cron = 5 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string time_zone = 6 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  // Enabling starts with the next time from now on.
+  optional bool enabled = 7;
+}
+message DeleteScheduledRunRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message DeleteScheduledRunResponse {}
+message SetScheduledRunWebhookRequest {
+  string project_id = 1;
+  string id = 2;
+  // The fields of a WebhookInput.
+  string kind = 3 [(buf.validate.field).string = {in: ["slack", "discord", "generic"]}];
+  string url = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  repeated WebhookHeaderInput headers = 5 [(buf.validate.field).repeated.max_items = 20];
+}
+message DeleteScheduledRunWebhookRequest {
+  string project_id = 1;
+  string id = 2;
+}

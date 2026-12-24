@@ -77,6 +77,10 @@
       "description": "ScenarioService shows what the QA Assets of a Project test: its Scenarios\nwith their cases, and its Test Specs with their tags. The answers always come\nfrom the latest commit, whoever made it, and name it.\n\nTitles and tags are untrusted plain text. A file that cannot be read\ncompletely is listed all the same, and its `problems` say what is missing:\n\n  no_title: the Scenario has no heading; its title is the file name\n  unclassified_cases: a case names no known classification\n  no_tests: no test was found in the Test Spec\n  computed_titles, computed_tags: the code computes titles or tags, which\n    only running it could tell. Tags in them are missing here, but a Test Run\n    still selects by them\n  unusable_tags: a tag has characters that a Test Run does not accept\n  truncated: there are more cases or tests than the 200 that are listed\n  unreadable: the file is binary, over 1 MiB, or beyond the first 64 MiB of\n    the Project"
     },
     {
+      "name": "ScheduledRunService",
+      "description": "ScheduledRunService manages the cron schedules of Run Presets. A Project can\nhave 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is\nSCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.\n\nRules of a schedule:\n\n  - Its runs are ui_headless, or api_only when the preset is, and record\n    traces, videos and screenshots, whatever the preset says.\n  - A time at which the previous run has not ended is skipped.\n  - However many times passed without a worker, one run makes up for them.\n  - When the clocks change, a time that is skipped runs once, right after the\n    change, and one that is repeated runs the first time. A schedule with *\n    for the hour goes by elapsed time.\n  - The runs act for the owner, who is the user that saved the schedule last.\n    While the account is deactivated or may not launch Test Runs, no run is\n    created and last_due says why. The schedule stays enabled."
+    },
+    {
       "name": "TargetEnvironmentService",
       "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
@@ -2917,6 +2921,268 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/scheduled-runs": {
+      "get": {
+        "summary": "ListScheduledRuns orders the schedules by name.",
+        "operationId": "ScheduledRunService_ListScheduledRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScheduledRunsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "post": {
+        "summary": "CreateScheduledRun also needs test_runs:create.",
+        "operationId": "ScheduledRunService_CreateScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScheduledRunServiceCreateScheduledRunBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/scheduled-runs/{id}": {
+      "get": {
+        "operationId": "ScheduledRunService_GetScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteScheduledRun keeps the Test Runs of the schedule.",
+        "operationId": "ScheduledRunService_DeleteScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteScheduledRunResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateScheduledRun changes the fields that are present and makes the caller\nthe owner, which needs test_runs:create too. Only disabling the schedule\ndoes neither.",
+        "operationId": "ScheduledRunService_UpdateScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScheduledRunServiceUpdateScheduledRunBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/scheduled-runs/{id}/webhook": {
+      "delete": {
+        "summary": "DeleteScheduledRunWebhook also drops messages that wait for another attempt.",
+        "operationId": "ScheduledRunService_DeleteScheduledRunWebhook",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "put": {
+        "summary": "SetScheduledRunWebhook replaces the failure webhook. The URL and the headers\nare write-only, so every change enters all of them. The owner stays.",
+        "operationId": "ScheduledRunService_SetScheduledRunWebhook",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScheduledRunServiceSetScheduledRunWebhookBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments": {
       "get": {
         "operationId": "TargetEnvironmentService_ListTargetEnvironments",
@@ -5573,6 +5839,72 @@
         }
       }
     },
+    "ScheduledRunServiceCreateScheduledRunBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runPresetId": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string",
+          "description": "Five fields: minute, hour, day of the month, month and day of the week."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA name, such as Asia/Jakarta or UTC."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        },
+        "webhook": {
+          "$ref": "#/definitions/v1WebhookInput"
+        }
+      }
+    },
+    "ScheduledRunServiceSetScheduledRunWebhookBody": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The fields of a WebhookInput."
+        },
+        "url": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookHeaderInput"
+          }
+        }
+      }
+    },
+    "ScheduledRunServiceUpdateScheduledRunBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runPresetId": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enabling starts with the next time from now on."
+        }
+      }
+    },
     "TargetEnvironmentServiceCreateTargetEnvironmentBody": {
       "type": "object",
       "properties": {
@@ -6667,6 +6999,9 @@
     "v1DeleteRunPresetResponse": {
       "type": "object"
     },
+    "v1DeleteScheduledRunResponse": {
+      "type": "object"
+    },
     "v1DeleteSkillResponse": {
       "type": "object"
     },
@@ -6678,6 +7013,27 @@
     },
     "v1DeleteUserResponse": {
       "type": "object"
+    },
+    "v1DueTimeResult": {
+      "type": "object",
+      "properties": {
+        "dueAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "launched, skipped or failed (no Test Run could be created)."
+        },
+        "code": {
+          "type": "string",
+          "description": "Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,\nOWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING, or INTERNAL,\nwhich is tried again for an hour."
+        },
+        "message": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        }
+      }
     },
     "v1EnvironmentSecretView": {
       "type": "object",
@@ -7312,6 +7668,18 @@
         "commitSha": {
           "type": "string",
           "description": "The commit of the QA Assets that the answer is about. Empty without one."
+        }
+      }
+    },
+    "v1ListScheduledRunsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScheduledRunView"
+          }
         }
       }
     },
@@ -8406,6 +8774,100 @@
         }
       }
     },
+    "v1ScheduledRunOwner": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ScheduledRunView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "runPresetId": {
+          "type": "string"
+        },
+        "runPresetName": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "owner": {
+          "$ref": "#/definitions/v1ScheduledRunOwner",
+          "description": "The user the runs act for; null after the account was deleted."
+        },
+        "nextRunAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null while the schedule is disabled."
+        },
+        "lastRun": {
+          "$ref": "#/definitions/v1ScheduledTestRun",
+          "description": "The latest Test Run of the schedule; null before the first one."
+        },
+        "lastDue": {
+          "$ref": "#/definitions/v1DueTimeResult",
+          "description": "What came of the latest due time; null before the first one."
+        },
+        "hasWebhook": {
+          "type": "boolean",
+          "description": "Whether failures are reported to a webhook."
+        },
+        "webhook": {
+          "$ref": "#/definitions/v1WebhookView",
+          "description": "The webhook without its URL and header values. null without one, and for\ncallers without scheduled_runs:update."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1ScheduledTestRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of a TestRunView."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null until the run ended."
+        }
+      }
+    },
     "v1SessionView": {
       "type": "object",
       "properties": {
@@ -9217,6 +9679,98 @@
     },
     "v1VerifyEmailResponse": {
       "type": "object"
+    },
+    "v1WebhookDeliveryView": {
+      "type": "object",
+      "properties": {
+        "testRunId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "pending (also between attempts), delivered or failed."
+        },
+        "attempts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "At most 5, over about 2.5 hours."
+        },
+        "attemptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null before the first attempt."
+        },
+        "nextAttemptAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null unless the status is pending."
+        },
+        "responseStatus": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The HTTP status of the latest answer, 0 without one."
+        },
+        "failureCode": {
+          "type": "string",
+          "description": "Why the latest attempt failed, or empty: ADDRESS_FORBIDDEN, UNREACHABLE,\nTIMED_OUT, CERTIFICATE_UNTRUSTED, REDIRECTED, REJECTED, RECEIVER_FAILED or\nINTERNAL."
+        },
+        "failureMessage": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        }
+      }
+    },
+    "v1WebhookHeaderInput": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Visible ASCII, with spaces only between other characters."
+        }
+      }
+    },
+    "v1WebhookInput": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "description": "Must be https, or http when the host is a private IP address or an internal\nname. It may have a query. Redirects are not followed."
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookHeaderInput"
+          }
+        }
+      },
+      "description": "{event: \"scheduled_run.failed\", deliveryId, project: {id, name},\n   scheduledRun: {id, name}, runPreset: {id, name}, environment: {id, name},\n   testRun: {id, url, status, mode, reason, message, counts, startedAt,\n   finishedAt}, failedTests: [{title, file, line}], failedTestCount}\n\nfailedTests has at most 10. A message can arrive twice, with the same\ndeliveryId.",
+      "title": "WebhookInput is a failure webhook. After a run of the schedule ended as\nfailed, timed_out or error, it gets a POST request: a message in the format of\nSlack or Discord, or this JSON for generic:"
+    },
+    "v1WebhookView": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "slack, discord or generic."
+        },
+        "headerNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lastDelivery": {
+          "$ref": "#/definitions/v1WebhookDeliveryView",
+          "description": "The latest message; null before the first one."
+        }
+      }
     }
   }
 }

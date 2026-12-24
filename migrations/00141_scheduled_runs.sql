@@ -11,11 +11,12 @@ CREATE TABLE scheduled_runs (
     -- The user the runs act for, NULL after the account was deleted.
     owner_id uuid REFERENCES users(id) ON DELETE SET NULL,
     next_run_at timestamptz,
-    -- A due time that a worker took, with the ID its run has or will get. Both
+    -- A due time that a worker took, with the ID its run has or will get. They
     -- are set until the outcome is known, so that another worker can finish
     -- what a crash interrupted without launching the run twice.
     pending_run_id uuid,
     pending_due_at timestamptz,
+    pending_since timestamptz,
     -- What came of the latest due time. Empty before the first one.
     last_due_at timestamptz,
     last_outcome text NOT NULL DEFAULT '' CHECK (last_outcome IN ('', 'launched', 'skipped', 'failed')),
@@ -32,7 +33,7 @@ CREATE TABLE scheduled_runs (
     version integer NOT NULL,
     UNIQUE (project_id, name),
     CHECK (enabled = (next_run_at IS NOT NULL)),
-    CHECK ((pending_run_id IS NULL) = (pending_due_at IS NULL)),
+    CHECK ((pending_run_id IS NULL) = (pending_due_at IS NULL) AND (pending_run_id IS NULL) = (pending_since IS NULL)),
     CHECK ((webhook_kind = '') = (webhook_url IS NULL))
 );
 CREATE INDEX scheduled_runs_preset_idx ON scheduled_runs (run_preset_id);
