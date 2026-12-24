@@ -30,6 +30,10 @@ WHERE roles.id = role_id AND roles.name = 'viewer' AND roles.is_system
         'browser_auth_states:read', 'qa_findings:read'
     );
 
+-- user becomes the name of a system role again, so a custom role gives it up.
+UPDATE roles SET name = 'user-custom', updated_at = now()
+WHERE name = 'user' AND NOT is_system;
+
 UPDATE roles SET name = 'user', description = '', updated_at = now()
 WHERE name = 'viewer' AND is_system;
 

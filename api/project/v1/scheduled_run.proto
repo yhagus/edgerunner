@@ -126,6 +126,7 @@ message WebhookView {
 }
 
 message WebhookDeliveryView {
+  // Empty when the message is about a due time without a Test Run.
   string test_run_id = 1;
   // pending (also between attempts), delivered or failed.
   string status = 2;
@@ -143,6 +144,11 @@ message WebhookDeliveryView {
   string failure_code = 7;
   // Explains the code to a user.
   string failure_message = 8;
+  // Why the due time that the message is about has no Test Run: a code of
+  // DueTimeResult. Empty when it is about a run.
+  string due_code = 9;
+  // Explains due_code to a user.
+  string due_message = 10;
 }
 
 // WebhookInput is a failure webhook. After a run of the schedule ended as
@@ -156,6 +162,14 @@ message WebhookDeliveryView {
 //
 // failedTests has at most 10. A message can arrive twice, with the same
 // deliveryId.
+//
+// It also gets one when a due time got no Test Run, unless that is because the
+// previous run goes on. Each reason is sent once until the schedule launches a
+// run again or gets another webhook. For generic, testRun is then missing,
+// failedTests empty, and there is this instead:
+//
+//   {event: "scheduled_run.not_launched", ...,
+//    dueTime: {dueAt, reason, message, url}}
 message WebhookInput {
   string kind = 1 [(buf.validate.field).string = {in: ["slack", "discord", "generic"]}];
   // Must be https, or http when the host is a private IP address or an internal

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
+	"github.com/gorilla/mux"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/service"
@@ -147,7 +149,7 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 		}
 		w := &rawWriter{statusRecorder{ResponseWriter: c.Response(), status: http.StatusOK}}
 		defer w.release()
-		err = route.Serve(w, c.Request().WithContext(ctx))
+		err = route.Serve(w, canonicalVars(c.Request().WithContext(ctx)))
 		if err != nil && w.wroteHeader {
 			if ctx.Err() == nil {
 				slog.WarnContext(ctx, "response cut short", "operation", route.Operation, "error", err)
@@ -156,6 +158,18 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 		}
 		return err
 	}
+}
+
+// canonicalVars returns r with the IDs in its path as the platform writes them,
+// as validate does for the fields of an operation.
+func canonicalVars(r *http.Request) *http.Request {
+	vars := maps.Clone(mux.Vars(r))
+	for name, value := range vars {
+		if isID(name) {
+			vars[name] = biz.CanonicalID(value)
+		}
+	}
+	return mux.SetURLVars(r, vars)
 }
 
 // awaitLostAccess returns when the user of ctx may no longer use permission

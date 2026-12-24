@@ -160,7 +160,7 @@ type previewControl struct {
 // the first preview that opens it, so that a copy only watches.
 func (p previews) newControl(r *http.Request, run string) (*previewControl, error) {
 	c := &previewControl{takeovers: p.runs.Takeovers, run: run, by: service.Current(r.Context()), alive: make(chan struct{}, 1)}
-	viewerID := r.URL.Query().Get(service.PreviewViewer)
+	viewerID := biz.CanonicalID(r.URL.Query().Get(service.PreviewViewer))
 	if uuid.Validate(viewerID) != nil {
 		return c, nil
 	}

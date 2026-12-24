@@ -302,7 +302,7 @@ func TestChatTurnStreamsAndStays(t *testing.T) {
 	if turn.Status != "completed" || turn.Failure != nil || turn.ItemsSeq != last || turn.ItemsTruncated || turn.StartedAt == nil || turn.EndedAt == nil {
 		t.Errorf("stored turn = %+v, want it completed at seq %d", turn, last)
 	}
-	if u := turn.Usage; u.InputTokens != 100 || u.OutputTokens != 20 || u.CostUsd != 0.01 || !u.CostKnown || u.ModelCalls != 1 {
+	if u := turn.Usage; u.InputTokens != 100 || u.OutputTokens != 20 || u.CostUsd != 0.01 || !u.CostKnown || u.ModelCalls != len(want) {
 		t.Errorf("usage = %+v", u)
 	}
 	if turn.Assets.Status != "unchanged" || turn.TargetEnvironmentName != "dev" {

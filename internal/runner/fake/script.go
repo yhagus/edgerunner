@@ -164,7 +164,7 @@ func ReadInput(dir string) ([]Input, error) {
 }
 
 // ReadCommands returns what the browsers of exploratory runs were asked to do,
-// oldest first.
+// oldest first, also what they have not begun.
 func ReadCommands(dir string) ([]protocol.Command, error) {
 	return readAll[protocol.Command](filepath.Join(dir, commandsDir))
 }

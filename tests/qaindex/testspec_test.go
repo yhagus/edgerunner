@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"edgerunner/internal/qaindex"
@@ -88,15 +89,33 @@ func TestTestSpecIsBounded(t *testing.T) {
 	}
 }
 
+// hostileFileTimeout is far more than a file needs, also on a busy machine.
+const hostileFileTimeout = time.Minute
+
 // Each of these would take hours if the time grew with the square of the size.
 func TestHostileFilesAreParsedInTime(t *testing.T) {
 	t.Parallel()
 	for _, part := range []string{"(/[", "test.describe('a', () => { test('b', f); ", "test(", "`${", "test('a', [{", "\\", "### a (", "a/"} {
 		content := strings.Repeat(part, 1<<20/len(part))
-		qaindex.ParseTestSpec(content)
-		qaindex.ParseScenario(content)
+		wantInTime(t, "Test Spec of "+part, func() { qaindex.ParseTestSpec(content) })
+		wantInTime(t, "Scenario of "+part, func() { qaindex.ParseScenario(content) })
 	}
-	qaindex.ParseTestSpec("test.describe('" + strings.Repeat("@a ", 1<<18) + "', () => {" + strings.Repeat("test('b', f);", 20_000))
+	tagged := "test.describe('" + strings.Repeat("@a ", 1<<18) + "', () => {" + strings.Repeat("test('b', f);", 20_000)
+	wantInTime(t, "Test Spec with many tags", func() { qaindex.ParseTestSpec(tagged) })
+}
+
+func wantInTime(t *testing.T, what string, parse func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		parse()
+	}()
+	select {
+	case <-done:
+	case <-time.After(hostileFileTimeout):
+		t.Fatalf("%s is not parsed within %v", what, hostileFileTimeout)
+	}
 }
 
 // Test Specs are untrusted. Whatever they hold, parsing ends and returns text

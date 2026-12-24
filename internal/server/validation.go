@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+
+	"edgerunner/internal/biz"
 )
 
 type violations map[string][]string
@@ -117,25 +119,39 @@ func listWrapper(desc protoreflect.MessageDescriptor) bool {
 	return fields.Len() == 1 && fields.Get(0).Name() == "values" && fields.Get(0).IsList()
 }
 
+// isID reports whether a field or a path variable named name holds the ID of a
+// record, or a list of them.
+func isID(name string) bool {
+	name = strings.TrimSuffix(name, "s")
+	return name == "id" || strings.HasSuffix(name, "_id") || strings.HasSuffix(name, "Id")
+}
+
+// normalize brings the fields of msg and of the messages in it into the form
+// that the platform compares and stores.
 func normalize(msg protoreflect.Message) {
 	msg.Range(func(fd protoreflect.FieldDescriptor, value protoreflect.Value) bool {
 		switch {
 		case fd.IsMap():
 			return true
 		case fd.IsList():
-			if fd.Message() != nil {
-				list := value.List()
-				for i := 0; i < list.Len(); i++ {
+			list := value.List()
+			for i := range list.Len() {
+				switch {
+				case fd.Message() != nil:
 					normalize(list.Get(i).Message())
+				case fd.Kind() == protoreflect.StringKind && isID(string(fd.Name())):
+					list.Set(i, protoreflect.ValueOfString(biz.CanonicalID(list.Get(i).String())))
 				}
 			}
 		case fd.Message() != nil:
 			normalize(value.Message())
 		case fd.Kind() == protoreflect.StringKind:
-			switch fd.Name() {
-			case "email":
+			switch name := fd.Name(); {
+			case isID(string(name)):
+				msg.Set(fd, protoreflect.ValueOfString(biz.CanonicalID(value.String())))
+			case name == "email":
 				msg.Set(fd, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(value.String()))))
-			case "name", "description", "search":
+			case name == "name", name == "description", name == "search":
 				msg.Set(fd, protoreflect.ValueOfString(strings.TrimSpace(value.String())))
 			}
 		}

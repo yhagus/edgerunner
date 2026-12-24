@@ -12,7 +12,8 @@ import (
 	"edgerunner/internal/runner/protocol"
 )
 
-// What every fake turn reports.
+// What a fake turn reports, unless a Step.Result has its own usage. The first
+// answer of the model uses all the tokens.
 const (
 	turnCost         = 0.01
 	turnInputTokens  = 100
@@ -52,6 +53,12 @@ func (p *process) claude(start *protocol.Start, steps []Step) (int, error) {
 		return 0, err
 	}
 
+	p.usage = map[string]any{"input_tokens": turnInputTokens, "output_tokens": turnOutputTokens}
+	for _, step := range steps {
+		if scripted, ok := step.Result["usage"].(map[string]any); ok {
+			p.usage = scripted
+		}
+	}
 	answer, result, stopped := "", map[string]any(nil), error(nil)
 	for i, step := range steps {
 		answer += step.Text
@@ -62,27 +69,49 @@ func (p *process) claude(start *protocol.Start, steps []Step) (int, error) {
 	if stopped != nil && !errors.Is(stopped, errInterrupted) && !errors.Is(stopped, errExited) {
 		return 0, stopped
 	}
-	line, err := json.Marshal(transcriptLine{Prompt: string(start.GetStdin()), Answer: answer, TotalCost: last.TotalCost + turnCost})
+	interrupted := errors.Is(stopped, errInterrupted)
+	total, usage, byModel := last.TotalCost, p.usage, map[string]any{}
+	if !interrupted || p.messages > 0 { // Else the model never answered.
+		total += turnCost
+		byModel[argument(args, "--model")] = map[string]any{"costBasis": "list", "inputTokens": p.usage["input_tokens"], "outputTokens": p.usage["output_tokens"],
+			"cacheCreationInputTokens": p.usage["cache_creation_input_tokens"], "cacheReadInputTokens": p.usage["cache_read_input_tokens"]}
+	}
+	line, err := json.Marshal(transcriptLine{Prompt: string(start.GetStdin()), Answer: answer, TotalCost: total})
 	if err != nil {
 		return 0, err
 	}
 	p.files[transcript] = append(slices.Clone(previous), append(line, '\n')...)
-	switch {
-	case errors.Is(stopped, errInterrupted):
-		return exitInterrupted, nil
-	case errors.Is(stopped, errExited):
+	if errors.Is(stopped, errExited) {
 		return steps[slices.IndexFunc(steps, func(s Step) bool { return s.Exit != 0 })].Exit, nil
 	}
+	if interrupted && p.messages < 2 {
+		usage = noTokens // Claude Code leaves the answer that was cut off out.
+	}
 	end := map[string]any{"type": "result", "subtype": "success", "is_error": false, "session_id": session, "result": answer,
-		"num_turns": 1, "duration_api_ms": 1, "total_cost_usd": last.TotalCost + turnCost,
-		"usage":      map[string]any{"input_tokens": turnInputTokens, "output_tokens": turnOutputTokens},
-		"modelUsage": map[string]any{argument(args, "--model"): map[string]any{"costBasis": "list"}}}
+		"num_turns": 1, "duration_api_ms": 1, "total_cost_usd": total, "usage": usage, "modelUsage": byModel, "model_usage_since_last_result": byModel}
+	if interrupted {
+		// It counts the interruption as a turn.
+		maps.Copy(end, map[string]any{"subtype": "error_during_execution", "is_error": true, "num_turns": p.messages + 1, "errors": []string{"[ede_diagnostic] result_type=user"}})
+		return exitInterrupted, p.line(end)
+	}
 	maps.Copy(end, result)
 	code := 0
 	if end["is_error"] == true {
 		code = 1
 	}
 	return code, p.line(end)
+}
+
+// noTokens is the usage of an answer that says nothing about it.
+var noTokens = map[string]any{"input_tokens": 0, "output_tokens": 0}
+
+// message returns the next answer of the model.
+func (p *process) message(id string, content ...any) map[string]any {
+	usage := noTokens
+	if p.messages++; p.messages == 1 {
+		usage = p.usage
+	}
+	return map[string]any{"id": id, "role": "assistant", "content": append([]any{}, content...), "usage": usage}
 }
 
 // turnStep does one step of a turn. A result ends the turn.
@@ -115,8 +144,9 @@ func (p *process) turnStep(i int, step Step) (map[string]any, error) {
 func (p *process) answer(i int, text string) error {
 	id := fmt.Sprintf("msg_%d", i)
 	block := map[string]any{"type": "text", "text": text}
+	message := p.message(id)
 	for _, event := range []map[string]any{
-		{"type": "message_start", "message": map[string]any{"id": id, "role": "assistant", "content": []any{}}},
+		{"type": "message_start", "message": message},
 		{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}},
 		{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": text}},
 	} {
@@ -124,7 +154,8 @@ func (p *process) answer(i int, text string) error {
 			return err
 		}
 	}
-	return p.line(map[string]any{"type": "assistant", "message": map[string]any{"id": id, "role": "assistant", "content": []any{block}}})
+	message["content"] = []any{block}
+	return p.line(map[string]any{"type": "assistant", "message": message})
 }
 
 // tool reports a tool call, does it and reports the result.
@@ -135,7 +166,7 @@ func (p *process) tool(name string, input map[string]any, do func() (string, boo
 	p.calls++
 	id := fmt.Sprintf("toolu_%d", p.calls)
 	use := map[string]any{"type": "tool_use", "id": id, "name": name, "input": input}
-	err := p.line(map[string]any{"type": "assistant", "message": map[string]any{"id": "msg_" + id, "role": "assistant", "content": []any{use}}})
+	err := p.line(map[string]any{"type": "assistant", "message": p.message("msg_"+id, use)})
 	if err != nil {
 		return err
 	}

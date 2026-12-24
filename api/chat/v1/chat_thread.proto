@@ -89,7 +89,7 @@ message ChatUser {
 // BranchOverride replaces the Branch Mapping of a Tracked Repository.
 message BranchOverride {
   string repository_id = 1 [(buf.validate.field).string.uuid = true];
-  // A branch, a tag or a full commit SHA.
+  // A branch, a tag or a commit SHA of at least 7 digits.
   string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^[^\\x00-\\x20\\x7f]+$"}];
 }
 message BranchOverrides {
@@ -197,8 +197,10 @@ message ChatItem {
   // Set on type tool, null otherwise.
   ChatToolUse tool = 3;
   // Set on type notice: retry (a request to the model is repeated),
-  // tool_denied (the agent asked for something it may not do) or
-  // mcp_unavailable (the text names an MCP server that did not connect).
+  // tool_denied (the agent asked for something it may not do),
+  // mcp_unavailable (the text names an MCP server that did not connect) or
+  // conversation_not_saved (the agent will not remember the turn; the text says
+  // so, and which turn the next one goes on after).
   string notice = 4;
 }
 

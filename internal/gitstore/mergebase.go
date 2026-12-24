@@ -10,6 +10,21 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/object"
 )
 
+// Contains answers as biz.GitReader.Contains does. It reads the commits that are
+// newer than commit, not the whole history.
+func Contains(ctx context.Context, repo *git.Repository, ref, commit string) (bool, error) {
+	tip, err := resolveField(repo, "ref", ref)
+	if err != nil {
+		return false, err
+	}
+	wanted, err := resolveField(repo, "commit", commit)
+	if err != nil {
+		return false, err
+	}
+	base, err := mergeBase(ctx, repo, wanted, tip)
+	return base != nil && base.Hash == wanted.Hash, err
+}
+
 // side marks which of two commits a commit is an ancestor of.
 type side uint8
 

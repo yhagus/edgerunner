@@ -364,7 +364,7 @@ func applyFindingTexts(f *QAFinding, patch QAFindingPatch, hide redact.Strict) e
 // linkTestRun makes the run with the ID the evidence of f, or none when id is
 // empty.
 func (uc QAFindingUsecase) linkTestRun(ctx context.Context, by Profile, f *QAFinding, id string) error {
-	if sameID(id, f.TestRun.ID) {
+	if id == f.TestRun.ID {
 		return nil
 	}
 	f.TestRun, f.Artifacts = FindingTestRun{}, nil
@@ -378,7 +378,7 @@ func (uc QAFindingUsecase) linkTestRun(ctx context.Context, by Profile, f *QAFin
 	if uuid.Validate(id) != nil {
 		return unknown
 	}
-	run, err := uc.Repo.TestRun(ctx, f.ProjectID, strings.ToLower(id))
+	run, err := uc.Repo.TestRun(ctx, f.ProjectID, id)
 	if errors.Is(err, NotFound) {
 		return unknown
 	}
@@ -391,7 +391,7 @@ func (uc QAFindingUsecase) linkTestRun(ctx context.Context, by Profile, f *QAFin
 
 func (uc QAFindingUsecase) linkEnvironment(ctx context.Context, by Profile, f *QAFinding, id string) error {
 	switch {
-	case sameID(id, f.Environment.ID) && (id != "" || f.TestRun.ID != ""):
+	case id == f.Environment.ID && (id != "" || f.TestRun.ID != ""):
 		return nil
 	case f.TestRun.ID != "":
 		return invalidFinding("targetEnvironmentId", "Must be the Target Environment of the Test Run")
@@ -418,7 +418,7 @@ func (uc QAFindingUsecase) linkArtifacts(ctx context.Context, by Profile, f *QAF
 	linked := make([]FindingArtifact, 0, len(ids))
 	var stored []Artifact
 	for i, id := range ids {
-		if kept := slices.IndexFunc(f.Artifacts, func(a FindingArtifact) bool { return sameID(id, a.ID) }); kept >= 0 {
+		if kept := slices.IndexFunc(f.Artifacts, func(a FindingArtifact) bool { return a.ID == id }); kept >= 0 {
 			linked = append(linked, f.Artifacts[kept])
 			continue
 		}
@@ -434,7 +434,7 @@ func (uc QAFindingUsecase) linkArtifacts(ctx context.Context, by Profile, f *QAF
 				return err
 			}
 		}
-		found := slices.IndexFunc(stored, func(a Artifact) bool { return sameID(id, a.ID) })
+		found := slices.IndexFunc(stored, func(a Artifact) bool { return a.ID == id })
 		if found < 0 {
 			return invalidFinding("artifactIds."+strconv.Itoa(i), "Must be a stored Test Artifact of the Test Run")
 		}
@@ -445,9 +445,6 @@ func (uc QAFindingUsecase) linkArtifacts(ctx context.Context, by Profile, f *QAF
 }
 
 func may(user Profile, permission string) bool { return slices.Contains(user.Permissions, permission) }
-
-// sameID compares an ID from a request with a stored one.
-func sameID(given, stored string) bool { return strings.EqualFold(given, stored) }
 
 func invalidFinding(field, reason string) error {
 	return &InvalidField{Code: InvalidQAFinding, Field: field, Reason: reason}

@@ -130,6 +130,8 @@ type ChatTurnRepo interface {
 	// UnusedTranscripts lists artifacts of owner type ChatTranscriptOwner from
 	// before the given time that no Chat Thread refers to.
 	UnusedTranscripts(ctx context.Context, before time.Time, limit int) ([]string, error)
+	// ChatThread returns a thread of the Project, or NotFound.
+	ChatThread(ctx context.Context, projectID, id string) (ChatThread, error)
 	TargetEnvironments(ctx context.Context, projectID, id string) ([]TargetEnvironment, error)
 	Profile(ctx context.Context, userID string) (Profile, error)
 }
@@ -525,9 +527,10 @@ func (uc *ChatTurnRunner) converse(ctx context.Context, turn ChatTurn, runner Ru
 
 	end := uc.ending(ctx, turn, result, err, prepared.redact)
 	end.Usage = result.Usage
-	end.Activity = recorder.finish(result.Text)
-	if len(result.Transcript) > 0 {
-		end.Conversation = uc.keepTranscript(after, turn, result, conversation)
+	if end.Conversation = uc.keepTranscript(after, turn, result, conversation); end.Conversation == nil {
+		end.Activity = recorder.finish(result.Text, notSaved(conversation))
+	} else {
+		end.Activity = recorder.finish(result.Text)
 	}
 	return end
 }
@@ -565,8 +568,13 @@ func (uc *ChatTurnRunner) ending(ctx context.Context, turn ChatTurn, result Turn
 }
 
 // keepTranscript stores the transcript for the next turn. It returns nil when
-// that fails: then the next turn continues from the previous one.
+// there is none or that fails: then the next turn continues from the previous
+// one.
 func (uc *ChatTurnRunner) keepTranscript(ctx context.Context, turn ChatTurn, result TurnResult, conversation ChatConversation) *ChatConversation {
+	if len(result.Transcript) == 0 {
+		uc.Logger.WarnContext(ctx, "chat turn left no transcript that could be kept", "turn_id", turn.ID)
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, chatRecordTimeout)
 	defer cancel()
 	stored, err := uc.Transcripts.Put(ctx, NewArtifact{Kind: ArtifactThreadTranscript, Name: transcriptName, Keep: true,
@@ -575,7 +583,7 @@ func (uc *ChatTurnRunner) keepTranscript(ctx context.Context, turn ChatTurn, res
 		uc.Logger.ErrorContext(ctx, "transcript of a chat turn not stored", "turn_id", turn.ID, "error", err)
 		return nil
 	}
-	return &ChatConversation{SessionID: conversation.SessionID, TranscriptID: stored.ID, CostUSD: result.Usage.SessionCostUSD}
+	return &ChatConversation{SessionID: conversation.SessionID, TranscriptID: stored.ID, SavedTurn: turn.Number, CostUSD: result.Usage.SessionCostUSD}
 }
 
 // commit commits the QA Assets that a turn changed and reports what happened.
@@ -634,8 +642,14 @@ func (uc *ChatTurnRunner) abandon(ctx context.Context, id string) error {
 		return fmt.Errorf("read chat turn: %w", err)
 	}
 	uc.Logger.WarnContext(ctx, "chat turn interrupted by the end of its worker", "turn_id", turn.ID)
+	thread, err := uc.Repo.ChatThread(ctx, turn.ProjectID, turn.ThreadID)
+	if err != nil && !errors.Is(err, NotFound) { // finish finds out that it was deleted.
+		return fmt.Errorf("read chat thread: %w", err)
+	}
 	end := failed(ChatInterrupted)
 	end.Activity = turn.Activity
+	end.Activity.Items = append(end.Activity.Items, notSaved(thread.Conversation))
+	end.Activity.Seq++
 	if turn.StartedAt != nil {
 		end.Usage.Duration = time.Since(*turn.StartedAt)
 	}

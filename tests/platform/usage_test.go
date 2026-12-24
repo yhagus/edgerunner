@@ -54,7 +54,7 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 		"usage": map[string]any{"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 2_000_000_000}}}}})
 	stack.ScriptRunner(t, fake.Script{Match: "Without a price", Turn: []fake.Step{{Result: map[string]any{"subtype": "error_max_turns", "is_error": true,
 		"modelUsage": map[string]any{"claude-sonnet": map[string]any{"costBasis": "unknown"}}}}}})
-	stack.ScriptRunner(t, fake.Script{Match: "Break", Turn: []fake.Step{{Text: "Oh"}, {Crash: true}}})
+	stack.ScriptRunner(t, fake.Script{Match: "Break", Turn: []fake.Step{{Crash: true}}})
 
 	thread := c.thread(t)
 	// Fake turns can end within a millisecond, which counts as none.
@@ -153,8 +153,8 @@ func TestUsageOfATurnThatIsDeletedWhileItRuns(t *testing.T) {
 	for deadline := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
 		report := usage(t, c.srv, c.account, url.Values{"projectIds": {c.project.ID}})
 		if len(report.Items) == 1 {
-			if totals := report.Items[0].Totals; totals.Turns != 1 || totals.UnreportedTurns != 1 || totals.Cost != nil || totals.DurationMs <= 0 {
-				t.Errorf("usage = %+v, want a turn of unknown cost with its duration", totals)
+			if totals := report.Items[0].Totals; totals.Turns != 1 || totals.TotalTokens != 120 || !totals.near(0.01) || totals.DurationMs <= 0 {
+				t.Errorf("usage = %+v, want that of the answer that was cut off", totals)
 			}
 			break
 		}

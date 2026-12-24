@@ -91,7 +91,11 @@ func TestScreensCarryBytesBetweenProcesses(t *testing.T) {
 	if _, err := io.WriteString(last, "bye"); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(200 * time.Millisecond) // The echo waits in Redis.
+	for deadline := time.Now().Add(20 * time.Second); queued(t, stack) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the echo does not reach Redis")
+		}
+	}
 	withdraw()
 	if got, err := io.ReadAll(last); err != nil || string(got) != "bye" {
 		t.Errorf("after the end of the offer: %q, %v", got, err)
@@ -148,7 +152,7 @@ func queued(t *testing.T, stack *support.Stack) (memory int64) {
 	}
 	for _, key := range keys {
 		n, err := client.MemoryUsage(t.Context(), key).Result()
-		if err != nil {
+		if err != nil && !errors.Is(err, redis.Nil) { // The viewer may have taken all just now.
 			t.Fatal(err)
 		}
 		memory += n

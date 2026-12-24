@@ -297,10 +297,14 @@ func TestTakeoverEndsByItself(t *testing.T) {
 			tab := p.api.OpenPreview(t, p.path(run), by)
 			screen := support.WatchScreen(t, tab)
 			p.claim(t, run, by, tab.ViewerID)
-			p.stack.SignalRunner(t, "action")
-			for awaitTakeoverStep(t, events) != "paused" {
-			}
+			// The worker has to know of the takeover before the action ends, or it
+			// comes too late to pause the script.
+			step := awaitTakeoverStep(t, events)
 			p.awaitControl(t, screen)
+			p.stack.SignalRunner(t, "action")
+			for step != "paused" {
+				step = awaitTakeoverStep(t, events)
+			}
 			send(t, screen, keyEvent('x', true))
 			p.awaitInput(t, "x", contains(fake.Input{Key: 'x', Down: true}))
 			time.Sleep(4 * time.Second) // The open preview keeps control for longer than the lock lasts.
@@ -312,8 +316,8 @@ func TestTakeoverEndsByItself(t *testing.T) {
 			if view.Ended.UserID != by.ID {
 				t.Errorf("event = %+v", view)
 			}
-			p.awaitInput(t, "the release of x", contains(fake.Input{Key: 'x'}))
-			if c.automation == "running" {
+			if c.automation == "running" { // Else the browser may be gone before the release.
+				p.awaitInput(t, "the release of x", contains(fake.Input{Key: 'x'}))
 				onlooker.Await(t, "blue", support.Shows(1, 1, blue))
 			}
 			// Whoever comes next can have it, unless there is nothing left.

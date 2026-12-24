@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -95,9 +96,6 @@ func (s *Store) Usage(ctx context.Context, by biz.UsageGrouping, filter biz.Usag
 	var report biz.UsageReport
 	// One snapshot, so that the groups add up to the totals.
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY").Error; err != nil {
-			return err
-		}
 		var totals struct {
 			Totals usageTotals `gorm:"embedded"`
 			Groups int
@@ -119,7 +117,7 @@ func (s *Store) Usage(ctx context.Context, by biz.UsageGrouping, filter biz.Usag
 			report.Groups[i] = biz.UsageGroup{ID: value(row.ID), Deleted: true, UsageTotals: row.Totals.entity()}
 		}
 		return nameUsageGroups(tx, by, report.Groups)
-	})
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	return report, err
 }
 

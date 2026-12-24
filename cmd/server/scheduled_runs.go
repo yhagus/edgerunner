@@ -17,7 +17,7 @@ type scheduledRunFeature struct {
 	presets *service.RunPresetService
 	service *service.ScheduledRunService
 	// webhooks sends the messages about failed runs.
-	webhooks *data.WebhookServer
+	webhooks *data.TaskWorker
 	jobs     []biz.PeriodicJob
 	// close releases the queue connection after the servers stop.
 	close func()
@@ -34,7 +34,7 @@ func newScheduledRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.S
 	return scheduledRunFeature{
 		presets:  &service.RunPresetService{Presets: presets},
 		service:  &service.ScheduledRunService{Schedules: schedules},
-		webhooks: data.NewWebhookServer(cfg.RedisAddr, int(cfg.RedisDb), logger, webhooks.Deliver),
+		webhooks: data.NewWebhookWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, webhooks.Deliver),
 		jobs:     []biz.PeriodicJob{schedules.DispatchJob(), webhooks.QueueJob()},
 		close:    func() { queue.Close() },
 	}

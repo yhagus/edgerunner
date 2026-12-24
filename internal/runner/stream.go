@@ -34,6 +34,12 @@ type turnStream struct {
 	apiError string
 	// result is the last line, nil until it came.
 	result *resultLine
+	// calls counts the answers of the model that began. answered adds up the
+	// tokens of those before the latest, which has the ID answering and used
+	// latest so far.
+	calls            int64
+	answered, latest tokenUsage
+	answering        string
 	// unreadable counts malformed lines.
 	unreadable int
 }
@@ -58,8 +64,26 @@ type mcpStatus struct {
 	Status string `json:"status"`
 }
 
+// tokenUsage counts tokens. Within an answer the counts only grow.
+type tokenUsage struct {
+	Input         float64 `json:"input_tokens"`
+	Output        float64 `json:"output_tokens"`
+	CacheCreation float64 `json:"cache_creation_input_tokens"`
+	CacheRead     float64 `json:"cache_read_input_tokens"`
+}
+
+func (u tokenUsage) plus(v tokenUsage) tokenUsage {
+	return tokenUsage{u.Input + v.Input, u.Output + v.Output, u.CacheCreation + v.CacheCreation, u.CacheRead + v.CacheRead}
+}
+
+// atLeast returns the higher of each count.
+func (u tokenUsage) atLeast(v tokenUsage) tokenUsage {
+	return tokenUsage{max(u.Input, v.Input), max(u.Output, v.Output), max(u.CacheCreation, v.CacheCreation), max(u.CacheRead, v.CacheRead)}
+}
+
 type streamMessage struct {
-	ID string `json:"id"`
+	ID    string     `json:"id"`
+	Usage tokenUsage `json:"usage"`
 	// Content is a text or a list of blocks.
 	Content json.RawMessage `json:"content"`
 }
@@ -82,6 +106,8 @@ type apiEvent struct {
 	Message      streamMessage `json:"message"`
 	ContentBlock contentBlock  `json:"content_block"`
 	Delta        contentBlock  `json:"delta"`
+	// Usage is that of a message_delta, for the whole message so far.
+	Usage tokenUsage `json:"usage"`
 }
 
 type resultLine struct {
@@ -93,12 +119,17 @@ type resultLine struct {
 	NumTurns       float64  `json:"num_turns"`
 	DurationAPIMS  float64  `json:"duration_api_ms"`
 	TotalCostUSD   float64  `json:"total_cost_usd"`
-	Usage          struct {
-		InputTokens         float64 `json:"input_tokens"`
-		OutputTokens        float64 `json:"output_tokens"`
-		CacheCreationTokens float64 `json:"cache_creation_input_tokens"`
-		CacheReadTokens     float64 `json:"cache_read_input_tokens"`
-	} `json:"usage"`
+	// Usage lacks the latest answer when the turn was interrupted or ran out of
+	// budget.
+	Usage tokenUsage `json:"usage"`
+	// TurnUsage is that of this turn by model, with every answer.
+	TurnUsage map[string]struct {
+		Input         float64 `json:"inputTokens"`
+		Output        float64 `json:"outputTokens"`
+		CacheCreation float64 `json:"cacheCreationInputTokens"`
+		CacheRead     float64 `json:"cacheReadInputTokens"`
+	} `json:"model_usage_since_last_result"`
+	// ModelUsage adds up the session, like TotalCostUSD.
 	ModelUsage map[string]struct {
 		CostBasis string `json:"costBasis"`
 	} `json:"modelUsage"`
@@ -171,6 +202,9 @@ func (s *turnStream) apiEvent(data []byte) bool {
 	switch event.Type {
 	case "message_start":
 		s.streamed = event.Message.ID
+		s.use(event.Message)
+	case "message_delta":
+		s.latest = s.latest.atLeast(event.Usage)
 	case "content_block_start":
 		if event.ContentBlock.Type == "text" {
 			s.block++
@@ -182,6 +216,15 @@ func (s *turnStream) apiEvent(data []byte) bool {
 		}
 	}
 	return true
+}
+
+// use counts the tokens of an answer, of which m is the beginning or a part.
+func (s *turnStream) use(m streamMessage) {
+	if s.calls == 0 || m.ID != s.answering {
+		s.calls++
+		s.answered, s.latest, s.answering = s.answered.plus(s.latest), tokenUsage{}, m.ID
+	}
+	s.latest = s.latest.atLeast(m.Usage)
 }
 
 // text reports a piece of the current passage, in several events when it is
@@ -200,6 +243,9 @@ func (s *turnStream) text(text string) {
 
 func (s *turnStream) assistant(data []byte) bool {
 	message, blocks, ok := readMessage(data)
+	if ok {
+		s.use(message)
+	}
 	for _, block := range blocks {
 		switch block.Type {
 		case "text":
@@ -311,8 +357,7 @@ func cleanValue(value any) any {
 
 // finish turns the last line into the result of turn.
 func (s *turnStream) finish(turn biz.AgentTurn, end ending, stderr string) biz.TurnResult {
-	result := biz.TurnResult{Outcome: biz.RunFailed, Unreadable: s.unreadable,
-		Usage: biz.TurnUsage{Duration: end.took, SessionCostUSD: turn.SessionCostUSD}}
+	result := biz.TurnResult{Outcome: biz.RunFailed, Unreadable: s.unreadable, Usage: s.usage(turn, end)}
 	if s.result == nil {
 		result.Outcome = end.interrupted
 		if end.interrupted == "" {
@@ -322,7 +367,6 @@ func (s *turnStream) finish(turn biz.AgentTurn, end ending, stderr string) biz.T
 	}
 	r := s.result
 	result.Text, _ = clean(r.Result, maxLine)
-	result.Usage = s.usage(turn, end)
 	switch {
 	case r.Subtype == "success" && !r.IsError:
 		result.Outcome = biz.RunCompleted
@@ -338,15 +382,34 @@ func (s *turnStream) finish(turn biz.AgentTurn, end ending, stderr string) biz.T
 	return result
 }
 
+// usage takes the highest of three counts, because each can miss tokens: the
+// answers themselves lack the end of one that the CLI cut off, usage in the last
+// line lacks the latest answer, and the count by model may not exist in another
+// version of the CLI. When the CLI was killed there is no last line, and the
+// cost is unknown.
 func (s *turnStream) usage(turn biz.AgentTurn, end ending) biz.TurnUsage {
+	tokens, calls := s.answered.plus(s.latest), s.calls
 	r := s.result
-	usage := biz.TurnUsage{
-		InputTokens: count(r.Usage.InputTokens), OutputTokens: count(r.Usage.OutputTokens),
-		CacheCreationTokens: count(r.Usage.CacheCreationTokens), CacheReadTokens: count(r.Usage.CacheReadTokens),
-		ModelCalls: count(r.NumTurns), Duration: end.took,
-		ModelDuration:  min(time.Duration(count(r.DurationAPIMS))*time.Millisecond, end.took),
-		SessionCostUSD: clampCost(r.TotalCostUSD), CostKnown: len(r.ModelUsage) > 0,
+	if r != nil {
+		var byModel tokenUsage
+		for _, m := range r.TurnUsage {
+			byModel = byModel.plus(tokenUsage(m))
+		}
+		tokens = tokens.atLeast(r.Usage).atLeast(byModel)
+		if end.interrupted == "" { // Else the interruption counts too.
+			calls = max(calls, count(r.NumTurns))
+		}
 	}
+	usage := biz.TurnUsage{
+		InputTokens: count(tokens.Input), OutputTokens: count(tokens.Output),
+		CacheCreationTokens: count(tokens.CacheCreation), CacheReadTokens: count(tokens.CacheRead),
+		ModelCalls: calls, Duration: end.took, SessionCostUSD: turn.SessionCostUSD,
+	}
+	if r == nil {
+		return usage
+	}
+	usage.ModelDuration = min(time.Duration(count(r.DurationAPIMS))*time.Millisecond, end.took)
+	usage.SessionCostUSD, usage.CostKnown = clampCost(r.TotalCostUSD), len(r.ModelUsage) > 0
 	// The CLI adds up the whole session, unless it lost count.
 	usage.CostUSD = usage.SessionCostUSD
 	if usage.SessionCostUSD >= turn.SessionCostUSD {

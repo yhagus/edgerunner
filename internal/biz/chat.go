@@ -39,6 +39,8 @@ type ChatConversation struct {
 	// TranscriptID is the artifact that holds the session's transcript, empty
 	// before the first turn that left one.
 	TranscriptID string
+	// SavedTurn is the number of the turn that left it.
+	SavedTurn int
 	// CostUSD is the running total of the session in that transcript.
 	CostUSD float64
 }
