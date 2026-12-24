@@ -26,7 +26,9 @@ const (
 	pongTimeout  = 40 * time.Second
 	// maxViewerMessage is far above what a VNC client sends at once.
 	maxViewerMessage = 2 << 20
-	previewChunk     = 64 << 10
+	// goodbyeTimeout is how long a viewer may take to confirm the end.
+	goodbyeTimeout = 2 * time.Second
+	previewChunk   = 64 << 10
 )
 
 // previewClosing is how a preview ends: a WebSocket close code with a reason
@@ -84,8 +86,7 @@ func (p previews) serve(w http.ResponseWriter, r *http.Request) error {
 	defer viewer.stop()
 	closing := p.show(viewer, projectID, id)
 	slog.InfoContext(r.Context(), "live preview closed", "test_run_id", id, "reason", closing.reason)
-	// The viewer may be gone already.
-	_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(closing.code, closing.reason), time.Now().Add(time.Second))
+	viewer.sayGoodbye(closing)
 	return nil
 }
 
@@ -142,6 +143,8 @@ type previewViewer struct {
 	active sync.WaitGroup
 	// input is where the messages of the viewer go. They wait for listen.
 	input chan previewInput
+	// silent is closed when the viewer can send nothing any more.
+	silent chan struct{}
 }
 
 type previewInput struct {
@@ -151,7 +154,7 @@ type previewInput struct {
 
 // newPreviewViewer starts to attend conn. The caller calls stop.
 func newPreviewViewer(ctx context.Context, conn *websocket.Conn) *previewViewer {
-	v := &previewViewer{conn: conn, input: make(chan previewInput, 1)}
+	v := &previewViewer{conn: conn, input: make(chan previewInput, 1), silent: make(chan struct{})}
 	v.ctx, v.leave = context.WithCancelCause(ctx)
 	conn.SetReadLimit(maxViewerMessage)
 	alive := func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) }
@@ -160,6 +163,20 @@ func newPreviewViewer(ctx context.Context, conn *websocket.Conn) *previewViewer 
 	v.active.Go(v.read)
 	v.active.Go(v.ping)
 	return v
+}
+
+// sayGoodbye tells the viewer why the preview ends and waits until that has
+// arrived: closing the connection at once could discard it.
+func (v *previewViewer) sayGoodbye(closing previewClosing) {
+	v.leave(errViewerLeft)
+	message := websocket.FormatCloseMessage(closing.code, closing.reason)
+	if v.conn.WriteControl(websocket.CloseMessage, message, time.Now().Add(goodbyeTimeout)) != nil {
+		return // The viewer is gone already.
+	}
+	select {
+	case <-v.silent:
+	case <-time.After(goodbyeTimeout):
+	}
 }
 
 // stop ends the goroutines of the viewer.
@@ -188,8 +205,10 @@ func (v *previewViewer) listen(screen io.Writer, filter *rfb.Filter) {
 	v.input <- previewInput{screen, filter}
 }
 
-// read takes what the viewer sends until the viewer leaves.
+// read takes what the viewer sends until the viewer leaves, also when nobody
+// wants it any more: that is how a goodbye gets its answer.
 func (v *previewViewer) read() {
+	defer close(v.silent)
 	var to previewInput
 	buffer := make([]byte, 4<<10)
 	for {
@@ -201,30 +220,27 @@ func (v *previewViewer) read() {
 		if to.screen == nil {
 			select {
 			case <-v.ctx.Done():
-				return
 			case to = <-v.input:
 			}
 		}
-		for {
-			n, err := message.Read(buffer)
-			passed, refused := to.filter.Pass(buffer[:n])
-			if len(passed) > 0 {
-				if _, err := to.screen.Write(passed); err != nil {
-					return // The screen ended, which copyFrom tells.
-				}
-			}
-			if refused != nil {
-				v.leave(refused)
-				return
-			}
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			if err != nil {
-				v.leave(errViewerLeft)
-				return
+		for err == nil {
+			var n int
+			n, err = message.Read(buffer) // NextReader repeats an error of the connection.
+			if v.ctx.Err() == nil {
+				v.pass(to, buffer[:n])
 			}
 		}
+	}
+}
+
+// pass sends what to.filter admits of data to the screen.
+func (v *previewViewer) pass(to previewInput, data []byte) {
+	passed, refused := to.filter.Pass(data)
+	if len(passed) > 0 {
+		_, _ = to.screen.Write(passed) // When the screen is gone, copyFrom tells.
+	}
+	if refused != nil {
+		v.leave(refused)
 	}
 }
 
