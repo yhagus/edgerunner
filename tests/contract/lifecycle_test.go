@@ -84,7 +84,9 @@ func TestCancelledCreateLeavesNoContainer(t *testing.T) {
 		r, err := l.Create(ctx, biz.RunnerSpec{Workspace: w, Limits: limits, Labels: map[string]string{name: value}})
 		cancel()
 		if err == nil {
-			err = r.Destroy(t.Context())
+			if err := r.Destroy(t.Context()); err != nil {
+				t.Errorf("Destroy: %v", err)
+			}
 		} else if !errors.Is(err, biz.ErrRunnerUnavailable) {
 			t.Errorf("Create: %v, want ErrRunnerUnavailable", err)
 		}

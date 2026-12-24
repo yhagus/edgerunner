@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"log/slog"
@@ -77,16 +78,19 @@ func testMain(m *testing.M) (int, error) {
 }
 
 // buildProbeImage adds testdata/probe to the MCP Catalog of the image.
-func buildProbeImage() (string, error) {
+func buildProbeImage() (name string, err error) {
 	id, err := dockerCLI("create", image)
 	if err != nil {
 		return "", err
 	}
-	defer dockerCLI("rm", "--force", id)
+	defer func() {
+		_, removeErr := dockerCLI("rm", "--force", id)
+		err = errors.Join(err, removeErr)
+	}()
 	if _, err := dockerCLI("cp", "testdata/probe", id+":"+protocol.CatalogDir+"/probe"); err != nil {
 		return "", err
 	}
-	name := dockerNetwork + ":probe"
+	name = dockerNetwork + ":probe"
 	_, err = dockerCLI("commit", id, name)
 	return name, err
 }
