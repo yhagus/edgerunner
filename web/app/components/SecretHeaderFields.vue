@@ -1,14 +1,6 @@
 <script setup lang="ts">
-/** A header with a key that stays the same while others are removed. */
-export interface EditableHeader {
-  key: string
-  name: string
-  value: string
-}
-
+/** Edits HTTP headers whose values are secrets. */
 const headers = defineModel<EditableHeader[]>({ required: true })
-
-const maxHeaders = 20
 
 function handleAdd() {
   headers.value.push({ key: crypto.randomUUID(), name: '', value: '' })
@@ -53,7 +45,7 @@ function handleAdd() {
       icon="i-lucide-plus"
       color="neutral"
       variant="outline"
-      :disabled="headers.length >= maxHeaders"
+      :disabled="headers.length >= maxSecretHeaders"
       @click="handleAdd"
     />
   </div>

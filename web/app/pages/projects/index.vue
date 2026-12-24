@@ -147,7 +147,7 @@ function rowActions(project: Project): DropdownMenuItem[] {
     <ConfirmModal
       v-model:open="deletionOpen"
       :title="`Delete ${deletedProject?.name}?`"
-      description="Its Tracked Repositories with their synced branches, its Target Environments with their Environment Secrets, its Chat Threads with all prompts and answers, its Test Runs with their results and Test Artifacts, its QA Findings, and all of its QA Assets with their commit history are deleted with it. The Chat Threads, Test Runs, QA Findings and QA Assets exist only here, and secret values cannot be shown to copy them, so nobody can bring them back. The remote Git repositories stay as they are."
+      description="Its Tracked Repositories with their synced branches, its Target Environments with their Environment Secrets, its Chat Threads with all prompts and answers, its Test Runs with their results and Test Artifacts, its Run Presets, its Scheduled Runs with their webhooks, its QA Findings, and all of its QA Assets with their commit history are deleted with it. The Chat Threads, Test Runs, Run Presets, Scheduled Runs, QA Findings and QA Assets exist only here, and secret values cannot be shown to copy them, so nobody can bring them back. The remote Git repositories stay as they are."
       confirm-label="Delete Project"
       :action="deleteProject"
     />

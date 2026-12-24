@@ -14,15 +14,20 @@ const { listRuns, projectId } = useTestRuns()
 // The URL holds the filters and page, so that a reload or link restores them.
 const page = computed(() => Math.max(1, Math.trunc(Number(route.query.page)) || 1))
 const filter = computed((): TestRunFilter => {
-  const { status, mode, environment, thread } = route.query
+  const { status, mode, environment, thread, preset, schedule } = route.query
   return {
     status: textOf(status),
     mode: textOf(mode),
     targetEnvironmentId: textOf(environment),
     chatThreadId: textOf(thread),
+    runPresetId: textOf(preset),
+    scheduledRunId: textOf(schedule),
   }
 })
 const isFiltered = computed(() => Object.values(filter.value).some(Boolean))
+const hasOriginFilter = computed(
+  () => Boolean(filter.value.runPresetId) || Boolean(filter.value.scheduledRunId),
+)
 
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
@@ -85,6 +90,11 @@ const columns: TableColumn<TestRun>[] = [
             variant="naked"
             icon="i-lucide-filter-x"
             title="No Test Run matches"
+            :description="
+              hasOriginFilter
+                ? 'Test Runs of a deleted Run Preset or Scheduled Run still show its name, but only the whole history lists them.'
+                : undefined
+            "
             :actions="[
               {
                 label: 'Show all Test Runs',
@@ -113,6 +123,7 @@ const columns: TableColumn<TestRun>[] = [
             {{ testRunSelection(run) }}
           </ULink>
           <p class="text-muted">{{ testRunMode(run.mode).label }} on {{ run.environment.name }}</p>
+          <TestRunOrigin :run="run" class="text-muted" />
           <p v-if="run.status === 'queued' && run.waitingForRunnerSince" class="text-muted">
             Waiting for a runner since <RunnerWaitStart :since="run.waitingForRunnerSince" />
           </p>

@@ -4,8 +4,9 @@ definePageMeta({
   navigation: { section: 'project', label: 'QA Assets', icon: 'i-lucide-flask-conical', order: 30 },
 })
 
-/** The address holds the whole state, see `qaAssetLink`. */
+/** The address holds the whole state, see `qaAssetLink`. Scenarios are a page in `qa-assets/`. */
 const route = useRoute()
+const areAssetsOpen = computed(() => route.name === 'projects-projectId-qa-assets')
 const view = computed(() => qaAssetViewOf(route.query))
 
 const isHistory = computed(() => view.value.view === 'commits' || view.value.view === 'commit')
@@ -18,10 +19,11 @@ const viewKey = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-4" :class="{ 'min-h-0': !isHistory }">
+  <div v-if="areAssetsOpen" class="flex flex-1 flex-col gap-4" :class="{ 'min-h-0': !isHistory }">
     <QaAssetHeader :view="view" />
     <QaAssetCommits v-if="view.view === 'commits'" :key="viewKey" :view="view" />
     <QaAssetCommit v-else-if="view.view === 'commit'" :key="viewKey" :view="view" />
     <QaAssetFiles v-else :key="viewKey" :view="view" />
   </div>
+  <NuxtPage v-else />
 </template>

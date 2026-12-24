@@ -143,6 +143,21 @@ a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
 
+**Run Presets and Scheduled Runs.** Links are in the same file: `runPresetsLink`,
+`runPresetLink`, `newRunPresetLink(projectId, draft)` with the draft of
+`newTestRunLink`, `scheduledRunsLink`, and `testRunsLink(projectId, { runPresetId })`
+or `{ scheduledRunId }`. The forms of a Test Run and a Run Preset share
+`<TestRunSettingsFields v-model>` with `testRunSettingsSchema`: a setting that both
+have goes there. `nextCronTimes({ cron, timeZone }, count)` in `app/utils/cron.ts`
+previews a schedule and follows the rules of `internal/biz/cron.go`; change both
+together, with their examples. The server decides, so a form never refuses an
+expression by itself. `<SecretHeaderFields>` with `secretHeaderSchema` edits headers
+that the API never shows again.
+
+**Scenarios.** `scenariosLink(projectId, { classification, tags, search })` in
+`app/utils/scenario.ts` links to them. `useScenarios()` reads the index of Scenarios,
+Test Specs and tags.
+
 **Live preview.** `<LiveBrowserPreview :run>` shows the browser of a Test Run with
 noVNC, from its start to its end, and says in words what it waits for or why it
 stopped. It fills the width it gets, up to a height of
@@ -226,6 +241,10 @@ streams, as an expired signed URL does. `createTestRunStage` from
 `e2e/support/test-runs.ts` creates a Project whose Test Runs follow your script,
 and `createSampleTestRun` gives a run the real report, trace, video and
 screenshot of the test in `e2e/sample-run`, which the setup runs once.
+`createRunPreset` and `createScheduledRun` from `e2e/support/scheduled-runs.ts` create
+both. `makeScheduledRunDue(stack.database, id)` lets the next time of a schedule pass;
+workers notice within ten seconds, so wait with `dispatchTimeout`.
+`startWebhookReceiver` from `e2e/support/webhook-receiver.ts` records webhook messages.
 `recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
 API answered, to prove that a secret is not in it.
 
