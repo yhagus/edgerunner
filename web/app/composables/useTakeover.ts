@@ -20,7 +20,9 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
   /** What this tab claimed last. It counts while the claim is the current one. */
   const claimed = shallowRef<{ takeoverId: string; claimedAt: number }>()
   let viewerId = ''
-  let events = 0
+  let isGone = false
+  /** Counts what became known other than from `refresh`. */
+  let updates = 0
   /** Somebody else's claim and the user's own look alike until this has an answer. */
   let ownClaim: Promise<void> | undefined
 
@@ -39,13 +41,18 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     () => takeover.value?.ended && takeoverEndText(takeover.value.ended, profile.value?.id),
   )
 
+  function learn(current: Takeover) {
+    updates += 1
+    takeover.value = current
+  }
+
   const refresh = coalesce(async () => {
-    const eventsBefore = events
+    const updatesBefore = updates
     try {
       const view = await unwrap(api.GET(path, { params }))
       timeLimitAt.value = view.timeLimitAt
-      // An event that arrived meanwhile can be newer than this answer.
-      if (events === eventsBefore) takeover.value = view
+      // What became known meanwhile can be newer than this answer.
+      if (updates === updatesBefore) learn(view)
     } catch {
       // The next event tells. Until then nobody seems to have control.
     }
@@ -55,8 +62,7 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     if (!told) return void refresh()
     await ownClaim?.catch(() => undefined)
     if (told !== latest()) return // A newer one waits as well.
-    events += 1
-    takeover.value = told
+    learn(told)
     if (!timeLimitAt.value) void refresh()
   })
   takeover.value = latest()
@@ -72,8 +78,9 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
       const held = await unwrap(api.POST(path, { params, body: { viewerId } }))
       const claimedAt = Date.parse(held.takeover.holder?.claimedAt ?? '')
       claimed.value = { takeoverId: held.takeoverId, claimedAt }
-      takeover.value = held.takeover
+      learn(held.takeover)
       timeLimitAt.value = held.takeover.timeLimitAt
+      if (isGone) leave()
     } catch (failure) {
       void refresh()
       throw failure
@@ -86,7 +93,7 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     await api.POST(`${path}/release`, { params, body: { takeoverId } })
     claimed.value = undefined
     // The event says so as well, but maybe later.
-    if (holder.value) takeover.value = { holder: null, automation: 'running', ended: null }
+    if (holder.value) learn({ holder: null, automation: 'running', ended: null })
     void refresh()
   }
 
@@ -119,7 +126,10 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     claimed.value = undefined
     api.POST(`${path}/release`, { params, body, keepalive: true }).catch(() => undefined)
   }
-  onScopeDispose(leave)
+  onScopeDispose(() => {
+    isGone = true
+    leave()
+  })
   useEventListener(window, 'pagehide', leave)
 
   return {
