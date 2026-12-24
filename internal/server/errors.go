@@ -61,7 +61,9 @@ func describe(err error) problem {
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
 		biz.TrackedRepositoryNotSynced, biz.TestRunFinished, biz.TestRunHasNoPreview,
 		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
-		biz.ChatThreadBusy, biz.ChatThreadIdle:
+		biz.ChatThreadBusy, biz.ChatThreadIdle,
+		biz.TestRunNotLive, biz.TakeoverHeld, biz.TakeoverLost, biz.BrowserNotOpen,
+		biz.BrowserAuthStateLabelTaken, biz.BrowserAuthStateEmpty, biz.BrowserAuthStateTooLarge:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:
 		p.Status, p.Message = 413, "Request too large"
@@ -85,6 +87,9 @@ func describe(err error) problem {
 	}
 	if busy, ok := errors.AsType[*biz.ChatThreadBusyError](err); ok {
 		p.Details = append(p.Details, detail{"activeTurn", []string{busy.Reason()}})
+	}
+	if held, ok := errors.AsType[*biz.TakeoverHeldError](err); ok {
+		p.Details = append(p.Details, detail{"holder", []string{held.Reason()}})
 	}
 	return p
 }

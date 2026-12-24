@@ -1,0 +1,130 @@
+package fake
+
+import (
+	"context"
+	"encoding/json"
+	"sync"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"edgerunner/internal/runner/protocol"
+)
+
+// brake stops the script of a live run for an Interactive Takeover.
+type brake struct {
+	// gone is done when the run ends.
+	gone  context.Context
+	state json.RawMessage
+
+	mu sync.Mutex
+	// holds counts the calls of Pause.
+	holds  int
+	paused bool
+	// changed is closed and replaced with every change.
+	changed chan struct{}
+}
+
+// startBrake lets others pause the run until stop.
+func (d *daemon) startBrake(state json.RawMessage) (stop func()) {
+	if state == nil {
+		state = json.RawMessage(DefaultAuthState)
+	}
+	gone, leave := context.WithCancel(context.Background())
+	d.setBrake(&brake{gone: gone, state: state, changed: make(chan struct{})})
+	return func() {
+		d.setBrake(nil)
+		leave()
+	}
+}
+
+func (d *daemon) setBrake(b *brake) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.brake = b
+}
+
+func (d *daemon) currentBrake() *brake {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.brake
+}
+
+func (b *brake) change(change func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	change()
+	close(b.changed)
+	b.changed = make(chan struct{})
+}
+
+func (b *brake) look() (held, paused bool, changed <-chan struct{}) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.holds > 0, b.paused, b.changed
+}
+
+// rest is where the script stands still while somebody holds it.
+func (p *process) rest() error {
+	b := p.currentBrake()
+	if b == nil {
+		return nil
+	}
+	for {
+		held, paused, changed := b.look()
+		if held != paused {
+			b.change(func() { b.paused = held })
+			continue
+		}
+		if !held {
+			return nil
+		}
+		select {
+		case <-p.interrupted:
+			b.change(func() { b.paused = false })
+			return errInterrupted
+		case <-p.stream.Context().Done():
+			return p.stream.Context().Err()
+		case <-changed:
+		}
+	}
+}
+
+// Pause implements protocol.RunnerServiceServer.
+func (d *daemon) Pause(_ *protocol.PauseRequest, stream protocol.RunnerService_PauseServer) error {
+	b := d.currentBrake()
+	if b == nil {
+		return status.Error(codes.FailedPrecondition, "there is no live run")
+	}
+	b.change(func() { b.holds++ })
+	defer b.change(func() { b.holds-- })
+	reported := false
+	for {
+		_, paused, changed := b.look()
+		if paused != reported {
+			if err := stream.Send(&protocol.PauseResponse{Paused: paused}); err != nil {
+				return err
+			}
+			reported = paused
+		}
+		select {
+		case <-stream.Context().Done():
+			return stream.Context().Err()
+		case <-b.gone.Done():
+			return nil
+		case <-changed:
+		}
+	}
+}
+
+// CaptureAuthState implements protocol.RunnerServiceServer.
+func (d *daemon) CaptureAuthState(context.Context, *protocol.CaptureAuthStateRequest) (*protocol.CaptureAuthStateResponse, error) {
+	b := d.currentBrake()
+	switch {
+	case b == nil, string(b.state) == "null":
+		return nil, status.Error(codes.NotFound, "no browser is open")
+	case len(b.state) > protocol.MaxAuthState:
+		return nil, status.Error(codes.ResourceExhausted, "the state is too large")
+	}
+	return &protocol.CaptureAuthStateResponse{State: b.state}, nil
+}

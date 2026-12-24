@@ -56,6 +56,16 @@ type Runner interface {
 	// the protocol of VNC, and gives full control: pass on input only after
 	// deciding whose. It ends with the screen or with ctx; the caller closes it.
 	Display(ctx context.Context) (io.ReadWriteCloser, error)
+	// Pause keeps the live Playwright run that is going on from beginning another
+	// action, until ctx or the run ends. It calls changed whenever the automation
+	// came to a halt or goes on, which can take as long as the action that is
+	// under way. While it stands still, no timeout of a test counts, but that
+	// of the run does. The automation has not gone on yet when Pause returns.
+	Pause(ctx context.Context, changed func(paused bool)) error
+	// AuthState returns the cookies and the storage of the browser context that
+	// the live run opened last, as Playwright's storageState does. They are a
+	// credential. It returns BrowserNotOpen or BrowserAuthStateTooLarge.
+	AuthState(ctx context.Context) ([]byte, error)
 	// Done is closed when the runner is gone, for whatever reason.
 	Done() <-chan struct{}
 	// Destroy removes the runner with everything it does and waits until it is
@@ -341,6 +351,9 @@ type PlaywrightRun struct {
 	// Secrets are the Environment Secrets by variable name. Only the
 	// Playwright process gets them.
 	Secrets map[string]Secret
+	// AuthState is a Browser Auth State that browsers and API requests start
+	// with, or zero.
+	AuthState Secret
 	// Timeout is the longest the run may take. It is required.
 	Timeout time.Duration
 }

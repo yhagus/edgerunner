@@ -80,6 +80,9 @@ const (
 	AuditTakeoverClaim   AuditAction = "interactive_takeover.claim"
 	AuditTakeoverRelease AuditAction = "interactive_takeover.release"
 
+	AuditBrowserAuthStateSave   AuditAction = "browser_auth_state.save"
+	AuditBrowserAuthStateDelete AuditAction = "browser_auth_state.delete"
+
 	AuditQAFindingCreate AuditAction = "qa_finding.create"
 	AuditQAFindingUpdate AuditAction = "qa_finding.update"
 	AuditQAFindingDelete AuditAction = "qa_finding.delete"

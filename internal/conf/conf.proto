@@ -85,6 +85,11 @@ message Config {
   // Accepts remotes on the server's own machine: file:// ones and hosts with
   // a loopback or link-local address. Refused in production.
   bool git_allow_local_remotes = 71;
+  // How long control of a live browser outlasts the last sign of life of its
+  // holder.
+  int32 takeover_lock_ttl_seconds = 72;
+  // How long the closed live preview of the holder has to come back.
+  int32 takeover_reconnect_grace_seconds = 73;
 }
 
 // Runner holds the Docker runner settings. Limits and timeouts are the

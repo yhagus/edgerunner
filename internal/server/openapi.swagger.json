@@ -42,12 +42,20 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
+      "name": "BrowserAuthStateService",
+      "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
+    },
+    {
       "name": "EnvironmentSecretService",
       "description": "EnvironmentSecretService manages the Environment Secrets of a Target\nEnvironment. Values are write-only: no response contains one."
     },
     {
       "name": "GitCredentialService",
       "description": "GitCredentialService manages the credentials Tracked Repositories are\nfetched with. No response ever contains a secret."
+    },
+    {
+      "name": "InteractiveTakeoverService",
+      "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
     },
     {
       "name": "ProjectService"
@@ -70,7 +78,7 @@
     },
     {
       "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {userId, name, claimedAt} or null, automation, ended:\n    {reason, userId, name} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "TrackedRepositoryService"
@@ -2679,6 +2687,86 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states": {
+      "get": {
+        "summary": "ListBrowserAuthStates returns the states ordered by label.",
+        "operationId": "BrowserAuthStateService_ListBrowserAuthStates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBrowserAuthStatesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states/{id}": {
+      "delete": {
+        "summary": "DeleteBrowserAuthState deletes a state. Test Runs that are queued with it\nend with BROWSER_AUTH_STATE_DELETED.",
+        "operationId": "BrowserAuthStateService_DeleteBrowserAuthState",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteBrowserAuthStateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings": {
       "get": {
         "summary": "ListBranchMappings returns one item per Tracked Repository of the\nProject, ordered by its name, with or without a stored mapping.",
@@ -3461,6 +3549,219 @@
         ],
         "tags": [
           "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/takeover": {
+      "get": {
+        "summary": "GetTakeover says who has control. A mode without a screen is a conflict,\nTEST_RUN_HAS_NO_PREVIEW.",
+        "operationId": "InteractiveTakeoverService_GetTakeover",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TakeoverView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "InteractiveTakeoverService"
+        ]
+      },
+      "post": {
+        "summary": "ClaimTakeover takes control. It fails with TAKEOVER_HELD while somebody has\nit, also the same user in another tab, whom details[holder] names, and with\nTEST_RUN_NOT_LIVE unless the preview of the run is live.",
+        "operationId": "InteractiveTakeoverService_ClaimTakeover",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1HeldTakeoverView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/InteractiveTakeoverServiceClaimTakeoverBody"
+            }
+          }
+        ],
+        "tags": [
+          "InteractiveTakeoverService"
+        ]
+      },
+      "put": {
+        "summary": "RenewTakeover keeps control. Call it after a reconnect with the viewer_id of\nthe new preview, or every third of the lock time without any preview. A\nconnected preview does it by itself. It fails with TAKEOVER_LOST when\ncontrol has ended or belongs to another tab or session.",
+        "operationId": "InteractiveTakeoverService_RenewTakeover",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1HeldTakeoverView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/InteractiveTakeoverServiceRenewTakeoverBody"
+            }
+          }
+        ],
+        "tags": [
+          "InteractiveTakeoverService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/takeover/release": {
+      "post": {
+        "summary": "ReleaseTakeover gives control back, and the automation goes on. Releasing a\ntakeover that is over does nothing.",
+        "operationId": "InteractiveTakeoverService_ReleaseTakeover",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReleaseTakeoverResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/InteractiveTakeoverServiceReleaseTakeoverBody"
+            }
+          }
+        ],
+        "tags": [
+          "InteractiveTakeoverService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{testRunId}/auth-states": {
+      "post": {
+        "summary": "CreateBrowserAuthState saves the session of the browser of a live Test Run\nfor the run's Target Environment. The user also needs\ninteractive_takeover:claim. While somebody has control, only they can save:\nthe request has their takeover_id, or fails with TAKEOVER_HELD or\nTAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no\npage is open), BROWSER_AUTH_STATE_EMPTY (no cookies and no storage),\nBROWSER_AUTH_STATE_TOO_LARGE (over 1 MiB) and\nBROWSER_AUTH_STATE_LABEL_TAKEN.",
+        "operationId": "BrowserAuthStateService_CreateBrowserAuthState",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BrowserAuthStateView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "testRunId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/BrowserAuthStateServiceCreateBrowserAuthStateBody"
+            }
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
         ]
       }
     },
@@ -4772,6 +5073,23 @@
     "ArtifactServiceCreateArtifactLinkBody": {
       "type": "object"
     },
+    "BrowserAuthStateServiceCreateBrowserAuthStateBody": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Unique in the Target Environment, upper and lower case being different."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "Overwrites the state that has the label already. It keeps its ID, so\nwhatever refers to it uses the new session."
+        },
+        "takeoverId": {
+          "type": "string",
+          "description": "That of the caller's takeover. May be empty while nobody has control."
+        }
+      }
+    },
     "ChatThreadServiceCancelChatTurnBody": {
       "type": "object",
       "properties": {
@@ -4878,6 +5196,35 @@
         },
         "username": {
           "type": "string"
+        }
+      }
+    },
+    "InteractiveTakeoverServiceClaimTakeoverBody": {
+      "type": "object",
+      "properties": {
+        "viewerId": {
+          "type": "string",
+          "description": "The viewer_id of CreateTestRunPreviewLink, whose preview gets control. It\nmay be open already. Without one the automation only pauses."
+        }
+      }
+    },
+    "InteractiveTakeoverServiceReleaseTakeoverBody": {
+      "type": "object",
+      "properties": {
+        "takeoverId": {
+          "type": "string"
+        }
+      }
+    },
+    "InteractiveTakeoverServiceRenewTakeoverBody": {
+      "type": "object",
+      "properties": {
+        "takeoverId": {
+          "type": "string"
+        },
+        "viewerId": {
+          "type": "string",
+          "description": "Moves control to another preview. Empty keeps the one it has."
         }
       }
     },
@@ -5147,6 +5494,10 @@
           "type": "integer",
           "format": "int32",
           "description": "How long the browser waits before each action, so that people can follow\nit. For ui_live only; 500 is a good choice."
+        },
+        "authStateId": {
+          "type": "string",
+          "description": "A Browser Auth State of the Target Environment. Browsers and API requests\nof the tests start with its cookies, and pages with its storage."
         }
       }
     },
@@ -5420,6 +5771,49 @@
             "type": "object",
             "$ref": "#/definitions/v1BranchOverride"
           }
+        }
+      }
+    },
+    "v1BrowserAuthStateUser": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BrowserAuthStateView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "cookies": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many cookies are in it, and how many origins with storage."
+        },
+        "origins": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "capturedBy": {
+          "$ref": "#/definitions/v1BrowserAuthStateUser",
+          "description": "null after the user was deleted."
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was saved, or replaced."
         }
       }
     },
@@ -6077,6 +6471,10 @@
         "expiresAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "viewerId": {
+          "type": "string",
+          "description": "Names the preview that opens the URL first, for an Interactive Takeover."
         }
       }
     },
@@ -6104,6 +6502,9 @@
       "type": "object"
     },
     "v1DeleteBranchMappingResponse": {
+      "type": "object"
+    },
+    "v1DeleteBrowserAuthStateResponse": {
       "type": "object"
     },
     "v1DeleteCatalogSelectionResponse": {
@@ -6513,6 +6914,24 @@
         }
       }
     },
+    "v1HeldTakeoverView": {
+      "type": "object",
+      "properties": {
+        "takeoverId": {
+          "type": "string",
+          "description": "Names this takeover in the other operations. Keep it in the tab."
+        },
+        "takeover": {
+          "$ref": "#/definitions/v1TakeoverView"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When control ends without another sign of life."
+        }
+      },
+      "description": "HeldTakeoverView is a takeover as its holder sees it."
+    },
     "v1ListAuthProfilesResponse": {
       "type": "object",
       "properties": {
@@ -6550,6 +6969,18 @@
         "truncated": {
           "type": "boolean",
           "description": "More branches match: narrow the search."
+        }
+      }
+    },
+    "v1ListBrowserAuthStatesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BrowserAuthStateView"
+          }
         }
       }
     },
@@ -7465,6 +7896,9 @@
         }
       }
     },
+    "v1ReleaseTakeoverResponse": {
+      "type": "object"
+    },
     "v1RemoteMcpHeader": {
       "type": "object",
       "properties": {
@@ -7741,6 +8175,64 @@
         }
       }
     },
+    "v1TakeoverEnd": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "released; expired (no sign of life); disconnected (the preview closed and\ndid not come back); access_lost (signed out, deactivated or without the\npermission); or run_ended."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Who had control."
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1TakeoverHolder": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1TakeoverView": {
+      "type": "object",
+      "properties": {
+        "holder": {
+          "$ref": "#/definitions/v1TakeoverHolder",
+          "description": "null while nobody has control."
+        },
+        "automation": {
+          "type": "string",
+          "description": "running; pausing (somebody has control, and an action that began before is\nstill under way); paused; or none (there is no browser to control now)."
+        },
+        "ended": {
+          "$ref": "#/definitions/v1TakeoverEnd",
+          "description": "How the latest takeover ended; null while somebody has control and when\nnobody ever had it."
+        },
+        "timeLimitAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the run is stopped at the latest. Time in a takeover counts. null\nbefore the tests start."
+        },
+        "pausedMs": {
+          "type": "number",
+          "format": "double",
+          "description": "For how long the automation has stood still in earlier takeovers of the run."
+        }
+      }
+    },
     "v1TargetEnvironmentView": {
       "type": "object",
       "properties": {
@@ -7806,6 +8298,19 @@
         }
       }
     },
+    "v1TestRunAuthState": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty after the state was deleted."
+        },
+        "label": {
+          "type": "string",
+          "description": "The label at the launch."
+        }
+      }
+    },
     "v1TestRunCounts": {
       "type": "object",
       "properties": {
@@ -7858,7 +8363,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,\nTIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, RUNNER_UNAVAILABLE,\nRUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL."
+          "description": "TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,\nTIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, BROWSER_AUTH_STATE_DELETED,\nRUNNER_UNAVAILABLE, RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL."
         },
         "message": {
           "type": "string",
@@ -8074,6 +8579,20 @@
           "type": "integer",
           "format": "int32",
           "description": "How long the browser waits before each action."
+        },
+        "authState": {
+          "$ref": "#/definitions/v1TestRunAuthState",
+          "description": "The Browser Auth State that the tests started with; null without one."
+        },
+        "timeLimitAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the run is stopped at the latest, also during an Interactive Takeover;\nnull before its tests start."
+        },
+        "pausedMs": {
+          "type": "number",
+          "format": "double",
+          "description": "For how long Interactive Takeovers held the automation. It is part of\nduration_ms, and no part of the durations of the tests."
         }
       }
     },

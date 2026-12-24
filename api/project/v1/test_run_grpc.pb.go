@@ -50,6 +50,8 @@ const (
 //	log {lines: [{text, stderr}], skipped}, where skipped counts the lines
 //	  left out of the stream; the Test Artifact run.log has them
 //	preview {state}, where state is that of TestRunView.preview
+//	takeover {holder: {userId, name, claimedAt} or null, automation, ended:
+//	  {reason, userId, name} or null}, as in TakeoverView
 //	artifacts_saving {}
 //	run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //	reset {}: events are missing, load the run again
@@ -191,6 +193,8 @@ func (c *testRunServiceClient) CreateTestRunPreviewLink(ctx context.Context, in 
 //	log {lines: [{text, stderr}], skipped}, where skipped counts the lines
 //	  left out of the stream; the Test Artifact run.log has them
 //	preview {state}, where state is that of TestRunView.preview
+//	takeover {holder: {userId, name, claimedAt} or null, automation, ended:
+//	  {reason, userId, name} or null}, as in TakeoverView
 //	artifacts_saving {}
 //	run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //	reset {}: events are missing, load the run again

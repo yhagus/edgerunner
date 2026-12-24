@@ -23,6 +23,9 @@ type TestRun struct {
 	// ChatThreadID is the Chat Thread whose agent launched the run, or empty.
 	ChatThreadID string
 	Selection    TestSelection
+	// AuthStateLabel is the label that the Browser Auth State had at the
+	// launch. It is empty for a run without one.
+	AuthStateLabel string
 	// Refs are the refs of the Tracked Repositories at the launch. They are
 	// recorded only: the run cannot see product code.
 	Refs []RepositoryRef
@@ -42,6 +45,12 @@ type TestRun struct {
 	WaitingSince *time.Time
 	// StartedAt, CancelRequestedAt and FinishedAt are nil until then.
 	StartedAt, CancelRequestedAt, FinishedAt *time.Time
+	// TimeLimitAt is when the run is stopped if it still goes on, also during a
+	// takeover. It is nil before the tests start.
+	TimeLimitAt *time.Time
+	// Paused is for how long the automation stood still for takeovers. It is part
+	// of Duration.
+	Paused time.Duration
 }
 
 // Duration is the time from the start to the end, or 0 before that.
@@ -65,6 +74,10 @@ type TestSelection struct {
 	// SlowMotion is how long a browser that can be watched waits before each
 	// action.
 	SlowMotion time.Duration
+	// AuthStateID is the Browser Auth State of the Target Environment that the
+	// tests start with, or empty for none. In a TestRun it is also empty after
+	// the state was deleted: see TestRun.AuthStateLabel.
+	AuthStateID string
 }
 
 // TestRunStatus is the state of a Test Run.
@@ -106,6 +119,7 @@ const (
 	RunTimeLimitReached   TestRunFailureCode = "TIMED_OUT"
 	RunCancelledByUser    TestRunFailureCode = "CANCELLED"
 	RunEnvironmentDeleted TestRunFailureCode = "ENVIRONMENT_DELETED"
+	RunAuthStateDeleted   TestRunFailureCode = "BROWSER_AUTH_STATE_DELETED"
 	RunRunnerUnavailable  TestRunFailureCode = "RUNNER_UNAVAILABLE"
 	RunRunnerLost         TestRunFailureCode = "RUNNER_LOST"
 	RunWorkerStopped      TestRunFailureCode = "WORKER_STOPPED"
@@ -121,6 +135,7 @@ var testRunFailureMessages = map[TestRunFailureCode]string{
 	RunTimeLimitReached:   "The run reached the time limit and was stopped.",
 	RunCancelledByUser:    "The run was cancelled.",
 	RunEnvironmentDeleted: "The Target Environment was deleted before the run started.",
+	RunAuthStateDeleted:   "The Browser Auth State was deleted before the run started.",
 	RunRunnerUnavailable:  "No runner could be started. See the server logs.",
 	RunRunnerLost:         "The runner stopped unexpectedly, for example because it ran out of memory.",
 	RunWorkerStopped:      "The platform was shut down or updated during the run. Start it again.",
@@ -202,6 +217,10 @@ type TestRunRepo interface {
 	// SetTestRunPreview changes the Preview of a running run. The end of a run
 	// also ends its preview.
 	SetTestRunPreview(ctx context.Context, id string, state PreviewState) error
+	// SetTestRunTimeLimit records when a running run is stopped at the latest.
+	SetTestRunTimeLimit(ctx context.Context, id string, at time.Time) error
+	// AddTestRunPause adds to TestRun.Paused of a running run.
+	AddTestRunPause(ctx context.Context, id string, paused time.Duration) error
 	// SaveTestRunProgress stores the counts and the results that changed. ok is
 	// false when the run is no longer running.
 	SaveTestRunProgress(ctx context.Context, id string, counts TestCounts, truncated bool, results []TestResult) (ok bool, err error)
@@ -236,11 +255,14 @@ type TestRunUsecase struct {
 	Leases    Leases
 	Events    LiveEvents
 	Takeovers Takeovers
-	Artifacts *ArtifactStore
-	Users     ProfileReader
-	Worker    TestRunWorker
-	Audit     *Auditor
-	Logger    *slog.Logger
+	// AuthStates are chosen for runs, and AuthStateRequests save them.
+	AuthStates        BrowserAuthStateUsecase
+	AuthStateRequests AuthStateRequests
+	Artifacts         *ArtifactStore
+	Users             ProfileReader
+	Worker            TestRunWorker
+	Audit             *Auditor
+	Logger            *slog.Logger
 }
 
 // NewTestRun is what a user or an agent wants to run.
@@ -255,7 +277,8 @@ type NewTestRun struct {
 }
 
 // Create queues a run. It returns NotFound when the Target Environment or an
-// overridden Tracked Repository is not in the Project, and Unavailable when
+// overridden Tracked Repository is not in the Project, UnknownBrowserAuthState
+// when the environment lacks the chosen Browser Auth State, and Unavailable when
 // the queue cannot be reached.
 func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
 	run := TestRun{Status: TestRunQueued}
@@ -266,6 +289,13 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 	}
 	if run, err = newTestRun(in, resolved.Environment, resolved.Repositories, TestRunQueued); err != nil {
 		return TestRun{}, err
+	}
+	if in.Selection.AuthStateID != "" {
+		state, err := uc.AuthStates.Find(ctx, in.ProjectID, in.EnvironmentID, in.Selection.AuthStateID)
+		if err != nil {
+			return TestRun{}, err
+		}
+		run.AuthStateLabel = state.Label
 	}
 	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
 		return TestRun{}, err
@@ -313,6 +343,9 @@ func (uc TestRunUsecase) auditCreate(ctx context.Context, in NewTestRun, id stri
 		Details: map[string]any{"project_id": in.ProjectID, "environment_id": in.EnvironmentID, "mode": string(in.Selection.Mode)}}
 	if in.ChatThreadID != "" {
 		event.Details["chat_thread_id"] = in.ChatThreadID
+	}
+	if in.Selection.AuthStateID != "" {
+		event.Details["auth_state_id"] = in.Selection.AuthStateID
 	}
 	uc.Audit.Result(ctx, event, err)
 }

@@ -44,6 +44,8 @@ type daemon struct {
 	protocol.UnimplementedRunnerServiceServer
 	processes *processes
 	busy      atomic.Bool
+	// takeover is that of the live run that is going on, or nil.
+	takeover atomic.Pointer[takeover]
 }
 
 // Describe implements protocol.RunnerServiceServer.
@@ -157,6 +159,15 @@ func (r *execution) run() (int, error) {
 	}
 	defer progress.close()
 	if program.display {
+		takeover, err := newTakeover()
+		if err != nil {
+			return 0, err
+		}
+		r.takeover.Store(takeover)
+		defer func() {
+			r.takeover.Store(nil)
+			takeover.close()
+		}()
 		if err := r.startDisplay(); err != nil {
 			return 0, err
 		}
@@ -266,6 +277,7 @@ func (r *execution) receive(pid int, messages *lineSocket) {
 		switch m := request.GetMessage().(type) {
 		case *protocol.RunRequest_Interrupt:
 			_ = unix.Kill(pid, unix.SIGINT) // It may have ended.
+			r.takeover.Load().free()        // What is paused could not end in good order.
 		case *protocol.RunRequest_Tool:
 			messages.write(m.Tool)
 		}

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "edgerunner/api/project/v1"
@@ -29,7 +30,7 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 	run, err := s.Runs.Create(ctx, biz.NewTestRun{ProjectID: in.ProjectId, EnvironmentID: in.EnvironmentId, RefOverrides: overrides,
 		LaunchedBy: Current(ctx).Profile.ID,
 		Selection: biz.TestSelection{Mode: biz.PlaywrightMode(in.Mode), Files: in.Files, Tags: in.Tags, Retries: int(in.Retries),
-			SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond}})
+			SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond, AuthStateID: in.AuthStateId}})
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +118,9 @@ func (s *TestRunService) CreateTestRunEventLink(ctx context.Context, in *v1.Crea
 	return &v1.CreateTestRunEventLinkResponse{Url: url, ExpiresAt: timestamppb.New(expiresAt)}, nil
 }
 
+// PreviewViewer is the query parameter with the viewer ID of a preview.
+const PreviewViewer = "viewer"
+
 // TestRunPreviewPath returns the path of the live preview of a run.
 func TestRunPreviewPath(projectID, id string) string {
 	return APIPrefix + "projects/" + projectID + "/test-runs/" + id + "/preview"
@@ -132,7 +136,8 @@ func (s *TestRunService) CreateTestRunPreviewLink(ctx context.Context, in *v1.Cr
 	if err != nil {
 		return nil, err
 	}
-	return &v1.CreateTestRunPreviewLinkResponse{Url: url, ExpiresAt: timestamppb.New(expiresAt)}, nil
+	viewerID := uuid.NewString()
+	return &v1.CreateTestRunPreviewLinkResponse{Url: url + "?" + PreviewViewer + "=" + viewerID, ExpiresAt: timestamppb.New(expiresAt), ViewerId: viewerID}, nil
 }
 
 func testRunView(run biz.TestRun) *v1.TestRunView {
@@ -148,6 +153,10 @@ func testRunView(run biz.TestRun) *v1.TestRunView {
 		CancelRequestedAt:     optionalTime(run.CancelRequestedAt), FinishedAt: optionalTime(run.FinishedAt),
 		OmittedArtifactCount: int32(run.Omitted.Count), ResultsTruncated: run.ResultsTruncated,
 		Preview: string(run.Preview), SlowMotionMs: int32(run.Selection.SlowMotion.Milliseconds())}
+	view.TimeLimitAt, view.PausedMs = optionalTime(run.TimeLimitAt), float64(run.Paused.Milliseconds())
+	if run.AuthStateLabel != "" {
+		view.AuthState = &v1.TestRunAuthState{Id: run.Selection.AuthStateID, Label: run.AuthStateLabel}
+	}
 	if run.Failure.Code != "" {
 		view.Failure = &v1.TestRunFailure{Code: string(run.Failure.Code), Message: run.Failure.Code.Message(), Detail: run.Failure.Detail}
 	}

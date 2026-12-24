@@ -57,6 +57,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	projectv1.RegisterTargetEnvironmentServiceHTTPServer(srv, services.TargetEnvironments)
 	projectv1.RegisterEnvironmentSecretServiceHTTPServer(srv, services.EnvironmentSecrets)
 	projectv1.RegisterTestRunServiceHTTPServer(srv, services.TestRuns)
+	projectv1.RegisterInteractiveTakeoverServiceHTTPServer(srv, services.InteractiveTakeovers)
+	projectv1.RegisterBrowserAuthStateServiceHTTPServer(srv, services.BrowserAuthStates)
 	projectv1.RegisterQaFindingServiceHTTPServer(srv, services.QAFindings)
 	chatv1.RegisterChatThreadServiceHTTPServer(srv, services.ChatThreads)
 	runnerv1.RegisterRunnerSettingsServiceHTTPServer(srv, services.RunnerSettings)

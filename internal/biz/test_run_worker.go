@@ -72,9 +72,15 @@ type TestRunWorker struct {
 	Leases       Leases
 	Queue        TestRunQueue
 	Screens      Screens
-	Limits       ArtifactLimits
-	Logger       *slog.Logger
-	Jobs         JobRecorder // Optional.
+	Takeovers    Takeovers
+	// AuthStates are read for a run and saved from its browser, on
+	// AuthStateRequests.
+	AuthStates        BrowserAuthStateUsecase
+	AuthStateRequests AuthStateRequests
+	Access            AccessChecker
+	Limits            ArtifactLimits
+	Logger            *slog.Logger
+	Jobs              JobRecorder // Optional.
 }
 
 // Execute runs the queued run with the ID. It first waits for a runner, for
@@ -194,6 +200,8 @@ type execution struct {
 	prepared func(hide *redact.Redactor, secrets map[string]Secret)
 	// explorations are what the browser of an exploratory run does.
 	explorations <-chan Exploration
+	// control decides who uses the browser. Nil makes one.
+	control *browserControl
 }
 
 // run executes a run that is running and records its end. It holds the
@@ -249,6 +257,14 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		return failed("environment secrets not read", err, RunInternal)
 	}
 
+	authState, err := w.authState(work, run, hide)
+	if errors.Is(err, NotFound) {
+		return endedBy(TestRunError, RunAuthStateDeleted)
+	}
+	if err != nil {
+		return failed("browser auth state not read", err, RunInternal)
+	}
+
 	if how.prepared != nil {
 		how.prepared(hide, secrets)
 	}
@@ -277,7 +293,7 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		return end
 	}
 
-	result, err := w.playwright(ctx, lease, work, workspace, run, how, secrets, progress.handle)
+	result, err := w.playwright(ctx, lease, work, workspace, run, how, playwrightSecrets{hide, secrets, authState}, progress.handle)
 	progress.stop()
 	end, stopped := interrupted()
 	switch {
@@ -299,10 +315,32 @@ func endedBy(status TestRunStatus, code TestRunFailureCode) TestRunEnd {
 	return TestRunEnd{Status: status, Failure: TestRunFailure{Code: code}}
 }
 
+// authState returns the Browser Auth State of the run, if it has one, and
+// hides what is in it. It returns NotFound when that was deleted meanwhile:
+// without it the run would test something else.
+func (w TestRunWorker) authState(ctx context.Context, run TestRun, hide *redact.Redactor) (Secret, error) {
+	if run.AuthStateLabel == "" {
+		return Secret{}, nil
+	}
+	if run.Selection.AuthStateID == "" {
+		return Secret{}, NotFound
+	}
+	state, hidden, err := w.AuthStates.ForPlaywright(ctx, run.ProjectID, run.Environment.ID, run.Selection.AuthStateID)
+	hide.Extend(hidden...)
+	return state, err
+}
+
+// playwrightSecrets is what the tests of a run get, and what hides it.
+type playwrightSecrets struct {
+	hide        *redact.Redactor
+	environment map[string]Secret
+	authState   Secret
+}
+
 // playwright runs the tests in a runner of their own. The runner is gone when
 // it returns.
 func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context.Context, workspace Workspace, run TestRun, how execution,
-	secrets map[string]Secret, event func(PlaywrightEvent)) (PlaywrightResult, error) {
+	secrets playwrightSecrets, event func(PlaywrightEvent)) (PlaywrightResult, error) {
 	runner, err := w.Runners.Create(work, RunnerSpec{Reservation: how.reservation, Workspace: workspace, Labels: map[string]string{"test_run": run.ID}})
 	if err != nil {
 		return PlaywrightResult{}, err
@@ -320,11 +358,20 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	defer context.AfterFunc(ctx, destroy)()
 	defer context.AfterFunc(lease.Held(), destroy)()
 	if run.Selection.Mode.HasScreen() {
-		defer w.showScreen(ctx, run, runner, how.previewed)()
+		control := how.control
+		if control == nil {
+			control = newBrowserControl()
+		}
+		defer w.showScreen(ctx, run, runner, control, secrets.hide, how.previewed)()
+		defer w.steer(ctx, work, run, runner, control, secrets.hide)()
+	}
+	timeout := how.reservation.Settings.RunTimeout
+	if err := w.Repo.SetTestRunTimeLimit(work, run.ID, time.Now().UTC().Add(timeout)); err != nil {
+		w.Logger.WarnContext(ctx, "time limit of a test run not recorded", "test_run_id", run.ID, "error", err)
 	}
 	return runner.Playwright(work, PlaywrightRun{Mode: run.Selection.Mode, Files: run.Selection.Files, Grep: tagPattern(run.Selection.Tags),
 		Retries: run.Selection.Retries, WebBaseURL: withSlash(run.Environment.WebBaseURL), APIBaseURL: withSlash(run.Environment.APIBaseURL),
-		SlowMotion: run.Selection.SlowMotion, Explorations: how.explorations, Secrets: secrets, Timeout: how.reservation.Settings.RunTimeout}, event)
+		SlowMotion: run.Selection.SlowMotion, Explorations: how.explorations, Secrets: secrets.environment, AuthState: secrets.authState, Timeout: timeout}, event)
 }
 
 // tagPattern returns the regular expression that finds one of tags as a whole

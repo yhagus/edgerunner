@@ -95,8 +95,13 @@ type Config struct {
 	// Accepts remotes on the server's own machine: file:// ones and hosts with
 	// a loopback or link-local address. Refused in production.
 	GitAllowLocalRemotes bool `protobuf:"varint,71,opt,name=git_allow_local_remotes,json=gitAllowLocalRemotes,proto3" json:"git_allow_local_remotes,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// How long control of a live browser outlasts the last sign of life of its
+	// holder.
+	TakeoverLockTtlSeconds int32 `protobuf:"varint,72,opt,name=takeover_lock_ttl_seconds,json=takeoverLockTtlSeconds,proto3" json:"takeover_lock_ttl_seconds,omitempty"`
+	// How long the closed live preview of the holder has to come back.
+	TakeoverReconnectGraceSeconds int32 `protobuf:"varint,73,opt,name=takeover_reconnect_grace_seconds,json=takeoverReconnectGraceSeconds,proto3" json:"takeover_reconnect_grace_seconds,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -477,6 +482,20 @@ func (x *Config) GetGitAllowLocalRemotes() bool {
 		return x.GitAllowLocalRemotes
 	}
 	return false
+}
+
+func (x *Config) GetTakeoverLockTtlSeconds() int32 {
+	if x != nil {
+		return x.TakeoverLockTtlSeconds
+	}
+	return 0
+}
+
+func (x *Config) GetTakeoverReconnectGraceSeconds() int32 {
+	if x != nil {
+		return x.TakeoverReconnectGraceSeconds
+	}
+	return 0
 }
 
 // Runner holds the Docker runner settings. Limits and timeouts are the
@@ -935,7 +954,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xa7\x10\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xab\x11\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -992,7 +1011,9 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x18git_sync_timeout_seconds\x18D \x01(\x05R\x15gitSyncTimeoutSeconds\x12\x1e\n" +
 	"\vgit_ca_file\x18E \x01(\tR\tgitCaFile\x12-\n" +
 	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x125\n" +
-	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\xe2\x03\n" +
+	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\x129\n" +
+	"\x19takeover_lock_ttl_seconds\x18H \x01(\x05R\x16takeoverLockTtlSeconds\x12G\n" +
+	" takeover_reconnect_grace_seconds\x18I \x01(\x05R\x1dtakeoverReconnectGraceSeconds\"\xe2\x03\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +

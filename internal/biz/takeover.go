@@ -125,17 +125,17 @@ type Takeovers interface {
 // preview that gets the keyboard and the pointer, from its link. Without one
 // the automation only pauses. The errors are those of Previewed,
 // TestRunNotLive and *TakeoverHeldError.
-func (uc TestRunUsecase) ClaimTakeover(ctx context.Context, by Identity, projectID, id, viewerID string) (_ Takeover, err error) {
+func (uc TestRunUsecase) ClaimTakeover(ctx context.Context, by Identity, projectID, id, viewerID string) (run TestRun, takeover Takeover, err error) {
 	defer func() { uc.auditTakeover(ctx, AuditTakeoverClaim, projectID, id, err) }()
-	if _, err := uc.controllable(ctx, projectID, id); err != nil {
-		return Takeover{}, err
+	if run, err = uc.controllable(ctx, projectID, id); err != nil {
+		return TestRun{}, Takeover{}, err
 	}
-	takeover, err := uc.Takeovers.Claim(ctx, id, TakeoverHolder{ID: uuid.NewString(), User: TestRunUser{ID: by.Profile.ID, Name: by.Profile.Name},
+	takeover, err = uc.Takeovers.Claim(ctx, id, TakeoverHolder{ID: uuid.NewString(), User: TestRunUser{ID: by.Profile.ID, Name: by.Profile.Name},
 		SessionID: by.SessionID, ViewerID: viewerID, ClaimedAt: time.Now().UTC()})
 	if errors.Is(err, ErrTakeoverClosed) {
-		return Takeover{}, TestRunNotLive
+		err = TestRunNotLive
 	}
-	return takeover, err
+	return run, takeover, err
 }
 
 // controllable returns a run whose browser is there right now.
@@ -149,11 +149,13 @@ func (uc TestRunUsecase) controllable(ctx context.Context, projectID, id string)
 
 // RenewTakeover keeps control, and moves it to the preview viewerID after a
 // reconnect. It returns TakeoverLost when by no longer has the takeover.
-func (uc TestRunUsecase) RenewTakeover(ctx context.Context, by Identity, projectID, id, takeoverID, viewerID string) (Takeover, error) {
-	if _, err := uc.ownTakeover(ctx, by, projectID, id, takeoverID); err != nil {
-		return Takeover{}, err
+func (uc TestRunUsecase) RenewTakeover(ctx context.Context, by Identity, projectID, id, takeoverID, viewerID string) (TestRun, Takeover, error) {
+	run, err := uc.ownTakeover(ctx, by, projectID, id, takeoverID)
+	if err != nil {
+		return TestRun{}, Takeover{}, err
 	}
-	return uc.Takeovers.Renew(ctx, id, takeoverID, viewerID)
+	takeover, err := uc.Takeovers.Renew(ctx, id, takeoverID, viewerID)
+	return run, takeover, err
 }
 
 // ReleaseTakeover gives control back. A takeover that is over is no error.
@@ -167,20 +169,32 @@ func (uc TestRunUsecase) ReleaseTakeover(ctx context.Context, by Identity, proje
 	return uc.Takeovers.End(ctx, id, takeoverID, TakeoverReleased)
 }
 
-// ownTakeover returns the takeover with the ID if by holds it, or TakeoverLost.
-// Its ID alone is not enough: control belongs to one Login Session.
-func (uc TestRunUsecase) ownTakeover(ctx context.Context, by Identity, projectID, id, takeoverID string) (Takeover, error) {
-	if _, err := uc.Previewed(ctx, projectID, id); err != nil {
-		return Takeover{}, err
-	}
-	takeover, err := uc.Takeovers.Current(ctx, id)
+// ownTakeover returns the run if by has the takeover with the ID, or
+// TakeoverLost. The ID alone is not enough: control belongs to one Login
+// Session.
+func (uc TestRunUsecase) ownTakeover(ctx context.Context, by Identity, projectID, id, takeoverID string) (TestRun, error) {
+	run, takeover, err := uc.Takeover(ctx, projectID, id)
 	if err != nil {
-		return Takeover{}, err
+		return TestRun{}, err
 	}
-	if h := takeover.Holder; h == nil || h.ID != takeoverID || h.User.ID != by.Profile.ID || h.SessionID != by.SessionID {
-		return Takeover{}, TakeoverLost
+	if h := takeover.Holder; h == nil || h.ID != takeoverID || !h.is(by) {
+		return TestRun{}, TakeoverLost
 	}
-	return takeover, nil
+	return run, nil
+}
+
+// is reports whether by is the holder, in the same Login Session.
+func (h TakeoverHolder) is(by Identity) bool {
+	return h.User.ID == by.Profile.ID && h.SessionID == by.SessionID
+}
+
+// ControlsUntil returns until when the input of a preview counts, as long as
+// nothing else becomes known. It is the zero time when it does not count.
+func (t Takeover) ControlsUntil(by Identity, viewerID string) time.Time {
+	if h := t.Holder; h == nil || viewerID == "" || h.ViewerID != viewerID || !h.is(by) {
+		return time.Time{}
+	}
+	return t.ExpiresAt
 }
 
 // Takeover returns the run with who controls its browser. It returns the

@@ -36,10 +36,11 @@ const (
 func (d *daemon) Display(stream protocol.RunnerService_DisplayServer) error {
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
-	screen, err := dialScreen(ctx)
+	conn, err := dialScreen(ctx)
 	if err != nil {
 		return err
 	}
+	screen := &viewer{Conn: conn, input: rfb.Filter{Control: func() bool { return true }}}
 	defer screen.Close()
 	defer context.AfterFunc(ctx, func() { screen.Close() })()
 	go func() { // It ends with the stream, right after this function.
@@ -76,6 +77,42 @@ func (d *daemon) Display(stream protocol.RunnerService_DisplayServer) error {
 			}
 		}
 	}
+}
+
+// viewer is a connection to the VNC server that leaves nothing pressed when it
+// ends, however that happens. The control plane has decided whose input comes
+// here.
+type viewer struct {
+	net.Conn
+	mu     sync.Mutex
+	input  rfb.Filter
+	closed bool
+}
+
+func (v *viewer) Write(data []byte) (int, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.closed {
+		return 0, net.ErrClosed
+	}
+	passed, refused := v.input.Pass(data)
+	_ = v.SetWriteDeadline(time.Now().Add(writeTimeout))
+	if _, err := v.Conn.Write(passed); err != nil {
+		return 0, err
+	}
+	return len(data), refused
+}
+
+func (v *viewer) Close() error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.closed {
+		return nil
+	}
+	v.closed = true
+	_ = v.SetWriteDeadline(time.Now().Add(writeTimeout))
+	_, _ = v.Conn.Write(v.input.Release()) // Otherwise the screen is gone.
+	return v.Conn.Close()
 }
 
 // dialScreen connects to the VNC server and waits for it if need be.

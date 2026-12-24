@@ -13,7 +13,10 @@
 //	input/<n>.json        what a screen got from a keyboard or pointer, see ReadInput
 //
 // A Playwright run in a mode with a screen shows a small one, which Script
-// steps paint. The live preview works with it as with a real browser.
+// steps paint. The live preview works with it as with a real browser. So does
+// an Interactive Takeover: each step counts as an action, so the script pauses
+// before the next one, and at its end. A WaitFor or Hang that has begun is an
+// action under way, during which the automation is still "pausing".
 //
 // Requests contain credentials in clear text, so that tests can look for
 // them. The configuration refuses this package outside APP_ENV=test.
@@ -51,7 +54,16 @@ type Script struct {
 	// Turn makes this a script for turns, and Playwright one for runs.
 	Turn       []Step `json:"turn,omitempty"`
 	Playwright []Step `json:"playwright,omitempty"`
+	// AuthState is what the browser of a live run has in its cookies and storage,
+	// as storageState of Playwright returns it. Without one it is
+	// DefaultAuthState, and with null no page is open.
+	AuthState json.RawMessage `json:"authState,omitempty"`
 }
+
+// DefaultAuthState has one cookie and one entry in the local storage.
+const DefaultAuthState = `{"cookies":[{"name":"session","value":"fake-session-cookie","domain":"dev.acme.test","path":"/",` +
+	`"expires":-1,"httpOnly":true,"secure":true,"sameSite":"Lax"}],` +
+	`"origins":[{"origin":"https://dev.acme.test","localStorage":[{"name":"token","value":"fake-session-storage"}]}]}`
 
 // Step is one thing a script does. Exactly one field is set.
 type Step struct {

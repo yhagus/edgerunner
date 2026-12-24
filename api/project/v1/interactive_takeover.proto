@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// InteractiveTakeoverService gives one user at a time control of the browser of
+// a live Test Run, ui_live or exploratory. The automation stops before its next
+// action, and the keyboard and pointer of the holder's live preview count.
+//
+// Control belongs to a user in one tab: to the takeover_id that only the claim
+// returns, and to the preview of its viewer_id. It lasts as long as that preview
+// is connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and
+// TAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names
+// another one before. See "Interactive Takeover" in the README.
+//
+// The event takeover {holder, automation, ended} of the run has the fields of
+// TakeoverView but the last two, and comes with every change.
+service InteractiveTakeoverService {
+  // GetTakeover says who has control. A mode without a screen is a conflict,
+  // TEST_RUN_HAS_NO_PREVIEW.
+  rpc GetTakeover(GetTakeoverRequest) returns (TakeoverView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}/takeover"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+  // ClaimTakeover takes control. It fails with TAKEOVER_HELD while somebody has
+  // it, also the same user in another tab, whom details[holder] names, and with
+  // TEST_RUN_NOT_LIVE unless the preview of the run is live.
+  rpc ClaimTakeover(ClaimTakeoverRequest) returns (HeldTakeoverView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/takeover" body: "*"};
+    option (api.policy.v1.access) = {permission: "interactive_takeover:claim"};
+  }
+  // RenewTakeover keeps control. Call it after a reconnect with the viewer_id of
+  // the new preview, or every third of the lock time without any preview. A
+  // connected preview does it by itself. It fails with TAKEOVER_LOST when
+  // control has ended or belongs to another tab or session.
+  rpc RenewTakeover(RenewTakeoverRequest) returns (HeldTakeoverView) {
+    option (google.api.http) = {put: "/api/v1/projects/{project_id}/test-runs/{id}/takeover" body: "*"};
+    option (api.policy.v1.access) = {permission: "interactive_takeover:claim"};
+  }
+  // ReleaseTakeover gives control back, and the automation goes on. Releasing a
+  // takeover that is over does nothing.
+  rpc ReleaseTakeover(ReleaseTakeoverRequest) returns (ReleaseTakeoverResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/takeover/release" body: "*"};
+    option (api.policy.v1.access) = {permission: "interactive_takeover:claim"};
+  }
+}
+
+message TakeoverView {
+  // null while nobody has control.
+  TakeoverHolder holder = 1;
+  // running; pausing (somebody has control, and an action that began before is
+  // still under way); paused; or none (there is no browser to control now).
+  string automation = 2;
+  // How the latest takeover ended; null while somebody has control and when
+  // nobody ever had it.
+  TakeoverEnd ended = 3;
+  // When the run is stopped at the latest. Time in a takeover counts. null
+  // before the tests start.
+  google.protobuf.Timestamp time_limit_at = 4;
+  // For how long the automation has stood still in earlier takeovers of the run.
+  double paused_ms = 5;
+}
+
+message TakeoverHolder {
+  string user_id = 1;
+  string name = 2;
+  google.protobuf.Timestamp claimed_at = 3;
+}
+
+message TakeoverEnd {
+  // released; expired (no sign of life); disconnected (the preview closed and
+  // did not come back); access_lost (signed out, deactivated or without the
+  // permission); or run_ended.
+  string reason = 1;
+  // Who had control.
+  string user_id = 2;
+  string name = 3;
+}
+
+// HeldTakeoverView is a takeover as its holder sees it.
+message HeldTakeoverView {
+  // Names this takeover in the other operations. Keep it in the tab.
+  string takeover_id = 1;
+  TakeoverView takeover = 2;
+  // When control ends without another sign of life.
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message GetTakeoverRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message ClaimTakeoverRequest {
+  string project_id = 1;
+  string id = 2;
+  // The viewer_id of CreateTestRunPreviewLink, whose preview gets control. It
+  // may be open already. Without one the automation only pauses.
+  string viewer_id = 3 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+}
+message RenewTakeoverRequest {
+  string project_id = 1;
+  string id = 2;
+  string takeover_id = 3 [(buf.validate.field).string.uuid = true];
+  // Moves control to another preview. Empty keeps the one it has.
+  string viewer_id = 4 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+}
+message ReleaseTakeoverRequest {
+  string project_id = 1;
+  string id = 2;
+  string takeover_id = 3 [(buf.validate.field).string.uuid = true];
+}
+message ReleaseTakeoverResponse {}
