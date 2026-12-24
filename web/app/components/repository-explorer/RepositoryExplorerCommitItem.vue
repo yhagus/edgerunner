@@ -2,10 +2,18 @@
 import type { RouteLocationRaw } from 'vue-router'
 
 const props = defineProps<{
-  commit: GitCommit
+  commit: Pick<GitCommit, 'sha' | 'message'> & {
+    author: Pick<GitCommit['author'], 'name' | 'time'>
+  }
   commitLink: RouteLocationRaw
   /** The files as they were at this commit. */
   filesLink: RouteLocationRaw
+}>()
+
+defineSlots<{
+  /** Follows the author's name. */
+  attribution?(): unknown
+  actions?(): unknown
 }>()
 
 const subject = computed(() => commitSubject(props.commit))
@@ -20,8 +28,9 @@ const subject = computed(() => commitSubject(props.commit))
       >
         {{ subject }}
       </NuxtLink>
-      <p class="truncate text-xs text-muted">
+      <p class="text-xs wrap-anywhere text-muted">
         {{ commit.author.name }}
+        <slot name="attribution" />
         <template v-if="commit.author.time">
           · <NuxtTime :datetime="commit.author.time" relative numeric="auto" title />
         </template>
@@ -37,5 +46,6 @@ const subject = computed(() => commitSubject(props.commit))
         :aria-label="`Browse the files at ${shortSha(commit.sha)}`"
       />
     </UTooltip>
+    <slot name="actions" />
   </li>
 </template>

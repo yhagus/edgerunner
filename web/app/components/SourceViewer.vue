@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { defaultKeymap } from '@codemirror/commands'
-import { search, searchKeymap } from '@codemirror/search'
 import { RangeSet, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState } from '@codemirror/state'
 import {
@@ -101,15 +100,6 @@ const theme = EditorView.theme({
     backgroundColor: 'color-mix(in oklab, var(--ui-warning) 30%, var(--ui-bg))',
     color: 'var(--ui-text-highlighted)',
   },
-  '.cm-panels': { backgroundColor: 'var(--ui-bg-elevated)', color: 'var(--ui-text)' },
-  '.cm-panels-top': { borderBottom: '1px solid var(--ui-border)' },
-  '.cm-textfield, .cm-button': {
-    backgroundColor: 'var(--ui-bg)',
-    backgroundImage: 'none',
-    border: '1px solid var(--ui-border-accented)',
-    borderRadius: 'var(--ui-radius)',
-    color: 'var(--ui-text)',
-  },
 })
 
 /** The lines as Git counts them: a line feed ends a line instead of starting one. */
@@ -128,8 +118,8 @@ const view = useCodeView(
         },
       }),
       highlightedPositions,
-      search({ top: true }),
-      keymap.of([{ key: 'Enter', run: chooseSelectedLines }, ...searchKeymap, ...defaultKeymap]),
+      codeSearch,
+      keymap.of([{ key: 'Enter', run: chooseSelectedLines }, ...defaultKeymap]),
       EditorView.contentAttributes.of({
         'aria-label': `Source of ${props.path}`,
         'aria-describedby': hintId,

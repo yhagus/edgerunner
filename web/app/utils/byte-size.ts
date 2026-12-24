@@ -8,3 +8,8 @@ export function byteSize(bytes: number): string {
   if (unit === 0) return bytes === 1 ? '1 byte' : `${bytes} bytes`
   return `${(bytes / bytesPerKilobyte ** unit).toFixed(1)} ${units[unit]}`
 }
+
+/** How many bytes a text takes in the API and in Git. */
+export function utf8Length(text: string): number {
+  return new TextEncoder().encode(text).length
+}

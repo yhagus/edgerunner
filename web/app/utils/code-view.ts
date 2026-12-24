@@ -1,8 +1,9 @@
 import { HighlightStyle, LanguageDescription, syntaxHighlighting } from '@codemirror/language'
 import type { Language } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
+import { search, searchKeymap } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
-import { EditorView, highlightSpecialChars } from '@codemirror/view'
+import { EditorView, highlightSpecialChars, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 
 const colors = {
@@ -49,12 +50,27 @@ const theme = EditorView.theme({
 /** Direction overrides that CodeMirror does not mark by itself. They can disguise code. */
 const moreSpecialCharacters = /[\u202a-\u202c\u2068]/
 
-/** The look of read-only code, the same wherever it appears. */
+/** The look of code, the same wherever it appears. */
 export const codeAppearance: Extension = [
   theme,
   syntaxHighlighting(highlighting),
   highlightSpecialChars({ addSpecialChars: moreSpecialCharacters }),
 ]
+
+const searchTheme = EditorView.theme({
+  '.cm-panels': { backgroundColor: 'var(--ui-bg-elevated)', color: 'var(--ui-text)' },
+  '.cm-panels-top': { borderBottom: '1px solid var(--ui-border)' },
+  '.cm-textfield, .cm-button': {
+    backgroundColor: 'var(--ui-bg)',
+    backgroundImage: 'none',
+    border: '1px solid var(--ui-border-accented)',
+    borderRadius: 'var(--ui-radius)',
+    color: 'var(--ui-text)',
+  },
+})
+
+/** Takes the place of the browser's search, which does not find lines out of sight. */
+export const codeSearch: Extension = [search({ top: true }), keymap.of(searchKeymap), searchTheme]
 
 /**
  * Downloads the language of a file by its name. Without one, or when the
