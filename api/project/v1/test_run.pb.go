@@ -1020,7 +1020,7 @@ func (x *CreateTestRunRequest) GetAuthStateId() string {
 type TestRunRefOverride struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	// A branch, a tag, a full ref name or a full commit ID.
+	// A branch, a tag, a full ref name or a commit ID of at least 7 digits.
 	Ref           string `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

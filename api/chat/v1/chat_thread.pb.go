@@ -83,7 +83,7 @@ func (x *ChatUser) GetName() string {
 type BranchOverride struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	// A branch, a tag or a full commit SHA.
+	// A branch, a tag or a commit SHA of at least 7 digits.
 	Ref           string `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

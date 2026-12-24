@@ -6613,7 +6613,7 @@
         },
         "ref": {
           "type": "string",
-          "description": "A branch, a tag or a full commit SHA."
+          "description": "A branch, a tag or a commit SHA of at least 7 digits."
         }
       },
       "description": "BranchOverride replaces the Branch Mapping of a Tracked Repository."
@@ -9673,7 +9673,7 @@
         },
         "ref": {
           "type": "string",
-          "description": "A branch, a tag, a full ref name or a full commit ID."
+          "description": "A branch, a tag, a full ref name or a commit ID of at least 7 digits."
         }
       }
     },

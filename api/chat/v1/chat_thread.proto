@@ -89,7 +89,7 @@ message ChatUser {
 // BranchOverride replaces the Branch Mapping of a Tracked Repository.
 message BranchOverride {
   string repository_id = 1 [(buf.validate.field).string.uuid = true];
-  // A branch, a tag or a full commit SHA.
+  // A branch, a tag or a commit SHA of at least 7 digits.
   string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^[^\\x00-\\x20\\x7f]+$"}];
 }
 message BranchOverrides {
