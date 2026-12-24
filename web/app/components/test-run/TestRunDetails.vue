@@ -5,9 +5,12 @@ const props = defineProps<{ run: TestRun }>()
 const { can } = usePermissions()
 
 const facts = computed(() => {
-  const { environment, files, tags, retries, durationMs, mode } = props.run
+  const { environment, files, tags, retries, durationMs, mode, slowMotionMs } = props.run
   return [
     { term: 'Mode', text: testRunMode(mode).label },
+    ...(slowMotionMs > 0
+      ? [{ term: 'Slow motion', text: `${slowMotionMs} ms before each action` }]
+      : []),
     { term: 'Web base URL', text: environment.webBaseUrl },
     { term: 'API base URL', text: environment.apiBaseUrl },
     { term: 'Test Specs', text: files.join('\n') || 'All' },

@@ -13,6 +13,7 @@ const { launchRun } = useTestRuns()
 const schema = v.object({
   environmentId: v.pipe(v.string(), v.nonEmpty('Choose a Target Environment')),
   mode: v.picklist(['ui_headless', 'ui_live', 'api_only']),
+  isSlowMotion: v.boolean(),
   files: v.pipe(
     v.array(v.string()),
     v.maxLength(maxTestRunFiles, `Choose at most ${maxTestRunFiles} Test Specs`),
@@ -33,6 +34,7 @@ const suggestedEnvironment =
 const input = reactive<TestRunInput>({
   environmentId: suggestedEnvironment?.id ?? '',
   mode: props.draft.mode ?? 'ui_headless',
+  isSlowMotion: props.draft.isSlowMotion ?? false,
   files: props.draft.files ?? [],
   tags: props.draft.tags ?? [],
   retries: Math.min(props.draft.retries ?? 0, maxTestRunRetries),
@@ -77,12 +79,14 @@ function handleTagsChange(tags: string[]) {
   input.tags = [...new Set(tags.map(withAtSign))]
 }
 
-async function handleSubmit({ data }: FormSubmitEvent<TestRunInput>) {
+async function handleSubmit({ data: { isSlowMotion, ...data } }: FormSubmitEvent<TestRunInput>) {
   failure.value = undefined
   launching.value = true
   try {
     const run = await launchRun({
       ...data,
+      // Only this mode has a browser that people can watch.
+      ...(isSlowMotion && data.mode === 'ui_live' && { slowMotionMs: slowMotionMilliseconds }),
       refOverrides: Object.entries(refOverrides.value).map(([repositoryId, name]) => ({
         repositoryId,
         ref: name,
@@ -121,6 +125,13 @@ async function handleSubmit({ data }: FormSubmitEvent<TestRunInput>) {
 
     <UFormField name="mode">
       <URadioGroup v-model="input.mode" legend="Mode" :items="modeItems" variant="table" />
+      <UCheckbox
+        v-if="input.mode === 'ui_live'"
+        v-model="input.isSlowMotion"
+        label="Slow motion"
+        description="The browser waits half a second before each action, so that you can follow it."
+        class="mt-3"
+      />
     </UFormField>
 
     <UFormField v-if="can('qa_assets:read')" label="Test Specs" name="files" :help="filesHelp">

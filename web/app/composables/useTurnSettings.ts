@@ -63,6 +63,9 @@ export function useTurnSettings(
     set: (name) => (chosenModel.value = name),
   })
 
+  /** Whether the agent's browser waits before each action, so that people can follow it. */
+  const isSlowMotion = ref(false)
+
   /** What the user has to choose before the prompt can be sent. */
   const missing = computed(() => {
     if (!environmentId.value) return 'Choose a Target Environment.'
@@ -76,6 +79,7 @@ export function useTurnSettings(
     return {
       authProfileId: authProfileId.value,
       model: model.value,
+      ...(isSlowMotion.value && { slowMotionMs: slowMotionMilliseconds }),
       ...(chosenEnvironmentId.value && { targetEnvironmentId: chosenEnvironmentId.value }),
       ...(chosenOverrides.value && {
         branchOverrides: Object.entries(chosenOverrides.value).map(([repositoryId, name]) => ({
@@ -101,6 +105,7 @@ export function useTurnSettings(
     overrides,
     authProfileId,
     model,
+    isSlowMotion,
     missing,
     request,
     handleSent,

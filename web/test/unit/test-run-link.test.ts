@@ -5,18 +5,20 @@ describe('link to the launch form', () => {
   it('fills in the form', () => {
     const { query } = newTestRunLink('p1', {
       environmentId: 'e1',
-      mode: 'api_only',
+      mode: 'ui_live',
       files: ['tests/api/cart.spec.ts'],
       tags: ['@smoke', '@cart'],
       retries: 2,
+      isSlowMotion: true,
     })
 
     expect(testRunDraftOf(query ?? {})).toEqual({
       environmentId: 'e1',
-      mode: 'api_only',
+      mode: 'ui_live',
       files: ['tests/api/cart.spec.ts'],
       tags: ['@smoke', '@cart'],
       retries: 2,
+      isSlowMotion: true,
     })
   })
 

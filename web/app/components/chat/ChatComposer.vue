@@ -17,8 +17,16 @@ const settings = useTurnSettings(
   () => props.thread,
   () => props.turns,
 )
-const { environments, authProfiles, loadError, environmentId, overrides, authProfileId, model } =
-  settings
+const {
+  environments,
+  authProfiles,
+  loadError,
+  environmentId,
+  overrides,
+  authProfileId,
+  model,
+  isSlowMotion,
+} = settings
 
 const sending = ref(false)
 const failure = shallowRef<{ title: string; details: string[] }>()
@@ -53,7 +61,7 @@ function detailsOf(error: unknown): string[] {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl shrink-0 space-y-2">
+  <div class="@container mx-auto w-full max-w-3xl shrink-0 space-y-2">
     <UAlert
       v-if="failure"
       role="alert"
@@ -95,6 +103,7 @@ function detailsOf(error: unknown): string[] {
           v-model:overrides="overrides"
           v-model:auth-profile-id="authProfileId"
           v-model:model="model"
+          v-model:slow-motion="isSlowMotion"
           :environments="environments ?? []"
           :auth-profiles="authProfiles"
         />
