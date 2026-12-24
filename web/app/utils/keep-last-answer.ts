@@ -17,7 +17,7 @@ export function keepLastAnswer<Question, Answer>(
       last = { question: asked, answer }
       return answer
     } catch (error) {
-      if (last?.question === asked && isTemporary(error)) return last.answer
+      if (last && last.question === asked && isTemporary(error)) return last.answer
       throw error
     }
   }

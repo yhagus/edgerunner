@@ -15,6 +15,12 @@ describe('keepLastAnswer', () => {
     await expect(ask({ page: 2 })).rejects.toThrow('No answer from the server')
   })
 
+  it('passes on an outage before the first answer, also without a question', async () => {
+    const ask = keepLastAnswer(vi.fn().mockRejectedValue(unreachable()))
+
+    await expect(ask(undefined)).rejects.toThrow('No answer from the server')
+  })
+
   it('passes on a refusal', async () => {
     const ask = keepLastAnswer(vi.fn().mockResolvedValueOnce('a run').mockRejectedValue(forbidden))
 

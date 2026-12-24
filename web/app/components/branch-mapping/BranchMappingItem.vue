@@ -3,8 +3,6 @@
 defineProps<{ projectId: string; mapping: BranchMapping; saving: boolean }>()
 const emit = defineEmits<{ choose: [branch: string]; followDefault: [] }>()
 
-const shortCommitLength = 8
-
 const { can } = usePermissions()
 const headingId = useId()
 </script>
@@ -19,7 +17,7 @@ const headingId = useId()
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
           <span>{{ isMapped(mapping) ? 'Mapped to a branch' : 'Follows the default branch' }}</span>
           <span v-if="mapping.commit" class="font-mono text-xs" :title="mapping.commit">
-            {{ mapping.commit.slice(0, shortCommitLength) }}
+            {{ shortSha(mapping.commit) }}
           </span>
           <UBadge
             v-if="mapping.status === 'missing'"
