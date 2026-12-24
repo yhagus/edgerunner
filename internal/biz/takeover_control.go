@@ -15,6 +15,10 @@ import (
 // accessInterval is how soon a user who may no longer have control loses it.
 const accessInterval = 2 * time.Second
 
+// expiryMargin is how much later than Redis the worker ends a takeover by its
+// own clock, which only counts while Redis is away.
+const expiryMargin = time.Second
+
 // eventTakeover tells the viewers of a run who has control of its browser.
 const eventTakeover = "takeover"
 
@@ -313,9 +317,9 @@ func (s *steering) follow(ctx, work context.Context, states <-chan Takeover) {
 			s.finish(ctx)
 			return
 		case s.takeover = <-states:
-			expiry.Reset(time.Until(s.takeover.ExpiresAt))
-		case <-expiry.C: // Redis may be away.
-			if s.takeover.Holder == nil || time.Now().Before(s.takeover.ExpiresAt) {
+			expiry.Reset(time.Until(s.takeover.ExpiresAt.Add(expiryMargin)))
+		case <-expiry.C:
+			if s.takeover.Holder == nil {
 				continue
 			}
 			s.takeover = Takeover{Ended: &TakeoverEnd{Reason: TakeoverExpired, User: s.takeover.Holder.User}}
