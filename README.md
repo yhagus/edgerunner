@@ -276,7 +276,7 @@ recorded but are neither served nor deleted until you switch back.
 An artifact names its owner by type and ID (`owner_type`, `owner_id`), for
 example `test_run`. That is not a foreign key, because the record must
 outlive the owner until the bytes are gone, so whoever deletes an owner calls
-`Delete` for its artifacts. Workers delete artifacts older than
+`Delete` or `DeleteOwned` for its artifacts. Workers delete artifacts older than
 `ARTIFACT_RETENTION_DAYS` every hour. `Keep` exempts one, such as the
 transcript a Chat Thread resumes from.
 
@@ -592,6 +592,58 @@ launcher, the image and the daemon do not exist yet: until then a server with
 Tests use fake runners that speak the real protocol and follow scripts, also
 in the compiled server: see `internal/runner/fake`, and `ScriptRunner` and
 `RunnerRequests` in `tests/support`.
+
+## Test Runs
+
+`/api/v1/projects/{projectId}/test-runs` runs Test Specs against a Target
+Environment without an agent. `api/project/v1/test_run.proto` describes the
+operations, the failure codes and the live events. A run is queued, and a
+worker executes it in a runner of its own; one worker runs up to
+`RUNNER_MAX_CONCURRENT` at a time.
+
+- A run is never started twice. PostgreSQL lets one worker start it, and the
+  worker holds a lease in Redis while it runs. When a worker is stopped, it ends
+  its runs as `WORKER_STOPPED`. When it crashes, another worker ends them as
+  `WORKER_LOST` within a minute and removes their Workspaces.
+- The run does not see product code. The refs of the Tracked Repositories are
+  recorded at the launch, and one that cannot be resolved blocks nothing.
+- The agent launches runs with `run_playwright_ui` and `run_playwright_api`.
+  They test a copy of its uncommitted files, need `test_runs:create`, and end
+  with the turn. Runs stay when their Chat Thread is deleted.
+- Deleting a Project stops its runs and deletes their Test Artifacts.
+
+Playwright leaves its files in the runner's `/artifacts`: the HTML report in
+`report/`, the JSON report in `report.json`, and anything else, such as
+`test-results/`, by its extension. One run stores at most
+`ARTIFACT_RUN_MAX_FILES` files and `ARTIFACT_RUN_MAX_MB`. What does not fit is
+listed on the run with a reason, and so is what cannot be stored for another
+one. The output of the run is `run.log`, up to 10 MiB. The trace viewer that
+Playwright copies into a report, `report/trace/`, is left out on purpose.
+
+### Environment Secrets in results
+
+Only the Playwright process gets the Environment Secrets. `internal/redact`
+replaces their values by `[REDACTED]` in titles, errors, output, events and
+stored files, also inside JSON, URLs, HTML, Base64, hexadecimal text, ZIP
+archives such as traces, and the page of the HTML report. Chat Threads use it
+too. It protects against accidents, not against a test that hides a value on
+purpose. These still show a secret:
+
+- **Screenshots and videos**, also those inside traces and reports. Playwright
+  records what the page shows, and a password field that a test makes visible
+  is visible.
+- Values under 4 bytes, and values of letters only under 6. Such a value is an
+  ordinary word or number, and replacing it would garble every text. Base64 is
+  found for values of 5 bytes or more, except for up to 6 bits at each end.
+- A value that is split up, reversed, hashed or encrypted, or in Base64 with
+  line breaks.
+- Other compressed formats than ZIP, for example a `.gz` file or a PDF that a
+  test attaches.
+- An Environment Secret that was changed after the run: only the values at the
+  start of the run are known.
+
+A file that cannot be searched, because it is damaged or has more than 64 MiB
+of text, is not stored.
 
 ## Chat Threads
 
