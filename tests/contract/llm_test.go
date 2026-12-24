@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -68,17 +66,8 @@ func use(tool string, input map[string]any) reply { return reply{calls: []call{{
 func newLLM(t *testing.T, replies ...reply) *llm {
 	t.Helper()
 	l := &llm{replies: replies}
-	listener, err := net.Listen("tcp4", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewUnstartedServer(l)
-	server.Listener.Close()
-	server.Listener = listener
-	server.Start()
-	t.Cleanup(server.Close)
-	hostPort, rule := onHost(t, listener.Addr())
-	l.url, l.rule = "http://"+hostPort, rule
+	baseURL, rule := serveOnHost(t, l)
+	l.url, l.rule = strings.TrimSuffix(baseURL, "/"), rule
 	return l
 }
 

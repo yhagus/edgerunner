@@ -314,8 +314,13 @@ func (l live) pause(t *testing.T) (states <-chan bool, resume func()) {
 	return changes, func() {
 		t.Helper()
 		cancel()
-		if err := <-ended; err != nil {
-			t.Errorf("Pause = %v", err)
+		select {
+		case err := <-ended:
+			if err != nil {
+				t.Errorf("Pause = %v", err)
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatal("the pause does not end")
 		}
 	}
 }
@@ -583,15 +588,17 @@ func TestSessionThatCannotBeReadIsReported(t *testing.T) {
 
 func TestExplorationCanBePausedAndSaved(t *testing.T) {
 	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute) // A runner that does not answer must not hang the suite.
+	defer cancel()
 	shop, rule := newLoginShop(t)
 	r := newLab(t, []protocol.Destination{rule}).create(t, newWorkspace(t))
-	if _, err := r.AuthState(t.Context()); !errors.Is(err, biz.BrowserNotOpen) {
+	if _, err := r.AuthState(ctx); !errors.Is(err, biz.BrowserNotOpen) {
 		t.Errorf("AuthState without a run = %v, want BrowserNotOpen", err)
 	}
 	explorations := make(chan biz.Exploration)
 	l := live{Runner: r, ended: make(chan biz.PlaywrightResult, 1)}
 	go func() {
-		result, err := r.Playwright(t.Context(), biz.PlaywrightRun{Mode: biz.PlaywrightExploratory, WebBaseURL: shop, APIBaseURL: shop, Explorations: explorations, Timeout: 2 * time.Minute},
+		result, err := r.Playwright(ctx, biz.PlaywrightRun{Mode: biz.PlaywrightExploratory, WebBaseURL: shop, APIBaseURL: shop, Explorations: explorations, Timeout: 2 * time.Minute},
 			func(event biz.PlaywrightEvent) { t.Logf("%+v", event) })
 		if err != nil {
 			t.Error(err)
@@ -620,12 +627,12 @@ func TestExplorationCanBePausedAndSaved(t *testing.T) {
 	if fields := do().Snapshot; strings.Contains(fields, "alpha") || strings.Contains(fields, "gamma") || strings.Count(fields, "(hidden)") != 2 || !strings.Contains(fields, "shown") {
 		t.Errorf("snapshot of password fields = %s", fields)
 	}
-	if states, err := r.Sessions(t.Context()); err != nil || len(states) != 0 {
+	if states, err := r.Sessions(ctx); err != nil || len(states) != 0 {
 		t.Errorf("Sessions before a pause = %s, %v", states, err)
 	}
 	do(biz.BrowserStep{Action: biz.BrowserOpen, URL: shop})
 	_, resume := l.pause(t)
-	conn, err := r.Display(t.Context())
+	conn, err := r.Display(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -636,7 +643,7 @@ func TestExplorationCanBePausedAndSaved(t *testing.T) {
 	pressKey(t, screen, keyEnter, false)
 	var state []byte
 	for deadline := time.Now().Add(30 * time.Second); !strings.Contains(string(state), loginSession) || !strings.Contains(string(state), loginToken); time.Sleep(100 * time.Millisecond) {
-		if state, err = r.AuthState(t.Context()); err != nil {
+		if state, err = r.AuthState(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if time.Now().After(deadline) {
@@ -654,12 +661,12 @@ func TestExplorationCanBePausedAndSaved(t *testing.T) {
 	close(explorations)
 	l.wantEnd(t, biz.RunCompleted, 1)
 	// The runner still knows the session after the end, and hands it over once.
-	states, err := r.Sessions(t.Context())
+	states, err := r.Sessions(ctx)
 	all := fmt.Sprintf("%s", states)
 	if err != nil || !strings.Contains(all, loginSession) || !strings.Contains(all, loginInterim) || !strings.Contains(all, loginToken) {
 		t.Errorf("Sessions after the end = %s, %v", all, err)
 	}
-	if states, err = r.Sessions(t.Context()); err != nil || len(states) != 0 {
+	if states, err = r.Sessions(ctx); err != nil || len(states) != 0 {
 		t.Errorf("Sessions again = %s, %v", states, err)
 	}
 }
