@@ -40,11 +40,3 @@ func (s *Store) AppendAudit(ctx context.Context, e biz.AuditEvent) error {
 		RequestID: optional(e.RequestID), TraceID: optional(e.TraceID), Details: string(details),
 	}).Error
 }
-
-// optional maps an empty string to NULL.
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}

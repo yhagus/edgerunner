@@ -78,12 +78,5 @@ func (s *Store) UpdateEnvironmentSecret(ctx context.Context, projectID, environm
 }
 
 func (s *Store) DeleteEnvironmentSecret(ctx context.Context, projectID, environmentID, key string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND key = ?", projectID, environmentID, key).Delete(&environmentSecret{})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return nil
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND key = ?", projectID, environmentID, key).Delete(&environmentSecret{}))
 }

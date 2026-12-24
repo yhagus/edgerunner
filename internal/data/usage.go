@@ -36,8 +36,8 @@ type usageRecord struct {
 // already, because this one seemed dead, the record with a report wins.
 func recordUsage(tx *gorm.DB, turn biz.ChatTurn, end biz.ChatTurnEnd) error {
 	u := end.Usage
-	row := usageRecord{TurnID: turn.ID, ProjectID: turn.ProjectID, ChatThreadID: turn.ThreadID, UserID: nullable(turn.User.ID),
-		AuthProfileID: nullable(turn.AuthProfileID), Model: turn.Model, Status: end.Status, Reported: u.Reported(),
+	row := usageRecord{TurnID: turn.ID, ProjectID: turn.ProjectID, ChatThreadID: turn.ThreadID, UserID: optional(turn.User.ID),
+		AuthProfileID: optional(turn.AuthProfileID), Model: turn.Model, Status: end.Status, Reported: u.Reported(),
 		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheCreationTokens: u.CacheCreationTokens, CacheReadTokens: u.CacheReadTokens,
 		ModelCalls: u.ModelCalls, DurationMS: u.Duration.Milliseconds(), ModelDurationMS: u.ModelDuration.Milliseconds(), EndedAt: end.At}
 	if u.CostKnown {

@@ -93,12 +93,5 @@ func (s *Store) UpdateGitCredential(ctx context.Context, id string, patch biz.Gi
 }
 
 func (s *Store) DeleteGitCredential(ctx context.Context, id string) error {
-	result := s.db.WithContext(ctx).Where("id = ?", id).Delete(&gitCredential{})
-	if result.Error != nil {
-		return gitCredentialError(result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return nil
+	return gitCredentialError(deleted(s.db.WithContext(ctx).Where("id = ?", id).Delete(&gitCredential{})))
 }

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 )
@@ -128,18 +127,11 @@ func allowedWebhookURL(raw string, allowLocal bool) bool {
 
 // checkWebhookHeaders returns why the headers are not acceptable, or empty.
 func checkWebhookHeaders(headers []WebhookHeader) string {
-	var seen []string
-	for _, h := range headers {
-		name := strings.ToLower(h.Name)
-		switch {
-		case slices.Contains(clientHeaders, name) || strings.HasPrefix(name, "proxy-"):
-			return "Header " + h.Name + " is set by the platform itself"
-		case slices.Contains(seen, name):
-			return "Header " + h.Name + " is listed twice"
-		}
-		seen = append(seen, name)
+	names := make([]string, len(headers))
+	for i, h := range headers {
+		names[i] = h.Name
 	}
-	return ""
+	return checkHeaderNames(names, "the platform")
 }
 
 // WebhookDelivery is the message about one failed Test Run, or about a due time

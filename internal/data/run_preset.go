@@ -134,8 +134,5 @@ func (s *Store) DeleteRunPreset(ctx context.Context, projectID, id string) error
 	if errors.Is(result.Error, gorm.ErrForeignKeyViolated) {
 		return biz.RunPresetInUse
 	}
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return deleted(result)
 }

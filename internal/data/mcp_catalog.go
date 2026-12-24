@@ -108,11 +108,3 @@ func (s *Store) UpdateCatalogEntry(ctx context.Context, id string, change func(*
 func (s *Store) DeleteCatalogEntry(ctx context.Context, id string) error {
 	return deleted(s.db.WithContext(ctx).Where("id = ?", id).Delete(&mcpCatalogEntry{}))
 }
-
-// deleted returns NotFound when a deletion matched no row.
-func deleted(result *gorm.DB) error {
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
-}

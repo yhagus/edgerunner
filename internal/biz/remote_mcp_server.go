@@ -209,18 +209,32 @@ func checkRemoteHeaders(headers []RemoteMCPHeader) error {
 	invalid := func(reason string) error {
 		return &InvalidField{Code: InvalidRemoteMCPHeaders, Field: "headers", Reason: reason}
 	}
-	seen := map[string]bool{}
-	for _, h := range headers {
-		name := strings.ToLower(h.Name)
-		switch {
-		case slices.Contains(clientHeaders, name) || strings.HasPrefix(name, "proxy-"):
-			return invalid("Header " + h.Name + " is set by the agent itself")
-		case seen[name]:
-			return invalid("Header " + h.Name + " is listed twice")
-		case expandsVariables(h.Value):
+	names := make([]string, len(headers))
+	for i, h := range headers {
+		if expandsVariables(h.Value) {
 			return invalid("The value of header " + h.Name + " cannot contain ${")
 		}
-		seen[name] = true
+		names[i] = h.Name
+	}
+	if reason := checkHeaderNames(names, "the agent"); reason != "" {
+		return invalid(reason)
 	}
 	return nil
+}
+
+// checkHeaderNames returns why nobody can choose headers with these names for a
+// request that sender makes, or empty.
+func checkHeaderNames(names []string, sender string) string {
+	seen := map[string]bool{}
+	for _, name := range names {
+		key := strings.ToLower(name)
+		switch {
+		case slices.Contains(clientHeaders, key) || strings.HasPrefix(key, "proxy-"):
+			return "Header " + name + " is set by " + sender + " itself"
+		case seen[key]:
+			return "Header " + name + " is listed twice"
+		}
+		seen[key] = true
+	}
+	return ""
 }

@@ -101,9 +101,5 @@ func (s *Store) SaveBrowserAuthState(ctx context.Context, state biz.BrowserAuthS
 
 // DeleteBrowserAuthState implements biz.BrowserAuthStateRepo.
 func (s *Store) DeleteBrowserAuthState(ctx context.Context, projectID, environmentID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND id = ?", projectID, environmentID, id).Delete(&browserAuthState{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND id = ?", projectID, environmentID, id).Delete(&browserAuthState{}))
 }

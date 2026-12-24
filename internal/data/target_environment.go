@@ -119,12 +119,5 @@ func clearDefaultEnvironment(tx *gorm.DB, projectID string) error {
 }
 
 func (s *Store) DeleteTargetEnvironment(ctx context.Context, projectID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&targetEnvironment{})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return nil
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&targetEnvironment{}))
 }

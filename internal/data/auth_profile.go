@@ -114,14 +114,7 @@ func (s *Store) UpdateAuthProfile(ctx context.Context, scope biz.AuthProfileScop
 
 // DeleteAuthProfile removes the profile with its encrypted token.
 func (s *Store) DeleteAuthProfile(ctx context.Context, scope biz.AuthProfileScope, id string) error {
-	result := inScope(s.db.WithContext(ctx), scope).Where("id = ?", id).Delete(&authProfile{})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return nil
+	return deleted(inScope(s.db.WithContext(ctx), scope).Where("id = ?", id).Delete(&authProfile{}))
 }
 
 func authProfileError(err error) error {

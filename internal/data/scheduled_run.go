@@ -167,11 +167,7 @@ func (s *Store) UpdateScheduledRun(ctx context.Context, r biz.ScheduledRun) (boo
 
 // DeleteScheduledRun implements biz.ScheduledRunRepo.
 func (s *Store) DeleteScheduledRun(ctx context.Context, projectID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&scheduledRun{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&scheduledRun{}))
 }
 
 // DueScheduledRuns implements biz.ScheduledRunRepo.

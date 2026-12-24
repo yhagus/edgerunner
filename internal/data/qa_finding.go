@@ -220,9 +220,5 @@ func (s *Store) UpdateQAFinding(ctx context.Context, f biz.QAFinding) (bool, err
 
 // DeleteQAFinding implements biz.QAFindingRepo.
 func (s *Store) DeleteQAFinding(ctx context.Context, projectID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&qaFinding{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&qaFinding{}))
 }

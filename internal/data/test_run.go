@@ -88,14 +88,6 @@ func (row testRun) entity() biz.TestRun {
 		CreatedAt: row.CreatedAt, WaitingSince: row.WaitingSince, StartedAt: row.StartedAt, CancelRequestedAt: row.CancelRequestedAt, FinishedAt: row.FinishedAt}
 }
 
-// value returns the text behind s, or "" for NULL.
-func value(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // notNil keeps an empty list from being stored as null.
 func notNil[T any](list []T) []T {
 	if list == nil {
