@@ -78,6 +78,8 @@ type daemon struct {
 	mu sync.Mutex
 	// screen is that of the live run that is going on, or nil.
 	screen *screen
+	// brake is that of the same run.
+	brake *brake
 }
 
 // Describe implements protocol.RunnerServiceServer.
@@ -112,6 +114,7 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) error {
 			return err
 		}
 		defer stop()
+		defer d.startBrake(script.AuthState)()
 	}
 	p := &process{daemon: d, stream: stream, files: files, interrupted: make(chan struct{}), answers: make(chan []byte, 1)}
 	go p.read() // It ends with the stream, right after this function.
@@ -265,7 +268,11 @@ func (p *process) run(start *protocol.Start, script Script) (int, error) {
 		if start.GetEnv()[protocol.VariableMode] == protocol.ModeExploratory {
 			return p.explore(script.Playwright)
 		}
-		return p.playwright(script.Playwright)
+		code, err := p.playwright(script.Playwright)
+		if err == nil && code != exitInterrupted && errors.Is(p.rest(), errInterrupted) { // Playwright closes the browser.
+			code = exitInterrupted
+		}
+		return code, err
 	}
 	return p.claude(start, script.Turn)
 }
@@ -273,8 +280,9 @@ func (p *process) run(start *protocol.Start, script Script) (int, error) {
 func (p *process) playwright(steps []Step) (int, error) {
 	code := 0
 	for _, step := range steps {
-		var err error
+		err := p.rest()
 		switch {
+		case err != nil:
 		case step.Progress != nil:
 			var line []byte
 			if line, err = json.Marshal(step.Progress); err == nil {

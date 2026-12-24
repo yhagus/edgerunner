@@ -6,6 +6,8 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	"edgerunner/internal/redact"
 )
 
 const (
@@ -42,8 +44,9 @@ type previewEvent struct {
 }
 
 // showScreen lets viewers watch the live run that runner is about to execute.
-// The returned function ends that when the browser is gone.
-func (w TestRunWorker) showScreen(ctx context.Context, run TestRun, runner Runner, changed func(PreviewState)) (stop func()) {
+// Their input goes through control, and what they type is a secret. The
+// returned function ends that when the browser is gone.
+func (w TestRunWorker) showScreen(ctx context.Context, run TestRun, runner Runner, control *browserControl, hide *redact.Redactor, changed func(PreviewState)) (stop func()) {
 	set := func(state PreviewState) {
 		ctx := context.WithoutCancel(ctx)
 		if err := retry(ctx, func(ctx context.Context) error { return w.Repo.SetTestRunPreview(ctx, run.ID, state) }); err != nil {
@@ -70,7 +73,7 @@ func (w TestRunWorker) showScreen(ctx context.Context, run TestRun, runner Runne
 		screen.Close()
 		set(PreviewLive)
 		w.Screens.Offer(ctx, run.ID, maxPreviewViewers, func(ctx context.Context, viewer io.ReadWriter) {
-			if err := connectViewer(ctx, runner, viewer); err != nil && ctx.Err() == nil {
+			if err := connectViewer(ctx, runner, control, hide, viewer); err != nil && ctx.Err() == nil {
 				w.Logger.InfoContext(ctx, "viewer of a live preview disconnected", "test_run_id", run.ID, "error", err)
 			}
 		})
@@ -84,17 +87,23 @@ func (w TestRunWorker) showScreen(ctx context.Context, run TestRun, runner Runne
 
 // connectViewer carries bytes between a viewer and the screen of runner until
 // either side ends.
-func connectViewer(ctx context.Context, runner Runner, viewer io.ReadWriter) error {
+func connectViewer(ctx context.Context, runner Runner, control *browserControl, hide *redact.Redactor, viewer io.ReadWriter) error {
 	screen, err := runner.Display(ctx)
 	if err != nil {
 		return err
 	}
-	// Closing the screen ends both directions. The caller hangs up on the
-	// viewer, which ends the reading from it.
-	defer screen.Close()
+	// Closing the screen ends both directions, and the runner lets go of what
+	// the viewer still presses. The caller hangs up on the viewer, which ends the
+	// reading from it.
+	input := control.connect(screen)
+	leave := sync.OnceFunc(func() {
+		hide.Extend(control.leave(input)...)
+		screen.Close()
+	})
+	defer leave()
 	go func() {
-		defer screen.Close()
-		_, _ = io.Copy(screen, viewer) // Either the viewer left or the screen is gone.
+		defer leave()
+		_, _ = io.Copy(input, viewer) // Either the viewer left or the screen is gone.
 	}()
 	_, err = io.Copy(viewer, screen)
 	return err

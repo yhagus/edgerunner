@@ -62,8 +62,14 @@ func allowed(encoding int32) bool {
 type Filter struct {
 	// Control reports whether the keyboard and the pointer of the viewer count
 	// right now. It is asked for every single event, so taking control away
-	// works at once. Nil stands for never.
+	// works at once. Nil stands for never. Letting go of a key or button that
+	// the viewer holds is always possible.
 	Control func() bool
+	// RecordTyping makes Typed work.
+	RecordTyping bool
+
+	held   held
+	typing typing
 
 	// greeted counts the parts of the handshake that are done.
 	greeted int
@@ -123,7 +129,10 @@ func (f *Filter) next() (message []byte, size int, err error) {
 		if len(f.pending) < size { // Decide when all of it is there.
 			return nil, 0, nil
 		}
-		pass = f.Control != nil && f.Control()
+		pass = f.held.lets(f.pending[:size]) || f.Control != nil && f.Control()
+		if pass {
+			f.follow(f.pending[:size])
+		}
 	}
 	if !pass {
 		return nil, size, nil

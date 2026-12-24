@@ -18,6 +18,7 @@ type runPreset struct {
 	Files, Tags                      []string
 	Retries, SlowMotionMs            int
 	Capture                          capture
+	AuthState                        *struct{ ID, Label string }
 }
 
 type capture struct{ Trace, Video, Screenshots string }

@@ -42,10 +42,14 @@ type RunPresetView struct {
 	Retries int32    `protobuf:"varint,10,opt,name=retries,proto3" json:"retries,omitempty"`
 	// How long a browser that can be watched waits before each action. Runs in
 	// another mode than ui_live ignore it.
-	SlowMotionMs  int32                  `protobuf:"varint,11,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
-	Capture       *CaptureSettings       `protobuf:"bytes,12,opt,name=capture,proto3" json:"capture,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	SlowMotionMs int32                  `protobuf:"varint,11,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
+	Capture      *CaptureSettings       `protobuf:"bytes,12,opt,name=capture,proto3" json:"capture,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The Browser Auth State that the runs start with; null without one. After it
+	// was deleted, id is empty and the preset cannot be launched until another
+	// one is chosen, or none.
+	AuthState     *TestRunAuthState `protobuf:"bytes,15,opt,name=auth_state,json=authState,proto3" json:"auth_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,6 +178,13 @@ func (x *RunPresetView) GetCreatedAt() *timestamppb.Timestamp {
 func (x *RunPresetView) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *RunPresetView) GetAuthState() *TestRunAuthState {
+	if x != nil {
+		return x.AuthState
 	}
 	return nil
 }
@@ -335,7 +346,10 @@ type CreateRunPresetRequest struct {
 	// Allowed for every mode, because a launch can choose ui_live.
 	SlowMotionMs int32 `protobuf:"varint,9,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
 	// Defaults to project_default for all three.
-	Capture       *CaptureSettings `protobuf:"bytes,10,opt,name=capture,proto3" json:"capture,omitempty"`
+	Capture *CaptureSettings `protobuf:"bytes,10,opt,name=capture,proto3" json:"capture,omitempty"`
+	// A Browser Auth State of the Target Environment, or empty for none. It needs
+	// browser_auth_states:read.
+	AuthStateId   string `protobuf:"bytes,11,opt,name=auth_state_id,json=authStateId,proto3" json:"auth_state_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -438,6 +452,13 @@ func (x *CreateRunPresetRequest) GetCapture() *CaptureSettings {
 		return x.Capture
 	}
 	return nil
+}
+
+func (x *CreateRunPresetRequest) GetAuthStateId() string {
+	if x != nil {
+		return x.AuthStateId
+	}
+	return ""
 }
 
 type PresetFiles struct {
@@ -543,7 +564,10 @@ type UpdateRunPresetRequest struct {
 	Retries      *int32      `protobuf:"varint,9,opt,name=retries,proto3,oneof" json:"retries,omitempty"`
 	SlowMotionMs *int32      `protobuf:"varint,10,opt,name=slow_motion_ms,json=slowMotionMs,proto3,oneof" json:"slow_motion_ms,omitempty"`
 	// Replaces all three settings.
-	Capture       *CaptureSettings `protobuf:"bytes,11,opt,name=capture,proto3" json:"capture,omitempty"`
+	Capture *CaptureSettings `protobuf:"bytes,11,opt,name=capture,proto3" json:"capture,omitempty"`
+	// An empty one makes the runs start signed out. A preset with a state needs
+	// another one, or none, together with another environment_id.
+	AuthStateId   *string `protobuf:"bytes,12,opt,name=auth_state_id,json=authStateId,proto3,oneof" json:"auth_state_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -653,6 +677,13 @@ func (x *UpdateRunPresetRequest) GetCapture() *CaptureSettings {
 		return x.Capture
 	}
 	return nil
+}
+
+func (x *UpdateRunPresetRequest) GetAuthStateId() string {
+	if x != nil && x.AuthStateId != nil {
+		return *x.AuthStateId
+	}
+	return ""
 }
 
 type DeleteRunPresetRequest struct {
@@ -818,7 +849,7 @@ var File_api_project_v1_run_preset_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/project/v1/run_preset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf5\x03\n" +
+	"\x1fapi/project/v1/run_preset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb6\x04\n" +
 	"\rRunPresetView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -837,7 +868,9 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"6\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12?\n" +
+	"\n" +
+	"auth_state\x18\x0f \x01(\v2 .api.project.v1.TestRunAuthStateR\tauthState\"6\n" +
 	"\x15ListRunPresetsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"M\n" +
@@ -846,7 +879,7 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\x13GetRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\xd8\x03\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\x89\x04\n" +
 	"\x16CreateRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -860,12 +893,13 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\x0eslow_motion_ms\x18\t \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\xd0\x0f(\x00R\fslowMotionMs\x129\n" +
 	"\acapture\x18\n" +
-	" \x01(\v2\x1f.api.project.v1.CaptureSettingsR\acapture\"2\n" +
+	" \x01(\v2\x1f.api.project.v1.CaptureSettingsR\acapture\x12/\n" +
+	"\rauth_state_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\vauthStateId\"2\n" +
 	"\vPresetFiles\x12#\n" +
 	"\x06values\x18\x01 \x03(\tB\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x06values\"O\n" +
 	"\n" +
 	"PresetTags\x12A\n" +
-	"\x06values\x18\x01 \x03(\tB)\xbaH&\x92\x01#\x10\x14\x18\x01\"\x1dr\x1b2\x19^@[A-Za-z0-9_:./-]{1,60}$R\x06values\"\xe5\x04\n" +
+	"\x06values\x18\x01 \x03(\tB)\xbaH&\x92\x01#\x10\x14\x18\x01\"\x1dr\x1b2\x19^@[A-Za-z0-9_:./-]{1,60}$R\x06values\"\xa9\x05\n" +
 	"\x16UpdateRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
@@ -880,14 +914,16 @@ const file_api_project_v1_run_preset_proto_rawDesc = "" +
 	"\x0eslow_motion_ms\x18\n" +
 	" \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\xd0\x0f(\x00H\x05R\fslowMotionMs\x88\x01\x01\x129\n" +
-	"\acapture\x18\v \x01(\v2\x1f.api.project.v1.CaptureSettingsR\acaptureB\a\n" +
+	"\acapture\x18\v \x01(\v2\x1f.api.project.v1.CaptureSettingsR\acapture\x120\n" +
+	"\rauth_state_id\x18\f \x01(\tB\a\xbaH\x04r\x02\x18$H\x06R\vauthStateId\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\x11\n" +
 	"\x0f_environment_idB\a\n" +
 	"\x05_modeB\n" +
 	"\n" +
 	"\b_retriesB\x11\n" +
-	"\x0f_slow_motion_ms\"G\n" +
+	"\x0f_slow_motion_msB\x10\n" +
+	"\x0e_auth_state_id\"G\n" +
 	"\x16DeleteRunPresetRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
@@ -934,36 +970,38 @@ var file_api_project_v1_run_preset_proto_goTypes = []any{
 	(*LaunchRunPresetRequest)(nil),  // 10: api.project.v1.LaunchRunPresetRequest
 	(*CaptureSettings)(nil),         // 11: api.project.v1.CaptureSettings
 	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
-	(*TestRunRefOverride)(nil),      // 13: api.project.v1.TestRunRefOverride
-	(*TestRunView)(nil),             // 14: api.project.v1.TestRunView
+	(*TestRunAuthState)(nil),        // 13: api.project.v1.TestRunAuthState
+	(*TestRunRefOverride)(nil),      // 14: api.project.v1.TestRunRefOverride
+	(*TestRunView)(nil),             // 15: api.project.v1.TestRunView
 }
 var file_api_project_v1_run_preset_proto_depIdxs = []int32{
 	11, // 0: api.project.v1.RunPresetView.capture:type_name -> api.project.v1.CaptureSettings
 	12, // 1: api.project.v1.RunPresetView.created_at:type_name -> google.protobuf.Timestamp
 	12, // 2: api.project.v1.RunPresetView.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: api.project.v1.ListRunPresetsResponse.items:type_name -> api.project.v1.RunPresetView
-	11, // 4: api.project.v1.CreateRunPresetRequest.capture:type_name -> api.project.v1.CaptureSettings
-	5,  // 5: api.project.v1.UpdateRunPresetRequest.files:type_name -> api.project.v1.PresetFiles
-	6,  // 6: api.project.v1.UpdateRunPresetRequest.tags:type_name -> api.project.v1.PresetTags
-	11, // 7: api.project.v1.UpdateRunPresetRequest.capture:type_name -> api.project.v1.CaptureSettings
-	13, // 8: api.project.v1.LaunchRunPresetRequest.ref_overrides:type_name -> api.project.v1.TestRunRefOverride
-	1,  // 9: api.project.v1.RunPresetService.ListRunPresets:input_type -> api.project.v1.ListRunPresetsRequest
-	3,  // 10: api.project.v1.RunPresetService.GetRunPreset:input_type -> api.project.v1.GetRunPresetRequest
-	4,  // 11: api.project.v1.RunPresetService.CreateRunPreset:input_type -> api.project.v1.CreateRunPresetRequest
-	7,  // 12: api.project.v1.RunPresetService.UpdateRunPreset:input_type -> api.project.v1.UpdateRunPresetRequest
-	8,  // 13: api.project.v1.RunPresetService.DeleteRunPreset:input_type -> api.project.v1.DeleteRunPresetRequest
-	10, // 14: api.project.v1.RunPresetService.LaunchRunPreset:input_type -> api.project.v1.LaunchRunPresetRequest
-	2,  // 15: api.project.v1.RunPresetService.ListRunPresets:output_type -> api.project.v1.ListRunPresetsResponse
-	0,  // 16: api.project.v1.RunPresetService.GetRunPreset:output_type -> api.project.v1.RunPresetView
-	0,  // 17: api.project.v1.RunPresetService.CreateRunPreset:output_type -> api.project.v1.RunPresetView
-	0,  // 18: api.project.v1.RunPresetService.UpdateRunPreset:output_type -> api.project.v1.RunPresetView
-	9,  // 19: api.project.v1.RunPresetService.DeleteRunPreset:output_type -> api.project.v1.DeleteRunPresetResponse
-	14, // 20: api.project.v1.RunPresetService.LaunchRunPreset:output_type -> api.project.v1.TestRunView
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	13, // 3: api.project.v1.RunPresetView.auth_state:type_name -> api.project.v1.TestRunAuthState
+	0,  // 4: api.project.v1.ListRunPresetsResponse.items:type_name -> api.project.v1.RunPresetView
+	11, // 5: api.project.v1.CreateRunPresetRequest.capture:type_name -> api.project.v1.CaptureSettings
+	5,  // 6: api.project.v1.UpdateRunPresetRequest.files:type_name -> api.project.v1.PresetFiles
+	6,  // 7: api.project.v1.UpdateRunPresetRequest.tags:type_name -> api.project.v1.PresetTags
+	11, // 8: api.project.v1.UpdateRunPresetRequest.capture:type_name -> api.project.v1.CaptureSettings
+	14, // 9: api.project.v1.LaunchRunPresetRequest.ref_overrides:type_name -> api.project.v1.TestRunRefOverride
+	1,  // 10: api.project.v1.RunPresetService.ListRunPresets:input_type -> api.project.v1.ListRunPresetsRequest
+	3,  // 11: api.project.v1.RunPresetService.GetRunPreset:input_type -> api.project.v1.GetRunPresetRequest
+	4,  // 12: api.project.v1.RunPresetService.CreateRunPreset:input_type -> api.project.v1.CreateRunPresetRequest
+	7,  // 13: api.project.v1.RunPresetService.UpdateRunPreset:input_type -> api.project.v1.UpdateRunPresetRequest
+	8,  // 14: api.project.v1.RunPresetService.DeleteRunPreset:input_type -> api.project.v1.DeleteRunPresetRequest
+	10, // 15: api.project.v1.RunPresetService.LaunchRunPreset:input_type -> api.project.v1.LaunchRunPresetRequest
+	2,  // 16: api.project.v1.RunPresetService.ListRunPresets:output_type -> api.project.v1.ListRunPresetsResponse
+	0,  // 17: api.project.v1.RunPresetService.GetRunPreset:output_type -> api.project.v1.RunPresetView
+	0,  // 18: api.project.v1.RunPresetService.CreateRunPreset:output_type -> api.project.v1.RunPresetView
+	0,  // 19: api.project.v1.RunPresetService.UpdateRunPreset:output_type -> api.project.v1.RunPresetView
+	9,  // 20: api.project.v1.RunPresetService.DeleteRunPreset:output_type -> api.project.v1.DeleteRunPresetResponse
+	15, // 21: api.project.v1.RunPresetService.LaunchRunPreset:output_type -> api.project.v1.TestRunView
+	16, // [16:22] is the sub-list for method output_type
+	10, // [10:16] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_run_preset_proto_init() }

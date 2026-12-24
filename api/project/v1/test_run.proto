@@ -26,6 +26,8 @@ option go_package = "api/project/v1;projectv1";
 //   log {lines: [{text, stderr}], skipped}, where skipped counts the lines
 //     left out of the stream; the Test Artifact run.log has them
 //   preview {state}, where state is that of TestRunView.preview
+//   takeover {holder: {userId, name, claimedAt} or null, automation, ended:
+//     {reason, userId, name} or null}, as in TakeoverView
 //   artifacts_saving {}
 //   run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //   reset {}: events are missing, load the run again
@@ -144,6 +146,21 @@ message TestRunView {
   string run_preset_name = 28;
   string scheduled_run_id = 29;
   string scheduled_run_name = 30;
+  // The Browser Auth State that the tests started with; null without one.
+  TestRunAuthState auth_state = 31;
+  // When the run is stopped at the latest, also during an Interactive Takeover;
+  // null before its tests start.
+  google.protobuf.Timestamp time_limit_at = 32;
+  // For how long Interactive Takeovers held the automation. It is part of
+  // duration_ms, and no part of the durations of the tests.
+  double paused_ms = 33;
+}
+
+message TestRunAuthState {
+  // Empty after the state was deleted.
+  string id = 1;
+  // The label at the launch.
+  string label = 2;
 }
 
 // CaptureSettings say what Playwright records. Each is project_default (what
@@ -168,8 +185,8 @@ message TestRunEnvironment {
 
 message TestRunFailure {
   // TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,
-  // TIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, RUNNER_UNAVAILABLE,
-  // RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL.
+  // TIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, BROWSER_AUTH_STATE_DELETED,
+  // RUNNER_UNAVAILABLE, RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL.
   string code = 1;
   // Explains the code to a user.
   string message = 2;
@@ -237,6 +254,10 @@ message CreateTestRunRequest {
   // How long the browser waits before each action, so that people can follow
   // it. For ui_live only; 500 is a good choice.
   int32 slow_motion_ms = 8 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
+  // A Browser Auth State of the Target Environment. Browsers and API requests
+  // of the tests start with its cookies, and pages with its storage. It needs
+  // browser_auth_states:read.
+  string auth_state_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
 }
 message TestRunRefOverride {
   string repository_id = 1 [(buf.validate.field).string.uuid = true];
@@ -331,6 +352,8 @@ message CreateTestRunPreviewLinkResponse {
   // Path and token, relative to the origin of the API. Open it with ws or wss.
   string url = 1;
   google.protobuf.Timestamp expires_at = 2;
+  // Names the preview that opens the URL first, for an Interactive Takeover.
+  string viewer_id = 3;
 }
 
 message CreateTestRunEventLinkRequest {

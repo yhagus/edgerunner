@@ -41,7 +41,8 @@ service RunPresetService {
     option (api.policy.v1.access) = {permission: "run_presets:delete"};
   }
   // LaunchRunPreset queues a Test Run and returns it at once. It fails with
-  // RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+  // RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,
+  // and with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.
   rpc LaunchRunPreset(LaunchRunPresetRequest) returns (TestRunView) {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/run-presets/{id}/launch" body: "*"};
     option (api.policy.v1.access) = {permission: "test_runs:create"};
@@ -69,6 +70,10 @@ message RunPresetView {
   CaptureSettings capture = 12;
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp updated_at = 14;
+  // The Browser Auth State that the runs start with; null without one. After it
+  // was deleted, id is empty and the preset cannot be launched until another
+  // one is chosen, or none.
+  TestRunAuthState auth_state = 15;
 }
 
 message ListRunPresetsRequest { string project_id = 1; }
@@ -98,6 +103,9 @@ message CreateRunPresetRequest {
   int32 slow_motion_ms = 9 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
   // Defaults to project_default for all three.
   CaptureSettings capture = 10;
+  // A Browser Auth State of the Target Environment, or empty for none. It needs
+  // browser_auth_states:read.
+  string auth_state_id = 11 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
 }
 message PresetFiles { repeated string values = 1 [(buf.validate.field).repeated = {max_items: 200 unique: true}]; }
 message PresetTags {
@@ -122,6 +130,9 @@ message UpdateRunPresetRequest {
   optional int32 slow_motion_ms = 10 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
   // Replaces all three settings.
   CaptureSettings capture = 11;
+  // An empty one makes the runs start signed out. A preset with a state needs
+  // another one, or none, together with another environment_id.
+  optional string auth_state_id = 12 [(buf.validate.field).string.max_len = 36];
 }
 message DeleteRunPresetRequest {
   string project_id = 1;

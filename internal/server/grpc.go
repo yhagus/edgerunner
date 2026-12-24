@@ -50,6 +50,8 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterTargetEnvironmentServiceServer(srv, services.TargetEnvironments)
 	projectv1.RegisterEnvironmentSecretServiceServer(srv, services.EnvironmentSecrets)
 	projectv1.RegisterTestRunServiceServer(srv, services.TestRuns)
+	projectv1.RegisterInteractiveTakeoverServiceServer(srv, services.InteractiveTakeovers)
+	projectv1.RegisterBrowserAuthStateServiceServer(srv, services.BrowserAuthStates)
 	projectv1.RegisterQaFindingServiceServer(srv, services.QAFindings)
 	projectv1.RegisterScenarioServiceServer(srv, services.Scenarios)
 	projectv1.RegisterRunPresetServiceServer(srv, services.RunPresets)
@@ -76,7 +78,7 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken,
 			biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken,
 			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken, biz.RunPresetNameTaken,
-			biz.ScheduledRunNameTaken:
+			biz.ScheduledRunNameTaken, biz.BrowserAuthStateLabelTaken:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)

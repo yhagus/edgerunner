@@ -26,6 +26,9 @@ const (
 	RunnerExecutorFake   = "fake"
 )
 
+// maxTakeoverTime bounds how long somebody who left keeps a browser.
+const maxTakeoverTime = 10 * time.Minute
+
 // loadPlatform reads the storage, Git and runner settings into cfg.
 func loadPlatform(cfg *Config, lookup func(string) string) error {
 	var err error
@@ -50,6 +53,9 @@ func loadPlatform(cfg *Config, lookup func(string) string) error {
 		return err
 	}
 	if err := loadRunner(cfg, lookup); err != nil {
+		return err
+	}
+	if err := loadTakeover(cfg, lookup); err != nil {
 		return err
 	}
 	if cfg.WebhookAllowLocalReceivers, err = strconv.ParseBool(lookup("WEBHOOK_ALLOW_LOCAL_RECEIVERS")); err != nil {
@@ -139,6 +145,22 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 		return fmt.Errorf("RUNNER_MAX_PROMPT_BUDGET_USD must be a number from 0, for no budget, to %d", biz.MaxPromptBudgetUSD)
 	}
 	cfg.Runner.MaxPromptBudgetUsd = budget
+	return nil
+}
+
+// loadTakeover reads how long somebody keeps control of a live browser.
+func loadTakeover(cfg *Config, lookup func(string) string) error {
+	for key, target := range map[string]*int32{
+		"TAKEOVER_LOCK_TTL": &cfg.TakeoverLockTtlSeconds, "TAKEOVER_RECONNECT_GRACE": &cfg.TakeoverReconnectGraceSeconds,
+	} {
+		var err error
+		if *target, err = parseSeconds(lookup(key)); err != nil {
+			return fmt.Errorf("%s must be a positive whole-second duration", key)
+		}
+		if time.Duration(*target)*time.Second > maxTakeoverTime {
+			return fmt.Errorf("%s must be at most %s: the automation waits for as long", key, maxTakeoverTime)
+		}
+	}
 	return nil
 }
 

@@ -130,18 +130,26 @@ func (d *daemon) Display(stream protocol.RunnerService_DisplayServer) error {
 	in, viewer := io.Pipe()
 	defer in.Close()
 	go func() { // It ends with the stream, right after this function.
+		// Like the real daemon, it lets go of what a viewer leaves pressed.
+		input := &rfb.Filter{Control: func() bool { return true }}
 		for {
 			chunk, err := stream.Recv()
+			if err != nil {
+				_, _ = viewer.Write(input.Release())
+				viewer.CloseWithError(err)
+				return
+			}
+			passed, err := input.Pass(chunk.GetData())
 			if err != nil {
 				viewer.CloseWithError(err)
 				return
 			}
-			if _, err := viewer.Write(chunk.GetData()); err != nil {
+			if _, err := viewer.Write(passed); err != nil {
 				return
 			}
 		}
 	}()
-	defer context.AfterFunc(ctx, func() { in.Close() })()
+	defer context.AfterFunc(s.gone, func() { in.Close() })()
 	send := func(data []byte) error {
 		for part := range slices.Chunk(data, protocol.MaxChunk) {
 			if err := stream.Send(&protocol.DisplayChunk{Data: part}); err != nil {

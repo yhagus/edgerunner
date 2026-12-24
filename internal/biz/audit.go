@@ -77,6 +77,12 @@ const (
 	AuditTestRunCreate AuditAction = "test_run.create"
 	AuditTestRunCancel AuditAction = "test_run.cancel"
 
+	AuditTakeoverClaim   AuditAction = "interactive_takeover.claim"
+	AuditTakeoverRelease AuditAction = "interactive_takeover.release"
+
+	AuditBrowserAuthStateSave   AuditAction = "browser_auth_state.save"
+	AuditBrowserAuthStateDelete AuditAction = "browser_auth_state.delete"
+
 	AuditRunPresetCreate AuditAction = "run_preset.create"
 	AuditRunPresetUpdate AuditAction = "run_preset.update"
 	AuditRunPresetDelete AuditAction = "run_preset.delete"

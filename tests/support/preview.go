@@ -12,6 +12,9 @@ import (
 
 // Preview is a live preview as noVNC opens it: a WebSocket that carries bytes.
 type Preview struct {
+	// ViewerID names the preview when its user claims an Interactive Takeover.
+	ViewerID string
+
 	conn    *websocket.Conn
 	message io.Reader
 }
@@ -20,11 +23,19 @@ type Preview struct {
 // path, such as /api/v1/projects/{id}/test-runs/{id}, and opens it.
 func (s *Server) OpenPreview(t *testing.T, path string, by Account) *Preview {
 	t.Helper()
-	var link struct{ URL string }
+	var link struct{ URL, ViewerID string }
 	s.Do(t, "POST", path+"/preview-links", by.AccessToken, nil).Want(t, http.StatusCreated, &link)
 	token, _, _ := strings.Cut(strings.TrimPrefix(link.URL, "/api/v1/signed/"), "/")
 	s.stack.KeepSecret(token)
-	conn, res, err := websocket.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(s.URL, "http")+link.URL, nil)
+	preview := s.DialPreview(t, link.URL)
+	preview.ViewerID = link.ViewerID
+	return preview
+}
+
+// DialPreview opens the URL of a link to a live preview.
+func (s *Server) DialPreview(t *testing.T, url string) *Preview {
+	t.Helper()
+	conn, res, err := websocket.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(s.URL, "http")+url, nil)
 	if err != nil {
 		t.Fatalf("open preview: %v, %+v", err, res)
 	}

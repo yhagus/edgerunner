@@ -197,6 +197,9 @@ const (
 	// RunPresetEnvironmentMissing stops launching a Run Preset whose Target
 	// Environment was deleted.
 	RunPresetEnvironmentMissing Failure = "RUN_PRESET_ENVIRONMENT_MISSING"
+	// RunPresetAuthStateMissing stops launching a Run Preset whose Browser Auth
+	// State was deleted: its Test Runs would be signed out.
+	RunPresetAuthStateMissing Failure = "RUN_PRESET_AUTH_STATE_MISSING"
 	// InvalidRunPreset rejects a value of a Run Preset.
 	InvalidRunPreset Failure = "INVALID_RUN_PRESET"
 	// RunPresetInUse stops deleting a Run Preset that has Scheduled Runs.
@@ -211,6 +214,29 @@ const (
 	// TestRunHasNoPreview rejects watching a Test Run whose browser, if any,
 	// has no screen.
 	TestRunHasNoPreview Failure = "TEST_RUN_HAS_NO_PREVIEW"
+	// TestRunNotLive rejects taking control of a browser that is not there yet
+	// or no longer, or reading its session.
+	TestRunNotLive Failure = "TEST_RUN_NOT_LIVE"
+	// TakeoverHeld rejects a second controller of a live browser. The error is a
+	// *TakeoverHeldError.
+	TakeoverHeld Failure = "TAKEOVER_HELD"
+	// TakeoverLost tells somebody that they no longer control the browser.
+	TakeoverLost Failure = "TAKEOVER_LOST"
+	// BrowserNotOpen reports that a live run has no page open whose session could
+	// be saved.
+	BrowserNotOpen Failure = "BROWSER_NOT_OPEN"
+	// BrowserAuthStateTooLarge rejects a browser session with more cookies and
+	// storage than a Browser Auth State can hold.
+	BrowserAuthStateTooLarge Failure = "BROWSER_AUTH_STATE_TOO_LARGE"
+	// BrowserAuthStateEmpty rejects saving a browser session without any cookie
+	// or storage: nobody has signed in.
+	BrowserAuthStateEmpty Failure = "BROWSER_AUTH_STATE_EMPTY"
+	// BrowserAuthStateLabelTaken rejects a label that another Browser Auth State
+	// of the Target Environment has, unless that is to be replaced.
+	BrowserAuthStateLabelTaken Failure = "BROWSER_AUTH_STATE_LABEL_TAKEN"
+	// UnknownBrowserAuthState rejects launching a Test Run with a Browser Auth
+	// State that its Target Environment does not have.
+	UnknownBrowserAuthState Failure = "UNKNOWN_BROWSER_AUTH_STATE"
 	// WebSocketRequired rejects another request where a viewer has to open a
 	// WebSocket.
 	WebSocketRequired Failure = "WEBSOCKET_REQUIRED"

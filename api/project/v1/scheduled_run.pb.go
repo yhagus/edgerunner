@@ -324,8 +324,8 @@ type DueTimeResult struct {
 	// launched, skipped or failed (no Test Run could be created).
 	Outcome string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	// Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,
-	// OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING, or INTERNAL,
-	// which is tried again for an hour.
+	// OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING,
+	// AUTH_STATE_MISSING, or INTERNAL, which is tried again for an hour.
 	Code string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
 	// Explains the code to a user.
 	Message       string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`

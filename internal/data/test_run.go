@@ -33,6 +33,10 @@ type testRun struct {
 	Status            biz.TestRunStatus
 	Preview           biz.PreviewState
 	SlowMotionMs      int64
+	AuthStateID       *string
+	AuthStateLabel    string
+	TimeLimitAt       *time.Time
+	PausedMs          int64
 	Trace             biz.CaptureMode
 	Video             biz.CaptureMode
 	Screenshots       biz.CaptureMode
@@ -74,8 +78,9 @@ func (row testRun) entity() biz.TestRun {
 		LaunchedBy: biz.TestRunUser{ID: value(row.LaunchedBy), Name: value(row.LaunchedByName)}, ChatThreadID: value(row.ChatThreadID),
 		Preset: biz.RunSource{ID: value(row.RunPresetID), Name: row.RunPresetName}, Schedule: biz.RunSource{ID: value(row.ScheduledRunID), Name: row.ScheduledRunName},
 		Selection: biz.TestSelection{Mode: row.Mode, Files: row.Files, Tags: row.Tags, Retries: row.Retries,
-			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond,
-			Capture:    biz.CaptureSettings{Trace: row.Trace, Video: row.Video, Screenshots: row.Screenshots}},
+			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond, AuthStateID: value(row.AuthStateID),
+			Capture: biz.CaptureSettings{Trace: row.Trace, Video: row.Video, Screenshots: row.Screenshots}},
+		AuthStateLabel: row.AuthStateLabel, TimeLimitAt: row.TimeLimitAt, Paused: time.Duration(row.PausedMs) * time.Millisecond,
 		Refs: refs, AssetsCommit: row.AssetsCommit, Status: row.Status, Preview: row.Preview,
 		Failure:          biz.TestRunFailure{Code: row.FailureCode, Detail: row.FailureDetail},
 		Counts:           biz.TestCounts{Total: row.Total, Passed: row.Passed, Failed: row.Failed, Skipped: row.Skipped, Flaky: row.Flaky},
@@ -111,7 +116,7 @@ func (s *Store) InsertTestRun(ctx context.Context, r biz.TestRun) error {
 		RunPresetID: optional(r.Preset.ID), RunPresetName: r.Preset.Name, ScheduledRunID: optional(r.Schedule.ID), ScheduledRunName: r.Schedule.Name,
 		Trace: r.Selection.Capture.Trace, Video: r.Selection.Capture.Video, Screenshots: r.Selection.Capture.Screenshots,
 		Mode: r.Selection.Mode, Files: notNil(r.Selection.Files), Tags: notNil(r.Selection.Tags), Retries: r.Selection.Retries,
-		SlowMotionMs: r.Selection.SlowMotion.Milliseconds(), Refs: refs, Status: r.Status, Preview: r.Preview, Omitted: []biz.OmittedArtifact{}, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt}).Error
+		SlowMotionMs: r.Selection.SlowMotion.Milliseconds(), AuthStateID: optional(r.Selection.AuthStateID), AuthStateLabel: r.AuthStateLabel, Refs: refs, Status: r.Status, Preview: r.Preview, Omitted: []biz.OmittedArtifact{}, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt}).Error
 	switch {
 	case errors.Is(err, gorm.ErrForeignKeyViolated):
 		return biz.NotFound
@@ -216,6 +221,18 @@ func (s *Store) SetTestRunWaiting(ctx context.Context, id string, since time.Tim
 // SetTestRunPreview implements biz.TestRunRepo.
 func (s *Store) SetTestRunPreview(ctx context.Context, id string, state biz.PreviewState) error {
 	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunRunning, map[string]any{"preview": state})
+	return err
+}
+
+// SetTestRunTimeLimit implements biz.TestRunRepo.
+func (s *Store) SetTestRunTimeLimit(ctx context.Context, id string, at time.Time) error {
+	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunRunning, map[string]any{"time_limit_at": at})
+	return err
+}
+
+// AddTestRunPause implements biz.TestRunRepo.
+func (s *Store) AddTestRunPause(ctx context.Context, id string, paused time.Duration) error {
+	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunRunning, map[string]any{"paused_ms": gorm.Expr("paused_ms + ?", paused.Milliseconds())})
 	return err
 }
 

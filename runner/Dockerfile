@@ -55,6 +55,10 @@ RUN set -eu; \
 
 FROM tools
 COPY runner/playwright /opt/runner/playwright
+# What a person may not do in a live browser. The program that shows it is
+# Chrome for Testing on amd64 and Chromium on arm64.
+COPY runner/playwright/policy.json /etc/chromium/policies/managed/runner.json
+COPY runner/playwright/policy.json /etc/opt/chrome_for_testing/policies/managed/runner.json
 COPY --from=daemon --chmod=0111 /runnerd /opt/runner/bin/runnerd
 WORKDIR /qa
 ENTRYPOINT ["/opt/runner/bin/runnerd"]

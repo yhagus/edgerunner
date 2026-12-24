@@ -29,6 +29,14 @@
 // for it either. Whoever is connected can use the keyboard and the pointer: the
 // control plane decides whose input it passes on (package rfb).
 //
+// # Interactive Takeover
+//
+// While a call of Pause lasts, Playwright stops before its next action, so that
+// a person can use the browser. runner/playwright/takeover.cjs does that in
+// every process with a browser, and captures the state of a login. The daemon
+// talks to these over TakeoverSocket, one JSON object per line: see
+// TakeoverOrder and TakeoverReport.
+//
 // # Trust
 //
 // The control plane trusts nothing it receives. The daemon trusts the control
@@ -62,7 +70,7 @@ package protocol
 
 // Version is the version of the protocol. Raise it with every change that an
 // older daemon or control plane misunderstands.
-const Version = 2
+const Version = 3
 
 const (
 	// MaxChunk is the most bytes of output or file content in one message.

@@ -10,18 +10,22 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/rfb"
+	"edgerunner/internal/service"
 )
 
 const (
-	// pingInterval keeps proxies from closing a preview in which nothing moves,
-	// and pongTimeout is after how long a silent viewer counts as gone.
+	// pingInterval keeps proxies from closing a preview in which nothing moves.
+	// Pings come more often when a takeover needs more signs of life.
+	// pongTimeout is after how long a silent viewer counts as gone.
 	pingInterval = 15 * time.Second
 	pongTimeout  = 40 * time.Second
 	// maxViewerMessage is far above what a VNC client sends at once.
@@ -66,6 +70,10 @@ func (p previews) serve(w http.ResponseWriter, r *http.Request) error {
 	if !websocket.IsWebSocketUpgrade(r) {
 		return biz.WebSocketRequired
 	}
+	control, err := p.newControl(r, id)
+	if err != nil {
+		return err
+	}
 	var refused error
 	upgrader := websocket.Upgrader{WriteBufferSize: previewChunk, CheckOrigin: p.fromDashboard,
 		// The caller answers like everywhere else.
@@ -82,9 +90,10 @@ func (p previews) serve(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer conn.Close()
-	viewer := newPreviewViewer(r.Context(), conn)
+	viewer := newPreviewViewer(r.Context(), conn, min(pingInterval, p.runs.Takeovers.Beat()), control.beat)
 	defer viewer.stop()
-	closing := p.show(viewer, projectID, id)
+	defer control.follow(viewer.ctx)()
+	closing := p.show(viewer, control, projectID, id)
 	slog.InfoContext(r.Context(), "live preview closed", "test_run_id", id, "reason", closing.reason)
 	viewer.sayGoodbye(closing)
 	return nil
@@ -103,12 +112,11 @@ func (p previews) fromDashboard(r *http.Request) bool {
 }
 
 // show passes on the screen until the preview ends, and says how it ended.
-func (p previews) show(viewer *previewViewer, projectID, id string) previewClosing {
+func (p previews) show(viewer *previewViewer, control *previewControl, projectID, id string) previewClosing {
 	screen, err := p.runs.ConnectScreen(viewer.ctx, projectID, id)
 	if err == nil {
 		defer screen.Close()
-		// This is where a viewer could get the controls: see rfb.Filter.
-		viewer.listen(screen, &rfb.Filter{})
+		viewer.listen(screen, &rfb.Filter{Control: control.held})
 		if err = viewer.copyFrom(screen); errors.Is(err, io.EOF) && !p.runs.PreviewEnds(viewer.ctx, projectID, id) {
 			err = io.ErrUnexpectedEOF
 		}
@@ -134,6 +142,87 @@ func (p previews) show(viewer *previewViewer, projectID, id string) previewClosi
 	}
 }
 
+// previewControl decides whether the keyboard and the pointer of one viewer
+// count, which they do during an Interactive Takeover by that very viewer.
+type previewControl struct {
+	takeovers biz.Takeovers
+	run       string
+	by        biz.Identity
+	// viewerID is empty for a viewer who can never have control.
+	viewerID string
+	// until is when control ends unless something newer becomes known.
+	until atomic.Pointer[time.Time]
+	// alive gets a value when the viewer has shown a sign of life.
+	alive chan struct{}
+}
+
+// newControl returns the control of the viewer behind r. A link gives control to
+// the first preview that opens it, so that a copy only watches.
+func (p previews) newControl(r *http.Request, run string) (*previewControl, error) {
+	c := &previewControl{takeovers: p.runs.Takeovers, run: run, by: service.Current(r.Context()), alive: make(chan struct{}, 1)}
+	viewerID := r.URL.Query().Get(service.PreviewViewer)
+	if uuid.Validate(viewerID) != nil {
+		return c, nil
+	}
+	first, err := p.runs.Takeovers.Attend(r.Context(), viewerID)
+	if first {
+		c.viewerID = viewerID
+	}
+	return c, err
+}
+
+// held is asked for every key and pointer event.
+func (c *previewControl) held() bool {
+	until := c.until.Load()
+	return until != nil && time.Now().Before(*until)
+}
+
+// beat notes a sign of life. It does not wait.
+func (c *previewControl) beat() {
+	select {
+	case c.alive <- struct{}{}:
+	default:
+	}
+}
+
+// follow keeps track of who has control until ctx ends. The caller calls the
+// returned function when the viewer is gone.
+func (c *previewControl) follow(ctx context.Context) (leave func()) {
+	if c.viewerID == "" {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	var following sync.WaitGroup
+	following.Go(func() {
+		c.takeovers.Follow(ctx, c.run, func(t biz.Takeover) {
+			until := t.ControlsUntil(c.by, c.viewerID)
+			c.until.Store(&until)
+		})
+	})
+	following.Go(func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-c.alive:
+			}
+			if !c.held() {
+				continue
+			}
+			if err := c.takeovers.Alive(ctx, c.run, c.viewerID); err != nil && ctx.Err() == nil {
+				slog.WarnContext(ctx, "control of a browser not renewed", "test_run_id", c.run, "error", err) // The next beat may.
+			}
+		}
+	})
+	return func() {
+		cancel()
+		following.Wait()
+		if err := c.takeovers.Disconnect(context.WithoutCancel(ctx), c.run, c.viewerID); err != nil {
+			slog.WarnContext(ctx, "control of a browser not ended", "test_run_id", c.run, "error", err) // It expires.
+		}
+	}
+}
+
 // previewViewer is the browser at the other end of a WebSocket.
 type previewViewer struct {
 	// ctx ends when the viewer leaves or must leave.
@@ -152,16 +241,20 @@ type previewInput struct {
 	filter *rfb.Filter
 }
 
-// newPreviewViewer starts to attend conn. The caller calls stop.
-func newPreviewViewer(ctx context.Context, conn *websocket.Conn) *previewViewer {
+// newPreviewViewer starts to attend conn and calls beat at each sign of life,
+// for which it asks every interval. The caller calls stop.
+func newPreviewViewer(ctx context.Context, conn *websocket.Conn, interval time.Duration, beat func()) *previewViewer {
 	v := &previewViewer{conn: conn, input: make(chan previewInput, 1), silent: make(chan struct{})}
 	v.ctx, v.leave = context.WithCancelCause(ctx)
 	conn.SetReadLimit(maxViewerMessage)
 	alive := func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) }
 	_ = alive("") // It fails on a closed connection, as reading does.
-	conn.SetPongHandler(alive)
+	conn.SetPongHandler(func(data string) error {
+		beat()
+		return alive(data)
+	})
 	v.active.Go(v.read)
-	v.active.Go(v.ping)
+	v.active.Go(func() { v.ping(interval) })
 	return v
 }
 
@@ -186,8 +279,8 @@ func (v *previewViewer) stop() {
 	v.active.Wait()
 }
 
-func (v *previewViewer) ping() {
-	tick := time.NewTicker(pingInterval)
+func (v *previewViewer) ping(interval time.Duration) {
+	tick := time.NewTicker(interval)
 	defer tick.Stop()
 	for {
 		select {

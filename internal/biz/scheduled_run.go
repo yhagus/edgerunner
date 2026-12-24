@@ -91,6 +91,7 @@ const (
 	DueOwnerDeactivated   DueReason = "OWNER_DEACTIVATED"
 	DueOwnerNotPermitted  DueReason = "OWNER_NOT_PERMITTED"
 	DueEnvironmentMissing DueReason = "ENVIRONMENT_MISSING"
+	DueAuthStateMissing   DueReason = "AUTH_STATE_MISSING"
 	// DueInternal is tried again for launchPatience.
 	DueInternal DueReason = "INTERNAL"
 )
@@ -99,8 +100,9 @@ var dueReasonMessages = map[DueReason]string{
 	DuePreviousActive:     "The previous Test Run of the schedule was still going on.",
 	DueOwnerDeleted:       "The account the schedule acts for was deleted. Save the schedule to take it over.",
 	DueOwnerDeactivated:   "The account the schedule acts for is deactivated. Save the schedule to take it over.",
-	DueOwnerNotPermitted:  "The user the schedule acts for may no longer launch Test Runs. Save the schedule to take it over.",
+	DueOwnerNotPermitted:  "The user the schedule acts for may no longer launch Test Runs, or not with the Browser Auth State of the Run Preset. Save the schedule to take it over.",
 	DueEnvironmentMissing: "The Target Environment of the Run Preset was deleted. Choose another one.",
+	DueAuthStateMissing:   "The Browser Auth State of the Run Preset was deleted. Choose another one, or none to test signed out.",
 	DueInternal:           "The Test Run could not be created. See the server logs.",
 }
 
@@ -393,13 +395,22 @@ func (uc ScheduledRunUsecase) launch(ctx context.Context, s ScheduledRun) (DueRe
 	if errors.Is(err, RunPresetEnvironmentMissing) {
 		return failed(DueEnvironmentMissing)
 	}
+	if errors.Is(err, RunPresetAuthStateMissing) {
+		return failed(DueAuthStateMissing)
+	}
 	if err != nil {
 		return DueResult{}, err
 	}
 	// Nobody watches, so the recordings have to tell everything.
 	run.Selection.Capture = captureAll
 	run.ID, run.LaunchedBy, run.Schedule = s.Pending.RunID, s.Owner.ID, RunSource{ID: s.ID, Name: s.Name}
-	if _, err := uc.Presets.Runs.Create(ctx, run); err != nil {
+	_, err = uc.Presets.Runs.Create(ctx, run)
+	switch {
+	case errors.Is(err, Forbidden):
+		return failed(DueOwnerNotPermitted)
+	case errors.Is(err, UnknownBrowserAuthState): // Deleted a moment ago.
+		return failed(DueAuthStateMissing)
+	case err != nil:
 		return DueResult{}, err
 	}
 	return launched, nil
