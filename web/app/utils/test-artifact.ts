@@ -45,7 +45,9 @@ const groups = [
 ] as const
 
 /** Sorts Test Artifacts by kind, the most telling ones first. Leaves out empty groups. */
-export function groupTestArtifacts(artifacts: readonly TestArtifact[]): TestArtifactGroup[] {
+export function groupTestArtifacts(stored: readonly TestArtifact[]): TestArtifactGroup[] {
+  const isHtmlReport = (artifact: TestArtifact) => viewerOf(artifact) === 'report'
+  const artifacts = stored.toSorted((a, b) => Number(isHtmlReport(b)) - Number(isHtmlReport(a)))
   const known = new Set<string>(groups.flatMap(({ kinds }) => kinds))
   return [
     ...groups.map(({ kinds, label, icon }) => ({

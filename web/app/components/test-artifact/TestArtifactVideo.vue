@@ -10,7 +10,8 @@ let resumeAt: { time: number; isPaused: boolean } | undefined
 
 async function handleError() {
   if (!video.value) return
-  if (!isExpired.value) {
+  // With a new link that does not play either, the link was not the reason.
+  if (!isExpired.value || resumeAt) {
     cannotPlay.value = true
     return
   }
@@ -29,6 +30,7 @@ function handleLoaded() {
 
 function handleRetry() {
   cannotPlay.value = false
+  resumeAt = undefined
   void renew()
 }
 </script>
