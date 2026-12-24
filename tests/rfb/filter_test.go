@@ -70,6 +70,17 @@ func TestViewerOnlyWatches(t *testing.T) {
 	}
 }
 
+// The server answers each part of the handshake before the viewer goes on.
+func TestHandshakePassesStepByStep(t *testing.T) {
+	t.Parallel()
+	f := &rfb.Filter{}
+	for i, step := range []struct{ sent, want []byte }{{[]byte(greeting), []byte(greeting)}, {[]byte{1}, []byte{1}}, {[]byte{0}, []byte{1}}} {
+		if got := pass(t, f, step.sent, 100); !bytes.Equal(got, step.want) {
+			t.Fatalf("step %d: passed %v, want %v", i, got, step.want)
+		}
+	}
+}
+
 func TestControlIsDecidedForEveryMessage(t *testing.T) {
 	t.Parallel()
 	controls := false
@@ -134,6 +145,9 @@ func FuzzFilter(f *testing.F) {
 			t.Fatalf("whole: %v, in pieces: %v", at, passed)
 		}
 		if len(passed) < len(handshake) {
+			if !bytes.HasPrefix(handshake, passed) {
+				t.Fatalf("passed %v", passed)
+			}
 			return
 		}
 		for rest := passed[len(handshake):]; len(rest) > 0; {

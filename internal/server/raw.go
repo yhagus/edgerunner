@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
@@ -53,6 +54,13 @@ type RawRoute struct {
 	Serve func(w http.ResponseWriter, r *http.Request) error
 }
 
+// Why the context of a live route ended, as context.Cause tells. Without one of
+// these the client has left.
+var (
+	errShuttingDown = errors.New("the server shuts down")
+	errAccessLost   = errors.New("the user lost access")
+)
+
 type (
 	signedTokenKey   struct{}
 	connectionKey    struct{}
@@ -95,13 +103,21 @@ func loggedPath(path string) string {
 	return service.SignedPrefix + redacted + "/" + rest
 }
 
-// mountRaw adds routes to srv for GET and HEAD.
-func mountRaw(srv *khttp.Server, auth *biz.AuthUsecase, routes []RawRoute) {
+// mountRaw adds routes to srv for GET and HEAD. live counts the running
+// handlers of live routes, unless it is nil.
+func mountRaw(srv *khttp.Server, auth *biz.AuthUsecase, routes []RawRoute, live *sync.WaitGroup) {
 	closing, shutdown := context.WithCancel(context.Background())
 	srv.RegisterOnShutdown(shutdown)
 	router := srv.Route("/")
 	for _, route := range routes {
 		handler := route.handler(auth, closing)
+		if serve := handler; route.Live && live != nil {
+			handler = func(c khttp.Context) error {
+				live.Add(1)
+				defer live.Done()
+				return serve(c)
+			}
+		}
 		router.GET(route.Path, handler)
 		router.HEAD(route.Path, handler)
 	}
@@ -119,14 +135,14 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 		}
 		// Keep what the middleware added to the context but not its deadline:
 		// the connection alone decides when the request ends.
-		ctx, cancel := context.WithCancel(context.WithoutCancel(admitted.(context.Context)))
-		defer cancel()
-		defer context.AfterFunc(c.Value(connectionKey{}).(context.Context), cancel)()
+		ctx, cancel := context.WithCancelCause(context.WithoutCancel(admitted.(context.Context)))
+		defer cancel(nil)
+		defer context.AfterFunc(c.Value(connectionKey{}).(context.Context), func() { cancel(nil) })()
 		if route.Live {
-			defer context.AfterFunc(closing, cancel)()
+			defer context.AfterFunc(closing, func() { cancel(errShuttingDown) })()
 			go func() {
-				defer cancel()
 				awaitLostAccess(ctx, auth, route.Permission)
+				cancel(errAccessLost)
 			}()
 		}
 		w := &rawWriter{statusRecorder{ResponseWriter: c.Response(), status: http.StatusOK}}

@@ -31,7 +31,7 @@ func newTestRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store,
 	timeout := time.Duration(cfg.Runner.RunTimeoutSeconds) * time.Second
 	queue := data.NewTestRunQueue(cfg.RedisAddr, int(cfg.RedisDb), timeout+biz.TestRunOverhead)
 	worker := biz.TestRunWorker{Repo: store, Environments: store, Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets},
-		Runners: runners.executor, Workspaces: runners.workspaces, Artifacts: artifacts, Events: live, Leases: leases, Queue: queue, Timeout: timeout,
+		Runners: runners.executor, Workspaces: runners.workspaces, Artifacts: artifacts, Events: live, Leases: leases, Queue: queue, Screens: &data.Screens{Redis: cache}, Timeout: timeout,
 		Limits: biz.ArtifactLimits{Files: int(cfg.Artifacts.RunMaxFiles), Bytes: int64(cfg.Artifacts.RunMaxMb) << 20}, Logger: logger, Jobs: jobs}
 	runs := biz.TestRunUsecase{Repo: store, Branches: biz.BranchMappingUsecase{Repo: store, Commits: git.mirrors}, Queue: queue, Leases: leases,
 		Events: live, Artifacts: artifacts, Users: store, Worker: worker, Audit: auth.Audit, Logger: logger}

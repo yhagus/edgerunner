@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -27,7 +28,8 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 	}
 	run, err := s.Runs.Create(ctx, biz.NewTestRun{ProjectID: in.ProjectId, EnvironmentID: in.EnvironmentId, RefOverrides: overrides,
 		LaunchedBy: Current(ctx).Profile.ID,
-		Selection:  biz.TestSelection{Mode: biz.PlaywrightMode(in.Mode), Files: in.Files, Tags: in.Tags, Retries: int(in.Retries)}})
+		Selection: biz.TestSelection{Mode: biz.PlaywrightMode(in.Mode), Files: in.Files, Tags: in.Tags, Retries: int(in.Retries),
+			SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond}})
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +117,24 @@ func (s *TestRunService) CreateTestRunEventLink(ctx context.Context, in *v1.Crea
 	return &v1.CreateTestRunEventLinkResponse{Url: url, ExpiresAt: timestamppb.New(expiresAt)}, nil
 }
 
+// TestRunPreviewPath returns the path of the live preview of a run.
+func TestRunPreviewPath(projectID, id string) string {
+	return APIPrefix + "projects/" + projectID + "/test-runs/" + id + "/preview"
+}
+
+func (s *TestRunService) CreateTestRunPreviewLink(ctx context.Context, in *v1.CreateTestRunPreviewLinkRequest) (*v1.CreateTestRunPreviewLinkResponse, error) {
+	run, err := s.Runs.Previewed(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	path := TestRunPreviewPath(run.ProjectID, run.ID)
+	url, expiresAt, err := SignedURL(ctx, s.Auth, path, path)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.CreateTestRunPreviewLinkResponse{Url: url, ExpiresAt: timestamppb.New(expiresAt)}, nil
+}
+
 func testRunView(run biz.TestRun) *v1.TestRunView {
 	view := &v1.TestRunView{Id: run.ID, ProjectId: run.ProjectID,
 		Environment: &v1.TestRunEnvironment{Id: run.Environment.ID, Name: run.Environment.Name,
@@ -125,7 +145,8 @@ func testRunView(run biz.TestRun) *v1.TestRunView {
 			Skipped: int32(run.Counts.Skipped), Flaky: int32(run.Counts.Flaky)},
 		DurationMs: float64(run.Duration().Milliseconds()), CreatedAt: timestamppb.New(run.CreatedAt), StartedAt: optionalTime(run.StartedAt),
 		CancelRequestedAt: optionalTime(run.CancelRequestedAt), FinishedAt: optionalTime(run.FinishedAt),
-		OmittedArtifactCount: int32(run.Omitted.Count), ResultsTruncated: run.ResultsTruncated}
+		OmittedArtifactCount: int32(run.Omitted.Count), ResultsTruncated: run.ResultsTruncated,
+		Preview: string(run.Preview), SlowMotionMs: int32(run.Selection.SlowMotion.Milliseconds())}
 	if run.Failure.Code != "" {
 		view.Failure = &v1.TestRunFailure{Code: string(run.Failure.Code), Message: run.Failure.Code.Message(), Detail: run.Failure.Detail}
 	}

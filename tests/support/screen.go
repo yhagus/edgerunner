@@ -17,11 +17,11 @@ import (
 
 // Screen is what a VNC client sees at the other end of a connection.
 type Screen struct {
-	conn io.ReadWriteCloser
+	conn    io.ReadWriteCloser
+	sending sync.Mutex
 
 	mu      sync.Mutex
 	picture *image.RGBA
-	updates int
 	// ended is closed after err is set.
 	ended chan struct{}
 	err   error
@@ -131,9 +131,6 @@ func (s *Screen) follow() error {
 			return err
 		}
 	}
-	s.mu.Lock()
-	s.updates++
-	s.mu.Unlock()
 	return s.Send(s.request(true))
 }
 
@@ -175,6 +172,8 @@ func (s *Screen) expect(want []byte) error {
 
 // Send sends raw messages, such as a key event.
 func (s *Screen) Send(message []byte) error {
+	s.sending.Lock()
+	defer s.sending.Unlock()
 	_, err := s.conn.Write(message)
 	return err
 }
@@ -186,13 +185,6 @@ func (s *Screen) Picture() *image.RGBA {
 	picture := *s.picture
 	picture.Pix = slices.Clone(picture.Pix)
 	return &picture
-}
-
-// Updates counts the pictures so far.
-func (s *Screen) Updates() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.updates
 }
 
 // Await waits until the picture is as wanted and returns it.

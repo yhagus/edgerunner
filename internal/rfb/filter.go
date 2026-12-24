@@ -65,8 +65,8 @@ type Filter struct {
 	// works at once. Nil stands for never.
 	Control func() bool
 
-	// started is set after the handshake.
-	started bool
+	// greeted counts the parts of the handshake that are done.
+	greeted int
 	// pending is the start of a message whose rest has not arrived.
 	pending []byte
 	// skip is how much of a dropped message has not arrived.
@@ -105,11 +105,11 @@ func (f *Filter) Pass(data []byte) ([]byte, error) {
 // 0 when more must arrive first, and what to pass on of it. The size of a
 // dropped message can be more than has arrived.
 func (f *Filter) next() (message []byte, size int, err error) {
-	if !f.started {
-		return f.handshake()
-	}
 	if len(f.pending) == 0 {
 		return nil, 0, nil
+	}
+	if f.greeted < handshakeParts {
+		return f.handshake()
 	}
 	size, err = f.size()
 	if err != nil || size == 0 {
@@ -137,20 +137,30 @@ func (f *Filter) next() (message []byte, size int, err error) {
 	return message, size, nil
 }
 
-// handshake waits for the greeting, the choice of the security type and the
-// first message, which says whether others may stay connected. They always
-// may.
-func (f *Filter) handshake() ([]byte, int, error) {
-	const size = len(Greeting) + 2
-	greeting := f.pending[:min(len(f.pending), len(Greeting))]
-	if string(greeting) != Greeting[:len(greeting)] || len(f.pending) > len(Greeting) && f.pending[len(Greeting)] != securityNone {
-		return nil, 0, ErrProtocol
+// handshakeParts are the greeting, the choice of the security type and the
+// first message, which says whether others may stay connected. The server
+// answers each of them before the viewer sends the next.
+const handshakeParts = 3
+
+func (f *Filter) handshake() (message []byte, size int, err error) {
+	switch f.greeted {
+	case 0:
+		if start := min(len(f.pending), len(Greeting)); string(f.pending[:start]) != Greeting[:start] {
+			return nil, 0, ErrProtocol
+		} else if start < len(Greeting) {
+			return nil, 0, nil
+		}
+		message = []byte(Greeting)
+	case 1:
+		if f.pending[0] != securityNone {
+			return nil, 0, ErrProtocol
+		}
+		message = []byte{securityNone}
+	default:
+		message = []byte{1} // The others always may.
 	}
-	if len(f.pending) < size {
-		return nil, 0, nil
-	}
-	f.started = true
-	return append([]byte(Greeting), securityNone, 1), size, nil
+	f.greeted++
+	return message, len(message), nil
 }
 
 // size returns the size of the message that pending starts with, or 0 when it

@@ -24,9 +24,14 @@ option go_package = "api/project/v1;projectv1";
 //     error, counts}, where counts has the fields of TestRunCounts
 //   log {lines: [{text, stderr}], skipped}, where skipped counts the lines
 //     left out of the stream; the Test Artifact run.log has them
+//   preview {state}, where state is that of TestRunView.preview
 //   artifacts_saving {}
 //   run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //   reset {}: events are missing, load the run again
+//
+// GET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with
+// the screen of a run whose preview is starting or live, for noVNC. See "Live
+// preview" in the README.
 service TestRunService {
   // CreateTestRun queues a run and returns it at once.
   rpc CreateTestRun(CreateTestRunRequest) returns (TestRunView) {
@@ -67,14 +72,21 @@ service TestRunService {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/event-links" body: "*"};
     option (api.policy.v1.access) = {permission: "test_runs:read"};
   }
+  // CreateTestRunPreviewLink returns a short-lived URL of the live preview for
+  // a WebSocket, which cannot send an Authorization header. It fails with
+  // TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
+  rpc CreateTestRunPreviewLink(CreateTestRunPreviewLinkRequest) returns (CreateTestRunPreviewLinkResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/preview-links" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
 }
 
 message TestRunView {
   string id = 1;
   string project_id = 2;
   TestRunEnvironment environment = 3;
-  // ui_headless, ui_live or api_only. exploratory is reserved for runs of the
-  // agent.
+  // ui_headless, ui_live or api_only, or exploratory for a browser that the
+  // agent of the Chat Thread drives without a Test Spec.
   string mode = 4;
   // queued, running, passed, failed (a test failed, or Playwright did),
   // cancelled, timed_out or error (the platform could not finish the run).
@@ -114,6 +126,11 @@ message TestRunView {
   // The run had more tests than ListTestRunResults keeps. The counts and the
   // reports have them all.
   bool results_truncated = 22;
+  // Whether the browser can be watched: none (this mode has no screen),
+  // starting, live or ended.
+  string preview = 23;
+  // How long the browser waits before each action.
+  int32 slow_motion_ms = 24;
 }
 
 // TestRunEnvironment is the Target Environment as it was when the run started.
@@ -193,6 +210,9 @@ message CreateTestRunRequest {
   repeated TestRunRefOverride ref_overrides = 6 [(buf.validate.field).repeated.max_items = 100];
   // How often a failed test is tried again.
   int32 retries = 7 [(buf.validate.field).int32 = {gte: 0 lte: 5}];
+  // How long the browser waits before each action, so that people can follow
+  // it. For ui_live only; 500 is a good choice.
+  int32 slow_motion_ms = 8 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
 }
 message TestRunRefOverride {
   string repository_id = 1 [(buf.validate.field).string.uuid = true];
@@ -276,6 +296,16 @@ message ListTestRunArtifactsRequest {
   string id = 2;
 }
 message ListTestRunArtifactsResponse { repeated TestArtifactView items = 1; }
+
+message CreateTestRunPreviewLinkRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateTestRunPreviewLinkResponse {
+  // Path and token, relative to the origin of the API. Open it with ws or wss.
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
 
 message CreateTestRunEventLinkRequest {
   string project_id = 1;

@@ -143,7 +143,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		Artifacts:   &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
 		TestRuns:    testRuns.service,
 		ChatThreads: chat.threads,
-		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs),
+		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server
 	if role != roleWorker {
