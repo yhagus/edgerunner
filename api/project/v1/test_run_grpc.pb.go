@@ -48,7 +48,9 @@ const (
 //	test_finished {id, title, file, line, attempt, status, final, durationMs,
 //	  error, counts}, where counts has the fields of TestRunCounts
 //	log {lines: [{text, stderr}], skipped}, where skipped counts the lines
-//	  left out of the stream; the Test Artifact run.log has them
+//	  left out of the stream; the Test Artifact run.log has them. A secret that
+//	  became known later, such as what a person typed, is hidden there but not
+//	  in the events before
 //	preview {state}, where state is that of TestRunView.preview
 //	takeover {holder: {userId, name, claimedAt} or null, automation, ended:
 //	  {reason, userId, name} or null}, as in TakeoverView
@@ -191,7 +193,9 @@ func (c *testRunServiceClient) CreateTestRunPreviewLink(ctx context.Context, in 
 //	test_finished {id, title, file, line, attempt, status, final, durationMs,
 //	  error, counts}, where counts has the fields of TestRunCounts
 //	log {lines: [{text, stderr}], skipped}, where skipped counts the lines
-//	  left out of the stream; the Test Artifact run.log has them
+//	  left out of the stream; the Test Artifact run.log has them. A secret that
+//	  became known later, such as what a person typed, is hidden there but not
+//	  in the events before
 //	preview {state}, where state is that of TestRunView.preview
 //	takeover {holder: {userId, name, claimedAt} or null, automation, ended:
 //	  {reason, userId, name} or null}, as in TakeoverView

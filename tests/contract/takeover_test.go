@@ -585,6 +585,15 @@ func TestExplorationCanBePausedAndSaved(t *testing.T) {
 			return biz.BrowserView{}
 		}
 	}
+	// People see dots in a password field, and so does the agent.
+	do(biz.BrowserStep{Action: biz.BrowserOpen, URL: "data:text/html,<input type=password aria-label=A value=alpha-beta>" +
+		"<input type=Password aria-label=B placeholder=Secret value=gamma-delta><input aria-label=C value=shown>"})
+	if fields := do().Snapshot; strings.Contains(fields, "alpha") || strings.Contains(fields, "gamma") || strings.Count(fields, "(hidden)") != 2 || !strings.Contains(fields, "shown") {
+		t.Errorf("snapshot of password fields = %s", fields)
+	}
+	if states, err := r.Sessions(t.Context()); err != nil || len(states) != 0 {
+		t.Errorf("Sessions before a pause = %s, %v", states, err)
+	}
 	do(biz.BrowserStep{Action: biz.BrowserOpen, URL: shop})
 	_, resume := l.pause(t)
 	conn, err := r.Display(t.Context())
@@ -615,4 +624,13 @@ func TestExplorationCanBePausedAndSaved(t *testing.T) {
 	}
 	close(explorations)
 	l.wantEnd(t, biz.RunCompleted, 1)
+	// The runner still knows the session after the end, and hands it over once.
+	states, err := r.Sessions(t.Context())
+	all := fmt.Sprintf("%s", states)
+	if err != nil || !strings.Contains(all, loginSession) || !strings.Contains(all, loginInterim) || !strings.Contains(all, loginToken) {
+		t.Errorf("Sessions after the end = %s, %v", all, err)
+	}
+	if states, err = r.Sessions(t.Context()); err != nil || len(states) != 0 {
+		t.Errorf("Sessions again = %s, %v", states, err)
+	}
 }

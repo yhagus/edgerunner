@@ -35,7 +35,9 @@ type RunnerSettingsView struct {
 	TurnTimeoutSeconds int32 `protobuf:"varint,2,opt,name=turn_timeout_seconds,json=turnTimeoutSeconds,proto3" json:"turn_timeout_seconds,omitempty"`
 	// The longest Test Run. Waiting for a runner does not count.
 	RunTimeoutSeconds int32 `protobuf:"varint,3,opt,name=run_timeout_seconds,json=runTimeoutSeconds,proto3" json:"run_timeout_seconds,omitempty"`
-	// A runner that does nothing for this long is removed.
+	// An agent's browser that neither the agent nor a person with control has used
+	// for this long is closed, which frees its runner. All other runners go as
+	// soon as their work is done.
 	IdleTimeoutSeconds int32 `protobuf:"varint,4,opt,name=idle_timeout_seconds,json=idleTimeoutSeconds,proto3" json:"idle_timeout_seconds,omitempty"`
 	// The most calls to the model for one prompt.
 	MaxPromptTurns int32 `protobuf:"varint,5,opt,name=max_prompt_turns,json=maxPromptTurns,proto3" json:"max_prompt_turns,omitempty"`
