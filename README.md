@@ -810,7 +810,8 @@ A run with the mode `ui_live`, and one by the agent's `browser_explore`
 (`exploratory`), has a browser with a window that people can watch from its start
 to its end (ADR-0003, ADR-0007). `preview` of a run is `starting`, then `live`,
 then `ended`; other modes have `none`. Every change is an event `preview {state}`
-of the run.
+of the run. It is `live` once the window of the browser is there, or 20 seconds after
+the start of a run that has not opened one: then the screen is still empty.
 
 Whoever has `test_runs:read` may watch, up to 12 viewers per run.
 `POST .../test-runs/{id}/preview-links` returns the URL of a WebSocket that works

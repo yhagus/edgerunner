@@ -76,7 +76,8 @@ type TestRunView struct {
 	// queued. It can be cancelled, and its timeout has not begun.
 	WaitingForRunnerSince *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=waiting_for_runner_since,json=waitingForRunnerSince,proto3" json:"waiting_for_runner_since,omitempty"`
 	// Whether the browser can be watched: none (this mode has no screen),
-	// starting, live or ended.
+	// starting (its window is not there yet, for up to 20 seconds), live or
+	// ended.
 	Preview string `protobuf:"bytes,24,opt,name=preview,proto3" json:"preview,omitempty"`
 	// How long the browser waits before each action.
 	SlowMotionMs int32            `protobuf:"varint,25,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`

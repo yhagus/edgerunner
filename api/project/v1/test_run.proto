@@ -136,7 +136,8 @@ message TestRunView {
   // queued. It can be cancelled, and its timeout has not begun.
   google.protobuf.Timestamp waiting_for_runner_since = 23;
   // Whether the browser can be watched: none (this mode has no screen),
-  // starting, live or ended.
+  // starting (its window is not there yet, for up to 20 seconds), live or
+  // ended.
   string preview = 24;
   // How long the browser waits before each action.
   int32 slow_motion_ms = 25;

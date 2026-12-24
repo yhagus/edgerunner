@@ -174,6 +174,10 @@ func (r *execution) run() (int, error) {
 		if err := r.startDisplay(); err != nil {
 			return 0, err
 		}
+		go func() {
+			defer close(takeover.visible)
+			awaitWindow(takeover.closed)
+		}()
 	}
 	pid, ended, err := r.launch(program)
 	if err != nil {

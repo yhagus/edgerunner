@@ -31,6 +31,8 @@ type takeover struct {
 	// closed is done when the run ends.
 	closed context.Context
 	end    context.CancelFunc
+	// visible is closed once viewers may see the screen.
+	visible chan struct{}
 
 	mu sync.Mutex
 	// clients are in the order in which they connected.
@@ -64,6 +66,7 @@ func newTakeover(sessions *sessions) (*takeover, error) {
 	}
 	t := &takeover{listener: listener, sessions: sessions, changed: make(chan struct{}), captures: map[int]chan protocol.TakeoverReport{}}
 	t.closed, t.end = context.WithCancel(context.Background())
+	t.visible = make(chan struct{})
 	t.serving.Go(t.serve)
 	return t, nil
 }

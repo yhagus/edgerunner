@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"slices"
@@ -27,6 +28,9 @@ const (
 	// pictures without compression, and a VNC client asks for a picture only
 	// after it got the one before.
 	maxUnsent = 8 << 20
+	// windowTimeout is how long viewers wait for the window of a browser. After
+	// that they see an empty screen: a test may do without a page, or open it late.
+	windowTimeout = 20 * time.Second
 )
 
 // Display implements protocol.RunnerServiceServer.
@@ -36,6 +40,9 @@ const (
 func (d *daemon) Display(stream protocol.RunnerService_DisplayServer) error {
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
+	if err := d.awaitVisible(ctx); err != nil {
+		return err
+	}
 	conn, err := dialScreen(ctx)
 	if err != nil {
 		return err
@@ -113,6 +120,117 @@ func (v *viewer) Close() error {
 	_ = v.SetWriteDeadline(time.Now().Add(writeTimeout))
 	_, _ = v.Conn.Write(v.input.Release()) // Otherwise the screen is gone.
 	return v.Conn.Close()
+}
+
+// awaitVisible waits until viewers may see the screen of the live run.
+func (d *daemon) awaitVisible(ctx context.Context) error {
+	deadline := time.After(screenTimeout)
+	for {
+		if t := d.takeover.Load(); t != nil {
+			select {
+			case <-t.visible:
+				return nil
+			case <-t.closed.Done():
+				return status.Error(codes.Unavailable, "the run has ended")
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline:
+			return status.Error(codes.Unavailable, "there is no live run")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// awaitWindow waits until something covers the black screen, or for
+// windowTimeout.
+func awaitWindow(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, windowTimeout)
+	defer cancel()
+	for ctx.Err() == nil {
+		if screen, err := dialScreen(ctx); err == nil {
+			hangUp := context.AfterFunc(ctx, func() { screen.Close() })
+			err = watchForWindow(screen)
+			hangUp()
+			screen.Close()
+			if err == nil {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// watchForWindow is a VNC client that looks at a piece of the bars that every
+// window has, in the corner where the browser opens it.
+func watchForWindow(screen io.ReadWriter) error {
+	const x, y, width, height = 200, 20, 64, 32
+	// No password, others may connect, then the size, the format and the name.
+	hello := make([]byte, len(rfb.Greeting)+2+4+24)
+	if _, err := screen.Write(append([]byte(rfb.Greeting), 1, 1)); err != nil {
+		return err
+	}
+	if _, err := io.ReadFull(screen, hello); err != nil {
+		return err
+	}
+	if _, err := io.CopyN(io.Discard, screen, int64(binary.BigEndian.Uint32(hello[len(hello)-4:]))); err != nil {
+		return err
+	}
+	// Red, green, blue and an unused byte for each pixel, without compression.
+	format := []byte{0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0}
+	if _, err := screen.Write(append(format, 2, 0, 0, 1, 0, 0, 0, 0)); err != nil {
+		return err
+	}
+	for {
+		if _, err := screen.Write([]byte{3, 0, 0, x, 0, y, 0, width, 0, height}); err != nil {
+			return err
+		}
+		pixels, err := readPicture(screen)
+		if err != nil {
+			return err
+		}
+		for pixel := range slices.Chunk(pixels, 4) {
+			if pixel[0]|pixel[1]|pixel[2] != 0 {
+				return nil
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// readPicture returns the pixels of the next picture that a VNC server sends.
+func readPicture(screen io.Reader) ([]byte, error) {
+	header := make([]byte, 4)
+	if _, err := io.ReadFull(screen, header); err != nil {
+		return nil, err
+	}
+	if header[0] != 0 {
+		return nil, fmt.Errorf("unexpected message %d of the VNC server", header[0])
+	}
+	var pixels []byte
+	for range binary.BigEndian.Uint16(header[2:]) {
+		area := make([]byte, 12)
+		if _, err := io.ReadFull(screen, area); err != nil {
+			return nil, err
+		}
+		size := 4 * int(binary.BigEndian.Uint16(area[4:])) * int(binary.BigEndian.Uint16(area[6:]))
+		if size > 4*screenWidth*screenHeight {
+			return nil, errors.New("a picture larger than the screen")
+		}
+		part := make([]byte, size)
+		if _, err := io.ReadFull(screen, part); err != nil {
+			return nil, err
+		}
+		pixels = append(pixels, part...)
+	}
+	return pixels, nil
 }
 
 // dialScreen connects to the VNC server and waits for it if need be.

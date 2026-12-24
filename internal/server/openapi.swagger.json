@@ -9836,7 +9836,7 @@
         },
         "preview": {
           "type": "string",
-          "description": "Whether the browser can be watched: none (this mode has no screen),\nstarting, live or ended."
+          "description": "Whether the browser can be watched: none (this mode has no screen),\nstarting (its window is not there yet, for up to 20 seconds), live or\nended."
         },
         "slowMotionMs": {
           "type": "integer",
