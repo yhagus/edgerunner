@@ -74,7 +74,8 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 		switch biz.Failure(p.Code) {
 		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken,
 			biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken,
-			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken, biz.RunPresetNameTaken:
+			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken, biz.RunPresetNameTaken,
+			biz.ScheduledRunNameTaken:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)

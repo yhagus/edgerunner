@@ -199,6 +199,15 @@ const (
 	RunPresetEnvironmentMissing Failure = "RUN_PRESET_ENVIRONMENT_MISSING"
 	// InvalidRunPreset rejects a value of a Run Preset.
 	InvalidRunPreset Failure = "INVALID_RUN_PRESET"
+	// RunPresetInUse stops deleting a Run Preset that has Scheduled Runs.
+	RunPresetInUse Failure = "RUN_PRESET_IN_USE"
+	// ScheduledRunNameTaken rejects a name another Scheduled Run of the Project
+	// has.
+	ScheduledRunNameTaken Failure = "SCHEDULED_RUN_NAME_TAKEN"
+	// ScheduledRunLimitReached rejects one more Scheduled Run in a Project.
+	ScheduledRunLimitReached Failure = "SCHEDULED_RUN_LIMIT_REACHED"
+	// InvalidScheduledRun rejects a value of a Scheduled Run or its webhook.
+	InvalidScheduledRun Failure = "INVALID_SCHEDULED_RUN"
 	// TestRunHasNoPreview rejects watching a Test Run whose browser, if any,
 	// has no screen.
 	TestRunHasNoPreview Failure = "TEST_RUN_HAS_NO_PREVIEW"
