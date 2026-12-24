@@ -2,7 +2,8 @@
 import { unwrap } from '~/api/api-client'
 
 definePageMeta({
-  permission: 'runner_settings:read',
+  // QA Engineers may read the limits, but only administrators have use for this page.
+  permission: 'runner_settings:update',
   navigation: {
     section: 'administration',
     label: 'Runner limits',

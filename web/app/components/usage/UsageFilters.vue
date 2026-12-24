@@ -41,6 +41,10 @@ function filterItems(
   return [{ value: anyValue, label: anyLabel }, ...items]
 }
 
+function chosenLabel(items: { value: string; label: string }[], id = anyValue): string {
+  return items.find(({ value }) => value === id)?.label ?? ''
+}
+
 function change(changes: Record<string, string | undefined>) {
   const { page: _firstPageAgain, ...query } = route.query
   void router.replace({ query: { ...query, ...changes } })
@@ -97,7 +101,7 @@ function handleLastDay(to: string) {
       :model-value="view.projectId ?? anyValue"
       :items="projectItems"
       value-key="value"
-      aria-label="Project"
+      :aria-label="`Project: ${chosenLabel(projectItems, view.projectId)}`"
       :search-input="{ placeholder: 'Find a Project' }"
       class="w-48"
       @update:model-value="(id) => change({ project: id === anyValue ? undefined : id })"
@@ -106,18 +110,21 @@ function handleLastDay(to: string) {
       :model-value="view.userId ?? anyValue"
       :items="userItems"
       value-key="value"
-      aria-label="User"
+      :aria-label="`User: ${chosenLabel(userItems, view.userId)}`"
       :search-input="{ placeholder: 'Find a user' }"
       class="w-48"
       @update:model-value="(id) => change({ user: id === anyValue ? undefined : id })"
     />
-    <URadioGroup
-      :model-value="view.grouping"
-      :items="groupingItems"
-      orientation="horizontal"
-      aria-label="Add up by"
-      class="lg:ms-auto"
-      @update:model-value="(group) => change({ group })"
-    />
+    <div class="flex flex-wrap items-center gap-x-3 lg:ms-auto">
+      <span id="usage-grouping" class="text-sm text-muted">Add up by</span>
+      <URadioGroup
+        :model-value="view.grouping"
+        :items="groupingItems"
+        orientation="horizontal"
+        aria-labelledby="usage-grouping"
+        :ui="{ fieldset: 'gap-x-4' }"
+        @update:model-value="(group) => change({ group })"
+      />
+    </div>
   </div>
 </template>

@@ -5,8 +5,5 @@ defineProps<{ since: string }>()
 
 <template>
   <p>Waiting for a runner since <RunnerWaitStart :since="since" /></p>
-  <p class="text-muted">
-    All runners are busy. This starts by itself when it is next in line, and the wait does not count
-    toward its time limit.
-  </p>
+  <p class="text-muted">All runners are busy. It starts by itself when it is next in line.</p>
 </template>

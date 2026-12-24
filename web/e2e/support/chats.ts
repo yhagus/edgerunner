@@ -51,10 +51,10 @@ export async function createChatStage(adminApi: APIRequestContext) {
     thread,
     path: `/projects/${project.id}/chat/${thread.id}`,
     apiPath,
-    /** Sends a prompt as the administrator. */
-    async sendPrompt(prompt: string): Promise<Schemas['ChatTurnView']> {
+    /** Sends a prompt, as the administrator unless `api` belongs to someone else. */
+    async sendPrompt(prompt: string, api = adminApi): Promise<Schemas['ChatTurnView']> {
       const data = { prompt, authProfileId: authProfile.id }
-      const sent = await adminApi.post(`${apiPath}/turns`, { data })
+      const sent = await api.post(`${apiPath}/turns`, { data })
       expect(sent.status(), await sent.text()).toBe(201)
       return sent.json()
     },

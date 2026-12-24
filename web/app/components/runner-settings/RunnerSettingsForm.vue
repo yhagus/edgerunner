@@ -3,14 +3,12 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { unwrap } from '~/api/api-client'
 import { describeError, formErrors } from '~/api/api-error'
 
-/** Shows the limits of the runners, and changes them for those who may. */
+/** Shows and changes the limits of the runners. */
 const props = defineProps<{ settings: RunnerSettings }>()
 const emit = defineEmits<{ saved: [settings: RunnerSettings] }>()
 
 const api = useApi()
 const toast = useToast()
-const { can } = usePermissions()
-const mayUpdate = computed(() => can('runner_settings:update'))
 
 const draft = reactive(runnerSettingsDraft(props.settings))
 const hasChanges = computed(
@@ -57,7 +55,6 @@ async function handleSubmit({ data }: FormSubmitEvent<RunnerSettingsInput>) {
     ref="form"
     :schema="runnerSettingsSchema"
     :state="draft"
-    :disabled="!mayUpdate"
     class="max-w-2xl space-y-8"
     @submit="handleSubmit"
   >
@@ -165,7 +162,7 @@ async function handleSubmit({ data }: FormSubmitEvent<RunnerSettingsInput>) {
       </UFormField>
     </section>
 
-    <div v-if="mayUpdate" class="flex gap-2">
+    <div class="flex gap-2">
       <UButton type="submit" label="Save" :loading="saving" :disabled="!hasChanges" />
       <UButton
         v-if="hasChanges"
@@ -176,7 +173,6 @@ async function handleSubmit({ data }: FormSubmitEvent<RunnerSettingsInput>) {
         @click="handleReset"
       />
     </div>
-    <p v-else class="text-sm text-muted">Your role does not allow changing these limits.</p>
     <UnsavedChangesGuard :has-changes="hasChanges" />
   </UForm>
 </template>

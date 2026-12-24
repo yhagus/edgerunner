@@ -46,7 +46,7 @@ const figures = computed(() => {
 <template>
   <dl
     aria-label="Totals"
-    class="grid gap-px overflow-hidden rounded-md border border-default bg-accented sm:grid-cols-2 xl:grid-cols-4"
+    class="grid shrink-0 gap-px overflow-hidden rounded-md border border-default bg-accented sm:grid-cols-2 xl:grid-cols-4"
   >
     <div v-for="{ term, value, notes, gap } in figures" :key="term" class="bg-default p-4">
       <dt class="text-xs text-muted">{{ term }}</dt>

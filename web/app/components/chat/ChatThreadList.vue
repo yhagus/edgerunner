@@ -51,7 +51,17 @@ const projectId = useProject().value.id
             <span class="line-clamp-2 text-sm font-medium wrap-anywhere text-highlighted">
               {{ chatThreadTitle(thread) }}
             </span>
-            <span v-if="thread.activeTurn" class="flex items-center gap-1 text-xs text-primary">
+            <span
+              v-if="thread.activeTurn?.status === 'queued'"
+              class="flex items-center gap-1 text-xs text-muted"
+            >
+              <UIcon name="i-lucide-clock" class="shrink-0" />
+              <span class="truncate">{{ thread.activeTurn.user.name }} is waiting</span>
+            </span>
+            <span
+              v-else-if="thread.activeTurn"
+              class="flex items-center gap-1 text-xs text-primary"
+            >
               <UIcon name="i-lucide-loader-circle" class="shrink-0 animate-spin" />
               <span class="truncate">{{ thread.activeTurn.user.name }} is working</span>
             </span>

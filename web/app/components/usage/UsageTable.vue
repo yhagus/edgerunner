@@ -118,7 +118,7 @@ function shareOfTokens({ totals }: UsageGroup): string {
         </div>
         <p
           v-if="group.totals.unreportedTurns > 0 && !hasUnknownTokens(group.totals)"
-          class="text-xs text-muted"
+          class="mt-1 text-xs text-muted max-sm:whitespace-normal"
         >
           + {{ turnsText(group.totals.unreportedTurns) }} not reported
         </p>
@@ -128,7 +128,10 @@ function shareOfTokens({ totals }: UsageGroup): string {
       </template>
       <template #cost-cell="{ row: { original: group } }">
         {{ costText(group.totals.cost) }}
-        <p v-if="group.totals.cost && group.totals.unknownCostTurns > 0" class="text-xs text-muted">
+        <p
+          v-if="group.totals.cost && group.totals.unknownCostTurns > 0"
+          class="text-xs text-muted max-sm:whitespace-normal"
+        >
           + {{ turnsText(group.totals.unknownCostTurns) }} unknown
         </p>
       </template>
