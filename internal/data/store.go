@@ -7,14 +7,13 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// Store keeps business data in the relational database. Its SQL runs on
-// PostgreSQL and MySQL alike; dialect.go holds what differs.
+// Store keeps business data in PostgreSQL.
 type Store struct{ db *gorm.DB }
 
 func NewStore(pool *sql.DB) (*Store, error) {
 	db, err := gorm.Open(dialect(pool), &gorm.Config{
 		DisableAutomaticPing: true,
-		// Report unique violations as gorm.ErrDuplicatedKey on every database.
+		// Report unique violations as gorm.ErrDuplicatedKey.
 		TranslateError: true,
 		Logger:         logger.Default.LogMode(logger.Silent),
 	})
