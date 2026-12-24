@@ -68,7 +68,8 @@ function applyActivity(history: TurnHistory, event: ChatActivityEvent): TurnHist
   return lacksFolders ? awaitTurn({ ...history, turns }, turnId) : { ...history, turns }
 }
 
-function awaitTurn(
+/** Marks a turn whose record has to be loaded, with an event that waits for it. */
+export function awaitTurn(
   { turns, awaited }: TurnHistory,
   id: string,
   ...events: ChatActivityEvent[]

@@ -1,0 +1,93 @@
+<script setup lang="ts">
+/** Scrolls through the turns, and follows the newest one until the user scrolls up. */
+const props = defineProps<{
+  turns: readonly ChatTurn[]
+  hasOlder: boolean
+  loadOlder: () => Promise<void>
+}>()
+
+const nearEndPixels = 48
+
+const toast = useToast()
+const container = useTemplateRef('container')
+const followsEnd = ref(true)
+
+function handleScroll() {
+  if (!container.value) return
+  const { clientHeight, scrollHeight, scrollTop } = container.value
+  followsEnd.value = scrollHeight - scrollTop - clientHeight < nearEndPixels
+}
+
+function scrollToEnd() {
+  container.value?.scrollTo({ top: container.value.scrollHeight })
+}
+
+onMounted(scrollToEnd)
+watch(
+  () => props.turns,
+  () => followsEnd.value && scrollToEnd(),
+  { flush: 'post' },
+)
+// A user who sends a prompt wants to see it.
+watch(
+  () => props.turns.at(-1)?.id,
+  () => scrollToEnd(),
+  { flush: 'post' },
+)
+
+async function handleLoadOlder() {
+  const heightBefore = container.value?.scrollHeight ?? 0
+  followsEnd.value = false
+  try {
+    await props.loadOlder()
+  } catch {
+    toast.add({ title: 'The older turns could not load. Try again.', color: 'error' })
+    return
+  }
+  await nextTick()
+  // Keeps what the user was reading in place.
+  container.value?.scrollBy({ top: container.value.scrollHeight - heightBefore })
+}
+</script>
+
+<template>
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <div
+      ref="container"
+      tabindex="0"
+      role="region"
+      aria-label="Conversation"
+      class="min-h-0 flex-1 overflow-y-auto rounded-md outline-primary/25 focus-visible:outline-3"
+      @scroll.passive="handleScroll"
+    >
+      <div class="mx-auto max-w-3xl space-y-8 px-1 pb-4">
+        <UButton
+          v-if="hasOlder"
+          label="Load older turns"
+          color="neutral"
+          variant="outline"
+          block
+          loading-auto
+          @click="handleLoadOlder"
+        />
+        <UEmpty
+          v-if="turns.length === 0"
+          variant="naked"
+          icon="i-lucide-bot-message-square"
+          title="No prompt yet"
+          description="The agent reads the Tracked Repositories, explores the Target Environment and writes QA Assets. It never changes product code."
+        />
+        <ChatTurn v-for="turn in turns" :key="turn.id" :turn="turn" />
+      </div>
+    </div>
+    <UButton
+      v-if="!followsEnd"
+      label="Latest"
+      icon="i-lucide-arrow-down"
+      color="neutral"
+      variant="outline"
+      class="absolute bottom-2 left-1/2 -translate-x-1/2 shadow-md"
+      @click="scrollToEnd"
+    />
+  </div>
+</template>

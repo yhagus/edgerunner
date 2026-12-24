@@ -1,0 +1,134 @@
+import type { Schemas } from '~/api/api-client'
+import { apiErrorOf, isTemporary } from '~/api/api-error'
+
+const retryMilliseconds = 3_000
+
+/**
+ * A Chat Thread with its turns, kept up to date by its live events. Whoever
+ * watches the thread sees the same, whether they sent the turn or not.
+ */
+export function useChatConversation(threadId: string) {
+  const { cancelTurn, createEventLink, listTurns, readThread, readTurn, renameThread, sendPrompt } =
+    useChatThreads()
+
+  const thread = shallowRef<ChatThread>()
+  const history = shallowRef(emptyHistory)
+  const olderPageToken = ref('')
+  const error = shallowRef<unknown>()
+  const isDeleted = ref(false)
+
+  const turns = computed(() => history.value.turns)
+  const activeTurn = computed(() => {
+    const latest = turns.value.at(-1)
+    return latest && isActiveTurn(latest) ? latest : undefined
+  })
+
+  const { status: streamStatus, start } = useLiveStream({
+    createLink: () => createEventLink(threadId),
+    eventTypes: chatEventTypes,
+    finalEventTypes: finalChatEventTypes,
+    onEvent: handleEvent,
+    onReset: () => void load(),
+  })
+
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  onScopeDispose(() => clearTimeout(retryTimer))
+
+  function retryLater() {
+    clearTimeout(retryTimer)
+    retryTimer = setTimeout(() => void load(), retryMilliseconds)
+  }
+
+  /** Loads the thread and its newest turns, at first and after events were missed. */
+  const load = coalesce(async () => {
+    const isFirstLoad = !thread.value
+    try {
+      const [threadRecord, page] = await Promise.all([readThread(threadId), listTurns(threadId)])
+      thread.value = threadRecord
+      history.value = mergeTurns(history.value, page.items)
+      if (isFirstLoad) olderPageToken.value = page.nextPageToken
+      error.value = undefined
+    } catch (failure) {
+      if (!isFirstLoad && isTemporary(failure)) retryLater()
+      else error.value = failure
+      return
+    }
+    start()
+  })
+
+  const loadThread = coalesce(async () => {
+    try {
+      thread.value = await readThread(threadId)
+    } catch {
+      return // The next event or a new visit loads it again.
+    }
+    // A turn that could not be queued is gone without an event of its own.
+    if (!thread.value.activeTurn && activeTurn.value) {
+      history.value = awaitTurn(history.value, activeTurn.value.id)
+      void loadAwaitedTurns()
+    }
+  })
+
+  const loadAwaitedTurns = coalesce(async () => {
+    await Promise.all([...history.value.awaited.keys()].map(loadTurn))
+  })
+
+  async function loadTurn(id: string) {
+    try {
+      history.value = mergeTurns(history.value, [await readTurn(threadId, id)])
+    } catch (failure) {
+      if (isTemporary(failure)) retryLater()
+      else if (apiErrorOf(failure)?.status === 404) history.value = removeTurn(history.value, id)
+    }
+  }
+
+  function handleEvent(type: string, data: unknown) {
+    const event = chatEventOf(type, data)
+    if (!event) return
+    if (event.type === 'deleted') isDeleted.value = true
+    else if (event.type === 'thread') void loadThread()
+    else {
+      history.value = applyChatEvent(history.value, event)
+      if (!history.value.awaited.has(event.turnId)) return
+      void loadAwaitedTurns()
+      // Sending a turn can also change the title and the settings.
+      if (event.type === 'turn') void loadThread()
+    }
+  }
+
+  async function loadOlderTurns() {
+    const page = await listTurns(threadId, olderPageToken.value)
+    history.value = mergeTurns(history.value, page.items)
+    olderPageToken.value = page.nextPageToken
+  }
+
+  async function send(body: Schemas['ChatThreadServiceCreateChatTurnBody']) {
+    history.value = mergeTurns(history.value, [await sendPrompt(threadId, body)])
+    void loadThread()
+  }
+
+  async function cancel(turnId: string) {
+    history.value = mergeTurns(history.value, [await cancelTurn(threadId, turnId)])
+  }
+
+  async function rename(title: string) {
+    thread.value = await renameThread(threadId, title)
+  }
+
+  void load()
+
+  return {
+    thread: computed(() => thread.value),
+    turns,
+    activeTurn,
+    hasOlderTurns: computed(() => olderPageToken.value !== ''),
+    error: computed(() => error.value),
+    isDeleted: computed(() => isDeleted.value),
+    streamStatus,
+    load,
+    loadOlderTurns,
+    send,
+    cancel,
+    rename,
+  }
+}

@@ -44,3 +44,62 @@ const withoutResult = { status: 'running', output: '', outputTruncated: false }
 function newItem(item: Pick<ChatItem, 'type'> & Partial<ChatItem>): ChatItem {
   return { text: '', tool: null, notice: '', ...item }
 }
+
+/** Headlines for the codes of internal/biz/chat.go that are more than a failure. */
+export const failureTitles: Record<string, string> = {
+  TIMED_OUT: 'This turn took too long',
+  INTERRUPTED: 'This turn was interrupted',
+  RUNNER_LOST: 'This turn was interrupted',
+  MAX_TURNS: 'The agent stopped at a limit',
+  MAX_BUDGET: 'The agent stopped at a limit',
+}
+
+/** Why a file that the agent wrote is no QA Asset. */
+export const skipReasons: Record<string, string> = {
+  not_regular: 'not a regular file',
+  too_large: 'too large',
+  invalid_path: 'the path is not allowed',
+  unreadable: 'could not be read',
+}
+
+/** Names a tool for people: "mcp__platform__git_log" is "git_log (platform)". */
+export function readableToolName(name: string): string {
+  const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? []
+  return server && tool ? `${tool} (${server})` : name
+}
+
+/** The inputs that say best what a tool works on, the most telling first. */
+const telling = ['file_path', 'path', 'pattern', 'url', 'query', 'command', 'skill', 'description']
+
+/** Finds what a tool works on, such as the file it reads. */
+export function toolTarget(input: string): string | undefined {
+  const values = parsedObject(input)
+  const names = [...telling, ...Object.keys(values)]
+  return names.map((name) => values[name]).find((value) => typeof value === 'string')
+}
+
+/** Lays out JSON over several lines. Other text stays as it is. */
+export function formattedJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2)
+  } catch {
+    return text
+  }
+}
+
+function parsedObject(text: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text)
+    return typeof value === 'object' && value !== null ? { ...value } : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Words a duration, such as "0.4 s", "12 s" or "3 min 5 s". */
+export function durationText(milliseconds: number): string {
+  const seconds = milliseconds / 1_000
+  if (seconds < 10) return `${seconds.toFixed(1)} s`
+  const whole = Math.round(seconds)
+  return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${whole % 60} s`
+}

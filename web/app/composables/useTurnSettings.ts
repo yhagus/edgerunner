@@ -1,0 +1,108 @@
+import { useLocalStorage } from '@vueuse/core'
+import type { Schemas } from '~/api/api-client'
+
+/**
+ * What the next prompt runs with. The Target Environment and the branch
+ * overrides are those of the thread, which teammates can change too, until the
+ * user chooses others for this prompt.
+ */
+export function useTurnSettings(
+  thread: () => Pick<ChatThread, 'targetEnvironmentId' | 'branchOverrides'>,
+  turns: () => readonly ChatTurn[],
+) {
+  const { environments, error: environmentsError } = useTargetEnvironments()
+  const { authProfiles, error: authProfilesError } = useAuthProfileChoices()
+  const { profile: user } = useSession()
+
+  const chosenEnvironmentId = ref<string>()
+  const environmentId = computed({
+    get: () => chosenEnvironmentId.value ?? thread().targetEnvironmentId,
+    set: (id) => (chosenEnvironmentId.value = id),
+  })
+
+  /** Refs by the ID of their Tracked Repository. */
+  const chosenOverrides = ref<Record<string, string>>()
+  const overrides = computed({
+    get: () =>
+      chosenOverrides.value ??
+      Object.fromEntries(
+        thread().branchOverrides.map(({ repositoryId, ref: name }) => [repositoryId, name]),
+      ),
+    set: (refs) => (chosenOverrides.value = refs),
+  })
+
+  /** What this user sent last: in this thread, or anywhere in this browser. */
+  const lastInBrowser = useLocalStorage('chat-auth-profile', { authProfileId: '', model: '' })
+  const last = computed(
+    () =>
+      turns().findLast((turn) => turn.user.id === user.value?.id && turn.authProfileId) ??
+      lastInBrowser.value,
+  )
+
+  const chosenAuthProfileId = ref<string>()
+  const authProfile = computed(() => {
+    const choices = authProfiles.value ?? []
+    const wantedId = chosenAuthProfileId.value ?? last.value.authProfileId
+    return (
+      choices.find(({ id }) => id === wantedId) ?? (choices.length === 1 ? choices[0] : undefined)
+    )
+  })
+  const authProfileId = computed({
+    get: () => authProfile.value?.id,
+    set: (id) => (chosenAuthProfileId.value = id),
+  })
+
+  const chosenModel = ref<string>()
+  const model = computed({
+    get: () => {
+      if (!authProfile.value) return undefined
+      const { allowedModels, defaultModel, id } = authProfile.value
+      const wanted = [chosenModel.value, last.value.authProfileId === id && last.value.model]
+      return allowedModels.find((name) => wanted.includes(name)) ?? defaultModel
+    },
+    set: (name) => (chosenModel.value = name),
+  })
+
+  /** What the user has to choose before the prompt can be sent. */
+  const missing = computed(() => {
+    if (!environmentId.value) return 'Choose a Target Environment.'
+    if (!authProfile.value) return 'Choose an Auth Profile.'
+    return undefined
+  })
+
+  /** The part of the request that says what the turn runs with. */
+  function request(): Schemas['ChatThreadServiceCreateChatTurnBody'] {
+    // Leaves out what stays as the thread has it, so that a change of a teammate counts.
+    return {
+      authProfileId: authProfileId.value,
+      model: model.value,
+      ...(chosenEnvironmentId.value && { targetEnvironmentId: chosenEnvironmentId.value }),
+      ...(chosenOverrides.value && {
+        branchOverrides: Object.entries(chosenOverrides.value).map(([repositoryId, name]) => ({
+          repositoryId,
+          ref: name,
+        })),
+      }),
+    }
+  }
+
+  /** The thread and its turns now have what was chosen. */
+  function handleSent() {
+    lastInBrowser.value = { authProfileId: authProfileId.value ?? '', model: model.value ?? '' }
+    chosenEnvironmentId.value = undefined
+    chosenOverrides.value = undefined
+  }
+
+  return {
+    environments,
+    authProfiles,
+    loadError: computed(() => environmentsError.value ?? authProfilesError.value),
+    environmentId,
+    overrides,
+    authProfileId,
+    model,
+    missing,
+    request,
+    handleSent,
+  }
+}
