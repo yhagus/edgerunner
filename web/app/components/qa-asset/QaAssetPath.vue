@@ -72,6 +72,16 @@ async function deleteOwnFile() {
       v-if="commitSha"
       :to="linkTo({ ref: commitSha, path, lines: view.lines })"
     />
+    <UButton
+      v-if="isTestSpec(path) && can('test_runs:create')"
+      label="Run"
+      :aria-label="`Run ${path}`"
+      icon="i-lucide-play"
+      color="neutral"
+      variant="outline"
+      :to="newTestRunLink(projectId, { mode: modeOfTestSpec(path), files: [path] })"
+      :ui="{ label: 'max-sm:sr-only' }"
+    />
     <template v-if="ownFile">
       <UButton
         icon="i-lucide-trash-2"
