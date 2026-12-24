@@ -133,6 +133,7 @@ const fullSizeFrame = useTemplateRef('fullSizeFrame')
           />
           <div
             role="status"
+            aria-label="State of the screen"
             class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm"
             :class="{ 'pointer-events-none': !message }"
           >
