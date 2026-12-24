@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { logIn, roleAccounts } from './support/accounts'
+import { createAccount, logIn, newAccount, roleAccounts } from './support/accounts'
 import { createChatStage } from './support/chats'
 import { createEmptyGitRemote } from './support/git-remote'
 import { createSyncedRepository } from './support/projects'
@@ -218,6 +218,41 @@ test('a teammate goes on with a thread using an Auth Profile of their own', asyn
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Auth Profile' })).toContainText(ownProfile)
   await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('claude-opus')
+})
+
+test('a teammate goes on with a thread using an Agent Profile of their own', async ({
+  adminApi,
+  apiAs,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const [starter, teammate] = await Promise.all(
+    ['Sari Starter', 'Tono Teammate'].map((name) =>
+      createAccount(adminApi, newAccount(name), 'qa_engineer'),
+    ),
+  )
+  if (!starter || !teammate) throw new Error('an account is missing')
+  const starterApi = await apiAs(starter)
+  const teammateApi = await apiAs(teammate)
+  await starterApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Dutch.' } })
+  await teammateApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Thai.' } })
+  const [firstPrompt, nextPrompt] = [uniqueText('Look at the cart'), uniqueText('Go on')]
+  await chat.sendPrompt(firstPrompt, starterApi)
+  await chat.waitUntilIdle()
+
+  const page = await signIn(teammate, chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  await sendPrompt(page, nextPrompt)
+  await expect(turn(page, 2)).toContainText('Tono Teammate')
+  await expect(turn(page, 2).getByText(`You said: ${nextPrompt}`)).toBeVisible()
+
+  const [first] = await runnerRequests(stack.runnerDirectory, firstPrompt)
+  const [next] = await runnerRequests(stack.runnerDirectory, nextPrompt)
+  expect(JSON.stringify(first)).toContain('Answer in Dutch.')
+  expect(next?.args).toContain('--resume')
+  expect(JSON.stringify(next)).toContain('Answer in Thai.')
+  expect(JSON.stringify(next)).not.toContain('Answer in Dutch.')
 })
 
 test('keeps the prompt of a user who was too late, and names who is busy', async ({
