@@ -208,8 +208,12 @@ func TestTurnCancelled(t *testing.T) {
 		t.Fatalf("outcome = %q, %v, want %q", result.Outcome, err, biz.RunCancelled)
 	}
 
+	if u := result.Usage; u.InputTokens != 100 || u.OutputTokens != 20 || u.ModelCalls != 1 || !u.CostKnown || u.CostUSD != 0.01 {
+		t.Errorf("usage of the answer that was cut off = %+v", u)
+	}
+
 	// The thread goes on where the cancelled turn stopped, in the same runner.
-	turn.Prompt, turn.Transcript = "go on", result.Transcript
+	turn.Prompt, turn.Transcript, turn.SessionCostUSD = "go on", result.Transcript, result.Usage.SessionCostUSD
 	if result, err = r.Turn(t.Context(), turn, (&events{}).add); err != nil || result.Outcome != biz.RunCompleted {
 		t.Errorf("next turn: %q, %v", result.Outcome, err)
 	}
@@ -222,8 +226,8 @@ func TestTurnTimesOut(t *testing.T) {
 	turn := newTurn("hang")
 	turn.Timeout = 50 * time.Millisecond
 	result, err := l.create(t, newWorkspace(t)).Turn(t.Context(), turn, (&events{}).add)
-	if err != nil || result.Outcome != biz.RunTimedOut || len(result.Transcript) == 0 {
-		t.Errorf("outcome = %q, %v, transcript of %d bytes, want %q", result.Outcome, err, len(result.Transcript), biz.RunTimedOut)
+	if err != nil || result.Outcome != biz.RunTimedOut || len(result.Transcript) == 0 || result.Usage.Reported() {
+		t.Errorf("outcome = %q, %v, transcript of %d bytes, usage %+v, want %q and no usage", result.Outcome, err, len(result.Transcript), result.Usage, biz.RunTimedOut)
 	}
 }
 

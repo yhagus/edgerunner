@@ -196,6 +196,10 @@ type process struct {
 
 	sending sync.Mutex
 	calls   int
+	// messages counts the answers of the model in a turn, and usage is what the
+	// first of them used.
+	messages int
+	usage    map[string]any
 }
 
 // read receives what the control plane sends while the program runs.

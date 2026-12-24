@@ -259,3 +259,67 @@ func TestCancelledTurnKeepsItsTranscript(t *testing.T) {
 		t.Errorf("text = %q", out.Text)
 	}
 }
+
+// TestEndedTurnsCountTheirTokens covers turns that end while the model answers.
+// Every answer reads 10 tokens and a complete one writes 5.
+func TestEndedTurnsCountTheirTokens(t *testing.T) {
+	t.Parallel()
+	read := use("Read", map[string]any{"file_path": "/repos/shop/README.md"})
+	for _, c := range []struct {
+		name string
+		// reply is the second one. It gets what cancels the turn.
+		reply   func(cancel func()) reply
+		change  func(*biz.AgentTurn)
+		outcome biz.RunOutcome
+		failure biz.TurnFailure
+		calls   int64
+		output  int64
+	}{
+		{"cancelled in an answer", func(cancel func()) reply { return reply{text: "Well", stall: cancel} }, nil, biz.RunCancelled, "", 2, 6},
+		{"cancelled before an answer", func(cancel func()) reply { return reply{hang: cancel} }, nil, biz.RunCancelled, "", 1, 5},
+		{"timed out", func(func()) reply { return reply{text: "Well", stall: func() {}} }, func(turn *biz.AgentTurn) { turn.Timeout = 15 * time.Second }, biz.RunTimedOut, "", 2, 6},
+		{"over budget", nil, func(turn *biz.AgentTurn) { turn.MaxBudgetUSD = 0.00001 }, biz.RunFailed, biz.TurnOutOfBudget, 1, 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			replies := []reply{read}
+			if c.reply != nil {
+				replies = append(replies, c.reply(cancel))
+			}
+			model := newLLM(t, replies...)
+			turn := model.turn("Count")
+			if c.change != nil {
+				c.change(&turn)
+			}
+			result, err := newLab(t, []protocol.Destination{model.rule}).create(t, newWorkspace(t)).Turn(ctx, turn, func(biz.TurnEvent) {})
+			if err != nil || result.Outcome != c.outcome || result.Failure != c.failure {
+				t.Fatalf("%q (%s %s), %v", result.Outcome, result.Failure, result.Detail, err)
+			}
+			if u := result.Usage; u.InputTokens != 10*c.calls || u.ModelCalls != c.calls || u.OutputTokens != c.output || !u.CostKnown || u.CostUSD <= 0 {
+				t.Errorf("usage = %+v, want %d calls with %d tokens of output", u, c.calls, c.output)
+			}
+		})
+	}
+}
+
+// TestCancelledTurnCountsOnlyItself cancels the second turn of a session, whose
+// cost the CLI adds up.
+func TestCancelledTurnCountsOnlyItself(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	model := newLLM(t, say("First."), reply{text: "Well", stall: cancel})
+	r := newLab(t, []protocol.Destination{model.rule}).create(t, newWorkspace(t))
+	turn := model.turn("Begin")
+	first := prompt(t, r, turn)
+	turn.Prompt, turn.Transcript, turn.SessionCostUSD = "Go on", first.Transcript, first.Usage.SessionCostUSD
+	second, err := r.Turn(ctx, turn, func(biz.TurnEvent) {})
+	if err != nil || second.Outcome != biz.RunCancelled {
+		t.Fatalf("%q, %v", second.Outcome, err)
+	}
+	if u := second.Usage; u.InputTokens != 10 || u.OutputTokens != 1 || u.ModelCalls != 1 || !u.CostKnown || u.CostUSD <= 0 || u.CostUSD >= first.Usage.CostUSD {
+		t.Errorf("usage = %+v after %+v", u, first.Usage)
+	}
+}
