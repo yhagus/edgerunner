@@ -84,13 +84,31 @@ type snapshotDetails struct {
 // refs belong to the Project, and removes the Workspace. It returns
 // biz.TrackedRepositoryNotSynced, biz.ErrUnknownRevision when a commit has
 // vanished since it was resolved, and biz.ErrRepositoryTooLarge.
-func (w *Workspaces) Prepare(ctx context.Context, projectID string, refs []biz.RepositoryRef) (_ biz.Workspace, err error) {
+func (w *Workspaces) Prepare(ctx context.Context, projectID string, refs []biz.RepositoryRef) (biz.Workspace, error) {
+	return w.prepare(ctx, uuid.NewString(), projectID, refs, w.Assets)
+}
+
+// PrepareRun creates the Workspace with the given ID, a UUID, for a run that
+// does not read product code. Remove works with nothing but the ID, also in
+// another process. assetsDir holds the QA Assets of an agent turn that are
+// not committed yet, or is empty for the latest ones of the Project.
+func (w *Workspaces) PrepareRun(ctx context.Context, id, projectID, assetsDir string) (biz.Workspace, error) {
+	if uuid.Validate(id) != nil {
+		return biz.Workspace{}, fmt.Errorf("invalid Workspace ID %q", id)
+	}
+	assets := w.Assets
+	if assetsDir != "" {
+		assets = workingCopy(assetsDir)
+	}
+	return w.prepare(ctx, id, projectID, nil, assets)
+}
+
+func (w *Workspaces) prepare(ctx context.Context, id, projectID string, refs []biz.RepositoryRef, assets AssetSource) (_ biz.Workspace, err error) {
 	// Product code is not for other users of the host. Mounting a directory
 	// below does not depend on this one's mode.
 	if err := os.MkdirAll(w.Root, 0o700); err != nil {
 		return biz.Workspace{}, err
 	}
-	id := uuid.NewString()
 	dir := filepath.Join(w.Root, executionsDir, id)
 	out := biz.Workspace{ID: id, AssetsDir: filepath.Join(dir, "qa"), ArtifactsDir: filepath.Join(dir, "artifacts")}
 	for _, path := range []string{out.AssetsDir, out.ArtifactsDir} {
@@ -127,7 +145,7 @@ func (w *Workspaces) Prepare(ctx context.Context, projectID string, refs []biz.R
 			return biz.Workspace{}, fmt.Errorf("snapshot of %q: %w", r.RepositoryName, err)
 		}
 	}
-	if out.AssetsCommit, err = w.Assets.CheckOut(ctx, projectID, out.AssetsDir); err != nil {
+	if out.AssetsCommit, err = assets.CheckOut(ctx, projectID, out.AssetsDir); err != nil {
 		return biz.Workspace{}, fmt.Errorf("check out QA Assets: %w", err)
 	}
 	if out.UserID, out.GroupID, err = handOver(out.AssetsDir, out.ArtifactsDir); err != nil {

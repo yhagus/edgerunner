@@ -119,6 +119,15 @@ func (s *Server) Stop(t *testing.T) {
 	}
 }
 
+// Kill ends the server without giving it time to clean up, as a crash does.
+func (s *Server) Kill(t *testing.T) {
+	t.Helper()
+	if err := s.cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	<-s.done
+}
+
 // RequireNoSecrets fails t when logs contain any of the secrets. It names a
 // leaked secret by position only.
 func RequireNoSecrets(t *testing.T, logs string, secrets ...string) {

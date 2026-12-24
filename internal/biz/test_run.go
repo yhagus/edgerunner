@@ -1,0 +1,382 @@
+package biz
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// TestRun is one execution of Test Specs against a Target Environment.
+type TestRun struct {
+	ID, ProjectID string
+	// Environment is what the Target Environment was when the run started. Its
+	// ID is empty after it was deleted.
+	Environment TargetEnvironment
+	// LaunchedBy is the user behind the run, zero after the account was
+	// deleted.
+	LaunchedBy TestRunUser
+	// ChatThreadID is the Chat Thread whose agent launched the run, or empty.
+	ChatThreadID string
+	Selection    TestSelection
+	// Refs are the refs of the Tracked Repositories at the launch. They are
+	// recorded only: the run cannot see product code.
+	Refs []RepositoryRef
+	// AssetsCommit is empty before the start and for uncommitted QA Assets.
+	AssetsCommit string
+	Status       TestRunStatus
+	// Failure is empty for a run that passed or has not ended.
+	Failure TestRunFailure
+	Counts  TestCounts
+	// ResultsTruncated tells that not every test has a TestResult.
+	ResultsTruncated bool
+	Omitted          OmittedArtifacts
+	CreatedAt        time.Time
+	// StartedAt, CancelRequestedAt and FinishedAt are nil until then.
+	StartedAt, CancelRequestedAt, FinishedAt *time.Time
+}
+
+// Duration is the time from the start to the end, or 0 before that.
+func (r TestRun) Duration() time.Duration {
+	if r.StartedAt == nil || r.FinishedAt == nil {
+		return 0
+	}
+	return max(r.FinishedAt.Sub(*r.StartedAt), 0)
+}
+
+// TestRunUser names the user who launched a run.
+type TestRunUser struct{ ID, Name string }
+
+// TestSelection says which tests run and how.
+type TestSelection struct {
+	Mode PlaywrightMode
+	// Files are paths of Test Specs in the QA Assets, and Tags start with @. A
+	// test runs when it matches one of each. None means all.
+	Files, Tags []string
+	Retries     int
+}
+
+// TestRunStatus is the state of a Test Run.
+type TestRunStatus string
+
+// The states. All but the first two are final.
+const (
+	TestRunQueued  TestRunStatus = "queued"
+	TestRunRunning TestRunStatus = "running"
+	TestRunPassed  TestRunStatus = "passed"
+	// TestRunFailed means that a test failed, or Playwright itself.
+	TestRunFailed    TestRunStatus = "failed"
+	TestRunCancelled TestRunStatus = "cancelled"
+	TestRunTimedOut  TestRunStatus = "timed_out"
+	// TestRunError means that the platform could not finish the run.
+	TestRunError TestRunStatus = "error"
+)
+
+// Finished reports whether s is final.
+func (s TestRunStatus) Finished() bool { return s != TestRunQueued && s != TestRunRunning }
+
+// TestRunFailure says why a Test Run did not pass.
+type TestRunFailure struct {
+	Code TestRunFailureCode
+	// Detail is what Playwright printed last, or names missing files. It holds
+	// no Environment Secrets.
+	Detail string
+}
+
+// TestRunFailureCode is the reason of a TestRunFailure.
+type TestRunFailureCode string
+
+// The reasons.
+const (
+	RunTestsFailed        TestRunFailureCode = "TESTS_FAILED"
+	RunNoTestsFound       TestRunFailureCode = "NO_TESTS_FOUND"
+	RunTestSpecNotFound   TestRunFailureCode = "TEST_SPEC_NOT_FOUND"
+	RunPlaywrightFailed   TestRunFailureCode = "PLAYWRIGHT_FAILED"
+	RunTimeLimitReached   TestRunFailureCode = "TIMED_OUT"
+	RunCancelledByUser    TestRunFailureCode = "CANCELLED"
+	RunEnvironmentDeleted TestRunFailureCode = "ENVIRONMENT_DELETED"
+	RunRunnerUnavailable  TestRunFailureCode = "RUNNER_UNAVAILABLE"
+	RunRunnerLost         TestRunFailureCode = "RUNNER_LOST"
+	RunWorkerStopped      TestRunFailureCode = "WORKER_STOPPED"
+	RunWorkerLost         TestRunFailureCode = "WORKER_LOST"
+	RunInternal           TestRunFailureCode = "INTERNAL"
+)
+
+var testRunFailureMessages = map[TestRunFailureCode]string{
+	RunTestsFailed:        "At least one test failed.",
+	RunNoTestsFound:       "No test matches the selection.",
+	RunTestSpecNotFound:   "A selected Test Spec is not in the QA Assets.",
+	RunPlaywrightFailed:   "Playwright stopped with an error, for example because a Test Spec does not compile.",
+	RunTimeLimitReached:   "The run reached the time limit and was stopped.",
+	RunCancelledByUser:    "The run was cancelled.",
+	RunEnvironmentDeleted: "The Target Environment was deleted before the run started.",
+	RunRunnerUnavailable:  "No runner could be started. See the server logs.",
+	RunRunnerLost:         "The runner stopped unexpectedly, for example because it ran out of memory.",
+	RunWorkerStopped:      "The platform was shut down or updated during the run. Start it again.",
+	RunWorkerLost:         "The platform lost track of the run, for example after a crash. Start it again.",
+	RunInternal:           "The run failed inside the platform. See the server logs.",
+}
+
+// Message explains the code to a user.
+func (c TestRunFailureCode) Message() string { return testRunFailureMessages[c] }
+
+// TestCounts counts tests, not attempts at them.
+type TestCounts struct {
+	Total   int `json:"total"`
+	Passed  int `json:"passed"`
+	Failed  int `json:"failed"`
+	Skipped int `json:"skipped"`
+	Flaky   int `json:"flaky"`
+}
+
+// TestResult is the latest attempt at a test.
+type TestResult struct {
+	ID, Title, File string
+	Line            int
+	Status          TestStatus
+	Attempts        int
+	Duration        time.Duration
+	// Error is that of the latest attempt that failed.
+	Error string
+	// Position counts the tests in the order in which they started.
+	Position int
+}
+
+// States of a test beside the outcomes that Playwright reports.
+const (
+	TestRunning TestStatus = "running"
+	// TestInterrupted means that the run ended first.
+	TestInterrupted TestStatus = "interrupted"
+)
+
+// TestRunEnd is how a Test Run ended.
+type TestRunEnd struct {
+	Status  TestRunStatus
+	Failure TestRunFailure
+	Omitted OmittedArtifacts
+	At      time.Time
+}
+
+// TestRunFilter selects Test Runs. Empty fields match every run.
+type TestRunFilter struct {
+	Status        TestRunStatus
+	Mode          PlaywrightMode
+	EnvironmentID string
+	ChatThreadID  string
+}
+
+// TestRunRepo stores Test Runs.
+type TestRunRepo interface {
+	// InsertTestRun returns NotFound when the Project or the Target
+	// Environment is gone.
+	InsertTestRun(ctx context.Context, r TestRun) error
+	// DeleteTestRun undoes InsertTestRun.
+	DeleteTestRun(ctx context.Context, id string) error
+	// TestRun returns the run with the ID, or NotFound. An empty projectID
+	// stands for any Project.
+	TestRun(ctx context.Context, projectID, id string) (TestRun, error)
+	// TestRuns returns a page of a Project's runs, latest first, with the
+	// number of all that match. It returns NotFound for an unknown Project.
+	TestRuns(ctx context.Context, projectID string, filter TestRunFilter, offset, limit int) ([]TestRun, int, error)
+	// UnfinishedTestRuns returns the runs of a non-final status that were
+	// created before the given time.
+	UnfinishedTestRuns(ctx context.Context, status TestRunStatus, createdBefore time.Time) ([]TestRun, error)
+
+	// StartTestRun makes a queued run a running one. ok is false when it is no
+	// longer queued, so that only one worker ever starts a run.
+	StartTestRun(ctx context.Context, id string, environment TargetEnvironment, at time.Time) (ok bool, err error)
+	SetTestRunAssets(ctx context.Context, id, commit string) error
+	// SaveTestRunProgress stores the counts and the results that changed. ok is
+	// false when the run is no longer running.
+	SaveTestRunProgress(ctx context.Context, id string, counts TestCounts, truncated bool, results []TestResult) (ok bool, err error)
+	// RequestTestRunCancel notes that a running run was asked to stop.
+	RequestTestRunCancel(ctx context.Context, id string, at time.Time) error
+	// FinishTestRun moves a run from one status to a final one and marks its
+	// unfinished tests as interrupted. ok is false when the run has another
+	// status or is gone, so that each run ends once.
+	FinishTestRun(ctx context.Context, id string, from TestRunStatus, end TestRunEnd) (ok bool, err error)
+
+	// TestRunResults returns a page of the run's tests in the order in which
+	// they started, with the number of all that match status.
+	TestRunResults(ctx context.Context, id string, status TestStatus, offset, limit int) ([]TestResult, int, error)
+}
+
+// TestRunQueue hands Test Runs to the workers.
+type TestRunQueue interface {
+	// EnqueueTestRun queues the run with the ID. Queuing it again while it
+	// waits does nothing.
+	EnqueueTestRun(ctx context.Context, id string) error
+}
+
+// testRunKey names a run in LiveEvents and Leases. The owner of its lease is
+// the run's own ID, because nobody else ever holds it.
+func testRunKey(id string) string { return "test-run:" + id }
+
+// TestRunUsecase launches, cancels and shows Test Runs.
+type TestRunUsecase struct {
+	Repo      TestRunRepo
+	Branches  BranchMappingUsecase
+	Queue     TestRunQueue
+	Leases    Leases
+	Events    LiveEvents
+	Artifacts *ArtifactStore
+	Worker    TestRunWorker
+	Audit     *Auditor
+	Logger    *slog.Logger
+}
+
+// NewTestRun is what a user or an agent wants to run.
+type NewTestRun struct {
+	ProjectID, EnvironmentID string
+	Selection                TestSelection
+	// RefOverrides are refs to record by Tracked Repository ID. See
+	// BranchMappingUsecase.Resolve.
+	RefOverrides map[string]string
+	LaunchedBy   string
+	ChatThreadID string
+}
+
+// Create queues a run. It returns NotFound when the Target Environment or an
+// overridden Tracked Repository is not in the Project, and Unavailable when
+// the queue cannot be reached.
+func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
+	run := TestRun{Status: TestRunQueued}
+	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
+	if run, err = uc.describe(ctx, in, TestRunQueued); err != nil {
+		return TestRun{}, err
+	}
+	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
+		return TestRun{}, err
+	}
+	if err := uc.Queue.EnqueueTestRun(ctx, run.ID); err != nil {
+		uc.Logger.ErrorContext(ctx, "test run not queued", "test_run_id", run.ID, "error", err)
+		// A worker that got the run after all finds nothing to do.
+		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), testRunRecordTimeout)
+		defer cancel()
+		return TestRun{}, errors.Join(Unavailable, uc.Repo.DeleteTestRun(undo, run.ID))
+	}
+	return uc.Repo.TestRun(ctx, run.ProjectID, run.ID)
+}
+
+// describe checks in and returns the run to store.
+func (uc TestRunUsecase) describe(ctx context.Context, in NewTestRun, status TestRunStatus) (TestRun, error) {
+	for i, file := range in.Selection.Files {
+		if err := CheckAssetPath(file); err != nil {
+			if invalid, ok := errors.AsType[*InvalidField](err); ok {
+				invalid.Field = "files." + strconv.Itoa(i)
+			}
+			return TestRun{}, err
+		}
+	}
+	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.RefOverrides)
+	if err != nil {
+		return TestRun{}, err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return TestRun{}, err
+	}
+	run := TestRun{ID: id.String(), ProjectID: in.ProjectID, Environment: resolved.Environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
+		ChatThreadID: in.ChatThreadID, Selection: in.Selection, Refs: resolved.Repositories, Status: status, CreatedAt: time.Now().UTC()}
+	if status == TestRunRunning {
+		run.StartedAt = new(run.CreatedAt)
+	}
+	return run, nil
+}
+
+func (uc TestRunUsecase) auditCreate(ctx context.Context, in NewTestRun, id string, err error) {
+	event := AuditEvent{Action: AuditTestRunCreate, TargetType: TargetTestRun, TargetID: id, AuditContext: AuditContext{ActorID: in.LaunchedBy},
+		Details: map[string]any{"project_id": in.ProjectID, "environment_id": in.EnvironmentID, "mode": string(in.Selection.Mode)}}
+	if in.ChatThreadID != "" {
+		event.Details["chat_thread_id"] = in.ChatThreadID
+	}
+	uc.Audit.Result(ctx, event, err)
+}
+
+// Find returns a run of the Project, or NotFound.
+func (uc TestRunUsecase) Find(ctx context.Context, projectID, id string) (TestRun, error) {
+	if uuid.Validate(projectID) != nil || uuid.Validate(id) != nil {
+		return TestRun{}, NotFound
+	}
+	return uc.Repo.TestRun(ctx, projectID, id)
+}
+
+// Results returns a page of the tests of a run, with the number of all that
+// match status. An empty status matches every test.
+func (uc TestRunUsecase) Results(ctx context.Context, projectID, id string, status TestStatus, offset, limit int) ([]TestResult, int, error) {
+	if _, err := uc.Find(ctx, projectID, id); err != nil {
+		return nil, 0, err
+	}
+	return uc.Repo.TestRunResults(ctx, id, status, offset, limit)
+}
+
+// StoredArtifacts returns the Test Artifacts of a run that have not expired.
+func (uc TestRunUsecase) StoredArtifacts(ctx context.Context, projectID, id string) ([]Artifact, error) {
+	if _, err := uc.Find(ctx, projectID, id); err != nil {
+		return nil, err
+	}
+	return uc.Artifacts.List(ctx, testRunOwner(id))
+}
+
+// Watch returns the subject of the live events of a run of the Project, or
+// NotFound. It makes sure that the subject of a run that has ended has its
+// final event, which got lost if Redis or a worker failed at that moment.
+func (uc TestRunUsecase) Watch(ctx context.Context, projectID, id string) (subject string, err error) {
+	run, err := uc.Find(ctx, projectID, id)
+	if err != nil {
+		return "", err
+	}
+	if run.Status.Finished() {
+		if err := uc.Events.Finish(ctx, testRunKey(id), eventRunFinished, finishedEvent(run)); err != nil && !errors.Is(err, ErrSubjectFinished) {
+			return "", err
+		}
+	}
+	return testRunKey(id), nil
+}
+
+// cancelAttempts is how often Cancel looks at a run that changes its status
+// at the same moment. It can do so twice.
+const cancelAttempts = 3
+
+// Cancel ends a queued run, and asks a running one to stop. The run it
+// returns may still be running. It returns TestRunFinished for one that has
+// ended.
+func (uc TestRunUsecase) Cancel(ctx context.Context, projectID, id string) (_ TestRun, err error) {
+	defer func() {
+		uc.Audit.Result(ctx, AuditEvent{Action: AuditTestRunCancel, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
+	}()
+	for range cancelAttempts {
+		run, err := uc.Find(ctx, projectID, id)
+		if err != nil {
+			return TestRun{}, err
+		}
+		if run.Status.Finished() {
+			return TestRun{}, TestRunFinished
+		}
+		if run.Status == TestRunRunning {
+			err := uc.Leases.Stop(ctx, testRunKey(id), id)
+			if err == nil {
+				if err := uc.Repo.RequestTestRunCancel(ctx, id, time.Now().UTC()); err != nil {
+					return TestRun{}, err
+				}
+				return uc.Find(ctx, projectID, id)
+			}
+			if !errors.Is(err, ErrLeaseNotHeld) {
+				return TestRun{}, err
+			}
+			// Its worker is gone, or finished the run just now.
+		}
+		cancelled, err := uc.Worker.conclude(ctx, run, run.Status, TestRunEnd{Status: TestRunCancelled, Failure: TestRunFailure{Code: RunCancelledByUser}})
+		if err != nil {
+			return TestRun{}, err
+		}
+		if cancelled {
+			return uc.Find(ctx, projectID, id)
+		}
+	}
+	return TestRun{}, fmt.Errorf("test run %s keeps changing its status", id)
+}

@@ -1,0 +1,287 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// TestRunService launches Playwright against a Target Environment, without an
+// agent, and serves what came out of it. Everything below another Project is
+// NOT_FOUND.
+//
+// GET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress
+// as server-sent events, outside Protobuf. Its events only preview what this
+// service returns:
+//
+//   run_started {startedAt}
+//   tests_found {total}
+//   test_started {id, title, file, line, attempt}
+//   test_finished {id, title, file, line, attempt, status, final, durationMs,
+//     error, counts}, where counts has the fields of TestRunCounts
+//   log {lines: [{text, stderr}], skipped}, where skipped counts the lines
+//     left out of the stream; the Test Artifact run.log has them
+//   artifacts_saving {}
+//   run_finished {status, failure, counts, durationMs, finishedAt}, the last
+//   reset {}: events are missing, load the run again
+service TestRunService {
+  // CreateTestRun queues a run and returns it at once.
+  rpc CreateTestRun(CreateTestRunRequest) returns (TestRunView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:create"};
+  }
+  // ListTestRuns returns the latest run first.
+  rpc ListTestRuns(ListTestRunsRequest) returns (ListTestRunsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+  rpc GetTestRun(GetTestRunRequest) returns (TestRunView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+  // CancelTestRun cancels a queued run at once. It asks a running one to stop,
+  // which takes a few seconds: until then cancel_requested_at is set. A run
+  // that has ended is a conflict, TEST_RUN_FINISHED.
+  rpc CancelTestRun(CancelTestRunRequest) returns (TestRunView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/cancel" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:cancel"};
+  }
+  // ListTestRunResults returns the tests in the order in which they started,
+  // also while the run is going on.
+  rpc ListTestRunResults(ListTestRunResultsRequest) returns (ListTestRunResultsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}/results"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+  // ListTestRunArtifacts returns the Test Artifacts of the run that have not
+  // expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+  rpc ListTestRunArtifacts(ListTestRunArtifactsRequest) returns (ListTestRunArtifactsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}/artifacts"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+  // CreateTestRunEventLink returns a short-lived URL of the event stream for
+  // EventSource, which cannot send an Authorization header.
+  rpc CreateTestRunEventLink(CreateTestRunEventLinkRequest) returns (CreateTestRunEventLinkResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/event-links" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+}
+
+message TestRunView {
+  string id = 1;
+  string project_id = 2;
+  TestRunEnvironment environment = 3;
+  // ui_headless, ui_live or api_only. exploratory is reserved for runs of the
+  // agent.
+  string mode = 4;
+  // queued, running, passed, failed (a test failed, or Playwright did),
+  // cancelled, timed_out or error (the platform could not finish the run).
+  string status = 5;
+  // Why the run did not pass; null for a run that passed or has not ended.
+  TestRunFailure failure = 6;
+  // The selection. No files or tags means all.
+  repeated string files = 7;
+  repeated string tags = 8;
+  int32 retries = 9;
+  // One item per Tracked Repository, ordered by its name, as it was at the
+  // launch. A deterministic run does not read product code: a ref that was not
+  // resolved is only recorded.
+  repeated TestRunRef refs = 10;
+  // The commit of the QA Assets that ran. Empty before the start, and for a
+  // run by the agent, which tests files that are not committed yet.
+  string assets_commit = 11;
+  // The Chat Thread whose agent launched the run, or empty.
+  string chat_thread_id = 12;
+  // null after the user was deleted.
+  TestRunUser launched_by = 13;
+  TestRunCounts counts = 14;
+  // From the start to the end, 0 before that.
+  double duration_ms = 15;
+  google.protobuf.Timestamp created_at = 16;
+  // null while the run is queued, and for one that never started.
+  google.protobuf.Timestamp started_at = 17;
+  // null unless a user cancelled the run while it was running.
+  google.protobuf.Timestamp cancel_requested_at = 18;
+  // null until the run ended.
+  google.protobuf.Timestamp finished_at = 19;
+  // Files of the run that are not among its Test Artifacts. The list names at
+  // most 50 of them, the count has all.
+  repeated OmittedArtifact omitted_artifacts = 20;
+  int32 omitted_artifact_count = 21;
+  // The run had more tests than ListTestRunResults keeps. The counts and the
+  // reports have them all.
+  bool results_truncated = 22;
+}
+
+// TestRunEnvironment is the Target Environment as it was when the run started.
+message TestRunEnvironment {
+  // Empty after the Target Environment was deleted.
+  string id = 1;
+  string name = 2;
+  string web_base_url = 3;
+  string api_base_url = 4;
+}
+
+message TestRunFailure {
+  // TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,
+  // TIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, RUNNER_UNAVAILABLE,
+  // RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL.
+  string code = 1;
+  // Explains the code to a user.
+  string message = 2;
+  // What Playwright printed last, or the files that are missing. Often empty.
+  string detail = 3;
+}
+
+message TestRunRef {
+  string repository_id = 1;
+  string repository_name = 2;
+  // A branch, a tag or a commit. Empty for the default branch of a repository
+  // that was never synced.
+  string ref = 3;
+  // override, mapping or default_branch.
+  string source = 4;
+  // resolved, not_synced or missing, as for a Branch Mapping.
+  string status = 5;
+  // Empty unless resolved.
+  string commit = 6;
+}
+
+message TestRunUser {
+  string user_id = 1;
+  string name = 2;
+}
+
+// TestRunCounts counts tests, not attempts at them.
+message TestRunCounts {
+  // What Playwright found. The others add up to less until the run ended, or
+  // when it was cut short.
+  int32 total = 1;
+  int32 passed = 2;
+  int32 failed = 3;
+  int32 skipped = 4;
+  // Failed first and passed on a retry.
+  int32 flaky = 5;
+}
+
+message OmittedArtifact {
+  string name = 1;
+  double size = 2;
+  // limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),
+  // not_redactable (Environment Secrets could not be removed from it: too
+  // large or damaged), unsupported (not a regular file, or a name that cannot
+  // be served), storage_failed or interrupted (the worker was stopped).
+  string reason = 3;
+}
+
+message CreateTestRunRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  string mode = 3 [(buf.validate.field).string = {in: ["ui_headless", "ui_live", "api_only"]}];
+  // Paths of Test Specs in the QA Assets. None means all of the mode.
+  repeated string files = 4 [(buf.validate.field).repeated = {max_items: 200 unique: true}];
+  // Tags with their @, such as @smoke. A test needs one of them.
+  repeated string tags = 5 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
+  }];
+  // Refs to record instead of the Branch Mappings, for this run only.
+  repeated TestRunRefOverride ref_overrides = 6 [(buf.validate.field).repeated.max_items = 100];
+  // How often a failed test is tried again.
+  int32 retries = 7 [(buf.validate.field).int32 = {gte: 0 lte: 5}];
+}
+message TestRunRefOverride {
+  string repository_id = 1 [(buf.validate.field).string.uuid = true];
+  // A branch, a tag, a full ref name or a full commit ID.
+  string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+}
+
+message ListTestRunsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Filters. An empty one matches every run.
+  string status = 4 [(buf.validate.field).string = {in: ["", "queued", "running", "passed", "failed", "cancelled", "timed_out", "error"]}];
+  string mode = 5 [(buf.validate.field).string = {in: ["", "exploratory", "ui_headless", "ui_live", "api_only"]}];
+  string target_environment_id = 6 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  string chat_thread_id = 7 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+}
+message ListTestRunsResponse {
+  repeated TestRunView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message GetTestRunRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CancelTestRunRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message TestRunResultView {
+  // Playwright's ID of the test, as in the JSON report.
+  string id = 1;
+  string title = 2;
+  // The path in the QA Assets.
+  string file = 3;
+  int32 line = 4;
+  // running, passed, failed, skipped, flaky or interrupted (the run ended
+  // before the test did).
+  string status = 5;
+  int32 attempts = 6;
+  // Of the latest attempt.
+  double duration_ms = 7;
+  // The first failure of the latest attempt that failed, or empty.
+  string error = 8;
+}
+message ListTestRunResultsRequest {
+  string project_id = 1;
+  string id = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Empty matches every test.
+  string status = 5 [(buf.validate.field).string = {in: ["", "running", "passed", "failed", "skipped", "flaky", "interrupted"]}];
+}
+message ListTestRunResultsResponse {
+  repeated TestRunResultView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message TestArtifactView {
+  string id = 1;
+  // report (HTML or JSON, see content_type), trace, video, screenshot, log,
+  // agent_log or attachment (any other file of a test).
+  string kind = 2;
+  // The path below the output folder of the run, whose folders say which test
+  // the file is from. run.log is the output of Playwright and the tests.
+  string name = 3;
+  string content_type = 4;
+  // In bytes. For the HTML report, only its page.
+  double size = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // null for an artifact that is kept.
+  google.protobuf.Timestamp expires_at = 7;
+}
+message ListTestRunArtifactsRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message ListTestRunArtifactsResponse { repeated TestArtifactView items = 1; }
+
+message CreateTestRunEventLinkRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateTestRunEventLinkResponse {
+  // Path and token, relative to the origin of the API.
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}

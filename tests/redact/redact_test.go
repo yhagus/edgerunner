@@ -44,6 +44,7 @@ func TestStringHidesEveryEncoding(t *testing.T) {
 		"HTML":             html.EscapeString(awkward),
 		"HTML with names":  strings.NewReplacer("&", "&amp;", "<", "&lt;", `"`, "&quot;", "'", "&#x27;").Replace(awkward),
 		"JavaScript":       strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(awkward),
+		"a folder name":    "p-ss-w0rd-é-x-n-25",
 		"hex":              hex.EncodeToString([]byte(awkward)),
 		"a coloured diff":  "p@\x1b[7mss \x1b[27m" + awkward[5:],
 		"coloured in JSON": `p@\u001b[7mss \u001b[27m\"w0rd\"/+é<&'x\\n%25`,

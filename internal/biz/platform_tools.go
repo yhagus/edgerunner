@@ -320,16 +320,24 @@ func objectSchema(properties map[string]toolProperty, required ...string) json.R
 func readingTool[In any](run func(context.Context, In) (string, error)) func(context.Context, json.RawMessage) (string, error) {
 	return func(ctx context.Context, input json.RawMessage) (string, error) {
 		var in In
-		decoder := json.NewDecoder(bytes.NewReader(input))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&in); err != nil {
-			return "", &ToolError{Message: "Invalid input: " + err.Error()}
+		if err := decodeToolInput(input, &in); err != nil {
+			return "", err
 		}
 		ctx, cancel := context.WithTimeout(ctx, platformToolTimeout)
 		defer cancel()
 		answer, err := run(ctx, in)
 		return answer, explain(err)
 	}
+}
+
+// decodeToolInput reads the input of a tool into in.
+func decodeToolInput(input json.RawMessage, in any) error {
+	decoder := json.NewDecoder(bytes.NewReader(input))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(in); err != nil {
+		return &ToolError{Message: "Invalid input: " + err.Error()}
+	}
+	return nil
 }
 
 // explain turns the failures that the agent can do something about into a

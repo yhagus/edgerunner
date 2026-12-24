@@ -430,6 +430,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `AUTH_THROTTLE_LOGIN` | `10/1m` | Logins per IP |
 | `AUTH_THROTTLE_MAIL` | `3/15m` | Forgot-password and resend-verification requests per IP |
 | `AUTH_THROTTLE_RESET` | `10/15m` | Password resets per IP |
+| `ARTIFACT_THROTTLE` | `3000/1m` | Files of Test Artifacts per IP, apart from `THROTTLE_LIMIT`: a report has many, and a video is read in pieces |
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending mail is handed to Redis, 1s–1h |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port; the default is the local Mailpit |
@@ -460,6 +461,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `ARTIFACT_DRIVER` | `local` | Where Test Artifacts are stored: `local` or `s3` |
 | `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other three |
 | `ARTIFACT_RETENTION_DAYS` | `30` | Days until a Test Artifact is deleted, 1–3650 |
+| `ARTIFACT_RUN_MAX_FILES`, `ARTIFACT_RUN_MAX_MB` | `1000`, `500` | The most that one Test Run stores; it lists what was left out |
 | `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_BUCKET` | empty | S3-compatible service and bucket of the `s3` driver |
 | `ARTIFACT_S3_REGION` | `us-east-1` | Region used to sign S3 requests |
 | `ARTIFACT_S3_ACCESS_KEY_ID`, `ARTIFACT_S3_SECRET_ACCESS_KEY` | empty | S3 credentials; keep the secret in the environment |

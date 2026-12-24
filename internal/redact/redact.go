@@ -10,6 +10,7 @@ package redact
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -48,10 +49,17 @@ func New(values ...string) *Redactor {
 		for _, form := range append(strings.Split(value, "\n"), value) {
 			r.addForm(known, form)
 			r.addForm(known, strings.TrimSpace(form))
+			if name := unsafeInName.ReplaceAllString(form, "-"); len(strings.ReplaceAll(name, "-", "")) >= MinLength {
+				r.addForm(known, name)
+			}
 		}
 	}
 	return r
 }
+
+// unsafeInName is what Playwright replaces by a dash where it names a folder
+// after the title of a test.
+var unsafeInName = regexp.MustCompile(`[\x00-,./:-@\[-\x60{-\x7f]+`)
 
 // addForm adds a text with its Base64 and hexadecimal encodings. The matcher
 // takes care of the encodings that work character by character.

@@ -27,15 +27,9 @@ type artifact struct {
 }
 
 func (row artifact) toBiz() biz.Artifact {
-	text := func(s *string) string {
-		if s == nil {
-			return ""
-		}
-		return *s
-	}
 	return biz.Artifact{ID: row.ID, Kind: row.Kind, Name: row.Name, ContentType: row.ContentType, Size: row.ByteSize,
-		Driver: row.Driver, StorageKey: row.StorageKey, Owner: biz.ArtifactOwner{Type: text(row.OwnerType), ID: text(row.OwnerID)},
-		ReportID: text(row.ReportID), CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt}
+		Driver: row.Driver, StorageKey: row.StorageKey, Owner: biz.ArtifactOwner{Type: value(row.OwnerType), ID: value(row.OwnerID)},
+		ReportID: value(row.ReportID), CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt}
 }
 
 func artifactsToBiz(rows []artifact) []biz.Artifact {
@@ -114,4 +108,17 @@ func (s *Store) ExpiredArtifacts(ctx context.Context, driver string, now time.Ti
 // DeleteArtifact implements biz.ArtifactRepo.
 func (s *Store) DeleteArtifact(ctx context.Context, id string) error {
 	return s.db.WithContext(ctx).Where("id = ?", id).Delete(&artifact{}).Error
+}
+
+// OwnedArtifacts implements biz.ArtifactRepo.
+func (s *Store) OwnedArtifacts(ctx context.Context, owner biz.ArtifactOwner, now time.Time) ([]biz.Artifact, error) {
+	var rows []artifact
+	// The IDs are UUIDv7, which sort by time.
+	err := s.readable(ctx, now).Where("owner_type = ? AND owner_id = ? AND report_id IS NULL", owner.Type, owner.ID).Order("id").Find(&rows).Error
+	return artifactsToBiz(rows), err
+}
+
+// ExpireOwnedArtifacts implements biz.ArtifactRepo.
+func (s *Store) ExpireOwnedArtifacts(ctx context.Context, owner biz.ArtifactOwner, now time.Time) error {
+	return s.db.WithContext(ctx).Model(&artifact{}).Where("owner_type = ? AND owner_id = ?", owner.Type, owner.ID).Update("expires_at", now).Error
 }
