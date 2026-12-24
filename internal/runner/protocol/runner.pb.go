@@ -73,6 +73,51 @@ func (Program) EnumDescriptor() ([]byte, []int) {
 	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{0}
 }
 
+type DisplayChunk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most MaxChunk bytes.
+	Data          []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisplayChunk) Reset() {
+	*x = DisplayChunk{}
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisplayChunk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisplayChunk) ProtoMessage() {}
+
+func (x *DisplayChunk) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisplayChunk.ProtoReflect.Descriptor instead.
+func (*DisplayChunk) Descriptor() ([]byte, []int) {
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *DisplayChunk) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 type DescribeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -81,7 +126,7 @@ type DescribeRequest struct {
 
 func (x *DescribeRequest) Reset() {
 	*x = DescribeRequest{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[0]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -93,7 +138,7 @@ func (x *DescribeRequest) String() string {
 func (*DescribeRequest) ProtoMessage() {}
 
 func (x *DescribeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[0]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -106,7 +151,7 @@ func (x *DescribeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeRequest.ProtoReflect.Descriptor instead.
 func (*DescribeRequest) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{0}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{1}
 }
 
 type DescribeResponse struct {
@@ -119,7 +164,7 @@ type DescribeResponse struct {
 
 func (x *DescribeResponse) Reset() {
 	*x = DescribeResponse{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[1]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -131,7 +176,7 @@ func (x *DescribeResponse) String() string {
 func (*DescribeResponse) ProtoMessage() {}
 
 func (x *DescribeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[1]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -144,7 +189,7 @@ func (x *DescribeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeResponse.ProtoReflect.Descriptor instead.
 func (*DescribeResponse) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{1}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *DescribeResponse) GetVersion() int32 {
@@ -170,7 +215,7 @@ type RunRequest struct {
 
 func (x *RunRequest) Reset() {
 	*x = RunRequest{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[2]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -182,7 +227,7 @@ func (x *RunRequest) String() string {
 func (*RunRequest) ProtoMessage() {}
 
 func (x *RunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[2]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -195,7 +240,7 @@ func (x *RunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRequest.ProtoReflect.Descriptor instead.
 func (*RunRequest) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{2}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RunRequest) GetMessage() isRunRequest_Message {
@@ -268,7 +313,8 @@ type RunRequest_Launch struct {
 }
 
 type RunRequest_Tool struct {
-	// One JSON-RPC message for the Platform MCP server's client.
+	// One message for the program: JSON-RPC for the Platform MCP server's
+	// client, or a Command for the browser of an exploratory run.
 	Tool []byte `protobuf:"bytes,4,opt,name=tool,proto3,oneof"`
 }
 
@@ -308,7 +354,7 @@ type Start struct {
 
 func (x *Start) Reset() {
 	*x = Start{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[3]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +366,7 @@ func (x *Start) String() string {
 func (*Start) ProtoMessage() {}
 
 func (x *Start) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[3]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +379,7 @@ func (x *Start) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Start.ProtoReflect.Descriptor instead.
 func (*Start) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{3}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Start) GetProgram() Program {
@@ -380,7 +426,7 @@ type Launch struct {
 
 func (x *Launch) Reset() {
 	*x = Launch{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[4]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +438,7 @@ func (x *Launch) String() string {
 func (*Launch) ProtoMessage() {}
 
 func (x *Launch) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[4]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +451,7 @@ func (x *Launch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Launch.ProtoReflect.Descriptor instead.
 func (*Launch) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{4}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{5}
 }
 
 // Interrupt asks the program to stop early and in good order, with SIGINT.
@@ -417,7 +463,7 @@ type Interrupt struct {
 
 func (x *Interrupt) Reset() {
 	*x = Interrupt{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[5]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +475,7 @@ func (x *Interrupt) String() string {
 func (*Interrupt) ProtoMessage() {}
 
 func (x *Interrupt) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[5]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +488,7 @@ func (x *Interrupt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Interrupt.ProtoReflect.Descriptor instead.
 func (*Interrupt) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{5}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{6}
 }
 
 // FileChunk is a part of a file. Chunks with the same path follow each other
@@ -458,7 +504,7 @@ type FileChunk struct {
 
 func (x *FileChunk) Reset() {
 	*x = FileChunk{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[6]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +516,7 @@ func (x *FileChunk) String() string {
 func (*FileChunk) ProtoMessage() {}
 
 func (x *FileChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[6]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +529,7 @@ func (x *FileChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChunk.ProtoReflect.Descriptor instead.
 func (*FileChunk) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{6}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FileChunk) GetPath() string {
@@ -517,7 +563,7 @@ type RunResponse struct {
 
 func (x *RunResponse) Reset() {
 	*x = RunResponse{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[7]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -529,7 +575,7 @@ func (x *RunResponse) String() string {
 func (*RunResponse) ProtoMessage() {}
 
 func (x *RunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[7]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -542,7 +588,7 @@ func (x *RunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunResponse.ProtoReflect.Descriptor instead.
 func (*RunResponse) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{7}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RunResponse) GetMessage() isRunResponse_Message {
@@ -625,7 +671,8 @@ type RunResponse_Progress struct {
 }
 
 type RunResponse_Tool struct {
-	// One JSON-RPC message from the Platform MCP server's client.
+	// One message from the program: JSON-RPC from the Platform MCP server's
+	// client, or the Answer of an exploratory run.
 	Tool []byte `protobuf:"bytes,4,opt,name=tool,proto3,oneof"`
 }
 
@@ -660,7 +707,7 @@ type Exited struct {
 
 func (x *Exited) Reset() {
 	*x = Exited{}
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[8]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -672,7 +719,7 @@ func (x *Exited) String() string {
 func (*Exited) ProtoMessage() {}
 
 func (x *Exited) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_runner_protocol_runner_proto_msgTypes[8]
+	mi := &file_internal_runner_protocol_runner_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -685,7 +732,7 @@ func (x *Exited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Exited.ProtoReflect.Descriptor instead.
 func (*Exited) Descriptor() ([]byte, []int) {
-	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{8}
+	return file_internal_runner_protocol_runner_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Exited) GetCode() int32 {
@@ -699,7 +746,9 @@ var File_internal_runner_protocol_runner_proto protoreflect.FileDescriptor
 
 const file_internal_runner_protocol_runner_proto_rawDesc = "" +
 	"\n" +
-	"%internal/runner/protocol/runner.proto\x12\x0frunner.protocol\"\x11\n" +
+	"%internal/runner/protocol/runner.proto\x12\x0frunner.protocol\"\"\n" +
+	"\fDisplayChunk\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"\x11\n" +
 	"\x0fDescribeRequest\",\n" +
 	"\x10DescribeResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\"\xfe\x01\n" +
@@ -738,10 +787,11 @@ const file_internal_runner_protocol_runner_proto_rawDesc = "" +
 	"\aProgram\x12\x17\n" +
 	"\x13PROGRAM_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0ePROGRAM_CLAUDE\x10\x01\x12\x16\n" +
-	"\x12PROGRAM_PLAYWRIGHT\x10\x022\xa6\x01\n" +
+	"\x12PROGRAM_PLAYWRIGHT\x10\x022\xf3\x01\n" +
 	"\rRunnerService\x12O\n" +
 	"\bDescribe\x12 .runner.protocol.DescribeRequest\x1a!.runner.protocol.DescribeResponse\x12D\n" +
-	"\x03Run\x12\x1b.runner.protocol.RunRequest\x1a\x1c.runner.protocol.RunResponse(\x010\x01B%Z#edgerunner/internal/runner/protocolb\x06proto3"
+	"\x03Run\x12\x1b.runner.protocol.RunRequest\x1a\x1c.runner.protocol.RunResponse(\x010\x01\x12K\n" +
+	"\aDisplay\x12\x1d.runner.protocol.DisplayChunk\x1a\x1d.runner.protocol.DisplayChunk(\x010\x01B%Z#edgerunner/internal/runner/protocolb\x06proto3"
 
 var (
 	file_internal_runner_protocol_runner_proto_rawDescOnce sync.Once
@@ -756,35 +806,38 @@ func file_internal_runner_protocol_runner_proto_rawDescGZIP() []byte {
 }
 
 var file_internal_runner_protocol_runner_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_internal_runner_protocol_runner_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_internal_runner_protocol_runner_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_internal_runner_protocol_runner_proto_goTypes = []any{
 	(Program)(0),             // 0: runner.protocol.Program
-	(*DescribeRequest)(nil),  // 1: runner.protocol.DescribeRequest
-	(*DescribeResponse)(nil), // 2: runner.protocol.DescribeResponse
-	(*RunRequest)(nil),       // 3: runner.protocol.RunRequest
-	(*Start)(nil),            // 4: runner.protocol.Start
-	(*Launch)(nil),           // 5: runner.protocol.Launch
-	(*Interrupt)(nil),        // 6: runner.protocol.Interrupt
-	(*FileChunk)(nil),        // 7: runner.protocol.FileChunk
-	(*RunResponse)(nil),      // 8: runner.protocol.RunResponse
-	(*Exited)(nil),           // 9: runner.protocol.Exited
-	nil,                      // 10: runner.protocol.Start.EnvEntry
+	(*DisplayChunk)(nil),     // 1: runner.protocol.DisplayChunk
+	(*DescribeRequest)(nil),  // 2: runner.protocol.DescribeRequest
+	(*DescribeResponse)(nil), // 3: runner.protocol.DescribeResponse
+	(*RunRequest)(nil),       // 4: runner.protocol.RunRequest
+	(*Start)(nil),            // 5: runner.protocol.Start
+	(*Launch)(nil),           // 6: runner.protocol.Launch
+	(*Interrupt)(nil),        // 7: runner.protocol.Interrupt
+	(*FileChunk)(nil),        // 8: runner.protocol.FileChunk
+	(*RunResponse)(nil),      // 9: runner.protocol.RunResponse
+	(*Exited)(nil),           // 10: runner.protocol.Exited
+	nil,                      // 11: runner.protocol.Start.EnvEntry
 }
 var file_internal_runner_protocol_runner_proto_depIdxs = []int32{
-	4,  // 0: runner.protocol.RunRequest.start:type_name -> runner.protocol.Start
-	7,  // 1: runner.protocol.RunRequest.file:type_name -> runner.protocol.FileChunk
-	5,  // 2: runner.protocol.RunRequest.launch:type_name -> runner.protocol.Launch
-	6,  // 3: runner.protocol.RunRequest.interrupt:type_name -> runner.protocol.Interrupt
+	5,  // 0: runner.protocol.RunRequest.start:type_name -> runner.protocol.Start
+	8,  // 1: runner.protocol.RunRequest.file:type_name -> runner.protocol.FileChunk
+	6,  // 2: runner.protocol.RunRequest.launch:type_name -> runner.protocol.Launch
+	7,  // 3: runner.protocol.RunRequest.interrupt:type_name -> runner.protocol.Interrupt
 	0,  // 4: runner.protocol.Start.program:type_name -> runner.protocol.Program
-	10, // 5: runner.protocol.Start.env:type_name -> runner.protocol.Start.EnvEntry
-	7,  // 6: runner.protocol.RunResponse.file:type_name -> runner.protocol.FileChunk
-	9,  // 7: runner.protocol.RunResponse.exited:type_name -> runner.protocol.Exited
-	1,  // 8: runner.protocol.RunnerService.Describe:input_type -> runner.protocol.DescribeRequest
-	3,  // 9: runner.protocol.RunnerService.Run:input_type -> runner.protocol.RunRequest
-	2,  // 10: runner.protocol.RunnerService.Describe:output_type -> runner.protocol.DescribeResponse
-	8,  // 11: runner.protocol.RunnerService.Run:output_type -> runner.protocol.RunResponse
-	10, // [10:12] is the sub-list for method output_type
-	8,  // [8:10] is the sub-list for method input_type
+	11, // 5: runner.protocol.Start.env:type_name -> runner.protocol.Start.EnvEntry
+	8,  // 6: runner.protocol.RunResponse.file:type_name -> runner.protocol.FileChunk
+	10, // 7: runner.protocol.RunResponse.exited:type_name -> runner.protocol.Exited
+	2,  // 8: runner.protocol.RunnerService.Describe:input_type -> runner.protocol.DescribeRequest
+	4,  // 9: runner.protocol.RunnerService.Run:input_type -> runner.protocol.RunRequest
+	1,  // 10: runner.protocol.RunnerService.Display:input_type -> runner.protocol.DisplayChunk
+	3,  // 11: runner.protocol.RunnerService.Describe:output_type -> runner.protocol.DescribeResponse
+	9,  // 12: runner.protocol.RunnerService.Run:output_type -> runner.protocol.RunResponse
+	1,  // 13: runner.protocol.RunnerService.Display:output_type -> runner.protocol.DisplayChunk
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -795,14 +848,14 @@ func file_internal_runner_protocol_runner_proto_init() {
 	if File_internal_runner_protocol_runner_proto != nil {
 		return
 	}
-	file_internal_runner_protocol_runner_proto_msgTypes[2].OneofWrappers = []any{
+	file_internal_runner_protocol_runner_proto_msgTypes[3].OneofWrappers = []any{
 		(*RunRequest_Start)(nil),
 		(*RunRequest_File)(nil),
 		(*RunRequest_Launch)(nil),
 		(*RunRequest_Tool)(nil),
 		(*RunRequest_Interrupt)(nil),
 	}
-	file_internal_runner_protocol_runner_proto_msgTypes[7].OneofWrappers = []any{
+	file_internal_runner_protocol_runner_proto_msgTypes[8].OneofWrappers = []any{
 		(*RunResponse_Stdout)(nil),
 		(*RunResponse_Stderr)(nil),
 		(*RunResponse_Progress)(nil),
@@ -816,7 +869,7 @@ func file_internal_runner_protocol_runner_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_runner_protocol_runner_proto_rawDesc), len(file_internal_runner_protocol_runner_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

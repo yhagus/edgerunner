@@ -46,7 +46,8 @@ func describe(err error) problem {
 	errors.As(err, &failure)
 	p := problem{Code: string(failure)}
 	switch failure {
-	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword, biz.ModelNotAllowed, biz.GitPathNotFile, biz.GitPathNotDirectory:
+	case badRequest, biz.InvalidToken, biz.InvalidCurrentPassword, biz.ModelNotAllowed, biz.GitPathNotFile, biz.GitPathNotDirectory,
+		biz.WebSocketRequired:
 		p.Status, p.Message = 400, "Bad request"
 	case biz.Unauthenticated, biz.InvalidCredentials, biz.InvalidRefresh:
 		p.Status, p.Message = 401, "Unauthorized"
@@ -58,7 +59,7 @@ func describe(err error) problem {
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
 		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
-		biz.TrackedRepositoryNotSynced, biz.TestRunFinished,
+		biz.TrackedRepositoryNotSynced, biz.TestRunFinished, biz.TestRunHasNoPreview,
 		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
 		biz.ChatThreadBusy, biz.ChatThreadIdle:
 		p.Status, p.Message = 409, "Conflict"

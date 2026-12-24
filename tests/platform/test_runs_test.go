@@ -25,6 +25,8 @@ const testRunTimeout = 60 * time.Second
 // testRun is a Test Run as the API returns it.
 type testRun struct {
 	ID, ProjectID, Mode, Status, AssetsCommit, ChatThreadID string
+	Preview                                                 string
+	SlowMotionMs                                            int
 	Environment                                             struct{ ID, Name, WebBaseURL, APIBaseURL string }
 	Failure                                                 *struct{ Code, Message, Detail string }
 	Files, Tags                                             []string

@@ -50,14 +50,19 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 	other.environment = createEnvironment(t, srv, other.account, other.project, environmentInput("dev")).ID
 	admin, colleague := srv.SignIn(t, biz.RoleAdmin), srv.NewAccount(t, biz.RoleQAEngineer)
 
-	stack.ScriptRunner(t, fake.Script{Match: "With cache", Turn: []fake.Step{{Result: map[string]any{"num_turns": 3,
+	stack.ScriptRunner(t, fake.Script{Match: "With cache", Turn: []fake.Step{{Text: "Reading"}, {WaitFor: "time-passed"}, {Result: map[string]any{"num_turns": 3,
 		"usage": map[string]any{"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 2_000_000_000}}}}})
 	stack.ScriptRunner(t, fake.Script{Match: "Without a price", Turn: []fake.Step{{Result: map[string]any{"subtype": "error_max_turns", "is_error": true,
 		"modelUsage": map[string]any{"claude-sonnet": map[string]any{"costBasis": "unknown"}}}}}})
 	stack.ScriptRunner(t, fake.Script{Match: "Break", Turn: []fake.Step{{Text: "Oh"}, {Crash: true}}})
 
 	thread := c.thread(t)
-	c.ask(t, thread.ID, c.account, "With cache")
+	// Fake turns can end within a millisecond, which counts as none.
+	timed := c.send(t, thread.ID, c.account, "With cache")
+	c.await(t, timed, func(turn chatTurn) bool { return len(turn.Items) > 0 })
+	time.Sleep(5 * time.Millisecond)
+	stack.SignalRunner(t, "time-passed")
+	c.await(t, timed, chatTurn.ended)
 	first := c.ask(t, thread.ID, colleague, "Plain")
 	between := time.Now()
 	c.ask(t, thread.ID, colleague, "Without a price")

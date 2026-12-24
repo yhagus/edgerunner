@@ -21,7 +21,9 @@ const (
 	nodePath       = "/usr/local/bin/node"
 	playwrightPath = "/opt/runner/node_modules/@playwright/test/cli.js"
 	// configPath wraps the configuration in the QA Assets.
-	configPath   = "/opt/runner/playwright/playwright.config.ts"
+	configPath = "/opt/runner/playwright/playwright.config.ts"
+	// visiblePath makes the browsers of a process show what is done to them.
+	visiblePath  = "/opt/runner/playwright/visible.cjs"
 	browsersPath = "/ms-playwright"
 	// noBrowsersPath does not exist. Playwright names it when a test of an
 	// API-only run asks for a browser.
@@ -33,12 +35,19 @@ type program struct {
 	path string
 	args []string
 	env  []string
-	// socket is where a helper of the program sends lines, and received turns
-	// one into a message for the control plane.
-	socket   string
-	received func(line []byte) *protocol.RunResponse
+	// messages is where the program exchanges tool messages with the control
+	// plane, or empty, and progress where its reporter sends lines, or empty.
+	messages, progress string
 	// display starts the virtual screen first.
 	display bool
+}
+
+func toolMessage(line []byte) *protocol.RunResponse {
+	return &protocol.RunResponse{Message: &protocol.RunResponse_Tool{Tool: line}}
+}
+
+func progressMessage(line []byte) *protocol.RunResponse {
+	return &protocol.RunResponse{Message: &protocol.RunResponse_Progress{Progress: line}}
 }
 
 func newProgram(start *protocol.Start) (program, error) {
@@ -48,10 +57,7 @@ func newProgram(start *protocol.Start) (program, error) {
 	}
 	switch start.GetProgram() {
 	case protocol.Program_PROGRAM_CLAUDE:
-		return program{path: claudePath, args: append([]string{"claude"}, start.GetArgs()...), env: env, socket: toolSocket,
-			received: func(line []byte) *protocol.RunResponse {
-				return &protocol.RunResponse{Message: &protocol.RunResponse_Tool{Tool: line}}
-			}}, nil
+		return program{path: claudePath, args: append([]string{"claude"}, start.GetArgs()...), env: env, messages: toolSocket}, nil
 	case protocol.Program_PROGRAM_PLAYWRIGHT:
 		if len(start.GetArgs()) == 0 || start.GetArgs()[0] != "test" {
 			return program{}, status.Error(codes.InvalidArgument, "Playwright only runs tests")
@@ -62,16 +68,19 @@ func newProgram(start *protocol.Start) (program, error) {
 			browsers = noBrowsersPath
 		}
 		env = append(env, "PLAYWRIGHT_BROWSERS_PATH="+browsers)
-		live := mode == protocol.ModeLive
-		if live {
-			env = append(env, "DISPLAY="+displayName)
+		p := program{path: nodePath, progress: protocol.ProgressSocket}
+		switch mode {
+		case protocol.ModeExploratory:
+			p.messages, p.display = protocol.ExploreSocket, true
+		case protocol.ModeLive:
+			p.display = true
+		}
+		if p.display {
+			env = append(env, "DISPLAY="+displayName, "NODE_OPTIONS=--require="+visiblePath)
 		}
 		// Options go before the list of files.
-		args := []string{"node", playwrightPath, "test", "--config=" + configPath}
-		return program{path: nodePath, args: append(args, start.GetArgs()[1:]...), env: env, socket: protocol.ProgressSocket, display: live,
-			received: func(line []byte) *protocol.RunResponse {
-				return &protocol.RunResponse{Message: &protocol.RunResponse_Progress{Progress: line}}
-			}}, nil
+		p.args, p.env = append([]string{"node", playwrightPath, "test", "--config=" + configPath}, start.GetArgs()[1:]...), env
+		return p, nil
 	default:
 		return program{}, status.Error(codes.InvalidArgument, "unknown program")
 	}
@@ -83,7 +92,9 @@ const (
 	displayName   = ":99"
 	displaySocket = "/tmp/.X11-unix/X99"
 	vncPort       = "5900"
-	screenSize    = "1280x720x24"
+	// The screen has room for a page of 1280x720 and the bars of its window.
+	screenWidth  = 1280
+	screenHeight = 808
 	// displayTimeout is how long the X server may take to start.
 	displayTimeout = 15 * time.Second
 )
@@ -104,7 +115,7 @@ func (r *execution) startDisplay() error {
 		}
 		return nil
 	}
-	if err := helper("/usr/bin/Xvfb", displayName, "-screen", "0", screenSize, "-nolisten", "tcp"); err != nil {
+	if err := helper("/usr/bin/Xvfb", displayName, "-screen", "0", fmt.Sprintf("%dx%dx24", screenWidth, screenHeight), "-nolisten", "tcp"); err != nil {
 		return err
 	}
 	deadline := time.Now().Add(displayTimeout)
@@ -117,6 +128,12 @@ func (r *execution) startDisplay() error {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	return helper("/usr/bin/x11vnc", "-display", displayName, "-forever", "-shared", "-nopw", "-localhost", "-noipv6",
-		"-cursor", "most", "-nosel", "-noremote", "-rfbport", vncPort)
+	// -nocursorshape draws the pointer into the picture. Otherwise every viewer
+	// would see its shape at their own pointer, and nobody where it is.
+	if err := helper("/usr/bin/x11vnc", "-display", displayName, "-forever", "-shared", "-nopw", "-localhost", "-noipv6",
+		"-cursor", "most", "-nocursorshape", "-nosel", "-noremote", "-rfbport", vncPort); err != nil {
+		return err
+	}
+	go parkPointer(r.stream.Context())
+	return nil
 }

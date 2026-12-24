@@ -28,7 +28,12 @@ type llm struct {
 	url  string
 	rule protocol.Destination
 
+	// decide returns the reply to the nth request, counted from 0, instead of
+	// replies. It may block. Set it before the first request.
+	decide func(n int, body string) reply
+
 	mu       sync.Mutex
+	answered int
 	replies  []reply
 	requests []request
 }
@@ -92,7 +97,12 @@ func (l *llm) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(l.replies) > 0 {
 		next, l.replies = l.replies[0], l.replies[1:]
 	}
+	n := l.answered
+	l.answered++
 	l.mu.Unlock()
+	if l.decide != nil {
+		next = l.decide(n, string(body))
+	}
 	if next.hang != nil {
 		next.hang()
 		<-r.Context().Done()

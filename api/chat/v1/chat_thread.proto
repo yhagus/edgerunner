@@ -166,6 +166,8 @@ message ChatTurnView {
   // busy; null when it did not have to. The turn waits as long as its status is
   // queued. It can be cancelled, and its timeout has not begun.
   google.protobuf.Timestamp waiting_for_runner_since = 21;
+  // As sent.
+  int32 slow_motion_ms = 22;
 }
 
 message ChatTurnFailure {
@@ -308,6 +310,9 @@ message CreateChatTurnRequest {
   // they stay as they are.
   optional string target_environment_id = 6 [(buf.validate.field).string.uuid = true];
   BranchOverrides branch_overrides = 7;
+  // How long the browser waits before each action when the agent explores the
+  // Target Environment, so that people can follow it. 500 is a good choice.
+  int32 slow_motion_ms = 8 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
 }
 message ListChatTurnsRequest {
   string project_id = 1;

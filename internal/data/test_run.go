@@ -27,6 +27,8 @@ type testRun struct {
 	Refs              []testRunRef `gorm:"serializer:json"`
 	AssetsCommit      string
 	Status            biz.TestRunStatus
+	Preview           biz.PreviewState
+	SlowMotionMs      int64
 	FailureCode       biz.TestRunFailureCode
 	FailureDetail     string
 	Total             int
@@ -63,8 +65,9 @@ func (row testRun) entity() biz.TestRun {
 		Environment: biz.TargetEnvironment{ID: value(row.EnvironmentID), ProjectID: row.ProjectID, Name: row.EnvironmentName,
 			WebBaseURL: row.WebBaseURL, APIBaseURL: row.APIBaseURL},
 		LaunchedBy: biz.TestRunUser{ID: value(row.LaunchedBy), Name: value(row.LaunchedByName)}, ChatThreadID: value(row.ChatThreadID),
-		Selection: biz.TestSelection{Mode: row.Mode, Files: row.Files, Tags: row.Tags, Retries: row.Retries},
-		Refs:      refs, AssetsCommit: row.AssetsCommit, Status: row.Status,
+		Selection: biz.TestSelection{Mode: row.Mode, Files: row.Files, Tags: row.Tags, Retries: row.Retries,
+			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond},
+		Refs: refs, AssetsCommit: row.AssetsCommit, Status: row.Status, Preview: row.Preview,
 		Failure:          biz.TestRunFailure{Code: row.FailureCode, Detail: row.FailureDetail},
 		Counts:           biz.TestCounts{Total: row.Total, Passed: row.Passed, Failed: row.Failed, Skipped: row.Skipped, Flaky: row.Flaky},
 		ResultsTruncated: row.ResultsTruncated, Omitted: biz.OmittedArtifacts{Count: row.OmittedCount, Named: row.Omitted},
@@ -97,7 +100,7 @@ func (s *Store) InsertTestRun(ctx context.Context, r biz.TestRun) error {
 		EnvironmentID: optional(r.Environment.ID), EnvironmentName: r.Environment.Name, WebBaseURL: r.Environment.WebBaseURL, APIBaseURL: r.Environment.APIBaseURL,
 		LaunchedBy: optional(r.LaunchedBy.ID), ChatThreadID: optional(r.ChatThreadID),
 		Mode: r.Selection.Mode, Files: notNil(r.Selection.Files), Tags: notNil(r.Selection.Tags), Retries: r.Selection.Retries,
-		Refs: refs, Status: r.Status, Omitted: []biz.OmittedArtifact{}, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt}).Error
+		SlowMotionMs: r.Selection.SlowMotion.Milliseconds(), Refs: refs, Status: r.Status, Preview: r.Preview, Omitted: []biz.OmittedArtifact{}, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt}).Error
 	if errors.Is(err, gorm.ErrForeignKeyViolated) {
 		return biz.NotFound
 	}
@@ -195,6 +198,12 @@ func (s *Store) SetTestRunWaiting(ctx context.Context, id string, since time.Tim
 	return err
 }
 
+// SetTestRunPreview implements biz.TestRunRepo.
+func (s *Store) SetTestRunPreview(ctx context.Context, id string, state biz.PreviewState) error {
+	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunRunning, map[string]any{"preview": state})
+	return err
+}
+
 // RequestTestRunCancel implements biz.TestRunRepo.
 func (s *Store) RequestTestRunCancel(ctx context.Context, id string, at time.Time) error {
 	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunRunning, map[string]any{"cancel_requested_at": at})
@@ -244,6 +253,9 @@ func (s *Store) FinishTestRun(ctx context.Context, id string, from biz.TestRunSt
 		finished = result.RowsAffected == 1
 		if result.Error != nil || !finished {
 			return result.Error
+		}
+		if err := tx.Model(&testRun{}).Where("id = ? AND preview <> ?", id, biz.PreviewNone).Update("preview", biz.PreviewEnded).Error; err != nil {
+			return err
 		}
 		return tx.Model(&testRunResult{}).Where("run_id = ? AND status = ?", id, biz.TestRunning).Update("status", biz.TestInterrupted).Error
 	})

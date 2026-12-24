@@ -34,8 +34,17 @@ type program struct {
 	// reporter, from one goroutine. They must not keep the slice.
 	output   func(data []byte, stderr bool)
 	progress func(line []byte)
-	// tools answers the agent, or is nil.
-	tools *toolServer
+	// messenger exchanges tool messages with the program, or is nil.
+	messenger messenger
+}
+
+// messenger is the control plane's end of a conversation with a program.
+type messenger interface {
+	// serve starts the conversation, which has send for its messages. stop ends
+	// it and waits for what goes on.
+	serve(ctx context.Context, send func([]byte)) (stop func())
+	// handle takes a message of the program. It must not keep the slice.
+	handle(message []byte)
 }
 
 // file is a file for a program to read, relative to protocol.RunDir.
@@ -84,8 +93,8 @@ func (r *runner) run(ctx context.Context, p program) (_ ending, err error) {
 			abort() // It has not started, so there is nothing to save.
 		}
 	})()
-	if p.tools != nil {
-		defer p.tools.serve(ctx, sender.tool)()
+	if p.messenger != nil {
+		defer p.messenger.serve(ctx, sender.tool)()
 	}
 
 	end := ending{exitCode: -1}
@@ -145,8 +154,8 @@ func receive(stream protocol.RunnerService_RunClient, p program, end *ending) er
 			}
 		case *protocol.RunResponse_Tool:
 			output += len(m.Tool)
-			if p.tools != nil {
-				p.tools.handle(m.Tool)
+			if p.messenger != nil {
+				p.messenger.handle(m.Tool)
 			}
 		case *protocol.RunResponse_File:
 			if collected += len(m.File.GetData()); collected > maxCollected {
@@ -246,7 +255,7 @@ func (s *sender) interrupt() bool {
 	return true
 }
 
-// tool answers the agent.
+// tool sends a tool message.
 func (s *sender) tool(message []byte) {
 	_ = s.send(&protocol.RunRequest{Message: &protocol.RunRequest_Tool{Tool: message}}) // Recv reports a broken stream.
 }

@@ -14,6 +14,7 @@ function turnRecord(changes: Partial<ChatTurn> = {}): ChatTurn {
     status: 'running',
     failure: null,
     waitingForRunnerSince: null,
+    slowMotionMs: 0,
     user,
     prompt: 'Check the cart',
     targetEnvironmentId: 'e1',

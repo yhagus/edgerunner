@@ -20,6 +20,7 @@ const _ = http.SupportPackageIsVersion3
 const OperationTestRunServiceCancelTestRun = "/api.project.v1.TestRunService/CancelTestRun"
 const OperationTestRunServiceCreateTestRun = "/api.project.v1.TestRunService/CreateTestRun"
 const OperationTestRunServiceCreateTestRunEventLink = "/api.project.v1.TestRunService/CreateTestRunEventLink"
+const OperationTestRunServiceCreateTestRunPreviewLink = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
 const OperationTestRunServiceGetTestRun = "/api.project.v1.TestRunService/GetTestRun"
 const OperationTestRunServiceListTestRunArtifacts = "/api.project.v1.TestRunService/ListTestRunArtifacts"
 const OperationTestRunServiceListTestRunResults = "/api.project.v1.TestRunService/ListTestRunResults"
@@ -35,6 +36,10 @@ type TestRunServiceHTTPServer interface {
 	// CreateTestRunEventLink CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
 	CreateTestRunEventLink(context.Context, *CreateTestRunEventLinkRequest) (*CreateTestRunEventLinkResponse, error)
+	// CreateTestRunPreviewLink CreateTestRunPreviewLink returns a short-lived URL of the live preview for
+	// a WebSocket, which cannot send an Authorization header. It fails with
+	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
+	CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error)
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
 	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
@@ -55,6 +60,7 @@ func RegisterTestRunServiceHTTPServer(s *http.Server, srv TestRunServiceHTTPServ
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/results", _TestRunService_ListTestRunResults0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/artifacts", _TestRunService_ListTestRunArtifacts0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{id}/event-links", _TestRunService_CreateTestRunEventLink0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{id}/preview-links", _TestRunService_CreateTestRunPreviewLink0_HTTP_Handler(srv))
 }
 
 func _TestRunService_CreateTestRun0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
@@ -211,6 +217,28 @@ func _TestRunService_CreateTestRunEventLink0_HTTP_Handler(srv TestRunServiceHTTP
 	}
 }
 
+func _TestRunService_CreateTestRunPreviewLink0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateTestRunPreviewLinkRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTestRunServiceCreateTestRunPreviewLink)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateTestRunPreviewLink(ctx, req.(*CreateTestRunPreviewLinkRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CreateTestRunPreviewLinkResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type TestRunServiceHTTPClient interface {
 	// CancelTestRun CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
@@ -221,6 +249,10 @@ type TestRunServiceHTTPClient interface {
 	// CreateTestRunEventLink CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
 	CreateTestRunEventLink(ctx context.Context, req *CreateTestRunEventLinkRequest, opts ...http.CallOption) (rsp *CreateTestRunEventLinkResponse, err error)
+	// CreateTestRunPreviewLink CreateTestRunPreviewLink returns a short-lived URL of the live preview for
+	// a WebSocket, which cannot send an Authorization header. It fails with
+	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
+	CreateTestRunPreviewLink(ctx context.Context, req *CreateTestRunPreviewLinkRequest, opts ...http.CallOption) (rsp *CreateTestRunPreviewLinkResponse, err error)
 	GetTestRun(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
 	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
@@ -288,6 +320,26 @@ func (c *TestRunServiceHTTPClientImpl) CreateTestRunEventLink(ctx context.Contex
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationTestRunServiceCreateTestRunEventLink),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CreateTestRunPreviewLink CreateTestRunPreviewLink returns a short-lived URL of the live preview for
+// a WebSocket, which cannot send an Authorization header. It fails with
+// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
+func (c *TestRunServiceHTTPClientImpl) CreateTestRunPreviewLink(ctx context.Context, in *CreateTestRunPreviewLinkRequest, opts ...http.CallOption) (*CreateTestRunPreviewLinkResponse, error) {
+	var out CreateTestRunPreviewLinkResponse
+	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/preview-links"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationTestRunServiceCreateTestRunPreviewLink),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

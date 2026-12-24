@@ -64,7 +64,7 @@ func (r *runner) Turn(ctx context.Context, turn biz.AgentTurn, event func(biz.Tu
 			}
 			stdout.write(data)
 		},
-		tools: &toolServer{tools: turn.Tools, logger: r.logger},
+		messenger: &toolServer{tools: turn.Tools, logger: r.logger},
 	})
 	stdout.end()
 	stream.unreadable += stdout.dropped

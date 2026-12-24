@@ -75,6 +75,15 @@ type TurnScope struct {
 	// User sent the prompt.
 	User        ChatUser
 	Environment TargetEnvironment
+	// SlowMotion is how slowly the user wants to see a browser act.
+	SlowMotion time.Duration
+	// AfterTurn registers a function to call when the agent has finished, for a
+	// tool whose work goes on between its calls. It must not return before that
+	// work has ended. Its ctx is that of the turn, which may have ended.
+	AfterTurn func(finish func(ctx context.Context))
+	// Preview tells the viewers of the Chat Thread about the live preview of a
+	// Test Run that the turn started.
+	Preview func(testRunID string, state PreviewState)
 	// Reservation is the slot of the turn's runner. A tool that needs a runner
 	// of its own reserves it within this one, see LimitedRunners.
 	Reservation *RunnerReservation
@@ -372,11 +381,19 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 	}
 
 	scope := TurnScope{ProjectID: turn.ProjectID, ThreadID: turn.ThreadID, TurnID: turn.ID, User: turn.User,
-		Environment: prepared.environment, Workspace: workspace, Reservation: reservation, Hide: prepared.redact}
+		Environment: prepared.environment, Workspace: workspace, Reservation: reservation, Hide: prepared.redact, SlowMotion: turn.SlowMotion}
+	var afterTurn []func(context.Context)
+	scope.AfterTurn = func(finish func(context.Context)) { afterTurn = append(afterTurn, finish) }
+	scope.Preview = func(testRunID string, state PreviewState) {
+		uc.publish(context.WithoutCancel(ctx), turn.ThreadID, chatEventPreview, chatPreviewEvent{TurnID: turn.ID, TestRunID: testRunID, State: state})
+	}
 	for _, tools := range uc.Tools {
 		prepared.turn.Tools = append(prepared.turn.Tools, tools(scope)...)
 	}
 	end := uc.converse(ctx, turn, runner, prepared, conversation)
+	for _, finish := range afterTurn {
+		finish(ctx)
+	}
 
 	destroyCtx, stopWaiting := context.WithTimeout(context.WithoutCancel(ctx), chatDestroyTimeout)
 	defer stopWaiting()

@@ -28,8 +28,8 @@ type ProfileReader interface {
 	Profile(ctx context.Context, userID string) (Profile, error)
 }
 
-// ForTurn is a TurnTools: it makes run_playwright_ui and run_playwright_api.
-// Each call is a Test Run of the Project, linked to the Chat Thread, in a
+// ForTurn is a TurnTools: it makes run_playwright_ui, run_playwright_api and
+// browser_explore. Each call of the first two is a Test Run of the Project, linked to the Chat Thread, in a
 // runner of its own, because that of the turn is busy. It tests a copy of what
 // the agent has written so far, although that is not committed yet.
 //
@@ -43,17 +43,24 @@ func (uc TestRunUsecase) ForTurn(scope TurnScope) []AgentTool {
 			"description": "Only tests with one of these tags, such as @smoke."},
 		"retries": {"type": "integer", "minimum": 0, "maximum": maxToolRetries, "description": "How often a failed test is tried again. Default: 0."},
 	})
+	browser := &browserGuard{}
 	tool := func(name, description string, mode PlaywrightMode) AgentTool {
 		return AgentTool{Name: name, InputSchema: schema,
 			Description: description + " Runs what is in the working directory now, waits for the end and returns the result." +
 				" The tests get the Environment Secrets as environment variables; their values appear as [REDACTED] in the result.",
 			Run: func(ctx context.Context, input json.RawMessage) (string, error) {
+				done, ok := browser.run()
+				if !ok {
+					return "", &ToolError{Message: "A browser is open. Close it first: call browser_explore with close set to true."}
+				}
+				defer done()
 				return uc.runForAgent(ctx, scope, mode, input)
 			}}
 	}
 	return []AgentTool{
 		tool("run_playwright_ui", "Run browser Test Specs with headless Playwright against the Target Environment.", PlaywrightHeadless),
 		tool("run_playwright_api", "Run API-only Test Specs, without a browser, against the API of the Target Environment.", PlaywrightAPI),
+		uc.exploreTool(scope, browser),
 	}
 }
 
@@ -77,14 +84,8 @@ func (uc TestRunUsecase) runForAgent(ctx context.Context, scope TurnScope, mode 
 		}
 	}
 	run, err := uc.runForTurn(ctx, scope, TestSelection{Mode: mode, Files: in.Files, Tags: in.Tags, Retries: in.Retries})
-	switch {
-	case errors.Is(err, NotFound):
-		return "", &ToolError{Message: "The Target Environment no longer exists."}
-	case errors.Is(err, Forbidden):
-		return "", &ToolError{Message: "The user who sent the prompt may not start Test Runs."}
-	}
 	if err != nil {
-		return "", explain(err)
+		return "", explainRun(err)
 	}
 	failed, count, err := uc.Repo.TestRunResults(ctx, run.ID, TestFailed, 0, maxToolFailures)
 	if err != nil {
@@ -93,52 +94,93 @@ func (uc TestRunUsecase) runForAgent(ctx context.Context, scope TurnScope, mode 
 	return describeRun(run, failed, count), nil
 }
 
+// explainRun is explain for what keeps an agent from starting a run.
+func explainRun(err error) error {
+	switch {
+	case errors.Is(err, NotFound):
+		return &ToolError{Message: "The Target Environment no longer exists."}
+	case errors.Is(err, Forbidden):
+		return &ToolError{Message: "The user who sent the prompt may not start Test Runs."}
+	}
+	return explain(err)
+}
+
 // runForTurn creates a run and executes it here instead of queuing it: the
 // turn waits for the result, and a queued run could outlive it.
-func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, selection TestSelection) (_ TestRun, err error) {
+func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, selection TestSelection) (TestRun, error) {
+	run, err := uc.beginForTurn(ctx, ctx, scope, selection)
+	if err != nil {
+		return TestRun{}, err
+	}
+	run.execute(ctx)
+	if err := ctx.Err(); err != nil {
+		return TestRun{}, err
+	}
+	return uc.Repo.TestRun(ctx, "", run.ID)
+}
+
+// turnRun is a running run that waits for its execution.
+type turnRun struct {
+	TestRun
+	worker TestRunWorker
+	lease  Lease
+	how    execution
+}
+
+// execute runs it to its end, or until ctx ends, and gives back its runner.
+func (r turnRun) execute(ctx context.Context) {
+	defer r.how.reservation.Release(ctx)
+	defer r.worker.release(ctx, r.lease)
+	r.worker.run(ctx, r.lease, r.TestRun, r.how)
+}
+
+// beginForTurn stores a running run for the caller to execute at once. Its
+// lease ends with work.
+func (uc TestRunUsecase) beginForTurn(ctx, work context.Context, scope TurnScope, selection TestSelection) (_ turnRun, err error) {
 	in := NewTestRun{ProjectID: scope.ProjectID, EnvironmentID: scope.Environment.ID, Selection: selection,
 		LaunchedBy: scope.User.ID, ChatThreadID: scope.ThreadID}
 	var run TestRun
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
 	user, err := uc.Users.Profile(ctx, scope.User.ID)
 	if errors.Is(err, NotFound) || err == nil && !slices.Contains(user.Permissions, "test_runs:create") {
-		return TestRun{}, Forbidden
+		return turnRun{}, Forbidden
 	}
 	if err != nil {
-		return TestRun{}, err
+		return turnRun{}, err
 	}
 	// Before there is a run: it starts when it is stored.
 	reservation, err := uc.Worker.Runners.Reserve(ctx, RunnerRequest{Within: scope.Reservation})
 	if err != nil {
-		return TestRun{}, err
+		return turnRun{}, err
 	}
-	defer reservation.Release(ctx)
+	defer func() {
+		if err != nil {
+			reservation.Release(ctx)
+		}
+	}()
 	// The environment as it is now, with the code that the agent sees.
 	environments, err := uc.Worker.Environments.TargetEnvironments(ctx, in.ProjectID, in.EnvironmentID)
 	if err != nil {
-		return TestRun{}, err
+		return turnRun{}, err
 	}
 	refs := make([]RepositoryRef, len(scope.Workspace.Repositories))
 	for i, repository := range scope.Workspace.Repositories {
 		refs[i] = repository.RepositoryRef
 	}
 	if run, err = newTestRun(in, environments[0], refs, TestRunRunning); err != nil {
-		return TestRun{}, err
+		return turnRun{}, err
 	}
 	// The lease comes first: a running run without one counts as lost.
-	lease, err := uc.Leases.Acquire(ctx, testRunKey(run.ID), run.ID)
+	lease, err := uc.Leases.Acquire(work, testRunKey(run.ID), run.ID)
 	if err != nil {
-		return TestRun{}, err
+		return turnRun{}, err
 	}
-	defer uc.Worker.release(ctx, lease)
 	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
-		return TestRun{}, err
+		uc.Worker.release(ctx, lease)
+		return turnRun{}, err
 	}
-	uc.Worker.run(ctx, lease, run, execution{reservation: reservation, assetsDir: scope.Workspace.AssetsDir, stopped: endedBy(TestRunCancelled, RunCancelledByUser)})
-	if err := ctx.Err(); err != nil {
-		return TestRun{}, err
-	}
-	return uc.Repo.TestRun(ctx, "", run.ID)
+	return turnRun{TestRun: run, worker: uc.Worker, lease: lease, how: execution{reservation: reservation,
+		assetsDir: scope.Workspace.AssetsDir, stopped: endedBy(TestRunCancelled, RunCancelledByUser)}}, nil
 }
 
 // describeRun tells the agent how run ended. Nothing in it is secret: the

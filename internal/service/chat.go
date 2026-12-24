@@ -118,7 +118,8 @@ func (s *ChatThreadService) CreateChatTurn(ctx context.Context, in *v1.CreateCha
 		return nil, err
 	}
 	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, currentChatUser(ctx), biz.ChatPrompt{Text: in.Prompt,
-		AuthProfileID: in.AuthProfileId, Model: in.Model, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides})
+		AuthProfileID: in.AuthProfileId, Model: in.Model, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides,
+		SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond})
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +225,8 @@ func chatThreadView(t biz.ChatThread) *v1.ChatThreadView {
 func chatTurnView(ctx context.Context, t biz.ChatTurn) *v1.ChatTurnView {
 	out := &v1.ChatTurnView{Id: t.ID, ThreadId: t.ThreadID, Number: int32(t.Number), Status: string(t.Status), User: chatUserView(t.User),
 		Prompt: t.Prompt, TargetEnvironmentId: t.EnvironmentID, TargetEnvironmentName: t.EnvironmentName, Model: t.Model,
-		ItemsSeq: int32(t.Activity.Seq), ItemsTruncated: t.Activity.Truncated,
+		SlowMotionMs: int32(t.SlowMotion.Milliseconds()),
+		ItemsSeq:     int32(t.Activity.Seq), ItemsTruncated: t.Activity.Truncated,
 		Usage: chatUsageView(ctx, t.Usage), Assets: chatAssetsView(t.Assets),
 		CreatedAt: timestamppb.New(t.CreatedAt), StartedAt: optionalTime(t.StartedAt), EndedAt: optionalTime(t.EndedAt),
 		WaitingForRunnerSince: optionalTime(t.WaitingSince)}
