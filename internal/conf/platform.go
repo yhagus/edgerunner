@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+
+	"edgerunner/internal/biz"
 )
 
 // Artifact storage drivers.
@@ -88,6 +91,9 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 		if *target, err = parseSeconds(lookup(key)); err != nil {
 			return fmt.Errorf("%s must be a positive whole-second duration", key)
 		}
+		if *target > int32(biz.MaxRunnerTimeout/time.Second) {
+			return fmt.Errorf("%s must be at most %s", key, biz.MaxRunnerTimeout)
+		}
 	}
 	var err error
 	switch cfg.Runner.Executor = lookup("RUNNER_EXECUTOR"); {
@@ -101,12 +107,17 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 			return err
 		}
 	}
-	if cfg.Runner.MaxConcurrent, err = parseCount(lookup("RUNNER_MAX_CONCURRENT"), 100); err != nil {
+	if cfg.Runner.MaxConcurrent, err = parseCount(lookup("RUNNER_MAX_CONCURRENT"), biz.MaxRunners); err != nil {
 		return fmt.Errorf("RUNNER_MAX_CONCURRENT %w", err)
 	}
-	if cfg.Runner.MaxPromptTurns, err = parseCount(lookup("RUNNER_MAX_PROMPT_TURNS"), 1000); err != nil {
+	if cfg.Runner.MaxPromptTurns, err = parseCount(lookup("RUNNER_MAX_PROMPT_TURNS"), biz.MaxPromptTurns); err != nil {
 		return fmt.Errorf("RUNNER_MAX_PROMPT_TURNS %w", err)
 	}
+	budget, err := strconv.ParseFloat(lookup("RUNNER_MAX_PROMPT_BUDGET_USD"), 64)
+	if err != nil || !(budget >= 0 && budget <= biz.MaxPromptBudgetUSD) { // NaN is neither.
+		return fmt.Errorf("RUNNER_MAX_PROMPT_BUDGET_USD must be a number from 0, for no budget, to %d", biz.MaxPromptBudgetUSD)
+	}
+	cfg.Runner.MaxPromptBudgetUsd = budget
 	return nil
 }
 

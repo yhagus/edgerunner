@@ -17,6 +17,7 @@ option go_package = "api/project/v1;projectv1";
 // as server-sent events, outside Protobuf. Its events only preview what this
 // service returns:
 //
+//   waiting_for_runner {since}: as many runners as allowed are busy
 //   run_started {startedAt}
 //   tests_found {total}
 //   test_started {id, title, file, line, attempt}
@@ -114,6 +115,10 @@ message TestRunView {
   // The run had more tests than ListTestRunResults keeps. The counts and the
   // reports have them all.
   bool results_truncated = 22;
+  // When the queued run began to wait because as many runners as allowed were
+  // busy; null when it did not have to. The run waits as long as its status is
+  // queued. It can be cancelled, and its timeout has not begun.
+  google.protobuf.Timestamp waiting_for_runner_since = 23;
 }
 
 // TestRunEnvironment is the Target Environment as it was when the run started.

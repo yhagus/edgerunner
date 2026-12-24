@@ -31,6 +31,9 @@ type Services struct {
 	Artifacts *service.ArtifactService
 	TestRuns  *service.TestRunService
 
+	RunnerSettings *service.RunnerSettingsService
+	Usage          *service.UsageService
+
 	// Raw lists the HTTP routes that are not Protobuf operations.
 	Raw []RawRoute
 }

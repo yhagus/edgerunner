@@ -35,8 +35,9 @@ const (
 	ChatTranscriptOwner = "chat_thread"
 )
 
-// ChatTurnMargin is how much longer than its timeout a turn can take.
-const ChatTurnMargin = chatLeaseWait + chatPrepareTimeout + chatDestroyTimeout + 5*time.Minute
+// chatTurnMargin is how much longer than its timeout a turn can take after it
+// got a runner.
+const chatTurnMargin = chatLeaseWait + chatPrepareTimeout + chatDestroyTimeout + 5*time.Minute
 
 const (
 	// chatRecoverInterval is how often turns are looked for whose worker died.
@@ -74,6 +75,9 @@ type TurnScope struct {
 	// User sent the prompt.
 	User        ChatUser
 	Environment TargetEnvironment
+	// Reservation is the slot of the turn's runner. A tool that needs a runner
+	// of its own reserves it within this one, see LimitedRunners.
+	Reservation *RunnerReservation
 	// Workspace is that of the turn. Its AssetsDir holds what the agent has
 	// written so far.
 	Workspace Workspace
@@ -93,6 +97,8 @@ func (p PlatformTools) ForScope(scope TurnScope) []AgentTool {
 type ChatTurnRepo interface {
 	// UnfinishedChatTurn returns an active turn, or NotFound.
 	UnfinishedChatTurn(ctx context.Context, id string) (ChatTurn, error)
+	// SetChatTurnWaiting records that a queued turn waits for a runner.
+	SetChatTurnWaiting(ctx context.Context, id string, since time.Time) error
 	// StartChatTurn makes a queued turn running and returns the conversation it
 	// continues. started is false when it is not queued any more.
 	StartChatTurn(ctx context.Context, id string, now time.Time) (c ChatConversation, started bool, err error)
@@ -102,9 +108,10 @@ type ChatTurnRepo interface {
 	// SaveChatActivity stores the activity of a turn. running is false, and
 	// nothing stored, when the turn ended or was deleted elsewhere.
 	SaveChatActivity(ctx context.Context, id string, activity ChatActivity) (running bool, err error)
-	// FinishChatTurn stores the end of a running turn. finished is false, and
-	// nothing stored, when the turn ended or was deleted elsewhere.
-	FinishChatTurn(ctx context.Context, id string, end ChatTurnEnd) (finished bool, err error)
+	// FinishChatTurn stores the end of a running turn. finished is false when
+	// the turn ended or was deleted elsewhere. Then only its usage is stored,
+	// unless that is known already.
+	FinishChatTurn(ctx context.Context, turn ChatTurn, end ChatTurnEnd) (finished bool, err error)
 	// UnfinishedChatTurns lists the active turns sent before the given time.
 	UnfinishedChatTurns(ctx context.Context, before time.Time) ([]ChatTurn, error)
 	// UnusedTranscripts lists artifacts of owner type ChatTranscriptOwner from
@@ -118,7 +125,7 @@ type ChatTurnRepo interface {
 // twice: when its worker dies, the turn ends as interrupted.
 type ChatTurnRunner struct {
 	Repo          ChatTurnRepo
-	Runners       RunnerExecutor
+	Runners       *LimitedRunners
 	Workspaces    WorkspaceStore
 	Assets        AssetTurnCommitter
 	AuthProfiles  AuthProfileUsecase
@@ -130,17 +137,18 @@ type ChatTurnRunner struct {
 	Events        LiveEvents
 	// Tools lists where the Platform MCP tools of a turn come from. A feature
 	// adds its own here.
-	Tools []TurnTools
-	// Timeout is the longest that Claude Code may work on a turn, and
-	// MaxModelCalls how often it may call the model.
-	Timeout       time.Duration
-	MaxModelCalls int
-	Logger        *slog.Logger
-	Jobs          JobRecorder // Optional.
+	Tools  []TurnTools
+	Logger *slog.Logger
+	Jobs   JobRecorder // Optional.
 }
 
-// Run executes a queued turn to its end. It does nothing when the turn has
-// ended or is gone. An error means that it should be called again.
+// errNotQueued ends the wait for a runner of work that was cancelled, deleted
+// or started elsewhere.
+var errNotQueued = errors.New("no longer queued")
+
+// Run executes a queued turn to its end. It first waits for a runner, for any
+// length of time. It does nothing when the turn has ended or is gone. An error
+// means that it should be called again.
 func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 	started, outcome := time.Now(), "error"
 	defer func() {
@@ -156,6 +164,22 @@ func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("read chat turn: %w", err)
 	}
+	var reservation *RunnerReservation
+	if turn.Status == ChatTurnQueued {
+		reservation, err = uc.Runners.Reserve(ctx, RunnerRequest{Since: turn.CreatedAt, Waiting: func(ctx context.Context) error { return uc.waiting(ctx, id) }})
+		if errors.Is(err, errNotQueued) {
+			outcome = "skipped"
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("reserve a runner: %w", err)
+		}
+		defer reservation.Release(ctx)
+		started = time.Now()
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, reservation.Settings.TurnTimeout+chatTurnMargin)
+		defer cancel()
+	}
 	lease, err := uc.acquire(ctx, turn)
 	if err != nil {
 		return err
@@ -165,13 +189,13 @@ func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("start chat turn: %w", err)
 	}
-	if !ok {
+	if !ok || reservation == nil {
 		outcome = "skipped"
 		return uc.abandon(ctx, id)
 	}
 	turn.Status = ChatTurnRunning
 	uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(turn))
-	end := uc.execute(lease.Work(), turn, conversation)
+	end := uc.execute(lease.Work(), turn, conversation, reservation)
 	finished, err := uc.finish(ctx, turn, end)
 	if err != nil {
 		return err
@@ -182,6 +206,27 @@ func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 			uc.Logger.WarnContext(ctx, "replaced transcript not removed", "turn_id", id, "error", err)
 		}
 	}
+	return nil
+}
+
+// waiting tells the viewers once that a turn waits for a runner. It returns
+// errNotQueued when nobody wants the turn any more.
+func (uc *ChatTurnRunner) waiting(ctx context.Context, id string) error {
+	turn, err := uc.Repo.UnfinishedChatTurn(ctx, id)
+	if errors.Is(err, NotFound) || err == nil && turn.Status != ChatTurnQueued {
+		return errNotQueued
+	}
+	if err != nil {
+		return fmt.Errorf("read chat turn: %w", err)
+	}
+	if turn.WaitingSince != nil {
+		return nil
+	}
+	turn.WaitingSince = new(chatNow())
+	if err := uc.Repo.SetChatTurnWaiting(ctx, id, *turn.WaitingSince); err != nil {
+		return fmt.Errorf("record waiting chat turn: %w", err)
+	}
+	uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(turn))
 	return nil
 }
 
@@ -211,7 +256,10 @@ func (uc *ChatTurnRunner) release(ctx context.Context, lease Lease, turn ChatTur
 	}
 }
 
-// failed ends a turn before the agent did anything.
+// unspent is the usage of a turn that ended before the agent did anything.
+var unspent = TurnUsage{CostKnown: true}
+
+// failed ends a turn with nothing to show.
 func failed(code ChatFailureCode) ChatTurnEnd {
 	return ChatTurnEnd{Status: ChatTurnFailed, Failure: newChatFailure(code), Assets: ChatAssets{Status: ChatAssetsUnchanged}}
 }
@@ -238,6 +286,7 @@ func stopped(ctx context.Context) (ChatTurnEnd, bool) {
 // operator can put right.
 func (uc *ChatTurnRunner) failure(ctx context.Context, turn ChatTurn, err error) ChatTurnEnd {
 	if end, ok := stopped(ctx); ok {
+		end.Usage = unspent
 		return end
 	}
 	code := ChatInternal
@@ -264,6 +313,7 @@ func (uc *ChatTurnRunner) failure(ctx context.Context, turn ChatTurn, err error)
 	}
 	uc.Logger.Log(ctx, level, "chat turn not started", "turn_id", turn.ID, "code", string(code), "error", err)
 	end := failed(code)
+	end.Usage = unspent
 	if code == ChatTimedOut {
 		end.Status = ChatTurnTimedOut
 	}
@@ -288,10 +338,10 @@ type preparation struct {
 // stop; what must happen afterwards goes on without it. That is safe even
 // when the lease was lost: QA Assets merge, and FinishChatTurn stores only
 // the first end.
-func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversation ChatConversation) ChatTurnEnd {
+func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversation ChatConversation, reservation *RunnerReservation) ChatTurnEnd {
 	prepareCtx, cancel := context.WithTimeout(ctx, chatPrepareTimeout)
 	defer cancel()
-	prepared, err := uc.prepare(prepareCtx, turn, conversation)
+	prepared, err := uc.prepare(prepareCtx, turn, conversation, reservation.Settings)
 	if err != nil {
 		return uc.failure(ctx, turn, err)
 	}
@@ -311,14 +361,14 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 		uc.removeWorkspace(ctx, turn, workspace)
 		return uc.failure(ctx, turn, err)
 	}
-	runner, err := uc.Runners.Create(prepareCtx, RunnerSpec{Workspace: workspace, Labels: map[string]string{"chat_thread": turn.ThreadID, "chat_turn": turn.ID}})
+	runner, err := uc.Runners.Create(prepareCtx, RunnerSpec{Reservation: reservation, Workspace: workspace, Labels: map[string]string{"chat_thread": turn.ThreadID, "chat_turn": turn.ID}})
 	if err != nil {
 		uc.removeWorkspace(ctx, turn, workspace)
 		return uc.failure(ctx, turn, err)
 	}
 
 	scope := TurnScope{ProjectID: turn.ProjectID, ThreadID: turn.ThreadID, TurnID: turn.ID, User: turn.User,
-		Environment: prepared.environment, Workspace: workspace}
+		Environment: prepared.environment, Workspace: workspace, Reservation: reservation}
 	for _, tools := range uc.Tools {
 		prepared.turn.Tools = append(prepared.turn.Tools, tools(scope)...)
 	}
@@ -341,7 +391,7 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 
 // prepare resolves everything with the current permissions of the user who
 // sent the turn.
-func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversation ChatConversation) (preparation, error) {
+func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversation ChatConversation, settings RunnerSettings) (preparation, error) {
 	if turn.User.ID == "" {
 		return preparation{}, Forbidden
 	}
@@ -392,7 +442,8 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 	}
 	return preparation{
 		turn: AgentTurn{Prompt: turn.Prompt, SessionID: conversation.SessionID, Transcript: transcript, SessionCostUSD: conversation.CostUSD,
-			Auth: auth, Profile: profile, Timeout: uc.Timeout, MaxTurns: uc.MaxModelCalls},
+			Auth: auth, Profile: profile, Timeout: settings.TurnTimeout, MaxTurns: settings.MaxPromptTurns,
+			MaxBudgetUSD: settings.MaxPromptBudgetUSD},
 		environment: environments[0], redact: newRedactor(hidden...),
 	}, nil
 }
@@ -535,7 +586,7 @@ func (uc *ChatTurnRunner) finish(ctx context.Context, turn ChatTurn, end ChatTur
 	end.At = chatNow()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chatRecordTimeout)
 	defer cancel()
-	if finished, err = uc.Repo.FinishChatTurn(ctx, turn.ID, end); err != nil {
+	if finished, err = uc.Repo.FinishChatTurn(ctx, turn, end); err != nil {
 		return false, fmt.Errorf("record chat turn: %w", err)
 	}
 	if !finished {

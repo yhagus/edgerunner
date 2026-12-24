@@ -194,6 +194,8 @@ const (
 	ChatThreadIdle Failure = "CHAT_THREAD_IDLE"
 	// InvalidChatRequest rejects a value of a Chat Thread or prompt.
 	InvalidChatRequest Failure = "INVALID_CHAT_REQUEST"
+	// InvalidUsagePeriod rejects a time that no turn can have ended at.
+	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.

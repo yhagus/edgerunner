@@ -124,7 +124,8 @@ func testRunView(run biz.TestRun) *v1.TestRunView {
 		Counts: &v1.TestRunCounts{Total: int32(run.Counts.Total), Passed: int32(run.Counts.Passed), Failed: int32(run.Counts.Failed),
 			Skipped: int32(run.Counts.Skipped), Flaky: int32(run.Counts.Flaky)},
 		DurationMs: float64(run.Duration().Milliseconds()), CreatedAt: timestamppb.New(run.CreatedAt), StartedAt: optionalTime(run.StartedAt),
-		CancelRequestedAt: optionalTime(run.CancelRequestedAt), FinishedAt: optionalTime(run.FinishedAt),
+		WaitingForRunnerSince: optionalTime(run.WaitingSince),
+		CancelRequestedAt:     optionalTime(run.CancelRequestedAt), FinishedAt: optionalTime(run.FinishedAt),
 		OmittedArtifactCount: int32(run.Omitted.Count), ResultsTruncated: run.ResultsTruncated}
 	if run.Failure.Code != "" {
 		view.Failure = &v1.TestRunFailure{Code: string(run.Failure.Code), Message: run.Failure.Code.Message(), Detail: run.Failure.Detail}

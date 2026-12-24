@@ -177,6 +177,9 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		AgentProfile: &service.AgentProfileService{},
 		Artifacts:    &service.ArtifactService{},
 
+		RunnerSettings: &service.RunnerSettingsService{},
+		Usage:          &service.UsageService{},
+
 		Projects:            &service.ProjectService{},
 		GitCredentials:      &service.GitCredentialService{},
 		TrackedRepositories: &service.TrackedRepositoryService{},

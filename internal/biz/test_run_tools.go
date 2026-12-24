@@ -34,6 +34,7 @@ type ProfileReader interface {
 // the agent has written so far, although that is not committed yet.
 //
 // A call returns when the run has ended. The end of the turn cancels the run.
+// Of several calls at once, some may wait for a runner until others ended.
 func (uc TestRunUsecase) ForTurn(scope TurnScope) []AgentTool {
 	schema := objectSchema(map[string]toolProperty{
 		"files": {"type": "array", "items": map[string]any{"type": "string"},
@@ -106,6 +107,12 @@ func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, select
 	if err != nil {
 		return TestRun{}, err
 	}
+	// Before there is a run: it starts when it is stored.
+	reservation, err := uc.Worker.Runners.Reserve(ctx, RunnerRequest{Within: scope.Reservation})
+	if err != nil {
+		return TestRun{}, err
+	}
+	defer reservation.Release(ctx)
 	// The environment as it is now, with the code that the agent sees.
 	environments, err := uc.Worker.Environments.TargetEnvironments(ctx, in.ProjectID, in.EnvironmentID)
 	if err != nil {
@@ -127,7 +134,7 @@ func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, select
 	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
 		return TestRun{}, err
 	}
-	uc.Worker.run(ctx, lease, run, execution{assetsDir: scope.Workspace.AssetsDir, stopped: endedBy(TestRunCancelled, RunCancelledByUser)})
+	uc.Worker.run(ctx, lease, run, execution{reservation: reservation, assetsDir: scope.Workspace.AssetsDir, stopped: endedBy(TestRunCancelled, RunCancelledByUser)})
 	if err := ctx.Err(); err != nil {
 		return TestRun{}, err
 	}
