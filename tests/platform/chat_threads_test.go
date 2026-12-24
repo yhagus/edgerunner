@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -451,6 +452,32 @@ func TestChatThreadHasOneActiveTurn(t *testing.T) {
 		t.Errorf("the turn after a cancelled one starts over: %v", args)
 	}
 	c.srv.Do(t, "POST", cancel, colleague.AccessToken, nil).WantError(t, 409, "CHAT_THREAD_IDLE")
+}
+
+// Of prompts sent at the same moment, one wins.
+func TestChatTurnsCompete(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	c := newChatStage(t, stack, stack.Start(t))
+	stack.ScriptRunner(t, fake.Script{Match: "Me first", Turn: []fake.Step{{Hang: fake.HangUntilCancelled}}})
+	thread := c.thread(t)
+	responses := make([]support.Response, 6)
+	var sending sync.WaitGroup
+	for i := range responses {
+		sending.Go(func() { responses[i] = c.post(t, thread.ID, c.account, "Me first", nil) })
+	}
+	sending.Wait()
+	won := 0
+	for _, res := range responses {
+		if res.Status == 201 {
+			won++
+			continue
+		}
+		res.WantError(t, 409, "CHAT_THREAD_BUSY")
+	}
+	if won != 1 {
+		t.Errorf("%d turns were accepted, want 1", won)
+	}
 }
 
 func TestChatTurnCommitsQAAssets(t *testing.T) {
