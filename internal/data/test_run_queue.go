@@ -8,11 +8,6 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
-
-	"edgerunner/internal/telemetry"
 )
 
 const (
@@ -51,72 +46,10 @@ func (q *TestRunQueue) EnqueueTestRun(ctx context.Context, id string) error {
 	return nil
 }
 
-// TestRunServer executes queued Test Runs. It runs as a Kratos server.
-type TestRunServer struct {
-	server  *asynq.Server
-	execute func(ctx context.Context, id string) error
-
-	// ctx ends when the server stops, which ends the runs.
-	ctx    context.Context
-	cancel context.CancelCauseFunc
-}
-
-// NewTestRunServer prepares a server that passes each queued run ID to
-// execute.
-func NewTestRunServer(addr string, db int, logger *slog.Logger, execute func(context.Context, string) error) *TestRunServer {
-	logger = logger.With("component", "test-runs")
-	s := &TestRunServer{execute: execute}
-	s.ctx, s.cancel = context.WithCancelCause(context.Background())
-	s.server = asynq.NewServer(queueRedis(addr, db), asynq.Config{
-		Concurrency:     runnerTasks,
-		Queues:          map[string]int{testRunQueue: 1},
-		BaseContext:     func() context.Context { return s.ctx },
-		ShutdownTimeout: testRunShutdownTimeout,
-		RetryDelayFunc:  func(int, error, *asynq.Task) time.Duration { return testRunRetryDelay },
-		Logger:          queueLogger{logger},
-		LogLevel:        asynq.WarnLevel,
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
-			logger.Warn("test run not started", "error", err)
-		}),
-	})
-	return s
-}
-
-// Start blocks until Stop, as Kratos expects of a server.
-func (s *TestRunServer) Start(context.Context) error {
-	if err := s.server.Start(asynq.HandlerFunc(s.process)); err != nil {
-		return err
-	}
-	<-s.ctx.Done()
-	return nil
-}
-
-// Stop ends the runs and waits until they have cleaned up. Runs that are
-// still queued stay there.
-func (s *TestRunServer) Stop(ctx context.Context) error {
-	s.cancel(errors.New("worker stopping"))
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		s.server.Shutdown()
-	}()
-	select {
-	case <-finished:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (s *TestRunServer) process(ctx context.Context, t *asynq.Task) error {
-	id := string(t.Payload())
-	ctx, span := telemetry.Tracer().Start(ctx, "test_run.execute", trace.WithSpanKind(trace.SpanKindConsumer),
-		trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("test_run.id", id)))
-	defer span.End()
-	err := s.execute(ctx, id)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "test run not started")
-	}
-	return err
+// NewTestRunWorker prepares a worker that passes each queued run ID to execute.
+// When it stops, it ends the runs and waits until they have cleaned up.
+func NewTestRunWorker(addr string, db int, logger *slog.Logger, execute func(context.Context, string) error) *TaskWorker {
+	return newTaskWorker(addr, db, logger, taskOptions{queue: testRunQueue, concurrency: runnerTasks, component: "test-runs",
+		span: "test_run.execute", id: "test_run.id", failure: "test run not started",
+		retryDelay: testRunRetryDelay, interrupt: true, shutdownTimeout: testRunShutdownTimeout}, execute)
 }
