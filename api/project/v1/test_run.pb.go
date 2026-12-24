@@ -333,8 +333,9 @@ func (x *TestRunView) GetScheduledRunName() string {
 }
 
 // CaptureSettings say what Playwright records. Each is project_default (what
-// the Playwright configuration in the QA Assets says), on, on_failure or off;
-// in a request, empty stands for project_default. A Test Spec that sets one of
+// the Playwright configuration in the QA Assets says, and on where it says
+// nothing), on, on_failure or off; in a request, empty stands for
+// project_default. A Test Spec that sets one of
 // them for itself with test.use wins.
 type CaptureSettings struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

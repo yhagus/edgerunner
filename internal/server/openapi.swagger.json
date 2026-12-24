@@ -6284,7 +6284,7 @@
           "type": "string"
         }
       },
-      "description": "CaptureSettings say what Playwright records. Each is project_default (what\nthe Playwright configuration in the QA Assets says), on, on_failure or off;\nin a request, empty stands for project_default. A Test Spec that sets one of\nthem for itself with test.use wins."
+      "description": "CaptureSettings say what Playwright records. Each is project_default (what\nthe Playwright configuration in the QA Assets says, and on where it says\nnothing), on, on_failure or off; in a request, empty stands for\nproject_default. A Test Spec that sets one of\nthem for itself with test.use wins."
     },
     "v1CatalogParameterValue": {
       "type": "object",

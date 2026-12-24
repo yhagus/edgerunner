@@ -147,8 +147,9 @@ message TestRunView {
 }
 
 // CaptureSettings say what Playwright records. Each is project_default (what
-// the Playwright configuration in the QA Assets says), on, on_failure or off;
-// in a request, empty stands for project_default. A Test Spec that sets one of
+// the Playwright configuration in the QA Assets says, and on where it says
+// nothing), on, on_failure or off; in a request, empty stands for
+// project_default. A Test Spec that sets one of
 // them for itself with test.use wins.
 message CaptureSettings {
   string trace = 1 [(buf.validate.field).string = {in: ["", "project_default", "on", "on_failure", "off"]}];

@@ -120,7 +120,8 @@ test('is flaky', ({}, info) => { expect(info.retry).toBe(1); });
 }
 
 // The capture settings of a Run Preset win over the Playwright configuration,
-// here that of a new Project, which keeps nothing of a test that passes.
+// here that of a new Project. It keeps no trace or screenshot of a test that
+// passes, and leaves videos to the platform, which records them.
 func TestCaptureSettingsReachPlaywright(t *testing.T) {
 	t.Parallel()
 	shop, rule := newShop(t)
@@ -128,7 +129,7 @@ func TestCaptureSettingsReachPlaywright(t *testing.T) {
 		capture             biz.CaptureSettings
 		trace, video, shots int
 	}{
-		"left to the Project": {biz.CaptureSettings{Trace: biz.CaptureDefault}, 0, 0, 0},
+		"left to the Project": {biz.CaptureSettings{Trace: biz.CaptureDefault}, 0, 1, 0},
 		"everything":          {biz.CaptureSettings{Trace: biz.CaptureOn, Video: biz.CaptureOn, Screenshots: biz.CaptureOn}, 2, 2, 2},
 		"failures and videos": {biz.CaptureSettings{Trace: biz.CaptureOnFailure, Video: biz.CaptureOn, Screenshots: biz.CaptureOnFailure}, 1, 2, 1},
 		"nothing":             {biz.CaptureSettings{Trace: biz.CaptureOff, Video: biz.CaptureOff, Screenshots: biz.CaptureOff}, 0, 0, 0},

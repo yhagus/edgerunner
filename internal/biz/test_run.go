@@ -81,7 +81,7 @@ type CaptureMode string
 // The modes. An empty one means CaptureDefault.
 const (
 	// CaptureDefault leaves it to the Playwright configuration in the QA
-	// Assets.
+	// Assets. Where that says nothing, it means CaptureOn.
 	CaptureDefault   CaptureMode = "project_default"
 	CaptureOn        CaptureMode = "on"
 	CaptureOnFailure CaptureMode = "on_failure"
