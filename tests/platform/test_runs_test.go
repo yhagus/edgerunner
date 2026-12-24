@@ -42,8 +42,11 @@ type testRun struct {
 		Name, Reason string
 		Size         float64
 	}
-	OmittedArtifactCount int
-	ResultsTruncated     bool
+	OmittedArtifactCount             int
+	ResultsTruncated                 bool
+	Capture                          capture
+	RunPresetID, RunPresetName       string
+	ScheduledRunID, ScheduledRunName string
 }
 
 type testCounts struct{ Total, Passed, Failed, Skipped, Flaky int }

@@ -1,10 +1,12 @@
 package biz
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -22,7 +24,9 @@ type TestRun struct {
 	LaunchedBy TestRunUser
 	// ChatThreadID is the Chat Thread whose agent launched the run, or empty.
 	ChatThreadID string
-	Selection    TestSelection
+	// Preset and Schedule are zero for a run that was launched without them.
+	Preset, Schedule RunSource
+	Selection        TestSelection
 	// Refs are the refs of the Tracked Repositories at the launch. They are
 	// recorded only: the run cannot see product code.
 	Refs []RepositoryRef
@@ -65,7 +69,36 @@ type TestSelection struct {
 	// SlowMotion is how long a browser that can be watched waits before each
 	// action.
 	SlowMotion time.Duration
+	Capture    CaptureSettings
 }
+
+// CaptureSettings say what Playwright records during a run.
+type CaptureSettings struct{ Trace, Video, Screenshots CaptureMode }
+
+// CaptureMode says when Playwright keeps a recording.
+type CaptureMode string
+
+// The modes. An empty one means CaptureDefault.
+const (
+	// CaptureDefault leaves it to the Playwright configuration in the QA
+	// Assets. Where that says nothing, it means CaptureOn.
+	CaptureDefault   CaptureMode = "project_default"
+	CaptureOn        CaptureMode = "on"
+	CaptureOnFailure CaptureMode = "on_failure"
+	CaptureOff       CaptureMode = "off"
+)
+
+// captureAll records everything.
+var captureAll = CaptureSettings{Trace: CaptureOn, Video: CaptureOn, Screenshots: CaptureOn}
+
+// complete returns s with CaptureDefault for each empty mode.
+func (s CaptureSettings) complete() CaptureSettings {
+	return CaptureSettings{Trace: cmp.Or(s.Trace, CaptureDefault), Video: cmp.Or(s.Video, CaptureDefault), Screenshots: cmp.Or(s.Screenshots, CaptureDefault)}
+}
+
+// RunSource is the Run Preset or Scheduled Run that a Test Run came from. Its
+// ID is empty after it was deleted.
+type RunSource struct{ ID, Name string }
 
 // TestRunStatus is the state of a Test Run.
 type TestRunStatus string
@@ -82,6 +115,14 @@ const (
 	// TestRunError means that the platform could not finish the run.
 	TestRunError TestRunStatus = "error"
 )
+
+// failedTestRuns are the states that a failure webhook reports. Cancelling a
+// run is a decision, not a failure.
+var failedTestRuns = []TestRunStatus{TestRunFailed, TestRunTimedOut, TestRunError}
+
+// Failed reports whether the run ended without passing, and not because a user
+// cancelled it.
+func (s TestRunStatus) Failed() bool { return slices.Contains(failedTestRuns, s) }
 
 // Finished reports whether s is final.
 func (s TestRunStatus) Finished() bool { return s != TestRunQueued && s != TestRunRunning }
@@ -174,12 +215,17 @@ type TestRunFilter struct {
 	Mode          PlaywrightMode
 	EnvironmentID string
 	ChatThreadID  string
+	PresetID      string
+	ScheduleID    string
 }
+
+// ErrTestRunExists reports a second Test Run with the same ID.
+var ErrTestRunExists = errors.New("a test run with this ID exists")
 
 // TestRunRepo stores Test Runs.
 type TestRunRepo interface {
-	// InsertTestRun returns NotFound when the Project or the Target
-	// Environment is gone.
+	// InsertTestRun returns ErrTestRunExists for an ID in use, and NotFound when
+	// something the run refers to is gone, such as its Target Environment.
 	InsertTestRun(ctx context.Context, r TestRun) error
 	// DeleteTestRun undoes InsertTestRun.
 	DeleteTestRun(ctx context.Context, id string) error
@@ -244,6 +290,9 @@ type TestRunUsecase struct {
 
 // NewTestRun is what a user or an agent wants to run.
 type NewTestRun struct {
+	// ID is the ID of the run, for a caller that may repeat Create: it then gets
+	// the run that exists. An empty one stands for a new ID.
+	ID                       string
 	ProjectID, EnvironmentID string
 	Selection                TestSelection
 	// RefOverrides are refs to record by Tracked Repository ID. See
@@ -251,6 +300,8 @@ type NewTestRun struct {
 	RefOverrides map[string]string
 	LaunchedBy   string
 	ChatThreadID string
+	// Preset and Schedule say where the run comes from.
+	Preset, Schedule RunSource
 }
 
 // Create queues a run. It returns NotFound when the Target Environment or an
@@ -266,10 +317,19 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 	if run, err = newTestRun(in, resolved.Environment, resolved.Repositories, TestRunQueued); err != nil {
 		return TestRun{}, err
 	}
-	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
+	err = uc.Repo.InsertTestRun(ctx, run)
+	if in.ID != "" && errors.Is(err, ErrTestRunExists) {
+		return uc.Repo.TestRun(ctx, run.ProjectID, run.ID)
+	}
+	if err != nil {
 		return TestRun{}, err
 	}
-	if err := uc.Queue.EnqueueTestRun(ctx, run.ID); err != nil {
+	err = uc.Queue.EnqueueTestRun(ctx, run.ID)
+	if err != nil && in.ID != "" {
+		// Undoing it could delete the run after a repeated call returned it.
+		// Recover queues it.
+		uc.Logger.WarnContext(ctx, "test run not queued yet", "test_run_id", run.ID, "error", err)
+	} else if err != nil {
 		uc.Logger.ErrorContext(ctx, "test run not queued", "test_run_id", run.ID, "error", err)
 		// A worker that got the run after all finds nothing to do.
 		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), testRunRecordTimeout)
@@ -281,23 +341,22 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 
 // newTestRun checks the selection of in and returns the run to store.
 func newTestRun(in NewTestRun, environment TargetEnvironment, refs []RepositoryRef, status TestRunStatus) (TestRun, error) {
-	for i, file := range in.Selection.Files {
-		if err := CheckAssetPath(file); err != nil {
-			if invalid, ok := errors.AsType[*InvalidField](err); ok {
-				invalid.Field = "files." + strconv.Itoa(i)
-			}
-			return TestRun{}, err
-		}
+	if err := checkFiles(in.Selection.Files); err != nil {
+		return TestRun{}, err
 	}
+	in.Selection.Capture = in.Selection.Capture.complete()
 	if in.Selection.SlowMotion > 0 && !in.Selection.Mode.HasScreen() {
 		return TestRun{}, &InvalidField{Code: InvalidTestRun, Field: "slowMotionMs", Reason: "Only for a mode with a live preview"}
 	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return TestRun{}, err
+	if in.ID == "" {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return TestRun{}, err
+		}
+		in.ID = id.String()
 	}
-	run := TestRun{ID: id.String(), ProjectID: in.ProjectID, Environment: environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
-		ChatThreadID: in.ChatThreadID, Selection: in.Selection, Refs: refs, Status: status, Preview: PreviewNone, CreatedAt: time.Now().UTC()}
+	run := TestRun{ID: in.ID, ProjectID: in.ProjectID, Environment: environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
+		ChatThreadID: in.ChatThreadID, Preset: in.Preset, Schedule: in.Schedule, Selection: in.Selection, Refs: refs, Status: status, Preview: PreviewNone, CreatedAt: time.Now().UTC()}
 	if in.Selection.Mode.HasScreen() {
 		run.Preview = PreviewStarting
 	}
@@ -307,11 +366,31 @@ func newTestRun(in NewTestRun, environment TargetEnvironment, refs []RepositoryR
 	return run, nil
 }
 
+// checkFiles returns an *InvalidField when a selected path cannot be a Test
+// Spec.
+func checkFiles(files []string) error {
+	for i, file := range files {
+		if err := CheckAssetPath(file); err != nil {
+			if invalid, ok := errors.AsType[*InvalidField](err); ok {
+				invalid.Field = "files." + strconv.Itoa(i)
+			}
+			return err
+		}
+	}
+	return nil
+}
+
 func (uc TestRunUsecase) auditCreate(ctx context.Context, in NewTestRun, id string, err error) {
 	event := AuditEvent{Action: AuditTestRunCreate, TargetType: TargetTestRun, TargetID: id, AuditContext: AuditContext{ActorID: in.LaunchedBy},
 		Details: map[string]any{"project_id": in.ProjectID, "environment_id": in.EnvironmentID, "mode": string(in.Selection.Mode)}}
 	if in.ChatThreadID != "" {
 		event.Details["chat_thread_id"] = in.ChatThreadID
+	}
+	if in.Preset.ID != "" {
+		event.Details["run_preset_id"] = in.Preset.ID
+	}
+	if in.Schedule.ID != "" {
+		event.Details["scheduled_run_id"] = in.Schedule.ID
 	}
 	uc.Audit.Result(ctx, event, err)
 }

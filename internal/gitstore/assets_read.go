@@ -3,6 +3,8 @@ package gitstore
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/go-git/go-git/v5"
 
@@ -49,6 +51,47 @@ func (a Assets) History(ctx context.Context, projectID, path string, limit int, 
 func (a Assets) CommitDiff(ctx context.Context, projectID, commit, path string) (biz.AssetCommit, biz.GitDiff, error) {
 	out, err := readAssets(a, projectID, func(repo *git.Repository) (biz.CommitDiff, error) { return DiffCommit(ctx, repo, commit, path) })
 	return describeAssetCommit(out.Commit), out.Diff, err
+}
+
+// maxIndexedFile is the largest file that WalkLatest reads.
+const maxIndexedFile = 1 << 20
+
+// LatestCommit implements biz.AssetWalker.
+func (a Assets) LatestCommit(_ context.Context, projectID string) (string, error) {
+	return readAssets(a, projectID, func(repo *git.Repository) (string, error) {
+		head, err := headCommit(repo)
+		if err != nil || head.IsZero() {
+			return "", err
+		}
+		return head.String(), nil
+	})
+}
+
+// WalkLatest implements biz.AssetWalker.
+func (a Assets) WalkLatest(ctx context.Context, projectID string, visit func(biz.AssetFile) error) (string, error) {
+	return readAssets(a, projectID, func(repo *git.Repository) (string, error) {
+		head, err := headCommit(repo)
+		if err != nil || head.IsZero() {
+			return "", err
+		}
+		files, err := readFiles(repo, head)
+		if err != nil {
+			return "", err
+		}
+		for _, path := range slices.Sorted(maps.Keys(files)) {
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			file := biz.AssetFile{Path: path, Version: files[path].String(), Read: func() ([]byte, bool, error) {
+				content, size, err := readBlob(repo, files[path], maxIndexedFile)
+				return content, size <= maxIndexedFile && !isBinary(content), err
+			}}
+			if err := visit(file); err != nil {
+				return "", err
+			}
+		}
+		return head.String(), nil
+	})
 }
 
 func hasNoCommits(repo *git.Repository) (bool, error) {

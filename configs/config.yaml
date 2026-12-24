@@ -50,6 +50,8 @@ GIT_CA_FILE: ""
 GIT_SSH_KNOWN_HOSTS: ""
 # Development only: accept file:// remotes and hosts on a loopback address.
 GIT_ALLOW_LOCAL_REMOTES: false
+# Tests only: accept failure webhooks on http://127.0.0.1.
+WEBHOOK_ALLOW_LOCAL_RECEIVERS: false
 # local keeps Test Artifacts in ARTIFACT_ROOT; s3 needs the ARTIFACT_S3_* settings.
 ARTIFACT_DRIVER: local
 ARTIFACT_ROOT: .data/artifacts

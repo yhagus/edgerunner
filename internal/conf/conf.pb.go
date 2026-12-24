@@ -95,8 +95,10 @@ type Config struct {
 	// Accepts remotes on the server's own machine: file:// ones and hosts with
 	// a loopback or link-local address. Refused in production.
 	GitAllowLocalRemotes bool `protobuf:"varint,71,opt,name=git_allow_local_remotes,json=gitAllowLocalRemotes,proto3" json:"git_allow_local_remotes,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Accept failure webhooks on http://127.0.0.1. For tests only.
+	WebhookAllowLocalReceivers bool `protobuf:"varint,72,opt,name=webhook_allow_local_receivers,json=webhookAllowLocalReceivers,proto3" json:"webhook_allow_local_receivers,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *Config) Reset() {
@@ -475,6 +477,13 @@ func (x *Config) GetGitSshKnownHosts() string {
 func (x *Config) GetGitAllowLocalRemotes() bool {
 	if x != nil {
 		return x.GitAllowLocalRemotes
+	}
+	return false
+}
+
+func (x *Config) GetWebhookAllowLocalReceivers() bool {
+	if x != nil {
+		return x.WebhookAllowLocalReceivers
 	}
 	return false
 }
@@ -935,7 +944,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xa7\x10\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xea\x10\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -992,7 +1001,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x18git_sync_timeout_seconds\x18D \x01(\x05R\x15gitSyncTimeoutSeconds\x12\x1e\n" +
 	"\vgit_ca_file\x18E \x01(\tR\tgitCaFile\x12-\n" +
 	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x125\n" +
-	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\xe2\x03\n" +
+	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\x12A\n" +
+	"\x1dwebhook_allow_local_receivers\x18H \x01(\bR\x1awebhookAllowLocalReceivers\"\xe2\x03\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +

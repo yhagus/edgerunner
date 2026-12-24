@@ -37,6 +37,11 @@ type Services struct {
 
 	QAFindings *service.QAFindingService
 
+	Scenarios  *service.ScenarioService
+	RunPresets *service.RunPresetService
+
+	ScheduledRuns *service.ScheduledRunService
+
 	RunnerSettings *service.RunnerSettingsService
 	Usage          *service.UsageService
 

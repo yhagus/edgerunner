@@ -65,12 +65,24 @@
       "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
     },
     {
-      "name": "TargetEnvironmentService",
-      "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
-    },
-    {
       "name": "TestRunService",
       "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+    },
+    {
+      "name": "RunPresetService",
+      "description": "RunPresetService manages saved Test Run configurations of a Project, and\nlaunches them. A Project can have 100; one more is a conflict,\nRUN_PRESET_LIMIT_REACHED. A name in use is RUN_PRESET_NAME_TAKEN. Everything\nbelow another Project is NOT_FOUND."
+    },
+    {
+      "name": "ScenarioService",
+      "description": "ScenarioService shows what the QA Assets of a Project test: its Scenarios\nwith their cases, and its Test Specs with their tags. The answers always come\nfrom the latest commit, whoever made it, and name it.\n\nTitles and tags are untrusted plain text. A file that cannot be read\ncompletely is listed all the same, and its `problems` say what is missing:\n\n  no_title: the Scenario has no heading; its title is the file name\n  unclassified_cases: a case names no known classification\n  no_tests: no test was found in the Test Spec\n  computed_titles, computed_tags: the code computes titles or tags, which\n    only running it could tell. Tags in them are missing here, but a Test Run\n    still selects by them\n  unusable_tags: a tag has characters that a Test Run does not accept\n  truncated: there are more cases or tests than the 200 that are listed\n  unreadable: the file is binary, over 1 MiB, or beyond the first 64 MiB of\n    the Project"
+    },
+    {
+      "name": "ScheduledRunService",
+      "description": "ScheduledRunService manages the cron schedules of Run Presets. A Project can\nhave 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is\nSCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.\n\nRules of a schedule:\n\n  - Its runs are ui_headless, or api_only when the preset is, and record\n    traces, videos and screenshots, whatever the preset says.\n  - A time at which the previous run has not ended is skipped.\n  - However many times passed without a worker, one run makes up for them.\n  - When the clocks change, a time that is skipped runs once, right after the\n    change, and one that is repeated runs the first time. A schedule with *\n    for the hour goes by elapsed time.\n  - The runs act for the owner, who is the user that saved the schedule last.\n    While the account is deactivated or may not launch Test Runs, no run is\n    created and last_due says why. The schedule stays enabled."
+    },
+    {
+      "name": "TargetEnvironmentService",
+      "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
     {
       "name": "TrackedRepositoryService"
@@ -2613,6 +2625,564 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/run-presets": {
+      "get": {
+        "summary": "ListRunPresets orders the presets by name.",
+        "operationId": "RunPresetService_ListRunPresets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRunPresetsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      },
+      "post": {
+        "operationId": "RunPresetService_CreateRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunPresetView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunPresetServiceCreateRunPresetBody"
+            }
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/run-presets/{id}": {
+      "get": {
+        "operationId": "RunPresetService_GetRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunPresetView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteRunPreset keeps the Test Runs of the preset. A preset with Scheduled\nRuns is a conflict, RUN_PRESET_IN_USE.",
+        "operationId": "RunPresetService_DeleteRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteRunPresetResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateRunPreset changes the fields that are present, also for the Scheduled\nRuns of the preset. Test Runs that exist stay as they are.",
+        "operationId": "RunPresetService_UpdateRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunPresetView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunPresetServiceUpdateRunPresetBody"
+            }
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/run-presets/{id}/launch": {
+      "post": {
+        "summary": "LaunchRunPreset queues a Test Run and returns it at once. It fails with\nRUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.",
+        "operationId": "RunPresetService_LaunchRunPreset",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunPresetServiceLaunchRunPresetBody"
+            }
+          }
+        ],
+        "tags": [
+          "RunPresetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/scenarios": {
+      "get": {
+        "summary": "ListScenarios lists the Markdown files in scenarios/, ordered by path. A\nScenario matches when it matches every filter that is set.",
+        "operationId": "ScenarioService_ListScenarios",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScenariosResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "classification",
+            "description": "Scenarios with a case of this classification. Empty matches all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "description": "Scenarios with a Test Spec that has one of these tags.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "search",
+            "description": "Text in the path, the title or the title of a case, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/scheduled-runs": {
+      "get": {
+        "summary": "ListScheduledRuns orders the schedules by name.",
+        "operationId": "ScheduledRunService_ListScheduledRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScheduledRunsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "post": {
+        "summary": "CreateScheduledRun also needs test_runs:create.",
+        "operationId": "ScheduledRunService_CreateScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScheduledRunServiceCreateScheduledRunBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/scheduled-runs/{id}": {
+      "get": {
+        "operationId": "ScheduledRunService_GetScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteScheduledRun keeps the Test Runs of the schedule.",
+        "operationId": "ScheduledRunService_DeleteScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteScheduledRunResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateScheduledRun changes the fields that are present and makes the caller\nthe owner, which needs test_runs:create too. Only disabling the schedule\ndoes neither.",
+        "operationId": "ScheduledRunService_UpdateScheduledRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScheduledRunServiceUpdateScheduledRunBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/scheduled-runs/{id}/webhook": {
+      "delete": {
+        "summary": "DeleteScheduledRunWebhook also drops messages that wait for another attempt.",
+        "operationId": "ScheduledRunService_DeleteScheduledRunWebhook",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      },
+      "put": {
+        "summary": "SetScheduledRunWebhook replaces the failure webhook. The URL and the headers\nare write-only, so every change enters all of them. The owner stays.",
+        "operationId": "ScheduledRunService_SetScheduledRunWebhook",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScheduledRunView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScheduledRunServiceSetScheduledRunWebhookBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScheduledRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments": {
       "get": {
         "operationId": "TargetEnvironmentService_ListTargetEnvironments",
@@ -3154,6 +3724,18 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "runPresetId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "scheduledRunId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -3461,6 +4043,107 @@
         ],
         "tags": [
           "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-specs": {
+      "get": {
+        "summary": "ListTestSpecs lists the files that end in .spec or .test and a JavaScript\nor TypeScript extension, ordered by path. Their code is read and never run.",
+        "operationId": "ScenarioService_ListTestSpecs",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestSpecsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "tags",
+            "description": "Test Specs with a test that has one of these tags.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "kind",
+            "description": "Empty matches all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "Text in the path or in the title of a test, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-tags": {
+      "get": {
+        "summary": "ListTestTags lists the platform's tags, also unused ones, and then the\nothers in the Test Specs by name.",
+        "operationId": "ScenarioService_ListTestTags",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTestTagsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
         ]
       }
     },
@@ -5057,6 +5740,171 @@
         }
       }
     },
+    "RunPresetServiceCreateRunPresetBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths of Test Specs in the QA Assets, which need not exist yet. None means\nall of the mode."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tags with their @, such as @smoke. A test needs one of them."
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How often a failed test is tried again."
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Allowed for every mode, because a launch can choose ui_live."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings",
+          "description": "Defaults to project_default for all three."
+        }
+      }
+    },
+    "RunPresetServiceLaunchRunPresetBody": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "Replaces the mode of the preset for this run, for example by ui_live to\nwatch it. Empty keeps it."
+        },
+        "refOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestRunRefOverride"
+          },
+          "description": "Refs to record instead of the Branch Mappings, for this run only."
+        }
+      }
+    },
+    "RunPresetServiceUpdateRunPresetBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "files": {
+          "$ref": "#/definitions/v1PresetFiles",
+          "description": "Replaces all files; an empty list removes them."
+        },
+        "tags": {
+          "$ref": "#/definitions/v1PresetTags",
+          "description": "Replaces all tags; an empty list removes them."
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings",
+          "description": "Replaces all three settings."
+        }
+      }
+    },
+    "ScheduledRunServiceCreateScheduledRunBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runPresetId": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string",
+          "description": "Five fields: minute, hour, day of the month, month and day of the week."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA name, such as Asia/Jakarta or UTC."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        },
+        "webhook": {
+          "$ref": "#/definitions/v1WebhookInput"
+        }
+      }
+    },
+    "ScheduledRunServiceSetScheduledRunWebhookBody": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The fields of a WebhookInput."
+        },
+        "url": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookHeaderInput"
+          }
+        }
+      }
+    },
+    "ScheduledRunServiceUpdateScheduledRunBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runPresetId": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enabling starts with the next time from now on."
+        }
+      }
+    },
     "TargetEnvironmentServiceCreateTargetEnvironmentBody": {
       "type": "object",
       "properties": {
@@ -5422,6 +6270,21 @@
           }
         }
       }
+    },
+    "v1CaptureSettings": {
+      "type": "object",
+      "properties": {
+        "trace": {
+          "type": "string"
+        },
+        "video": {
+          "type": "string"
+        },
+        "screenshots": {
+          "type": "string"
+        }
+      },
+      "description": "CaptureSettings say what Playwright records. Each is project_default (what\nthe Playwright configuration in the QA Assets says, and on where it says\nnothing), on, on_failure or off; in a request, empty stands for\nproject_default. A Test Spec that sets one of\nthem for itself with test.use wins."
     },
     "v1CatalogParameterValue": {
       "type": "object",
@@ -6133,6 +6996,12 @@
     "v1DeleteRoleResponse": {
       "type": "object"
     },
+    "v1DeleteRunPresetResponse": {
+      "type": "object"
+    },
+    "v1DeleteScheduledRunResponse": {
+      "type": "object"
+    },
     "v1DeleteSkillResponse": {
       "type": "object"
     },
@@ -6144,6 +7013,27 @@
     },
     "v1DeleteUserResponse": {
       "type": "object"
+    },
+    "v1DueTimeResult": {
+      "type": "object",
+      "properties": {
+        "dueAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "launched, skipped or failed (no Test Run could be created)."
+        },
+        "code": {
+          "type": "string",
+          "description": "Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,\nOWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING, or INTERNAL,\nwhich is tried again for an hour."
+        },
+        "message": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        }
+      }
     },
     "v1EnvironmentSecretView": {
       "type": "object",
@@ -6513,6 +7403,19 @@
         }
       }
     },
+    "v1LinkedAsset": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "exists": {
+          "type": "boolean",
+          "description": "False when there is no such file."
+        }
+      },
+      "description": "LinkedAsset is a Scenario or Test Spec that another one belongs to."
+    },
     "v1ListAuthProfilesResponse": {
       "type": "object",
       "properties": {
@@ -6728,6 +7631,58 @@
         }
       }
     },
+    "v1ListRunPresetsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RunPresetView"
+          }
+        }
+      }
+    },
+    "v1ListScenariosResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "commitSha": {
+          "type": "string",
+          "description": "The commit of the QA Assets that the answer is about. Empty without one."
+        }
+      }
+    },
+    "v1ListScheduledRunsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScheduledRunView"
+          }
+        }
+      }
+    },
     "v1ListTagsResponse": {
       "type": "object",
       "properties": {
@@ -6813,6 +7768,45 @@
         "limit": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "v1ListTestSpecsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestSpecView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "commitSha": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListTestTagsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestTagView"
+          }
         }
       }
     },
@@ -7056,6 +8050,28 @@
         },
         "defaultModel": {
           "type": "string"
+        }
+      }
+    },
+    "v1PresetFiles": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1PresetTags": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -7601,6 +8617,67 @@
         }
       }
     },
+    "v1RunPresetView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string",
+          "description": "Both empty after the Target Environment was deleted."
+        },
+        "environmentName": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "description": "ui_headless, ui_live or api_only."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The selection. No files or tags means all."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "retries": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How long a browser that can be watched waits before each action. Runs in\nanother mode than ui_live ignore it."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1RunnerSettingsView": {
       "type": "object",
       "properties": {
@@ -7638,6 +8715,156 @@
           "type": "string",
           "format": "date-time",
           "description": "null while the settings are those of the configuration."
+        }
+      }
+    },
+    "v1ScenarioCase": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "classification": {
+          "type": "string",
+          "description": "Empty when the heading has no known classification."
+        },
+        "line": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1ScenarioView": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path in the QA Assets."
+        },
+        "title": {
+          "type": "string"
+        },
+        "classifications": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The classifications of its cases, each once: positive, negative, edge or\nsecurity."
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioCase"
+          }
+        },
+        "testSpecs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LinkedAsset"
+          },
+          "description": "The Test Specs that the Scenario names, and those with a comment that names\nit."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1ScheduledRunOwner": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ScheduledRunView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "runPresetId": {
+          "type": "string"
+        },
+        "runPresetName": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "owner": {
+          "$ref": "#/definitions/v1ScheduledRunOwner",
+          "description": "The user the runs act for; null after the account was deleted."
+        },
+        "nextRunAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null while the schedule is disabled."
+        },
+        "lastRun": {
+          "$ref": "#/definitions/v1ScheduledTestRun",
+          "description": "The latest Test Run of the schedule; null before the first one."
+        },
+        "lastDue": {
+          "$ref": "#/definitions/v1DueTimeResult",
+          "description": "What came of the latest due time; null before the first one."
+        },
+        "hasWebhook": {
+          "type": "boolean",
+          "description": "Whether failures are reported to a webhook."
+        },
+        "webhook": {
+          "$ref": "#/definitions/v1WebhookView",
+          "description": "The webhook without its URL and header values. null without one, and for\ncallers without scheduled_runs:update."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1ScheduledTestRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of a TestRunView."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null until the run ended."
         }
       }
     },
@@ -7803,6 +9030,30 @@
           "type": "string",
           "format": "date-time",
           "description": "null for an artifact that is kept."
+        }
+      }
+    },
+    "v1TestDeclaration": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Starts with the titles of the describe blocks around the test. What is\ncomputed shows as an ellipsis."
+        },
+        "line": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Those of the describe blocks around the test count too."
+        },
+        "computed": {
+          "type": "boolean",
+          "description": "The title or the tags are not complete."
         }
       }
     },
@@ -8074,6 +9325,89 @@
           "type": "integer",
           "format": "int32",
           "description": "How long the browser waits before each action."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings"
+        },
+        "runPresetId": {
+          "type": "string",
+          "description": "The Run Preset and the Scheduled Run that launched it, both empty for any\nother run. The run survives them: after a deletion the ID is empty and the\nname stays."
+        },
+        "runPresetName": {
+          "type": "string"
+        },
+        "scheduledRunId": {
+          "type": "string"
+        },
+        "scheduledRunName": {
+          "type": "string"
+        }
+      }
+    },
+    "v1TestSpecView": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path in the QA Assets, as the files of a Test Run name it."
+        },
+        "kind": {
+          "type": "string",
+          "description": "browser or api by the folder below tests/, else empty."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tags of its tests, by name."
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestDeclaration"
+          },
+          "description": "The first 200 declarations of a test, in the order of the file. One in a\nloop counts once, however many tests it makes."
+        },
+        "testCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LinkedAsset"
+          },
+          "description": "The Scenarios that comments in the file name, and those that name it."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1TestTagView": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "string",
+          "description": "With its @."
+        },
+        "platform": {
+          "type": "boolean",
+          "description": "One of the platform's: @smoke, @regression, @uat, @edge, @api or @ui."
+        },
+        "testSpecCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "testCount": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -8345,6 +9679,98 @@
     },
     "v1VerifyEmailResponse": {
       "type": "object"
+    },
+    "v1WebhookDeliveryView": {
+      "type": "object",
+      "properties": {
+        "testRunId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "pending (also between attempts), delivered or failed."
+        },
+        "attempts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "At most 5, over about 2.5 hours."
+        },
+        "attemptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null before the first attempt."
+        },
+        "nextAttemptAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null unless the status is pending."
+        },
+        "responseStatus": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The HTTP status of the latest answer, 0 without one."
+        },
+        "failureCode": {
+          "type": "string",
+          "description": "Why the latest attempt failed, or empty: ADDRESS_FORBIDDEN, UNREACHABLE,\nTIMED_OUT, CERTIFICATE_UNTRUSTED, REDIRECTED, REJECTED, RECEIVER_FAILED or\nINTERNAL."
+        },
+        "failureMessage": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        }
+      }
+    },
+    "v1WebhookHeaderInput": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Visible ASCII, with spaces only between other characters."
+        }
+      }
+    },
+    "v1WebhookInput": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "description": "Must be https, or http when the host is a private IP address or an internal\nname. It may have a query. Redirects are not followed."
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookHeaderInput"
+          }
+        }
+      },
+      "description": "{event: \"scheduled_run.failed\", deliveryId, project: {id, name},\n   scheduledRun: {id, name}, runPreset: {id, name}, environment: {id, name},\n   testRun: {id, url, status, mode, reason, message, counts, startedAt,\n   finishedAt}, failedTests: [{title, file, line}], failedTestCount}\n\nfailedTests has at most 10. A message can arrive twice, with the same\ndeliveryId.",
+      "title": "WebhookInput is a failure webhook. After a run of the schedule ended as\nfailed, timed_out or error, it gets a POST request: a message in the format of\nSlack or Discord, or this JSON for generic:"
+    },
+    "v1WebhookView": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "slack, discord or generic."
+        },
+        "headerNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lastDelivery": {
+          "$ref": "#/definitions/v1WebhookDeliveryView",
+          "description": "The latest message; null before the first one."
+        }
+      }
     }
   }
 }

@@ -1,0 +1,158 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ScenarioService shows what the QA Assets of a Project test: its Scenarios
+// with their cases, and its Test Specs with their tags. The answers always come
+// from the latest commit, whoever made it, and name it.
+//
+// Titles and tags are untrusted plain text. A file that cannot be read
+// completely is listed all the same, and its `problems` say what is missing:
+//
+//   no_title: the Scenario has no heading; its title is the file name
+//   unclassified_cases: a case names no known classification
+//   no_tests: no test was found in the Test Spec
+//   computed_titles, computed_tags: the code computes titles or tags, which
+//     only running it could tell. Tags in them are missing here, but a Test Run
+//     still selects by them
+//   unusable_tags: a tag has characters that a Test Run does not accept
+//   truncated: there are more cases or tests than the 200 that are listed
+//   unreadable: the file is binary, over 1 MiB, or beyond the first 64 MiB of
+//     the Project
+service ScenarioService {
+  // ListScenarios lists the Markdown files in scenarios/, ordered by path. A
+  // Scenario matches when it matches every filter that is set.
+  rpc ListScenarios(ListScenariosRequest) returns (ListScenariosResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/scenarios"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+  // ListTestSpecs lists the files that end in .spec or .test and a JavaScript
+  // or TypeScript extension, ordered by path. Their code is read and never run.
+  rpc ListTestSpecs(ListTestSpecsRequest) returns (ListTestSpecsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-specs"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+  // ListTestTags lists the platform's tags, also unused ones, and then the
+  // others in the Test Specs by name.
+  rpc ListTestTags(ListTestTagsRequest) returns (ListTestTagsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-tags"};
+    option (api.policy.v1.access) = {permission: "qa_assets:read"};
+  }
+}
+
+message ScenarioView {
+  // The path in the QA Assets.
+  string path = 1;
+  string title = 2;
+  // The classifications of its cases, each once: positive, negative, edge or
+  // security.
+  repeated string classifications = 3;
+  repeated ScenarioCase cases = 4;
+  // The Test Specs that the Scenario names, and those with a comment that names
+  // it.
+  repeated LinkedAsset test_specs = 5;
+  repeated string problems = 6;
+}
+message ScenarioCase {
+  string title = 1;
+  // Empty when the heading has no known classification.
+  string classification = 2;
+  int32 line = 3;
+}
+// LinkedAsset is a Scenario or Test Spec that another one belongs to.
+message LinkedAsset {
+  string path = 1;
+  // False when there is no such file.
+  bool exists = 2;
+}
+
+message TestSpecView {
+  // The path in the QA Assets, as the files of a Test Run name it.
+  string path = 1;
+  // browser or api by the folder below tests/, else empty.
+  string kind = 2;
+  // The tags of its tests, by name.
+  repeated string tags = 3;
+  // The first 200 declarations of a test, in the order of the file. One in a
+  // loop counts once, however many tests it makes.
+  repeated TestDeclaration tests = 4;
+  int32 test_count = 5;
+  // The Scenarios that comments in the file name, and those that name it.
+  repeated LinkedAsset scenarios = 6;
+  repeated string problems = 7;
+}
+message TestDeclaration {
+  // Starts with the titles of the describe blocks around the test. What is
+  // computed shows as an ellipsis.
+  string title = 1;
+  int32 line = 2;
+  // Those of the describe blocks around the test count too.
+  repeated string tags = 3;
+  // The title or the tags are not complete.
+  bool computed = 4;
+}
+
+message TestTagView {
+  // With its @.
+  string tag = 1;
+  // One of the platform's: @smoke, @regression, @uat, @edge, @api or @ui.
+  bool platform = 2;
+  int32 test_spec_count = 3;
+  int32 test_count = 4;
+}
+
+message ListScenariosRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Scenarios with a case of this classification. Empty matches all.
+  string classification = 4 [(buf.validate.field).string = {in: ["", "positive", "negative", "edge", "security"]}];
+  // Scenarios with a Test Spec that has one of these tags.
+  repeated string tags = 5 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
+  }];
+  // Text in the path, the title or the title of a case, in any case.
+  string search = 6 [(buf.validate.field).string.max_len = 200];
+}
+message ListScenariosResponse {
+  repeated ScenarioView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+  // The commit of the QA Assets that the answer is about. Empty without one.
+  string commit_sha = 5;
+}
+
+message ListTestSpecsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Test Specs with a test that has one of these tags.
+  repeated string tags = 4 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
+  }];
+  // Empty matches all.
+  string kind = 5 [(buf.validate.field).string = {in: ["", "browser", "api"]}];
+  // Text in the path or in the title of a test, in any case.
+  string search = 6 [(buf.validate.field).string.max_len = 200];
+}
+message ListTestSpecsResponse {
+  repeated TestSpecView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+  string commit_sha = 5;
+}
+
+message ListTestTagsRequest { string project_id = 1; }
+message ListTestTagsResponse { repeated TestTagView items = 1; }

@@ -9,10 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
-	"slices"
-	"syscall"
 	"time"
 
 	"github.com/go-git/go-git/v5/plumbing/transport"
@@ -22,6 +19,7 @@ import (
 	"github.com/skeema/knownhosts"
 
 	"edgerunner/internal/biz"
+	"edgerunner/internal/outbound"
 )
 
 const (
@@ -98,31 +96,13 @@ func certificateAuthorities(file string) (*x509.CertPool, error) {
 	return roots, nil
 }
 
-// metadataAddresses serve cloud instance credentials outside the link-local
-// range.
-var metadataAddresses = []netip.Addr{netip.MustParseAddr("fd00:ec2::254"), netip.MustParseAddr("100.100.100.200")}
-
-var errAddressForbidden = errors.New("the remote's address is not allowed")
-
 // remoteDialer connects to the hosts users name. Private networks are
 // allowed, because teams run Git servers there.
 type remoteDialer struct{ allowLocal bool }
 
-// dial connects to a remote that has to keep sending. It checks the address
-// a name resolved to, so DNS cannot get around the check.
+// dial connects to a remote that has to keep sending.
 func (d remoteDialer) dial(ctx context.Context, network, addr string) (net.Conn, error) {
-	dialer := net.Dialer{Timeout: connectTimeout, Control: func(_, resolved string, _ syscall.RawConn) error {
-		target, err := netip.ParseAddrPort(resolved)
-		if err != nil {
-			return err
-		}
-		ip := target.Addr().Unmap()
-		if !d.allowLocal && (!ip.IsGlobalUnicast() || slices.Contains(metadataAddresses, ip)) {
-			return errAddressForbidden
-		}
-		return nil
-	}}
-	conn, err := dialer.DialContext(ctx, network, addr)
+	conn, err := outbound.Dialer{Timeout: connectTimeout, AllowLocal: d.allowLocal}.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +136,7 @@ func basicAuth(login *biz.GitLogin) transport.AuthMethod {
 func syncError(err error) error {
 	code := biz.SyncRemoteFailed
 	switch {
-	case errors.Is(err, errAddressForbidden):
+	case errors.Is(err, outbound.ErrAddressForbidden):
 		code = biz.SyncRemoteForbidden
 	case errors.Is(err, errHostKeyChanged):
 		code = biz.SyncHostKeyChanged
