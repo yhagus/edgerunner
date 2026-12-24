@@ -605,6 +605,13 @@ packages of `runner/node`, Playwright with its browsers, the programs of the
 live preview, and the commands of the MCP Catalog in `/opt/runner/mcp`. To add
 a command, put an executable there in an image built on this one.
 
+Playwright runs with `runner/playwright/playwright.config.ts`, which takes over
+the `playwright.config.*` of the QA Assets. The platform decides where files
+go, the reporters and whether the browser is headless. Traces, screenshots and
+videos are on unless the Project's configuration says otherwise. An API-only
+run has no browser at all, and uses only the Playwright project named `api`
+when there is one.
+
 ### Runner host
 
 The server needs access to a Docker Engine, which amounts to root on that host.

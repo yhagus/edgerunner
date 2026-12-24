@@ -17,16 +17,16 @@ import (
 
 // Files of the image.
 const (
-	claudePath       = "/usr/local/bin/claude"
-	nodePath         = "/usr/local/bin/node"
-	playwrightPath   = "/opt/runner/node_modules/@playwright/test/cli.js"
-	reporterPath     = "/opt/runner/playwright/reporter.cjs"
-	browsersVariable = "PLAYWRIGHT_BROWSERS_PATH=/ms-playwright"
+	claudePath     = "/usr/local/bin/claude"
+	nodePath       = "/usr/local/bin/node"
+	playwrightPath = "/opt/runner/node_modules/@playwright/test/cli.js"
+	// configPath wraps the configuration in the QA Assets.
+	configPath   = "/opt/runner/playwright/playwright.config.ts"
+	browsersPath = "/ms-playwright"
+	// noBrowsersPath does not exist. Playwright names it when a test of an
+	// API-only run asks for a browser.
+	noBrowsersPath = "/no-browser-in-api-only-runs"
 )
-
-// playwrightOutput is where Playwright puts the files of each test. It
-// deletes the directory first, which it could not do with a mount point.
-const playwrightOutput = protocol.ArtifactsDir + "/test-results"
 
 // program says how to run what a Start asks for.
 type program struct {
@@ -56,13 +56,18 @@ func newProgram(start *protocol.Start) (program, error) {
 		if len(start.GetArgs()) == 0 || start.GetArgs()[0] != "test" {
 			return program{}, status.Error(codes.InvalidArgument, "Playwright only runs tests")
 		}
-		live := start.GetEnv()[protocol.VariableMode] == protocol.ModeLive
-		// Options go before the list of files.
-		args := []string{"node", playwrightPath, "test", "--reporter=" + reporterPath, "--output=" + playwrightOutput}
-		env = append(env, browsersVariable)
-		if live {
-			args, env = append(args, "--headed", "--workers=1"), append(env, "DISPLAY="+displayName)
+		mode := start.GetEnv()[protocol.VariableMode]
+		browsers := browsersPath
+		if mode == protocol.ModeAPI {
+			browsers = noBrowsersPath
 		}
+		env = append(env, "PLAYWRIGHT_BROWSERS_PATH="+browsers)
+		live := mode == protocol.ModeLive
+		if live {
+			env = append(env, "DISPLAY="+displayName)
+		}
+		// Options go before the list of files.
+		args := []string{"node", playwrightPath, "test", "--config=" + configPath}
 		return program{path: nodePath, args: append(args, start.GetArgs()[1:]...), env: env, socket: protocol.ProgressSocket, display: live,
 			received: func(line []byte) *protocol.RunResponse {
 				return &protocol.RunResponse{Message: &protocol.RunResponse_Progress{Progress: line}}

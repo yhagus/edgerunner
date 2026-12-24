@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net"
@@ -73,12 +74,7 @@ func TestPlaywrightRunsBrowserTests(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	shop, rule := newShop(t)
-	// The configuration that every Project starts with.
-	config, err := os.ReadFile("../../internal/gitstore/template/playwright.config.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(w.AssetsDir, "playwright.config.ts"), string(config))
+	useStarterConfig(t, w)
 	write(t, filepath.Join(w.AssetsDir, "tests/browser/buy.spec.ts"), browsers+`
 import { test, expect } from '@playwright/test';
 import { faker } from '@faker-js/faker';
@@ -113,6 +109,95 @@ test('is flaky', ({}, info) => { expect(info.retry).toBe(1); });
 	}
 	if entries, err := os.ReadDir(w.AssetsDir); err != nil || len(entries) != 2 {
 		t.Errorf("the run left %v in the QA Assets, %v", entries, err)
+	}
+}
+
+// useStarterConfig writes the configuration that every Project starts with.
+func useStarterConfig(t *testing.T, w biz.Workspace) {
+	t.Helper()
+	config, err := os.ReadFile("../../internal/gitstore/template/playwright.config.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w.AssetsDir, "playwright.config.ts"), string(config))
+}
+
+// TestRunLeavesReportsAndRecordings covers what biz.TestRunRunner stores: the
+// paths are those in internal/biz/test_run_artifacts.go.
+func TestRunLeavesReportsAndRecordings(t *testing.T) {
+	t.Parallel()
+	shop, rule := newShop(t)
+	const spec = `
+import { test, expect } from '@playwright/test';
+test('buys', async ({ page }) => {
+  await page.goto(process.env.WEB_BASE_URL!);
+  await page.getByRole('button', { name: 'Buy' }).click();
+  await expect(page.getByRole('button')).toHaveText('Bought');
+});
+`
+	for name, files := range map[string]map[string]string{
+		"without a configuration": {"tests/browser/buy.spec.ts": spec},
+		"with an ES module of its own that moves everything": {
+			"package.json":      `{"type":"module"}`,
+			"specs/buy.spec.ts": spec,
+			"playwright.config.ts": `
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: 'specs', outputDir: 'out', reporter: 'dot', use: { headless: false },
+  projects: [{ name: 'shop', testDir: './specs', outputDir: 'out' }] });
+`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorkspace(t)
+			for path, content := range files {
+				write(t, filepath.Join(w.AssetsDir, path), content)
+			}
+			r := newLab(t, []protocol.Destination{rule}).create(t, w)
+			result, _ := play(t, r, biz.PlaywrightRun{Mode: biz.PlaywrightHeadless, WebBaseURL: shop})
+			if result.Outcome != biz.RunCompleted || result.Passed != 1 {
+				t.Fatalf("result = %+v", result)
+			}
+			for _, pattern := range []string{"report/index.html", "report.json", "test-results/*/trace.zip", "test-results/*/*.webm", "test-results/*/*.png"} {
+				if found, err := filepath.Glob(filepath.Join(w.ArtifactsDir, pattern)); len(found) != 1 {
+					t.Errorf("%s: found %v, %v", pattern, found, err)
+				}
+			}
+			var report struct{ Stats struct{ Expected int } }
+			data, err := os.ReadFile(filepath.Join(w.ArtifactsDir, "report.json"))
+			if err == nil {
+				err = json.Unmarshal(data, &report)
+			}
+			if err != nil || report.Stats.Expected != 1 {
+				t.Errorf("report.json counts %d passed tests, %v", report.Stats.Expected, err)
+			}
+			if _, err := os.Stat(filepath.Join(w.AssetsDir, "out")); err == nil {
+				t.Error("the run wrote into the QA Assets")
+			}
+		})
+	}
+}
+
+func TestAPIOnlyRunNeverStartsABrowser(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	useStarterConfig(t, w)
+	write(t, filepath.Join(w.AssetsDir, "tests/browser/page.spec.ts"), "import { test } from '@playwright/test';\ntest('uses a page', async ({ page }) => { await page.goto('about:blank'); });\n")
+	write(t, filepath.Join(w.AssetsDir, "tests/api/plain.spec.ts"), "import { test } from '@playwright/test';\ntest('uses none', () => {});\n")
+	r := newLab(t, nil).create(t, w)
+	// Without a selection, only the API project runs.
+	result, statuses := play(t, r, biz.PlaywrightRun{Mode: biz.PlaywrightAPI})
+	if result.Outcome != biz.RunCompleted || len(statuses) != 1 || statuses["[api] › uses none"] != biz.TestPassed {
+		t.Errorf("result = %+v, statuses = %v", result, statuses)
+	}
+	// An API Test Spec that asks for a page fails instead of getting one.
+	write(t, filepath.Join(w.AssetsDir, "tests/api/page.spec.ts"), "import { test } from '@playwright/test';\ntest('asks for a page', async ({ page }) => { await page.goto('about:blank'); });\n")
+	if _, statuses = play(t, r, biz.PlaywrightRun{Mode: biz.PlaywrightAPI, Files: []string{"tests/api/page.spec.ts"}}); statuses["[api] › asks for a page"] != biz.TestFailed {
+		t.Errorf("statuses = %v", statuses)
+	}
+	// A browser run has both.
+	if _, statuses = play(t, r, biz.PlaywrightRun{Mode: biz.PlaywrightHeadless}); statuses["[browser] › uses a page"] != biz.TestPassed || statuses["[api] › uses none"] != biz.TestPassed {
+		t.Errorf("statuses = %v", statuses)
 	}
 }
 
