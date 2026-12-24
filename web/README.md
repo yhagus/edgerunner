@@ -115,7 +115,7 @@ const { data, error, status, refresh } = useAsyncData('projects', () =>
 `formErrors(error)` gives `UForm` the field messages, and `<RequestError>`
 replaces content that did not load. `<ConfirmModal>` asks before a destructive
 action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
-with unsaved text, and `<MarkdownEditor>` edits Markdown. The API refuses unknown
+with unsaved text; `<LeavePageGuard>` asks the same for another reason. `<MarkdownEditor>` edits Markdown. The API refuses unknown
 fields, so send exactly what the request takes.
 
 **Code.** Link to a file, commit or comparison in the Repository Explorer with
@@ -137,8 +137,8 @@ data and call no API:
 **Test Runs.** `app/utils/test-run-link.ts` links to them:
 `testRunLink(projectId, runId)`, `testArtifactLink(projectId, runId, artifactId)`,
 `testRunsLink(projectId, { chatThreadId })`, and `newTestRunLink(projectId, {
-environmentId, authState, mode, files, tags, retries })` for the launch form, already
-filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
+environmentId, authState, mode, files, tags, retries, refOverrides })` for the launch
+form, already filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
 a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
@@ -168,12 +168,14 @@ screen in full size, and `actions` take what belongs beside it. `useAgentBrowser
 finds the browser that the agent of a Chat Thread has open. Never log the URL of a
 preview: whoever has it can watch.
 
-**Interactive Takeover.** `<TakeoverPreview :run :latest-takeover>` is that preview
-with who has control, taking it and handing it back. `latest-takeover` is what the
-events of the run told last: `progress.takeover` of `useTestRun`, or
-`useTakeoverEvents(runId)` on a page that does not follow the run. `useTakeover` keeps
-the `takeoverId` in the tab, moves control to each new connection, and releases it
-when the component or the page is gone. The screen gets every key of the holder, also
+**Interactive Takeover.** `<TakeoverPreview :run :takeover>` is that preview with who
+has control, taking it and handing it back. `takeover` comes from `useTakeover(runId,
+latest)`, where `latest` returns what the events of the run told last:
+`progress.takeover` of `useTestRun`, or `useTakeoverEvents(runId)` on a page that does
+not follow the run. `useTakeover` keeps the `takeoverId` in the tab, moves control to
+each new connection, and releases it when its component or the page is gone; the user is
+asked before leaving. Control needs the connection, so hide the preview with `v-show`
+while `isHolder`. The screen gets every key of the holder, also
 Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
 
 **Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,
