@@ -46,12 +46,37 @@ export function useRepositoryExplorer(repositoryId: string) {
     }
   }
 
+  /** Whether the repository still has a commit. It can lose one whose branch was deleted. */
+  async function hasCommit(sha: string): Promise<boolean> {
+    try {
+      const query = { ref: sha, limit: 1 }
+      await unwrap(api.GET(`${base}/commits`, { params: { path, query } }))
+      return true
+    } catch (error) {
+      if (apiErrorOf(error)?.code === 'GIT_REF_NOT_FOUND') return false
+      throw error
+    }
+  }
+
+  function listBranches(search?: string) {
+    return unwrap(api.GET(`${base}/branches`, { params: { path, query: { search } } }))
+  }
+
+  /** The name of the branch that a ref means, or nothing for a tag or commit. */
+  async function branchOf(ref: string): Promise<string | undefined> {
+    if (isCommitSha(ref) || ref.startsWith('refs/tags/')) return undefined
+    const { items } = await listBranches(ref)
+    return items.find(({ name }) => name === ref)?.name
+  }
+
   return {
+    readRepository: () => unwrap(api.GET(base, { params: { path } })),
     readTree,
     readPath,
+    hasCommit,
+    branchOf,
     linkTo: (view: ExplorerView) => explorerLink(projectId, repositoryId, view),
-    listBranches: (search?: string) =>
-      unwrap(api.GET(`${base}/branches`, { params: { path, query: { search } } })),
+    listBranches,
     listTags: (search?: string) =>
       unwrap(api.GET(`${base}/tags`, { params: { path, query: { search } } })),
     listCommits: (query: PathQuery & { pageToken?: string }) =>

@@ -142,6 +142,14 @@ a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
 
+**QA Findings.** `app/utils/qa-finding-link.ts` links to them:
+`qaFindingsLink(projectId)`, `qaFindingLink(projectId, findingId)`, and
+`newQaFindingLink(projectId, { code, testRunId, artifactIds })` for the form of a new
+one, already filled in. `<QaFindingCodePicker @pick>` picks lines of a Tracked
+Repository in a dialog. Texts of a finding come from users, the agent and product
+code: show them as plain text. Its code, Test Run and Test Artifacts can be gone
+later, so check their `available` before linking to them.
+
 The components for code use CodeMirror, which renders only the lines in sight and
 downloads the language of a file when it opens. Never render file content as HTML.
 
@@ -178,8 +186,10 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
   await remote.tag('v1.0')
 ```
 
-`createQaAsset` and `commitAgentTurn` from `e2e/support/qa-assets.ts` add commits
-of a user and of a Chat Thread.
+`remote.deleteBranch` takes commits away again, and `createQaFinding` from
+`e2e/support/qa-findings.ts` records a defect. `createQaAsset` and
+`commitAgentTurn` from `e2e/support/qa-assets.ts` add commits of a user and of a
+Chat Thread.
 
 Agent turns and Test Runs use fake runners: script one with
 `scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`. A
