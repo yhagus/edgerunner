@@ -52,6 +52,27 @@ func TestCrashedRunnerIsReportedAndRemoved(t *testing.T) {
 	}
 }
 
+func TestEngineLearnsNoSecrets(t *testing.T) {
+	t.Parallel()
+	var r biz.Runner
+	var inspected, logs string
+	model := newLLM(t, reply{hang: func() {
+		inspected, _ = dockerCLI("inspect", r.ID())
+		logs, _ = dockerCLI("logs", r.ID())
+		_, _ = dockerCLI("kill", r.ID())
+	}})
+	r = newLab(t, []protocol.Destination{model.rule}).create(t, newWorkspace(t))
+	_, _ = r.Turn(t.Context(), model.turn("PRIVATE-PROMPT"), func(biz.TurnEvent) {})
+	if !strings.Contains(inspected, r.ID()) {
+		t.Fatalf("docker inspect: %q", inspected)
+	}
+	for _, secret := range []string{authToken, "PRIVATE-PROMPT"} {
+		if strings.Contains(inspected+logs, secret) {
+			t.Errorf("the engine knows %q", secret)
+		}
+	}
+}
+
 func TestCancelledCreateLeavesNoContainer(t *testing.T) {
 	t.Parallel()
 	label := "test=" + uuid.NewString()

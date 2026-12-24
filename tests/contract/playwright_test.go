@@ -73,13 +73,19 @@ func TestPlaywrightRunsBrowserTests(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	shop, rule := newShop(t)
+	// The configuration that every Project starts with.
+	config, err := os.ReadFile("../../internal/gitstore/template/playwright.config.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w.AssetsDir, "playwright.config.ts"), string(config))
 	write(t, filepath.Join(w.AssetsDir, "tests/browser/buy.spec.ts"), browsers+`
 import { test, expect } from '@playwright/test';
 import { faker } from '@faker-js/faker';
 import { z } from 'zod';
 import Ajv from 'ajv';
 test('buys a teapot', async ({ page }) => {
-  await page.goto(process.env.WEB_BASE_URL!);
+  await page.goto('');
   await page.getByRole('button', { name: 'Buy' }).click();
   await expect(page.getByRole('button')).toHaveText('Bought');
   expect(browsers().length).toBeGreaterThan(0);
@@ -99,13 +105,13 @@ test('is flaky', ({}, info) => { expect(info.retry).toBe(1); });
 	if result.Outcome != biz.RunFailed || result.Passed != 2 || result.Failed != 1 || result.Skipped != 1 || result.Flaky != 1 || result.Unreadable != 0 {
 		t.Errorf("result = %+v", result)
 	}
-	if statuses["buys a teapot"] != biz.TestPassed || statuses["fails"] != biz.TestFailed || statuses["is flaky"] != biz.TestFlaky {
+	if statuses["[browser] › buys a teapot"] != biz.TestPassed || statuses["[browser] › fails"] != biz.TestFailed || statuses["[browser] › is flaky"] != biz.TestFlaky {
 		t.Errorf("statuses = %v", statuses)
 	}
 	if shots, err := filepath.Glob(filepath.Join(w.ArtifactsDir, "test-results", "*", "bought.png")); len(shots) != 1 {
 		t.Errorf("screenshots = %v, %v", shots, err)
 	}
-	if entries, err := os.ReadDir(w.AssetsDir); err != nil || len(entries) != 1 {
+	if entries, err := os.ReadDir(w.AssetsDir); err != nil || len(entries) != 2 {
 		t.Errorf("the run left %v in the QA Assets, %v", entries, err)
 	}
 }

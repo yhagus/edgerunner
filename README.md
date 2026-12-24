@@ -163,7 +163,9 @@ allowed, since teams run gateways inside their network. Loopback, link-local
 and cloud metadata addresses are refused, and so are credentials, a query or
 a fragment in the URL. Use `host.docker.internal` for a gateway on the Docker
 host, because `localhost` in a runner is the runner itself. DNS is not
-checked: restrict what runners can reach with network rules.
+checked here: the network rules of a runner decide what it reaches, so private
+addresses also need an entry in `RUNNER_ALLOWED_NETWORKS`, see
+[Runners](#runners).
 
 `biz.AuthProfileUsecase.Resolve` turns a user's choice of profile and model
 into the credential for one agent turn.
@@ -451,7 +453,10 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_EXECUTOR` | `docker` | What runs agent turns and Test Runs. `fake` follows test scripts instead and is accepted under `APP_ENV=test` only |
 | `RUNNER_FAKE_DIR` | empty | Directory that tests share with the fake runners |
 | `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
-| `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join |
+| `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join; created when it is missing |
+| `RUNNER_ALLOWED_NETWORKS` | empty | What runners may reach besides the public internet: comma-separated addresses or CIDR networks, each with an optional port, such as `10.1.0.0/16,10.2.3.4:8443` |
+| `RUNNER_HOST_WORKSPACE_ROOT` | empty | `WORKSPACE_ROOT` as the Docker host sees it, when the server runs in a container and the path differs |
+| `DOCKER_HOST` | the local socket | Docker Engine that runs the runners; the other variables of the Docker CLI work too, its contexts do not |
 | `RUNNER_MAX_CONCURRENT` | `2` | Runner containers at once, 1–100 |
 | `RUNNER_TURN_TIMEOUT` | `15m` | Longest Chat Thread turn |
 | `RUNNER_RUN_TIMEOUT` | `30m` | Longest Test Run |
@@ -569,9 +574,9 @@ run a turn or Playwright in it, destroy it. `internal/runner` implements it on
 top of a `Launcher`, which supplies the container, and talks to the daemon
 inside over the container's standard streams. That works without a route
 between the two, so no port is published and the runner cannot call the
-control plane. `internal/runner/protocol` documents the protocol. The Docker
-launcher, the image and the daemon do not exist yet: until then a server with
-`RUNNER_EXECUTOR=docker` starts, but cannot create a runner.
+control plane. `internal/runner/protocol` documents the protocol,
+`internal/runner/docker` is the launcher for the Docker Engine, and
+`runner/runnerd` the daemon.
 
 - `internal/workspace` prepares what a runner sees: the QA Assets to edit, a
   directory for artifacts and a snapshot of each Tracked Repository at a
@@ -587,9 +592,70 @@ launcher, the image and the daemon do not exist yet: until then a server with
   and the names of Environment Secrets. To add a tool, append it to
   `biz.AgentTurn.Tools`; the runner image does not change.
 
+### Runner image
+
+`make runner-image` builds it as `qa-web-agent-runner:latest` (override the
+tag with `RUNNER_IMAGE=`) on the Docker host, for amd64 or arm64. The server
+does not pull images: build or pull `RUNNER_IMAGE` on the host before you
+start it, and again with each release, because the server and the image must
+speak the same protocol version. The image holds a pinned Claude Code, the
+packages of `runner/node`, Playwright with its browsers, the programs of the
+live preview, and the commands of the MCP Catalog in `/opt/runner/mcp`. To add
+a command, put an executable there in an image built on this one.
+
+### Runner host
+
+The server needs access to a Docker Engine, which amounts to root on that host.
+In a container, mount the socket and let the server's user open it (`-v
+/var/run/docker.sock:/var/run/docker.sock --group-add <group of the socket>`).
+The engine mounts Workspaces by their path on its host, so the simplest setup
+gives `WORKSPACE_ROOT` the same path inside and outside the container (`-v
+/srv/qa:/srv/qa`). Otherwise set `RUNNER_HOST_WORKSPACE_ROOT`. The development
+container has no socket: run the server on the host to try real runners.
+
+A container starts as root with the capabilities to mount and to set up its
+network. It makes all mounts noexec and Tracked Repositories read-only,
+installs the network rules, checks that both took effect, and then gives up
+root and every capability for good. When a step fails, for example because the
+kernel lacks nftables, no runner starts and the error says why. Docker's
+AppArmor profile forbids mounting, so on a host with AppArmor runners start
+with `apparmor=unconfined`. SELinux is not supported yet.
+
+A runner ends with its connection to the server, also when the server crashes.
+Every five minutes a worker removes containers that are left all the same. It
+only touches those with the label `edgerunner.runner`.
+
+### Runner network
+
+A runner reaches public addresses and DNS. It does not reach private,
+loopback, link-local and other special addresses, which include the Docker
+host, other containers and most databases. Nothing can connect to a runner, so
+runners do not reach each other either.
+
+Allow what your tests need with `RUNNER_ALLOWED_NETWORKS`: private Target
+Environments, an LLM gateway or MCP servers inside your network. Names do not
+work, since the rules apply to addresses. Prefer single ports, above all on the
+Docker host, where the API and the database may listen as well. Runners know it
+as `host.docker.internal`; this prints its address:
+
+```sh
+docker run --rm --add-host host.docker.internal:host-gateway --entrypoint getent \
+  qa-web-agent-runner:latest ahostsv4 host.docker.internal
+```
+
+Some addresses stay closed whatever you allow: cloud metadata services, and
+`DB_ADDR`, `REDIS_ADDR`, `HTTP_ADDR` and `GRPC_ADDR` as the server itself uses
+them. That does not cover other ways to the same services, such as a port that
+Docker publishes on the host or a public address of the API.
+
+### Testing runners
+
 Tests use fake runners that speak the real protocol and follow scripts, also
 in the compiled server: see `internal/runner/fake`, and `ScriptRunner` and
-`RunnerRequests` in `tests/support`.
+`RunnerRequests` in `tests/support`. `make runner-contract` builds the image and
+tests real containers of it against a fake LLM endpoint (`tests/contract`). Run
+it after a change to the image, the daemon, the launcher or the arguments of
+Claude Code and Playwright. It is not part of `go test ./...`.
 
 ## Mail
 

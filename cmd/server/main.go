@@ -125,7 +125,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer git.close()
-	runners := newRunnerFeature(cfg, logger, store, git, secrets)
+	runners, err := newRunnerFeature(cfg, logger, store, git, secrets)
+	if err != nil {
+		return err
+	}
 	defer runners.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
@@ -139,7 +142,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
-		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, []biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob()})
+		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, append(runners.sweep, artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob()))
 		defer cleanup()
 		servers = append(servers, worker, git.worker)
 	}

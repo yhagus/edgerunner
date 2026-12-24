@@ -1,6 +1,13 @@
 // Package protocol is the contract between the control plane and the daemon
 // inside a runner container. Both sides import it.
 //
+// # Start
+//
+// The container's main process is `runnerd start <Setup>`. As root it makes the
+// mounts and the network safe, checks that, gives up all privileges and
+// becomes the daemon, which writes ReadyLine. If anything fails, the
+// container ends instead.
+//
 // # Connection
 //
 // The connection is the attached standard input and output of the container's
@@ -28,6 +35,8 @@
 //	/qa             QA Assets, writable, noexec
 //	/artifacts      output of Playwright, writable, noexec
 //	/run/runner     RunDir: a tmpfs, emptied before and after each run
+//
+// /tmp and /dev/shm are such tmpfs too. All else is read-only.
 //
 // # Platform tools
 //

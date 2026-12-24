@@ -499,9 +499,14 @@ type Runner struct {
 	// and is refused outside the test mode.
 	Executor string `protobuf:"bytes,8,opt,name=executor,proto3" json:"executor,omitempty"`
 	// Absolute directory that tests share with the fake executor.
-	FakeDir       string `protobuf:"bytes,9,opt,name=fake_dir,json=fakeDir,proto3" json:"fake_dir,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FakeDir string `protobuf:"bytes,9,opt,name=fake_dir,json=fakeDir,proto3" json:"fake_dir,omitempty"`
+	// What runners may reach besides the public internet: addresses or CIDR
+	// networks, each with an optional port.
+	AllowedNetworks []string `protobuf:"bytes,10,rep,name=allowed_networks,json=allowedNetworks,proto3" json:"allowed_networks,omitempty"`
+	// The workspace root as the Docker host sees it, if that differs.
+	HostWorkspaceRoot string `protobuf:"bytes,11,opt,name=host_workspace_root,json=hostWorkspaceRoot,proto3" json:"host_workspace_root,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Runner) Reset() {
@@ -593,6 +598,20 @@ func (x *Runner) GetExecutor() string {
 func (x *Runner) GetFakeDir() string {
 	if x != nil {
 		return x.FakeDir
+	}
+	return ""
+}
+
+func (x *Runner) GetAllowedNetworks() []string {
+	if x != nil {
+		return x.AllowedNetworks
+	}
+	return nil
+}
+
+func (x *Runner) GetHostWorkspaceRoot() string {
+	if x != nil {
+		return x.HostWorkspaceRoot
 	}
 	return ""
 }
@@ -937,7 +956,7 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x18git_sync_timeout_seconds\x18D \x01(\x05R\x15gitSyncTimeoutSeconds\x12\x1e\n" +
 	"\vgit_ca_file\x18E \x01(\tR\tgitCaFile\x12-\n" +
 	"\x13git_ssh_known_hosts\x18F \x01(\tR\x10gitSshKnownHosts\x125\n" +
-	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\xd4\x02\n" +
+	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\"\xaf\x03\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +
@@ -947,7 +966,10 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x14idle_timeout_seconds\x18\x06 \x01(\x05R\x12idleTimeoutSeconds\x12(\n" +
 	"\x10max_prompt_turns\x18\a \x01(\x05R\x0emaxPromptTurns\x12\x1a\n" +
 	"\bexecutor\x18\b \x01(\tR\bexecutor\x12\x19\n" +
-	"\bfake_dir\x18\t \x01(\tR\afakeDir\"x\n" +
+	"\bfake_dir\x18\t \x01(\tR\afakeDir\x12)\n" +
+	"\x10allowed_networks\x18\n" +
+	" \x03(\tR\x0fallowedNetworks\x12.\n" +
+	"\x13host_workspace_root\x18\v \x01(\tR\x11hostWorkspaceRoot\"x\n" +
 	"\tArtifacts\x12\x16\n" +
 	"\x06driver\x18\x01 \x01(\tR\x06driver\x12\x12\n" +
 	"\x04root\x18\x02 \x01(\tR\x04root\x12%\n" +
