@@ -6,13 +6,15 @@ const isActive = computed(() => isActiveTurn(props.turn))
 
 /** Why the turn has no regular end, if so. */
 const ending = computed(() => {
-  const { failure, status } = props.turn
+  const { failure, startedAt, status } = props.turn
   if (status === 'cancelled') {
     return {
       color: 'neutral' as const,
       icon: 'i-lucide-circle-stop',
       title: 'This turn was cancelled',
-      description: 'What the agent did until then is kept.',
+      description: startedAt
+        ? 'What the agent did until then is kept.'
+        : 'The agent had not started yet.',
     }
   }
   if (!failure) return undefined

@@ -43,8 +43,15 @@ export function applyChatEvent(history: TurnHistory, event: ChatEvent): TurnHist
   return event.type === 'turn' ? applyStatus(history, event) : applyActivity(history, event)
 }
 
-function applyStatus(history: TurnHistory, { turnId, number, status }: ChatTurnEvent): TurnHistory {
+function applyStatus(history: TurnHistory, event: ChatTurnEvent): TurnHistory {
+  const { turnId, number, status, waitingForRunnerSince } = event
   const known = history.turns.find(({ id }) => id === turnId)
+  if (known && status === 'queued' && waitingForRunnerSince) {
+    const turns = history.turns.map((turn) =>
+      turn === known ? { ...known, waitingForRunnerSince } : turn,
+    )
+    return { ...history, turns }
+  }
   const isNews = known
     ? turnProgress(status) > turnProgress(known.status)
     : number > (history.turns.at(-1)?.number ?? 0)
@@ -85,5 +92,7 @@ function newest(known: ChatTurn | undefined, record: ChatTurn): ChatTurn {
   if (!known) return record
   const latest = turnProgress(record.status) < turnProgress(known.status) ? known : record
   const { items, itemsSeq } = record.itemsSeq < known.itemsSeq ? known : record
-  return { ...latest, items, itemsSeq }
+  // Answers that were on their way when the wait began do not have it.
+  const waitingForRunnerSince = latest.waitingForRunnerSince ?? known.waitingForRunnerSince
+  return { ...latest, items, itemsSeq, waitingForRunnerSince }
 }

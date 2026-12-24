@@ -19,7 +19,7 @@ const elapsed = computed(() => {
 
 const phase = computed(() => {
   const { run, progress } = props
-  if (run.status === 'queued') return 'Waiting for a free runner'
+  if (run.status === 'queued') return 'Queued'
   if (run.cancelRequestedAt) return 'Stopping. This takes a few seconds.'
   if (progress.isSavingArtifacts) return 'Saving the Test Artifacts'
   if (run.counts.total === 0) return 'Starting Playwright'
@@ -36,7 +36,13 @@ const otherRunningTests = computed(() => props.progress.runningTests.length - sh
     class="space-y-3 rounded-md border border-default bg-elevated/25 p-4"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-      <p role="status" class="font-medium text-highlighted">{{ phase }}</p>
+      <div role="status">
+        <p class="font-medium text-highlighted">{{ phase }}</p>
+        <RunnerWait
+          v-if="run.status === 'queued' && run.waitingForRunnerSince"
+          :since="run.waitingForRunnerSince"
+        />
+      </div>
       <p v-if="elapsed !== undefined" class="text-muted tabular-nums">
         {{ durationText(elapsed) }}
       </p>
