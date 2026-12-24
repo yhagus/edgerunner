@@ -320,6 +320,8 @@ test('says why a turn failed', async ({ adminApi, signIn, stack }) => {
   await expect(alert).toContainText('This turn was interrupted')
   await expect(alert).toContainText('Send the prompt again')
 
+  await expect(turn(page, 1)).toContainText('the agent will not remember it')
+
   // It is no news to who opens the Chat Thread later.
   await page.reload()
   await expect(turn(page, 1)).toContainText('This turn was interrupted')
