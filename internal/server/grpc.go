@@ -48,6 +48,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterTargetEnvironmentServiceServer(srv, services.TargetEnvironments)
 	projectv1.RegisterEnvironmentSecretServiceServer(srv, services.EnvironmentSecrets)
 	projectv1.RegisterTestRunServiceServer(srv, services.TestRuns)
+	projectv1.RegisterQaFindingServiceServer(srv, services.QAFindings)
 	chatv1.RegisterChatThreadServiceServer(srv, services.ChatThreads)
 	return srv
 }

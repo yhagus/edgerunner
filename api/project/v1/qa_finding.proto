@@ -1,0 +1,273 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// QaFindingService manages the QA Findings of a Project: defects and edge
+// cases with the Test Run, Test Artifacts and lines of code that show them.
+// Everything below another Project is NOT_FOUND.
+//
+// All texts come from users, a model and product code. They are plain text:
+// escape them, and don't render them as Markdown.
+//
+// A finding keeps what it says about its environment, Test Run, Test
+// Artifacts and code when those are deleted, expire or change. `available`
+// tells whether a link to them still works.
+service QaFindingService {
+  // ListQaFindings returns the latest finding first.
+  rpc ListQaFindings(ListQaFindingsRequest) returns (ListQaFindingsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-findings"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc GetQaFinding(GetQaFindingRequest) returns (QaFindingView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-findings/{id}"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  // CreateQaFinding resolves every code reference to a commit and keeps a copy
+  // of the lines. Linking code also needs tracked_repositories:read, a Test
+  // Run or its Test Artifacts test_runs:read, and a Target Environment
+  // target_environments:read, here and in UpdateQaFinding.
+  rpc CreateQaFinding(CreateQaFindingRequest) returns (QaFindingView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-findings" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:create"};
+  }
+  // UpdateQaFinding changes the fields that are present.
+  rpc UpdateQaFinding(UpdateQaFindingRequest) returns (QaFindingView) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/qa-findings/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:update"};
+  }
+  rpc DeleteQaFinding(DeleteQaFindingRequest) returns (DeleteQaFindingResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/qa-findings/{id}"};
+    option (api.policy.v1.access) = {permission: "qa_findings:delete"};
+  }
+  // ExportQaFinding returns the finding as a Markdown bug report for an
+  // external issue tracker, with links to the dashboard.
+  rpc ExportQaFinding(ExportQaFindingRequest) returns (ExportQaFindingResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-findings/{id}/export"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+}
+
+message QaFindingView {
+  string id = 1;
+  string project_id = 2;
+  string title = 3;
+  // critical, high, medium or low.
+  string severity = 4;
+  // draft (not reviewed by a user yet), open, in_progress, resolved or
+  // dismissed.
+  string status = 5;
+  // What is wrong and what was expected. May be empty and have several lines.
+  string description = 6;
+  // The steps to reproduce it, in order. A step may have several lines.
+  repeated string steps = 7;
+  // Where it was found; null when that is not known.
+  QaFindingEnvironment environment = 8;
+  // The Test Run that shows it; null without one.
+  QaFindingTestRun test_run = 9;
+  // Test Artifacts of the Test Run that show it.
+  repeated QaFindingArtifact artifacts = 10;
+  repeated QaFindingCodeReference code_references = 11;
+  // user, or agent for one that the agent drafted.
+  string origin = 12;
+  // The Chat Thread and turn in which the agent drafted it. Empty for any
+  // other finding, and after the thread was deleted.
+  string chat_thread_id = 13;
+  string chat_turn_id = 14;
+  // The author, or the user whose prompt made the agent draft it.
+  QaFindingUser created_by = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+// QaFindingSummary is a finding in a list.
+message QaFindingSummary {
+  string id = 1;
+  string project_id = 2;
+  string title = 3;
+  string severity = 4;
+  string status = 5;
+  string origin = 6;
+  // Empty when it is not known.
+  string environment_name = 7;
+  // Empty without a Test Run.
+  string test_run_id = 8;
+  int32 artifact_count = 9;
+  int32 code_reference_count = 10;
+  QaFindingUser created_by = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message QaFindingUser {
+  // Empty after the user was deleted; the name stays.
+  string id = 1;
+  string name = 2;
+}
+
+// QaFindingEnvironment is the Target Environment as it was when the finding
+// was linked to it.
+message QaFindingEnvironment {
+  // Empty after the Target Environment was deleted.
+  string id = 1;
+  string name = 2;
+  string web_base_url = 3;
+  string api_base_url = 4;
+}
+
+message QaFindingTestRun {
+  string id = 1;
+  // The mode, status and time of a TestRunView; the last ones known when the
+  // run is no longer available.
+  string mode = 2;
+  string status = 3;
+  google.protobuf.Timestamp created_at = 4;
+  bool available = 5;
+}
+
+message QaFindingArtifact {
+  // The ID, kind and name of a TestArtifactView.
+  string id = 1;
+  string kind = 2;
+  string name = 3;
+  // False after the artifact expired.
+  bool available = 4;
+}
+
+// QaFindingCodeReference names lines of a file at a commit.
+message QaFindingCodeReference {
+  string repository_id = 1;
+  // The name of the Tracked Repository when the reference was saved.
+  string repository_name = 2;
+  // Where the code was found; empty when no branch was named.
+  string branch = 3;
+  // The full SHA. It never moves with the branch.
+  string commit = 4;
+  string path = 5;
+  // Counted from 1. Both ends belong to the reference.
+  int32 start_line = 6;
+  int32 end_line = 7;
+  // The lines as they are at the commit, at most 40 of them and 4000 bytes.
+  // Empty when the file is too large to read that far.
+  string excerpt = 8;
+  // The excerpt lacks a part of the lines.
+  bool excerpt_truncated = 9;
+  // False after the Tracked Repository was deleted. The Repository Explorer
+  // can still answer GIT_REF_NOT_FOUND, when the commit is gone from the remote.
+  bool available = 10;
+}
+
+// QaFindingCodeReferenceInput asks for a code reference. One that the finding
+// already has stays as it is, also when its code is gone.
+message QaFindingCodeReferenceInput {
+  string repository_id = 1 [(buf.validate.field).string.uuid = true];
+  // An existing branch. Without a commit, the tip of the branch is pinned, or
+  // that of the default branch, whose name is then filled in.
+  string branch = 2 [(buf.validate.field).string.max_len = 255];
+  // A commit SHA of at least 7 digits.
+  string commit = 3 [(buf.validate.field).string.pattern = "^([0-9a-f]{7,64})?$"];
+  // A file, from the root of the repository.
+  string path = 4 [(buf.validate.field).string = {min_len: 1 max_len: 4096}];
+  int32 start_line = 5 [(buf.validate.field).int32.gte = 1];
+  // 0 means start_line.
+  int32 end_line = 6 [(buf.validate.field).int32.gte = 0];
+}
+
+message ListQaFindingsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Filters. An empty one matches every finding.
+  string severity = 4 [(buf.validate.field).string = {in: ["", "critical", "high", "medium", "low"]}];
+  string status = 5 [(buf.validate.field).string = {in: ["", "draft", "open", "in_progress", "resolved", "dismissed"]}];
+  // A part of the title, ignoring case.
+  string search = 6 [(buf.validate.field).string.max_len = 200];
+}
+message ListQaFindingsResponse {
+  repeated QaFindingSummary items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message GetQaFindingRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message CreateQaFindingRequest {
+  string project_id = 1;
+  string title = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string severity = 3 [(buf.validate.field).string = {in: ["critical", "high", "medium", "low"]}];
+  // Empty means open.
+  string status = 4 [(buf.validate.field).string = {in: ["", "draft", "open", "in_progress", "resolved", "dismissed"]}];
+  string description = 5 [(buf.validate.field).string.max_len = 10000];
+  repeated string steps = 6 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: {string: {min_len: 1 max_len: 2000}}
+  }];
+  // Empty takes the environment of the Test Run. With a Test Run, only the
+  // environment of that run is accepted.
+  string target_environment_id = 7 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  string test_run_id = 8 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  // Test Artifacts of the Test Run, as ListTestRunArtifacts returns them.
+  repeated string artifact_ids = 9 [(buf.validate.field).repeated = {
+    max_items: 50
+    unique: true
+    items: {string: {uuid: true}}
+  }];
+  repeated QaFindingCodeReferenceInput code_references = 10 [(buf.validate.field).repeated.max_items = 20];
+}
+message UpdateQaFindingRequest {
+  string project_id = 1;
+  string id = 2;
+  optional string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string severity = 4 [(buf.validate.field).string = {in: ["critical", "high", "medium", "low"]}];
+  optional string status = 5 [(buf.validate.field).string = {in: ["draft", "open", "in_progress", "resolved", "dismissed"]}];
+  optional string description = 6 [(buf.validate.field).string.max_len = 10000];
+  // An array replaces all steps.
+  QaFindingSteps steps = 7;
+  // Empty removes the environment.
+  optional string target_environment_id = 8 [(buf.validate.field).string.pattern = "^([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?$"];
+  // Empty removes the Test Run. Another run takes its environment along and
+  // drops the Test Artifacts of the former one.
+  optional string test_run_id = 9 [(buf.validate.field).string.pattern = "^([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?$"];
+  // An array replaces all Test Artifacts. One that has expired can stay.
+  QaFindingArtifactIds artifact_ids = 10;
+  // An array replaces all code references.
+  QaFindingCodeReferences code_references = 11;
+}
+message QaFindingSteps {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: {string: {min_len: 1 max_len: 2000}}
+  }];
+}
+message QaFindingArtifactIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 50
+    unique: true
+    items: {string: {uuid: true}}
+  }];
+}
+message QaFindingCodeReferences {
+  repeated QaFindingCodeReferenceInput values = 1 [(buf.validate.field).repeated.max_items = 20];
+}
+message DeleteQaFindingRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message DeleteQaFindingResponse {}
+message ExportQaFindingRequest {
+  string project_id = 1;
+  string id = 2;
+}
+message ExportQaFindingResponse {
+  // A file name for a download, such as qa-finding-<id>.md.
+  string filename = 1;
+  string markdown = 2;
+}

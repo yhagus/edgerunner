@@ -187,6 +187,7 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		TestRuns:            &service.TestRunService{},
 
 		ChatThreads: &service.ChatThreadService{},
+		QAFindings:  &service.QAFindingService{},
 	}
 	// Standard gRPC health has a method descriptor without the project's policy extension.
 	h := server.NewHTTPServer("127.0.0.1:0", time.Duration(cfg.RequestTimeoutSeconds)*time.Second, services, false, server.Guard{}, server.Observer{})
