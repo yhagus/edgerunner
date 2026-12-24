@@ -36,5 +36,7 @@ export function useTestRuns() {
       unwrap(api.GET(`${base}/{id}/artifacts`, { params: { path: pathOf(id) } })),
     createEventLink: (id: string) =>
       unwrap(api.POST(`${base}/{id}/event-links`, { params: { path: pathOf(id) }, body: {} })),
+    createPreviewLink: (id: string) =>
+      unwrap(api.POST(`${base}/{id}/preview-links`, { params: { path: pathOf(id) }, body: {} })),
   }
 }
