@@ -4,6 +4,8 @@ const props = defineProps<{
   scenario: Scenario
   /** What the index knows about the Test Specs, by path. */
   testSpecs: ReadonlyMap<string, IndexedTestSpec>
+  /** The tags that the list is narrowed down to. A Test Run runs only tests with one of them. */
+  tags?: string[]
 }>()
 
 const { can } = usePermissions()
@@ -30,7 +32,7 @@ const testRunLinkOfSpecs = computed(() => {
   const files = linkedSpecs.value.filter(({ exists }) => exists).map(({ path }) => path)
   if (files.length === 0 || !can('test_runs:create')) return undefined
   const mode = files.every(isApiTestSpec) ? 'api_only' : 'ui_headless'
-  return newTestRunLink(projectId, { mode, files })
+  return newTestRunLink(projectId, { mode, files, tags: props.tags })
 })
 </script>
 

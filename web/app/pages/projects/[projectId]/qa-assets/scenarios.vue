@@ -74,6 +74,7 @@ const testSpecsByPath = computed(
           :key="scenario.path"
           :scenario="scenario"
           :test-specs="testSpecsByPath"
+          :tags="filter.tags"
         />
       </ul>
       <div v-if="data.total > pageSize" class="flex items-center justify-between gap-4">
