@@ -166,7 +166,7 @@ func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 	}
 	var reservation *RunnerReservation
 	if turn.Status == ChatTurnQueued {
-		reservation, err = uc.Runners.Reserve(ctx, RunnerRequest{Since: turn.CreatedAt, Waiting: func(ctx context.Context) error { return uc.waiting(ctx, id) }})
+		reservation, err = uc.Runners.Reserve(ctx, RunnerRequest{Since: turn.CreatedAt, Waiting: func(ctx context.Context) error { return uc.waiting(ctx, &turn) }})
 		if errors.Is(err, errNotQueued) {
 			outcome = "skipped"
 			return nil
@@ -209,24 +209,25 @@ func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 	return nil
 }
 
-// waiting tells the viewers once that a turn waits for a runner. It returns
-// errNotQueued when nobody wants the turn any more.
-func (uc *ChatTurnRunner) waiting(ctx context.Context, id string) error {
-	turn, err := uc.Repo.UnfinishedChatTurn(ctx, id)
-	if errors.Is(err, NotFound) || err == nil && turn.Status != ChatTurnQueued {
+// waiting tells the viewers once that a turn waits for a runner, and notes it
+// in turn. It returns errNotQueued when nobody wants the turn any more.
+func (uc *ChatTurnRunner) waiting(ctx context.Context, turn *ChatTurn) error {
+	stored, err := uc.Repo.UnfinishedChatTurn(ctx, turn.ID)
+	if errors.Is(err, NotFound) || err == nil && stored.Status != ChatTurnQueued {
 		return errNotQueued
 	}
 	if err != nil {
 		return fmt.Errorf("read chat turn: %w", err)
 	}
-	if turn.WaitingSince != nil {
+	if turn.WaitingSince = stored.WaitingSince; turn.WaitingSince != nil {
 		return nil
 	}
-	turn.WaitingSince = new(chatNow())
-	if err := uc.Repo.SetChatTurnWaiting(ctx, id, *turn.WaitingSince); err != nil {
+	since := chatNow()
+	if err := uc.Repo.SetChatTurnWaiting(ctx, turn.ID, since); err != nil {
 		return fmt.Errorf("record waiting chat turn: %w", err)
 	}
-	uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(turn))
+	turn.WaitingSince = &since
+	uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(*turn))
 	return nil
 }
 

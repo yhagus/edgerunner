@@ -75,10 +75,10 @@ type TestRunWorker struct {
 }
 
 // Execute runs the queued run with the ID. It first waits for a runner, for
-// any length of time, while the run stays queued. The end of ctx stops the worker:
-// the run then ends as an error, because its tests may have changed the
-// Target Environment already. An error means that nothing has happened and
-// that it should be tried again.
+// any length of time, while the run stays queued. The end of ctx stops the
+// worker: a run that has started then ends as an error, because its tests may
+// have changed the Target Environment already. An error means that nothing has
+// happened and that it should be tried again.
 func (w TestRunWorker) Execute(ctx context.Context, id string) error {
 	reservation, err := w.reserve(ctx, id)
 	if errors.Is(err, NotFound) || errors.Is(err, errNotQueued) {
