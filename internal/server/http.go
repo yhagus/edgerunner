@@ -55,6 +55,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	projectv1.RegisterTargetEnvironmentServiceHTTPServer(srv, services.TargetEnvironments)
 	projectv1.RegisterEnvironmentSecretServiceHTTPServer(srv, services.EnvironmentSecrets)
 	projectv1.RegisterTestRunServiceHTTPServer(srv, services.TestRuns)
+	projectv1.RegisterQaFindingServiceHTTPServer(srv, services.QAFindings)
 	chatv1.RegisterChatThreadServiceHTTPServer(srv, services.ChatThreads)
 	if docsEnabled {
 		registerDocs(srv)
