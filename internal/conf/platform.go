@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"edgerunner/internal/biz"
+	"edgerunner/internal/runner/protocol"
 )
 
 // Artifact storage drivers.
@@ -94,6 +95,20 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 		if *target > int32(biz.MaxRunnerTimeout/time.Second) {
 			return fmt.Errorf("%s must be at most %s", key, biz.MaxRunnerTimeout)
 		}
+	}
+	for value := range strings.SplitSeq(lookup("RUNNER_ALLOWED_NETWORKS"), ",") {
+		if value = strings.TrimSpace(value); value == "" {
+			continue
+		}
+		destination, err := protocol.ParseDestination(value)
+		if err != nil {
+			return fmt.Errorf("RUNNER_ALLOWED_NETWORKS: %w", err)
+		}
+		cfg.Runner.AllowedNetworks = append(cfg.Runner.AllowedNetworks, destination.String())
+	}
+	cfg.Runner.HostWorkspaceRoot = lookup("RUNNER_HOST_WORKSPACE_ROOT")
+	if cfg.Runner.HostWorkspaceRoot != "" && !filepath.IsAbs(cfg.Runner.HostWorkspaceRoot) {
+		return errors.New("RUNNER_HOST_WORKSPACE_ROOT must be an absolute path on the Docker host")
 	}
 	var err error
 	switch cfg.Runner.Executor = lookup("RUNNER_EXECUTOR"); {

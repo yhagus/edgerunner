@@ -9,3 +9,4 @@ bin/
 coverage.out
 .data/
 web/
+**/node_modules

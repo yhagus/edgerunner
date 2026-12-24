@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
 
@@ -10,7 +9,9 @@ import (
 	"edgerunner/internal/conf"
 	"edgerunner/internal/data"
 	"edgerunner/internal/runner"
+	"edgerunner/internal/runner/docker"
 	"edgerunner/internal/runner/fake"
+	"edgerunner/internal/runner/protocol"
 	"edgerunner/internal/workspace"
 )
 
@@ -31,14 +32,20 @@ type runnerFeature struct {
 	executor   *biz.LimitedRunners
 	settings   biz.RunnerSettingsUsecase
 	workspaces *workspace.Workspaces
+	// sweep are the periodic jobs that remove containers left behind.
+	sweep []biz.PeriodicJob
 	// tools makes the Platform MCP tools that only read.
 	tools biz.PlatformTools
 	// close destroys the runners after the servers stop.
 	close func()
 }
 
-func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, cache *data.Redis, audit *biz.Auditor, git gitFeature, secrets *biz.SecretCipher) runnerFeature {
-	executor := runner.NewExecutor(newLauncher(cfg.Runner, logger), logger)
+func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, cache *data.Redis, audit *biz.Auditor, git gitFeature, secrets *biz.SecretCipher) (runnerFeature, error) {
+	launcher, sweep, err := newLauncher(cfg, abandonedAfter, logger)
+	if err != nil {
+		return runnerFeature{}, err
+	}
+	executor := runner.NewExecutor(launcher, logger)
 	settings := biz.RunnerSettingsUsecase{Repo: store, Audit: audit, Defaults: biz.RunnerSettings{
 		MaxConcurrent: int(cfg.Runner.MaxConcurrent), TurnTimeout: time.Duration(cfg.Runner.TurnTimeoutSeconds) * time.Second,
 		RunTimeout: time.Duration(cfg.Runner.RunTimeoutSeconds) * time.Second, IdleTimeout: time.Duration(cfg.Runner.IdleTimeoutSeconds) * time.Second,
@@ -49,6 +56,7 @@ func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, 
 		settings: settings,
 		workspaces: &workspace.Workspaces{Root: cfg.WorkspaceRoot, Snapshots: git.mirrors, Assets: git.assetStore,
 			KeepSnapshots: keepSnapshots, MaxAge: abandonedAfter},
+		sweep: sweep,
 		tools: biz.PlatformTools{Repositories: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
 			Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets}},
 		close: func() {
@@ -61,21 +69,30 @@ func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, 
 				logger.Warn("runner slots not released", "error", err)
 			}
 		},
-	}
+	}, nil
 }
 
-// newLauncher returns what starts the containers of cfg.Executor.
-func newLauncher(cfg *conf.Runner, logger *slog.Logger) runner.Launcher {
-	if cfg.Executor == conf.RunnerExecutorFake { // conf allows it under APP_ENV=test only.
+// newLauncher returns what starts the containers of cfg.Runner.Executor, with
+// the periodic jobs that clean up after it.
+func newLauncher(cfg *conf.Config, maxAge time.Duration, logger *slog.Logger) (runner.Launcher, []biz.PeriodicJob, error) {
+	if cfg.Runner.Executor == conf.RunnerExecutorFake { // conf allows it under APP_ENV=test only.
 		logger.Warn("runners are fake: they follow scripts and isolate nothing")
-		return &fake.Launcher{Dir: cfg.FakeDir, Logger: logger}
+		return &fake.Launcher{Dir: cfg.Runner.FakeDir, Logger: logger}, nil, nil
 	}
-	return missingLauncher{}
-}
-
-// missingLauncher stands in for the Docker launcher until it exists.
-type missingLauncher struct{}
-
-func (missingLauncher) Launch(context.Context, runner.ContainerSpec) (runner.Container, error) {
-	return runner.Container{}, errors.New("the Docker runner is not implemented yet")
+	var allowed []protocol.Destination
+	for _, network := range cfg.Runner.AllowedNetworks {
+		destination, err := protocol.ParseDestination(network)
+		if err != nil {
+			return nil, nil, err
+		}
+		allowed = append(allowed, destination)
+	}
+	launcher, err := docker.New(docker.Options{Image: cfg.Runner.Image, Network: cfg.Runner.Network,
+		WorkspaceRoot: cfg.WorkspaceRoot, HostWorkspaceRoot: cfg.Runner.HostWorkspaceRoot, Allow: allowed,
+		Deny:   docker.Services(cfg.HttpAddr, cfg.GrpcAddr, cfg.DbAddr, cfg.RedisAddr),
+		MaxAge: maxAge, Logger: logger.With("component", "runner")})
+	if err != nil {
+		return nil, nil, err
+	}
+	return launcher, []biz.PeriodicJob{launcher.SweepJob()}, nil
 }
