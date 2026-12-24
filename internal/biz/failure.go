@@ -185,6 +185,8 @@ const (
 	// AssetLimitReached rejects a change that gives a Project too many QA
 	// Asset files, or that is too large for one commit.
 	AssetLimitReached Failure = "QA_ASSET_LIMIT_REACHED"
+	// TestRunFinished stops cancelling a Test Run that has ended.
+	TestRunFinished Failure = "TEST_RUN_FINISHED"
 	// ChatThreadBusy rejects a turn, or the deletion of a Chat Thread, while
 	// another turn is active. The error is a *ChatThreadBusyError.
 	ChatThreadBusy Failure = "CHAT_THREAD_BUSY"

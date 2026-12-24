@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"edgerunner/internal/redact"
 )
 
 // Bounds of what is kept, and shown live, of one turn.
@@ -127,7 +129,7 @@ type (
 // redacts and bounds them, publishes them live and saves them now and then.
 type chatRecorder struct {
 	turnID string
-	redact Redactor
+	redact *redact.Redactor
 	// publish sends a live event.
 	publish func(eventType string, data any)
 
@@ -144,8 +146,8 @@ type chatRecorder struct {
 	textLeft, toolsLeft int
 }
 
-func newChatRecorder(turnID string, redact Redactor, publish func(string, any)) *chatRecorder {
-	return &chatRecorder{turnID: turnID, redact: redact, publish: publish, passage: -1, calls: map[string]int{},
+func newChatRecorder(turnID string, hide *redact.Redactor, publish func(string, any)) *chatRecorder {
+	return &chatRecorder{turnID: turnID, redact: hide, publish: publish, passage: -1, calls: map[string]int{},
 		textLeft: maxChatText, toolsLeft: maxChatTools}
 }
 
@@ -242,7 +244,7 @@ func (r *chatRecorder) show() {
 // endPassage publishes the rest of the current passage. What follows is a new
 // one.
 func (r *chatRecorder) endPassage() {
-	r.addText(r.redact.Redact(r.text))
+	r.addText(r.redact.String(r.text))
 	r.text, r.passage = "", -1
 }
 
@@ -280,7 +282,7 @@ func (r *chatRecorder) next() int {
 }
 
 func (r *chatRecorder) toolCall(call ToolCall) {
-	tool := ChatToolUse{Name: call.Name, Input: r.redact.Redact(string(call.Input)), InputTruncated: call.Truncated, Status: ChatToolRunning}
+	tool := ChatToolUse{Name: call.Name, Input: r.redact.JSON(string(call.Input)), InputTruncated: call.Truncated, Status: ChatToolRunning}
 	if len(tool.Input) > min(maxChatToolText, r.toolsLeft) { // Half an object is of no use.
 		tool.Input, tool.InputTruncated = "", true
 	}
@@ -304,14 +306,14 @@ func (r *chatRecorder) toolResult(result ToolResult) {
 	if result.Failed {
 		tool.Status = ChatToolFailed
 	}
-	output, cut := cutText(r.redact.Redact(result.Output), min(maxChatToolText, r.toolsLeft))
+	output, cut := cutText(r.redact.String(result.Output), min(maxChatToolText, r.toolsLeft))
 	r.toolsLeft -= len(output)
 	tool.Output, tool.OutputTruncated = output, cut || result.Truncated
 	r.publish(chatEventToolResult, chatToolResultEvent{r.turnID, r.next(), item, tool.Status, tool.Output, tool.OutputTruncated})
 }
 
 func (r *chatRecorder) notice(kind TurnNoticeKind, message string) {
-	message, _ = cutText(r.redact.Redact(message), min(maxChatToolText, r.toolsLeft))
+	message, _ = cutText(r.redact.String(message), min(maxChatToolText, r.toolsLeft))
 	item := r.add(ChatItem{Type: ChatItemNotice, Notice: kind, Text: message})
 	if item < 0 {
 		return
@@ -327,7 +329,7 @@ func (r *chatRecorder) finish(answer string) ChatActivity {
 	defer r.mu.Unlock()
 	r.endPassage()
 	if r.activity.Truncated && answer != "" {
-		text, _ := cutText(r.redact.Redact(answer), maxChatAnswer)
+		text, _ := cutText(r.redact.String(answer), maxChatAnswer)
 		r.activity.Items = append(r.activity.Items, ChatItem{Type: ChatItemText, Text: text})
 		r.publish(chatEventText, chatTextEvent{r.turnID, r.next(), len(r.activity.Items) - 1, text})
 	}

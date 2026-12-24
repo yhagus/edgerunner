@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"edgerunner/internal/redact"
 )
 
 const (
@@ -279,7 +281,7 @@ var (
 type preparation struct {
 	turn        AgentTurn
 	environment TargetEnvironment
-	redact      Redactor
+	redact      *redact.Redactor
 }
 
 // execute runs a turn and cleans up after it. ctx ends when the turn has to
@@ -391,7 +393,7 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 	return preparation{
 		turn: AgentTurn{Prompt: turn.Prompt, SessionID: conversation.SessionID, Transcript: transcript, SessionCostUSD: conversation.CostUSD,
 			Auth: auth, Profile: profile, Timeout: uc.Timeout, MaxTurns: uc.MaxModelCalls},
-		environment: environments[0], redact: NewRedactor(hidden...),
+		environment: environments[0], redact: newRedactor(hidden...),
 	}, nil
 }
 
@@ -453,7 +455,7 @@ func (uc *ChatTurnRunner) converse(ctx context.Context, turn ChatTurn, runner Ru
 }
 
 // ending says how a turn ended that the runner carried out.
-func (uc *ChatTurnRunner) ending(ctx context.Context, turn ChatTurn, result TurnResult, err error, redact Redactor) ChatTurnEnd {
+func (uc *ChatTurnRunner) ending(ctx context.Context, turn ChatTurn, result TurnResult, err error, hide *redact.Redactor) ChatTurnEnd {
 	log := func(message string, args ...any) {
 		uc.Logger.WarnContext(ctx, message, append([]any{"turn_id", turn.ID}, args...)...)
 	}
@@ -479,7 +481,7 @@ func (uc *ChatTurnRunner) ending(ctx context.Context, turn ChatTurn, result Turn
 		end.Failure = turnFailure(result.Failure)
 		// The address may be that of a personal Auth Profile, which is no
 		// secret to operators.
-		log("chat turn failed", "code", string(end.Failure.Code), "detail", redact.Redact(result.Detail))
+		log("chat turn failed", "code", string(end.Failure.Code), "detail", hide.String(result.Detail))
 		return end
 	}
 }
@@ -499,8 +501,8 @@ func (uc *ChatTurnRunner) keepTranscript(ctx context.Context, turn ChatTurn, res
 }
 
 // commit commits the QA Assets that a turn changed and reports what happened.
-func (uc *ChatTurnRunner) commit(ctx context.Context, turn ChatTurn, workspace Workspace, redact Redactor) ChatAssets {
-	message := fmt.Sprintf("Agent turn %d: %s", turn.Number, redact.Redact(firstLine(turn.Prompt, maxCommitPrompt)))
+func (uc *ChatTurnRunner) commit(ctx context.Context, turn ChatTurn, workspace Workspace, hide *redact.Redactor) ChatAssets {
+	message := fmt.Sprintf("Agent turn %d: %s", turn.Number, hide.String(firstLine(turn.Prompt, maxCommitPrompt)))
 	result, err := uc.Assets.CommitTurn(ctx, turn.ProjectID, AssetTurn{Dir: workspace.AssetsDir, Base: workspace.AssetsCommit, Message: message,
 		Author: AssetAuthor{UserID: turn.User.ID, Name: turn.User.Name, ThreadID: turn.ThreadID}})
 	if err != nil {
@@ -562,7 +564,7 @@ func (uc *ChatTurnRunner) abandon(ctx context.Context, id string) error {
 	workspace, err := uc.Workspaces.Find(turn.WorkspaceID)
 	if err == nil {
 		workspace.AssetsCommit = turn.AssetsCommit
-		if end.Assets = uc.commit(ctx, turn, workspace, Redactor{}); end.Assets.WorkspaceID == "" {
+		if end.Assets = uc.commit(ctx, turn, workspace, &redact.Redactor{}); end.Assets.WorkspaceID == "" {
 			uc.removeWorkspace(ctx, turn, workspace)
 		}
 	} else if !errors.Is(err, NotFound) {

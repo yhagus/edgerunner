@@ -58,7 +58,7 @@ func describe(err error) problem {
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
 		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
-		biz.TrackedRepositoryNotSynced,
+		biz.TrackedRepositoryNotSynced, biz.TestRunFinished,
 		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
 		biz.ChatThreadBusy, biz.ChatThreadIdle:
 		p.Status, p.Message = 409, "Conflict"

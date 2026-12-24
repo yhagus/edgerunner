@@ -131,7 +131,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer runners.close()
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
+	testRuns := newTestRunFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
+	defer testRuns.close()
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools)
 	defer chat.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
@@ -139,17 +141,20 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
 		Artifacts:   &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		TestRuns:    testRuns.service,
 		ChatThreads: chat.threads,
-		Raw:         slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.ChatRoutes(chat.threads.Chats))}
+		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs),
+			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
-		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob()}, runners.sweep, chat.jobs)
+		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover},
+			runners.sweep, chat.jobs)
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)
 		defer cleanup()
-		servers = append(servers, worker, git.worker, chat.worker)
+		servers = append(servers, worker, git.worker, testRuns.worker, chat.worker)
 	}
 	app := kratos.New(
 		kratos.Name(appName),

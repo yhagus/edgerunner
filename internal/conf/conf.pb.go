@@ -624,7 +624,10 @@ type Artifacts struct {
 	Root          string `protobuf:"bytes,2,opt,name=root,proto3" json:"root,omitempty"`
 	RetentionDays int32  `protobuf:"varint,3,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
 	// Set when driver is s3.
-	S3            *S3 `protobuf:"bytes,4,opt,name=s3,proto3" json:"s3,omitempty"`
+	S3 *S3 `protobuf:"bytes,4,opt,name=s3,proto3" json:"s3,omitempty"`
+	// The most files and megabytes that one Test Run stores.
+	RunMaxFiles   int32 `protobuf:"varint,5,opt,name=run_max_files,json=runMaxFiles,proto3" json:"run_max_files,omitempty"`
+	RunMaxMb      int32 `protobuf:"varint,6,opt,name=run_max_mb,json=runMaxMb,proto3" json:"run_max_mb,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -685,6 +688,20 @@ func (x *Artifacts) GetS3() *S3 {
 		return x.S3
 	}
 	return nil
+}
+
+func (x *Artifacts) GetRunMaxFiles() int32 {
+	if x != nil {
+		return x.RunMaxFiles
+	}
+	return 0
+}
+
+func (x *Artifacts) GetRunMaxMb() int32 {
+	if x != nil {
+		return x.RunMaxMb
+	}
+	return 0
 }
 
 // S3 names a bucket of an S3-compatible service.
@@ -773,6 +790,8 @@ type Throttle struct {
 	Login         *Limit                 `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
 	Mail          *Limit                 `protobuf:"bytes,4,opt,name=mail,proto3" json:"mail,omitempty"`
 	PasswordReset *Limit                 `protobuf:"bytes,5,opt,name=password_reset,json=passwordReset,proto3" json:"password_reset,omitempty"`
+	// Files of Test Artifacts.
+	Artifacts     *Limit `protobuf:"bytes,6,opt,name=artifacts,proto3" json:"artifacts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -838,6 +857,13 @@ func (x *Throttle) GetMail() *Limit {
 func (x *Throttle) GetPasswordReset() *Limit {
 	if x != nil {
 		return x.PasswordReset
+	}
+	return nil
+}
+
+func (x *Throttle) GetArtifacts() *Limit {
+	if x != nil {
+		return x.Artifacts
 	}
 	return nil
 }
@@ -969,24 +995,28 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\bfake_dir\x18\t \x01(\tR\afakeDir\x12)\n" +
 	"\x10allowed_networks\x18\n" +
 	" \x03(\tR\x0fallowedNetworks\x12.\n" +
-	"\x13host_workspace_root\x18\v \x01(\tR\x11hostWorkspaceRoot\"x\n" +
+	"\x13host_workspace_root\x18\v \x01(\tR\x11hostWorkspaceRoot\"\xba\x01\n" +
 	"\tArtifacts\x12\x16\n" +
 	"\x06driver\x18\x01 \x01(\tR\x06driver\x12\x12\n" +
 	"\x04root\x18\x02 \x01(\tR\x04root\x12%\n" +
 	"\x0eretention_days\x18\x03 \x01(\x05R\rretentionDays\x12\x18\n" +
-	"\x02s3\x18\x04 \x01(\v2\b.conf.S3R\x02s3\"\xa0\x01\n" +
+	"\x02s3\x18\x04 \x01(\v2\b.conf.S3R\x02s3\x12\"\n" +
+	"\rrun_max_files\x18\x05 \x01(\x05R\vrunMaxFiles\x12\x1c\n" +
+	"\n" +
+	"run_max_mb\x18\x06 \x01(\x05R\brunMaxMb\"\xa0\x01\n" +
 	"\x02S3\x12\x1a\n" +
 	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
 	"\x06bucket\x18\x03 \x01(\tR\x06bucket\x12\"\n" +
 	"\raccess_key_id\x18\x04 \x01(\tR\vaccessKeyId\x12*\n" +
-	"\x11secret_access_key\x18\x05 \x01(\tR\x0fsecretAccessKey\"\xd0\x01\n" +
+	"\x11secret_access_key\x18\x05 \x01(\tR\x0fsecretAccessKey\"\xfb\x01\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +
 	"\x05login\x18\x03 \x01(\v2\v.conf.LimitR\x05login\x12\x1f\n" +
 	"\x04mail\x18\x04 \x01(\v2\v.conf.LimitR\x04mail\x122\n" +
-	"\x0epassword_reset\x18\x05 \x01(\v2\v.conf.LimitR\rpasswordReset\"D\n" +
+	"\x0epassword_reset\x18\x05 \x01(\v2\v.conf.LimitR\rpasswordReset\x12)\n" +
+	"\tartifacts\x18\x06 \x01(\v2\v.conf.LimitR\tartifacts\"D\n" +
 	"\x05Limit\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12%\n" +
 	"\x0ewindow_seconds\x18\x02 \x01(\x05R\rwindowSecondsB\x0fZ\rinternal/confb\x06proto3"
@@ -1013,20 +1043,21 @@ var file_internal_conf_conf_proto_goTypes = []any{
 	(*Limit)(nil),     // 5: conf.Limit
 }
 var file_internal_conf_conf_proto_depIdxs = []int32{
-	4, // 0: conf.Config.throttle:type_name -> conf.Throttle
-	1, // 1: conf.Config.runner:type_name -> conf.Runner
-	2, // 2: conf.Config.artifacts:type_name -> conf.Artifacts
-	3, // 3: conf.Artifacts.s3:type_name -> conf.S3
-	5, // 4: conf.Throttle.global:type_name -> conf.Limit
-	5, // 5: conf.Throttle.register:type_name -> conf.Limit
-	5, // 6: conf.Throttle.login:type_name -> conf.Limit
-	5, // 7: conf.Throttle.mail:type_name -> conf.Limit
-	5, // 8: conf.Throttle.password_reset:type_name -> conf.Limit
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	4,  // 0: conf.Config.throttle:type_name -> conf.Throttle
+	1,  // 1: conf.Config.runner:type_name -> conf.Runner
+	2,  // 2: conf.Config.artifacts:type_name -> conf.Artifacts
+	3,  // 3: conf.Artifacts.s3:type_name -> conf.S3
+	5,  // 4: conf.Throttle.global:type_name -> conf.Limit
+	5,  // 5: conf.Throttle.register:type_name -> conf.Limit
+	5,  // 6: conf.Throttle.login:type_name -> conf.Limit
+	5,  // 7: conf.Throttle.mail:type_name -> conf.Limit
+	5,  // 8: conf.Throttle.password_reset:type_name -> conf.Limit
+	5,  // 9: conf.Throttle.artifacts:type_name -> conf.Limit
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_internal_conf_conf_proto_init() }

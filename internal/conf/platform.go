@@ -134,6 +134,12 @@ func loadArtifacts(cfg *Config, lookup func(string) string) error {
 	if cfg.Artifacts.RetentionDays, err = parseCount(lookup("ARTIFACT_RETENTION_DAYS"), 3650); err != nil {
 		return fmt.Errorf("ARTIFACT_RETENTION_DAYS %w", err)
 	}
+	if cfg.Artifacts.RunMaxFiles, err = parseCount(lookup("ARTIFACT_RUN_MAX_FILES"), 100_000); err != nil {
+		return fmt.Errorf("ARTIFACT_RUN_MAX_FILES %w", err)
+	}
+	if cfg.Artifacts.RunMaxMb, err = parseCount(lookup("ARTIFACT_RUN_MAX_MB"), 1_000_000); err != nil {
+		return fmt.Errorf("ARTIFACT_RUN_MAX_MB %w", err)
+	}
 	switch cfg.Artifacts.Driver {
 	case ArtifactDriverLocal:
 		if cfg.Artifacts.Root, err = storageDir(cfg.AppEnv, "ARTIFACT_ROOT", lookup); err != nil {

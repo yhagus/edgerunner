@@ -184,6 +184,7 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		RepositoryExplorer:  &service.RepositoryExplorerService{},
 		TargetEnvironments:  &service.TargetEnvironmentService{},
 		EnvironmentSecrets:  &service.EnvironmentSecretService{},
+		TestRuns:            &service.TestRunService{},
 
 		ChatThreads: &service.ChatThreadService{},
 	}

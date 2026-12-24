@@ -59,6 +59,12 @@ var endpointLimits = map[string]func(*conf.Throttle) *conf.Limit{
 	"/api.auth.v1.AuthService/ResetPassword":      (*conf.Throttle).GetPasswordReset,
 }
 
+// artifactFileOperation is the operation that serves files of Test Artifacts. They
+// have a limit of their own, because a report consists of many files and a
+// video is read in pieces: either would use up the global limit, and lock the
+// user out of the rest of the API.
+const artifactFileOperation = "artifacts.file"
+
 // Probes stay reachable so orchestrators can observe an overloaded instance.
 const healthOperations = "/api.health.v1.HealthService/"
 
@@ -78,8 +84,8 @@ func (g Guard) clientAddress(next middleware.Handler) middleware.Handler {
 }
 
 // throttle limits requests per client IP. Endpoint limits fail closed when the
-// counter is unavailable; the global limit fails open so operations that do not
-// need Redis stay available.
+// counter is unavailable; the global limit and that of artifact files fail
+// open so operations that do not need Redis stay available.
 func (g Guard) throttle(next middleware.Handler) middleware.Handler {
 	return func(ctx context.Context, req any) (any, error) {
 		tr, _ := transport.FromServerContext(ctx)
@@ -90,6 +96,9 @@ func (g Guard) throttle(next middleware.Handler) middleware.Handler {
 		bucket, limit, required := "global", g.Limits.GetGlobal(), false
 		if endpoint, ok := endpointLimits[operation]; ok {
 			bucket, limit, required = operation, endpoint(g.Limits), true
+		}
+		if operation == artifactFileOperation && g.Limits.GetArtifacts() != nil {
+			bucket, limit = operation, g.Limits.GetArtifacts()
 		}
 		hitCtx, cancel := context.WithTimeout(ctx, g.CounterTimeout)
 		defer cancel()
