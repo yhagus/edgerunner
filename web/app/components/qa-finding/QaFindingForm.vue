@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import * as v from 'valibot'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Writes or edits a QA Finding, then opens it. */
 const props = defineProps<{
@@ -56,9 +55,7 @@ const initialText = JSON.stringify(props.initial)
 const saved = ref(false)
 const hasChanges = computed(() => !saved.value && JSON.stringify(input) !== initialText)
 
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { failure, form, saving, submit } = useSaveForm()
 
 // Errors name items by their place, which another item takes over.
 watch(
@@ -75,23 +72,13 @@ watch(
 )
 
 async function handleSubmit() {
-  if (saving.value) return
-  failure.value = undefined
-  saving.value = true
-  let findingId: string
-  try {
-    findingId = await props.save(input)
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error)
-    return
-  } finally {
-    saving.value = false
-  }
-  saved.value = true
-  // Lets UnsavedChangesGuard see that nothing is left to lose.
-  await nextTick()
-  await navigateTo(qaFindingLink(projectId, findingId))
+  await submit(async () => {
+    const findingId = await props.save(input)
+    saved.value = true
+    // Lets UnsavedChangesGuard see that nothing is left to lose.
+    await nextTick()
+    await navigateTo(qaFindingLink(projectId, findingId))
+  })
 }
 </script>
 

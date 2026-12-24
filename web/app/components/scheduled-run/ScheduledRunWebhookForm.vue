@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Sets the failure webhook of a Scheduled Run, or replaces the one it has. */
 const props = defineProps<{ schedule?: ScheduledRun }>()
@@ -37,15 +36,12 @@ const draft = reactive({
   url: '',
   headers: [] as EditableHeader[],
 })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open })
 
 const savedWebhook = computed(() => props.schedule?.webhook)
 
 // Also runs on closing, so that no secret stays in memory.
 watch(open, () => {
-  failure.value = undefined
   const kind = savedWebhook.value?.kind
   Object.assign(draft, {
     kind: isWebhookKind(kind) ? kind : 'slack',
@@ -55,27 +51,21 @@ watch(open, () => {
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<WebhookInput>) {
-  if (!props.schedule) return
-  failure.value = undefined
-  saving.value = true
-  try {
-    await replaceWebhook(props.schedule.id, data)
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error)
-    return
-  } finally {
-    saving.value = false
-  }
-  toast.add({ title: `Saved the webhook of ${props.schedule.name}`, color: 'success' })
-  open.value = false
-  emit('saved')
+  const { schedule } = props
+  if (!schedule) return
+  await submit(async () => {
+    await replaceWebhook(schedule.id, data)
+    toast.add({ title: `Saved the webhook of ${schedule.name}`, color: 'success' })
+    open.value = false
+    emit('saved')
+  })
 }
 </script>
 
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="savedWebhook ? 'Replace failure webhook' : 'Add failure webhook'"
     :description="`Tells your team when a Test Run of ${schedule?.name} fails, times out or could not finish. A time without a Test Run is not reported.`"
     :ui="{ content: 'sm:max-w-xl', footer: 'justify-end' }"
@@ -133,7 +123,13 @@ async function handleSubmit({ data }: FormSubmitEvent<WebhookInput>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton type="submit" form="webhook-form" label="Save webhook" :loading="saving" />
     </template>
   </USlideover>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Shows and changes the limits of the runners. */
 const props = defineProps<{ settings: RunnerSettings }>()
@@ -14,9 +13,7 @@ const draft = reactive(runnerSettingsDraft(props.settings))
 const hasChanges = computed(
   () => JSON.stringify(draft) !== JSON.stringify(runnerSettingsDraft(props.settings)),
 )
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { failure, form, saving, submit } = useSaveForm()
 
 const containerLimit = computed(() => {
   const { maxConcurrent } = props.settings
@@ -35,18 +32,11 @@ async function handleSubmit({ data }: FormSubmitEvent<RunnerSettingsInput>) {
   const changes = changedRunnerSettings(props.settings, data)
   // The same time in other words, such as 60 min for 1 h.
   if (Object.keys(changes).length === 0) return handleReset()
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const saved = await unwrap(api.PATCH('/api/v1/runner-settings', { body: changes }))
     toast.add({ title: 'Saved the runner limits', color: 'success' })
     emit('saved', saved)
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error)
-  } finally {
-    saving.value = false
-  }
+  })
 }
 </script>
 

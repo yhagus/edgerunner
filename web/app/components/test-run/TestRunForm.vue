@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { describeError } from '~/api/api-error'
 
 /** Chooses what to run and where, and launches it. `draft` says what to start with. */
 const props = defineProps<{ environments: TargetEnvironment[]; draft: TestRunDraft }>()
@@ -19,16 +18,22 @@ watch(
   () => (refOverrides.value = {}),
 )
 
-const launching = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const {
+  failure,
+  saving: launching,
+  submit,
+} = useSaveForm({
+  errorMessages: {
+    NOT_FOUND:
+      'The Target Environment, its Browser Auth State or a Tracked Repository no longer exists.',
+  },
+  fieldErrors: testRunSettingsErrors,
+})
 
 async function handleSubmit({
   data: { isSlowMotion, authState, ...data },
 }: FormSubmitEvent<TestRunSettings>) {
-  failure.value = undefined
-  launching.value = true
-  try {
+  await submit(async () => {
     const run = await launchRun({
       ...data,
       authStateId: authState?.id ?? '',
@@ -40,15 +45,7 @@ async function handleSubmit({
       })),
     })
     emit('launched', run)
-  } catch (error) {
-    form.value?.setErrors(testRunSettingsErrors(error))
-    failure.value = describeError(error, {
-      NOT_FOUND:
-        'The Target Environment, its Browser Auth State or a Tracked Repository no longer exists.',
-    })
-  } finally {
-    launching.value = false
-  }
+  })
 }
 </script>
 

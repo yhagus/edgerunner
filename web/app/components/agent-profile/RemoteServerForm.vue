@@ -3,7 +3,6 @@ import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Adds a Remote MCP server, or edits `server` when there is one. */
 const props = defineProps<{ server?: Schemas['RemoteMcpServerView'] }>()
@@ -45,9 +44,7 @@ const draft = reactive({
   enabled: true,
   headers: [] as EditableHeader[],
 })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open, errorMessages: mcpServerErrors })
 
 const wantsNewHeaders = ref(false)
 const savedHeaderNames = computed(() => props.server?.headerNames ?? [])
@@ -65,7 +62,6 @@ const validatedState = computed(() => ({
 
 // Also runs on closing, so that no header value stays in memory.
 watch(open, () => {
-  failure.value = undefined
   wantsNewHeaders.value = false
   Object.assign(draft, {
     name: props.server?.name ?? '',
@@ -77,20 +73,12 @@ watch(open, () => {
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<ServerInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     await save(data)
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, mcpServerErrors)
-    return
-  } finally {
-    saving.value = false
-  }
-  toast.add({ title: `Saved ${data.name}`, color: 'success' })
-  open.value = false
-  await reloadAgentProfile()
+    toast.add({ title: `Saved ${data.name}`, color: 'success' })
+    open.value = false
+    void reloadAgentProfile()
+  })
 }
 
 function save(body: ServerInput) {
@@ -103,6 +91,7 @@ function save(body: ServerInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="server ? `Edit ${server.name}` : 'Add Remote MCP server'"
     description="The agent connects to it whenever you send a prompt."
     :ui="{ content: 'sm:max-w-xl', footer: 'justify-end' }"
@@ -213,7 +202,13 @@ function save(body: ServerInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="remote-server-form"

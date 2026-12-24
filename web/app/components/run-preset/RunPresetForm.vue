@@ -62,25 +62,18 @@ function inputOf(preset: RunPreset): PresetInput {
   }
 }
 
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { failure, saving, submit } = useSaveForm({
+  errorMessages: {
+    ...runPresetErrors,
+    NOT_FOUND: 'The Run Preset, its Target Environment or its Browser Auth State no longer exists.',
+  },
+  fieldErrors: testRunSettingsErrors,
+})
 
 async function handleSubmit({ data }: FormSubmitEvent<PresetInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     emit('saved', await save(data))
-  } catch (error) {
-    form.value?.setErrors(testRunSettingsErrors(error))
-    failure.value = describeError(error, {
-      ...runPresetErrors,
-      NOT_FOUND:
-        'The Run Preset, its Target Environment or its Browser Auth State no longer exists.',
-    })
-  } finally {
-    saving.value = false
-  }
+  })
 }
 
 function save({ isSlowMotion, authState, ...data }: PresetInput) {

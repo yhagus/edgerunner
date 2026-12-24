@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { describeError, formErrors } from '~/api/api-error'
+import { describeError } from '~/api/api-error'
 
 /** Starts a Chat Thread. */
 const open = defineModel<boolean>('open', { required: true })
@@ -17,9 +17,7 @@ const schema = v.object({
 type ThreadInput = v.InferOutput<typeof schema>
 
 const draft = reactive<ThreadInput>({ title: '', targetEnvironmentId: '' })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({ open })
 
 const environmentItems = computed(() =>
   (environments.value ?? []).map(({ id, name }) => ({ value: id, label: name })),
@@ -28,7 +26,6 @@ const environmentItems = computed(() =>
 watch([open, environments], ([isOpen], [wasOpen]) => {
   if (!isOpen) return
   if (!wasOpen) {
-    failure.value = undefined
     draft.title = ''
   }
   const choices = environments.value ?? []
@@ -38,24 +35,18 @@ watch([open, environments], ([isOpen], [wasOpen]) => {
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<ThreadInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const thread = await createThread(data)
     open.value = false
     emit('created', thread)
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error)
-  } finally {
-    saving.value = false
-  }
+  })
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
+    v-bind="dialog"
     title="New Chat Thread"
     description="Everyone who may open this Project can read it. Your teammates can go on with it."
     :ui="{ content: 'max-w-md', footer: 'justify-end' }"
@@ -116,7 +107,13 @@ async function handleSubmit({ data }: FormSubmitEvent<ThreadInput>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton type="submit" form="chat-thread-form" label="Create" :loading="saving" />
     </template>
   </UModal>

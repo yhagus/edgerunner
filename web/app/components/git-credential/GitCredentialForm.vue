@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
 
 /** Creates a Git Credential, or edits `credential` when there is one. */
 const props = defineProps<{ credential?: GitCredential }>()
@@ -18,9 +17,10 @@ const toast = useToast()
 
 const kind = ref<GitCredentialKind>('https_token')
 const draft = reactive<GitCredentialInput>({ name: '', host: '', username: '', secret: '' })
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, form, saving, submit } = useSaveForm({
+  open,
+  errorMessages: { GIT_CREDENTIAL_NAME_TAKEN: 'Another Git Credential already has this name.' },
+})
 
 const schema = computed(() => gitCredentialSchema(kind.value, !props.credential))
 const secretDescription = computed(() =>
@@ -33,7 +33,6 @@ watch(open, (isOpen) => {
   // Also on closing, so that the page does not hold on to a secret.
   draft.secret = ''
   if (!isOpen) return
-  failure.value = undefined
   kind.value = props.credential?.kind === 'ssh_key' ? 'ssh_key' : 'https_token'
   Object.assign(draft, {
     name: props.credential?.name ?? '',
@@ -48,22 +47,12 @@ function handleKindChange() {
 }
 
 async function handleSubmit({ data }: FormSubmitEvent<GitCredentialInput>) {
-  failure.value = undefined
-  saving.value = true
-  try {
+  await submit(async () => {
     const { name } = await save(data)
     toast.add({ title: props.credential ? `Saved ${name}` : `Created ${name}`, color: 'success' })
-  } catch (error) {
-    form.value?.setErrors(formErrors(error))
-    failure.value = describeError(error, {
-      GIT_CREDENTIAL_NAME_TAKEN: 'Another Git Credential already has this name.',
-    })
-    return
-  } finally {
-    saving.value = false
-  }
-  open.value = false
-  emit('saved')
+    open.value = false
+    emit('saved')
+  })
 }
 
 function save({ name, host, username, secret }: GitCredentialInput) {
@@ -85,6 +74,7 @@ function save({ name, host, username, secret }: GitCredentialInput) {
 <template>
   <USlideover
     v-model:open="open"
+    v-bind="dialog"
     :title="credential ? `Edit ${credential.name}` : 'Create Git Credential'"
     description="The platform uses it to fetch private Tracked Repositories of any Project."
     :ui="{ footer: 'justify-end' }"
@@ -180,7 +170,13 @@ function save({ name, host, username, secret }: GitCredentialInput) {
       </UForm>
     </template>
     <template #footer>
-      <UButton label="Cancel" color="neutral" variant="outline" @click="open = false" />
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        :disabled="saving"
+        @click="open = false"
+      />
       <UButton
         type="submit"
         form="git-credential-form"

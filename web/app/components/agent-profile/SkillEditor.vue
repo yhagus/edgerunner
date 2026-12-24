@@ -3,7 +3,7 @@ import * as v from 'valibot'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-import { describeError, formErrors } from '~/api/api-error'
+import { formErrors } from '~/api/api-error'
 
 /** Writes a new Skill, or edits `skill` when there is one. */
 const props = defineProps<{ skill?: Schemas['SkillView'] }>()
@@ -38,36 +38,28 @@ const draft = reactive({ ...saved.value })
 const hasChanges = computed(
   () => draft.name !== saved.value.name || draft.content !== saved.value.content,
 )
-const saving = ref(false)
-const failure = ref<string>()
+const { failure, form, saving, submit } = useSaveForm({ errorMessages: skillErrors })
 const contentError = ref<string>()
-const form = useTemplateRef('form')
 
 function handleInvalid({ errors }: { errors: { name?: string; message: string }[] }) {
   contentError.value = errors.find((error) => error.name === 'content')?.message
 }
 
 async function handleSubmit({ data }: FormSubmitEvent<SkillInput>) {
-  if (saving.value) return
-  saving.value = true
-  failure.value = undefined
-  contentError.value = undefined
-  try {
-    await save(data)
-  } catch (error) {
-    const errors = formErrors(error)
-    form.value?.setErrors(errors)
-    contentError.value = errors.find(({ name }) => name === 'content')?.message
-    failure.value = describeError(error, skillErrors)
-    return
-  } finally {
-    saving.value = false
-  }
-  saved.value = data
-  draft.name = data.name
-  toast.add({ title: `Saved ${data.name}`, color: 'success' })
-  await reloadAgentProfile()
-  if (!props.skill) await navigateTo(skillsPath)
+  await submit(async () => {
+    contentError.value = undefined
+    try {
+      await save(data)
+    } catch (error) {
+      contentError.value = formErrors(error).find(({ name }) => name === 'content')?.message
+      throw error
+    }
+    saved.value = data
+    draft.name = data.name
+    toast.add({ title: `Saved ${data.name}`, color: 'success' })
+    await reloadAgentProfile()
+    if (!props.skill) await navigateTo(skillsPath)
+  })
 }
 
 function save(body: SkillInput) {

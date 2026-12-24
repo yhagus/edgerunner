@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type * as v from 'valibot'
-import { apiErrorOf, describeError, formErrors } from '~/api/api-error'
+import { apiErrorOf } from '~/api/api-error'
 
 /**
  * Saves the session of the browser of a live Test Run as a Browser Auth State. It has a
@@ -20,9 +20,10 @@ const { saveAuthState } = useBrowserAuthStates()
 const draft = reactive({ label: '' })
 /** The label that another Browser Auth State has already, to ask before replacing that. */
 const takenLabel = ref<string>()
-const saving = ref(false)
-const failure = ref<string>()
-const form = useTemplateRef('form')
+const { dialog, failure, saving, submit } = useSaveForm({
+  open,
+  errorMessages: browserAuthStateErrors,
+})
 
 const isReplacing = computed(() => takenLabel.value === draft.label.trim())
 
@@ -30,41 +31,35 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   draft.label = ''
   takenLabel.value = undefined
-  failure.value = undefined
 })
 
 async function handleSubmit({
   data: { label },
 }: FormSubmitEvent<v.InferOutput<typeof browserAuthStateSchema>>) {
-  failure.value = undefined
-  saving.value = true
-  try {
-    await saveAuthState(props.run.id, {
-      label,
-      replace: isReplacing.value,
-      ...(props.takeoverId && { takeoverId: props.takeoverId }),
-    })
-  } catch (error) {
-    if (apiErrorOf(error)?.code === 'BROWSER_AUTH_STATE_LABEL_TAKEN') takenLabel.value = label
-    else {
-      form.value?.setErrors(formErrors(error))
-      failure.value = describeError(error, browserAuthStateErrors)
+  await submit(async () => {
+    try {
+      await saveAuthState(props.run.id, {
+        label,
+        replace: isReplacing.value,
+        ...(props.takeoverId && { takeoverId: props.takeoverId }),
+      })
+    } catch (error) {
+      if (apiErrorOf(error)?.code !== 'BROWSER_AUTH_STATE_LABEL_TAKEN') throw error
+      takenLabel.value = label
+      return
     }
-    return
-  } finally {
-    saving.value = false
-  }
-  toast.add({ title: `Saved ${label} for ${props.run.environment.name}`, color: 'success' })
-  open.value = false
+    toast.add({ title: `Saved ${label} for ${props.run.environment.name}`, color: 'success' })
+    open.value = false
+  })
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
+    v-bind="dialog"
     title="Save Auth State"
     :description="`Test Runs on ${run.environment.name} can then start signed in, as this browser is now. Everyone who may launch Test Runs in this Project can use it.`"
-    :dismissible="!saving"
     :ui="{ overlay: 'z-10', content: 'z-10 max-w-md', footer: 'justify-end' }"
   >
     <template #body>
