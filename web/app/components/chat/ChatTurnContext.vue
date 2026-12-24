@@ -19,6 +19,9 @@ function filesLink({ repositoryId, commit }: ChatTurn['repositories'][number]) {
       <UIcon name="i-lucide-cpu" class="shrink-0" />
       <span class="wrap-anywhere">{{ turn.model }}</span>
     </li>
+    <li v-if="turn.slowMotionMs > 0" class="flex items-center gap-1 text-muted">
+      <UIcon name="i-lucide-turtle" class="shrink-0" /> Slow motion
+    </li>
     <li v-for="repository in turn.repositories" :key="repository.repositoryId">
       <NuxtLink
         :to="filesLink(repository)"

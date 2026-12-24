@@ -65,12 +65,13 @@ export function useTestRun(runId: string) {
 
   const run = computed((): TestRun | undefined => {
     if (!record.value || !isActiveTestRun(record.value)) return record.value
-    const { startedAt, counts, waitingForRunnerSince } = progress.value
+    const { startedAt, counts, preview, waitingForRunnerSince } = progress.value
     return {
       ...record.value,
       ...(waitingForRunnerSince && { waitingForRunnerSince }),
       ...(startedAt && { status: 'running', startedAt }),
       // The stream begins with the past, which the record is ahead of.
+      preview: laterPreviewState(record.value.preview, preview),
       ...(counts && endedTests(counts) >= endedTests(record.value.counts) && { counts }),
     }
   })

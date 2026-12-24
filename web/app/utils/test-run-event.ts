@@ -26,6 +26,8 @@ const eventSchemas = [
     /** Lines that only the Test Artifact run.log has. */
     skipped: v.number(),
   }),
+  /** The browser of the run can be watched from now on, or no longer. */
+  v.object({ type: v.literal('preview'), state: v.string() }),
   v.object({ type: v.literal('artifacts_saving') }),
   v.object({ type: v.literal('run_finished') }),
 ] as const
@@ -57,6 +59,8 @@ export interface TestRunProgress {
   waitingForRunnerSince?: string
   startedAt?: string
   counts?: TestRunCounts
+  /** `starting`, `live` or `ended`. */
+  preview?: string
   /** The tests that are going on, in the order in which they started. */
   runningTests: Pick<Extract<TestRunEvent, { type: 'test_started' }>, 'id' | 'title' | 'file'>[]
   /** The latest output. */
@@ -97,6 +101,8 @@ export function applyTestRunEvent(progress: TestRunProgress, event: TestRunEvent
       }
     case 'log':
       return { ...progress, log: withOutput(progress.log, event) }
+    case 'preview':
+      return { ...progress, preview: event.state }
     case 'artifacts_saving':
       return { ...progress, runningTests: [], isSavingArtifacts: true }
     case 'run_finished':

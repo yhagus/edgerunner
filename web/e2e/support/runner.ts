@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /**
@@ -23,6 +23,28 @@ let scripts = 0
 export async function scriptRunner(directory: string, script: RunnerScript) {
   scripts += 1
   await writeInOneStep(join(directory, 'scripts'), String(scripts).padStart(6, '0'), script)
+}
+
+/**
+ * Says what the browser does that the agent opens next with `browser_explore`.
+ * Nothing about such a run is unique, so other runs without a tag would follow
+ * this script too: call `forgetAgentBrowser` after the test.
+ */
+export async function scriptAgentBrowser(directory: string, playwright: Record<string, unknown>[]) {
+  const script = { match: 'test --retries=0', playwright }
+  await writeInOneStep(join(directory, 'scripts'), agentBrowserScript, script)
+}
+
+export async function forgetAgentBrowser(directory: string) {
+  await rm(join(directory, 'scripts', `${agentBrowserScript}.json`), { force: true })
+}
+
+/** Comes after all numbers, so that the script of a tag goes first. */
+const agentBrowserScript = 'agent-browser'
+
+/** What reached the screens of fake browsers from a keyboard or pointer. */
+export async function screenInputs(directory: string): Promise<string[]> {
+  return readdir(join(directory, 'input')).catch(() => [])
 }
 
 /** Lets the scripts go on that wait for `name` with a `waitFor` step. */

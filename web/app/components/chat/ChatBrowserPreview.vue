@@ -1,0 +1,40 @@
+<script setup lang="ts">
+/** The browser that the agent explores with, live. The user can put it away to read. */
+defineProps<{ run: TestRun }>()
+const isShown = defineModel<boolean>('shown', { required: true })
+</script>
+
+<template>
+  <LiveBrowserPreview v-if="isShown" :run="run" title="Agent's browser">
+    <template #actions>
+      <UButton
+        :to="testRunLink(run.projectId, run.id)"
+        icon="i-lucide-external-link"
+        color="neutral"
+        variant="ghost"
+        aria-label="Open its Test Run"
+      />
+      <UButton
+        icon="i-lucide-eye-off"
+        color="neutral"
+        variant="ghost"
+        aria-label="Hide the browser"
+        @click="isShown = false"
+      />
+    </template>
+  </LiveBrowserPreview>
+  <section
+    v-else
+    aria-label="Agent's browser"
+    class="flex items-center justify-between gap-2 rounded-md border border-default px-3 py-1 text-sm"
+  >
+    <p>The agent is using a browser</p>
+    <UButton
+      label="Show"
+      icon="i-lucide-eye"
+      color="neutral"
+      variant="ghost"
+      @click="isShown = true"
+    />
+  </section>
+</template>

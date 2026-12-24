@@ -28,6 +28,7 @@
     "@codemirror/view": "6.44.4",
     "@iconify-json/lucide": "1.2.169",
     "@lezer/highlight": "1.2.5",
+    "@novnc/novnc": "1.7.0",
     "@nuxt/ui": "4.13.3",
     "@vueuse/core": "14.4.0",
     "marked": "17.0.6",
@@ -42,6 +43,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
+    "@types/novnc__novnc": "1.7.0",
     "@types/swagger2openapi": "7.0.4",
     "openapi-typescript": "7.13.0",
     "oxfmt": "0.84.0",

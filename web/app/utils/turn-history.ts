@@ -39,8 +39,16 @@ export function removeTurn({ turns, awaited }: TurnHistory, id: string): TurnHis
 
 /** Applies a live event. Afterwards the records of all `awaited` turns have to be loaded. */
 export function applyChatEvent(history: TurnHistory, event: ChatEvent): TurnHistory {
-  if (event.type === 'thread' || event.type === 'deleted') return history
-  return event.type === 'turn' ? applyStatus(history, event) : applyActivity(history, event)
+  switch (event.type) {
+    case 'thread':
+    case 'preview':
+    case 'deleted':
+      return history
+    case 'turn':
+      return applyStatus(history, event)
+    default:
+      return applyActivity(history, event)
+  }
 }
 
 function applyStatus(history: TurnHistory, event: ChatTurnEvent): TurnHistory {
