@@ -6,8 +6,9 @@ const retryMilliseconds = 3_000
 /**
  * A Chat Thread with its turns, kept up to date by its live events. Whoever
  * watches the thread sees the same, whether they sent the turn or not.
+ * `onBrowserChange` tells that the agent may have opened or closed its browser.
  */
-export function useChatConversation(threadId: string) {
+export function useChatConversation(threadId: string, onBrowserChange: () => void) {
   const { cancelTurn, createEventLink, listTurns, readThread, readTurn, renameThread, sendPrompt } =
     useChatThreads()
 
@@ -53,6 +54,7 @@ export function useChatConversation(threadId: string) {
       else error.value = failure
       return
     }
+    onBrowserChange()
     start()
   })
 
@@ -87,12 +89,16 @@ export function useChatConversation(threadId: string) {
     if (!event) return
     if (event.type === 'deleted') isDeleted.value = true
     else if (event.type === 'thread') void loadThread()
+    else if (event.type === 'preview') onBrowserChange()
     else {
       history.value = applyChatEvent(history.value, event)
       if (!history.value.awaited.has(event.turnId)) return
       void loadAwaitedTurns()
+      if (event.type !== 'turn') return
       // Sending a turn can also change the title and the settings.
-      if (event.type === 'turn') void loadThread()
+      void loadThread()
+      // No event tells that a browser is gone when its worker crashed.
+      onBrowserChange()
     }
   }
 

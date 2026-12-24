@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
+import type { ReadingPlace } from '~/utils/reading-place'
+
 /** Scrolls through the turns, and follows the newest one until the user scrolls up. */
 const props = defineProps<{
   turns: readonly ChatTurn[]
@@ -11,11 +14,20 @@ const nearEndPixels = 48
 const toast = useToast()
 const container = useTemplateRef('container')
 const followsEnd = ref(true)
+let readingPlace: ReadingPlace | undefined
+/** The size of the container that both of these belong to. */
+let knownSize = ''
 
 function handleScroll() {
-  if (!container.value) return
+  // After a change of size, the observer below has to scroll first.
+  if (!container.value || sizeOf(container.value) !== knownSize) return
   const { clientHeight, scrollHeight, scrollTop } = container.value
   followsEnd.value = scrollHeight - scrollTop - clientHeight < nearEndPixels
+  readingPlace = readingPlaceIn(container.value)
+}
+
+function sizeOf({ clientWidth, clientHeight }: HTMLElement) {
+  return `${clientWidth}x${clientHeight}`
 }
 
 function scrollToEnd() {
@@ -23,6 +35,13 @@ function scrollToEnd() {
 }
 
 onMounted(scrollToEnd)
+// The agent's browser takes some of the space whenever it opens.
+useResizeObserver(container, () => {
+  if (!container.value) return
+  knownSize = sizeOf(container.value)
+  if (followsEnd.value) scrollToEnd()
+  else if (readingPlace) returnToReadingPlace(container.value, readingPlace)
+})
 watch(
   () => props.turns,
   () => followsEnd.value && scrollToEnd(),

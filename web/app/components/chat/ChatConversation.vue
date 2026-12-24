@@ -4,7 +4,12 @@ import { apiErrorOf } from '~/api/api-error'
 
 /** An open Chat Thread: its turns, live, and for those who may the next prompt. */
 const props = defineProps<{ threadId: string }>()
-const emit = defineEmits<{ changed: [thread: ChatThread]; deleted: [] }>()
+const emit = defineEmits<{
+  changed: [thread: ChatThread]
+  /** The agent may have opened or closed its browser. */
+  browserChanged: []
+  deleted: []
+}>()
 
 const { can } = usePermissions()
 const toast = useToast()
@@ -22,7 +27,7 @@ const {
   send,
   cancel,
   rename,
-} = useChatConversation(props.threadId)
+} = useChatConversation(props.threadId, () => emit('browserChanged'))
 
 watch(thread, (changed) => changed && emit('changed', changed))
 watch(isDeleted, () => emit('deleted'))
