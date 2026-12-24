@@ -676,3 +676,38 @@ passes to `newWorker`. However many workers run, each interval of the wall
 clock gets one run, whose context ends with the interval. A failed run is
 logged, counted in `jobs_total` and left to the next interval.
 
+## Live events and leases
+
+`biz.LiveEvents` carries what happens to a subject, such as a Chat Thread or a
+Test Run, from the process doing the work to viewers on any API process.
+Redis keeps the latest 10,000 events or 4 MiB of a subject, until 2 hours after
+the latest event or 10 minutes after the final one. `server.ServeLiveEvents`
+streams them as server-sent events from a live `RawRoute`:
+
+```
+retry: 2000
+
+id: 1766583436123456-1
+event: step
+data: {"n":1}
+
+: keep-alive
+
+```
+
+- `data` is always one line of JSON. The comment comes after 15 quiet seconds.
+- `event: reset` with `data: {}` and no `id` means that events are missing:
+  load the subject from the API again, then apply the events that follow. They
+  start with the oldest one kept.
+- The stream ends after the final event. A reconnect after that gets 204, which
+  stops `EventSource`. When Redis is away an open stream ends and a new one gets
+  503.
+- `EventSource` gives up on any answer but 200, for example once its signed URL
+  has expired. Open a new one then, with the last ID in the query parameter
+  `lastEventId`.
+
+`biz.Leases` gives one holder at a time a key, such as the active turn of a
+Chat Thread, and lets any process ask that holder to stop. A lease lasts 15
+seconds and is renewed every 3. A holder that cannot renew learns after 10
+seconds that it lost the lease, and has the other 5 to stop its work.
+

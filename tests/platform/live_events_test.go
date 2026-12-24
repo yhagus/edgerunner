@@ -185,6 +185,13 @@ func TestViewersFollowASubject(t *testing.T) {
 	wantSteps(t, midway.take(t, steps), 1)
 	early.Body.Close()
 	<-done
+	// Looking for events only when idle, every 15 seconds, would be too late.
+	published := time.Now()
+	publishSteps(t, publisher, "test-run:"+run, steps+1, steps+1)
+	wantSteps(t, midway.take(t, 1), steps+1)
+	if took := time.Since(published); took > 5*time.Second {
+		t.Errorf("a live event took %v", took)
+	}
 
 	const text = "a\nb\r\nc\rd \u2028 : <data>\n\ndata: x\n\nid: 7\n\n"
 	if err := publisher.Publish(t.Context(), "test-run:"+run, "log", map[string]string{"text": text}); err != nil {
@@ -193,10 +200,10 @@ func TestViewersFollowASubject(t *testing.T) {
 	if err := publisher.Finish(t.Context(), "test-run:"+run, "finished", step{0}); err != nil {
 		t.Fatal(err)
 	}
-	resumed := stage.watch(t, run, seen[steps-3].ID)
+	resumed := stage.watch(t, run, seen[steps-2].ID)
 	for name, v := range map[string]*viewer{"connected": midway, "resumed": resumed} {
 		if name == "resumed" {
-			wantSteps(t, v.take(t, 2), steps-1)
+			wantSteps(t, v.take(t, 2), steps)
 		}
 		last := v.take(t, 2)
 		var log struct{ Text string }
