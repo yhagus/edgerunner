@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -106,8 +107,12 @@ func TestChatTurnSurvivesItsWorker(t *testing.T) {
 
 			turn = c.await(t, turn, chatTurn.ended)
 			wantFailure(t, turn, "failed", "INTERRUPTED")
-			if turn.Assets.Status != "committed" || len(turn.Items) != 2 || turn.Items[0].Text != "Started" {
+			if turn.Assets.Status != "committed" || len(turn.Items) < 2 || turn.Items[0].Text != "Started" {
 				t.Errorf("interrupted turn = %+v, want its text and files", turn)
+			}
+			// Only a worker that stops in good order saves the conversation.
+			if lost := len(turn.Items) == 3 && turn.Items[2].Notice == "conversation_not_saved"; lost != (name == "killed") {
+				t.Errorf("items of the interrupted turn = %+v", turn.Items)
 			}
 			c.wantNothingLeft(t, thread.ID)
 			if requests := stack.RunnerRequests(t); len(requests) != 2 {
@@ -269,6 +274,52 @@ func TestLostChatTurnIsQueuedAgain(t *testing.T) {
 	}
 	stack.Start(t, "worker")
 	if turn = c.await(t, turn, chatTurn.ended); turn.Status != "completed" {
+		t.Errorf("turn = %+v, want it completed", turn)
+	}
+}
+
+// TestChatSaysThatAConversationWasNotSaved covers turns that the agent will not
+// remember, because its runner crashed or its transcript could not be stored.
+func TestChatSaysThatAConversationWasNotSaved(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	c := newChatStage(t, stack, stack.Start(t))
+	stack.ScriptRunner(t, fake.Script{Match: "Crash", Turn: []fake.Step{{Text: "Let me"}, {WaitFor: "shown"}, {Crash: true}}})
+	stack.ScriptRunner(t, fake.Script{Match: "Lose it", Turn: []fake.Step{{Text: "Noted."}, {WaitFor: "storage broken"}}})
+	const lost = "The conversation of this turn could not be saved, so the agent will not remember it. "
+	notSaved := func(next string) chatItem {
+		return chatItem{Type: "notice", Notice: "conversation_not_saved", Text: lost + next}
+	}
+
+	thread, watcher := c.thread(t), c.srv.SignIn(t, biz.RoleViewer)
+	c.ask(t, thread.ID, c.account, "Remember seven")
+	live := c.watch(t, thread.ID, watcher, "")
+	crashed := c.send(t, thread.ID, c.account, "Crash")
+	c.await(t, crashed, func(turn chatTurn) bool { return len(turn.Items) > 0 })
+	stack.SignalRunner(t, "shown")
+	want := []chatItem{{Type: "text", Text: "Let me"}, notSaved("The next turn goes on after turn 1.")}
+	wantItems(t, "live items", items(live.follow(t, crashed.ID), crashed.ID), want)
+	wantItems(t, "stored items", c.turn(t, thread.ID, crashed.ID).Items, want)
+	c.ask(t, thread.ID, c.account, "Which number?")
+	requests := stack.RunnerRequests(t)
+	transcript := fmt.Sprint(requests[len(requests)-1].Files)
+	if !strings.Contains(transcript, "Remember seven") || strings.Contains(transcript, `"prompt":"Crash"`) {
+		t.Errorf("the next turn continues %s, want the first turn alone", transcript)
+	}
+
+	other := c.thread(t)
+	turn := c.send(t, other.ID, c.account, "Lose it")
+	c.await(t, turn, func(turn chatTurn) bool { return len(turn.Items) > 0 })
+	if err := os.RemoveAll(stack.Env["ARTIFACT_ROOT"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stack.Env["ARTIFACT_ROOT"], nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stack.SignalRunner(t, "storage broken")
+	turn = c.await(t, turn, chatTurn.ended)
+	wantItems(t, "items without storage", turn.Items, []chatItem{{Type: "text", Text: "Noted."}, notSaved("The next turn starts a new conversation.")})
+	if turn.Status != "completed" {
 		t.Errorf("turn = %+v, want it completed", turn)
 	}
 }

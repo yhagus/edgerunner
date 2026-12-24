@@ -22,6 +22,7 @@ type chatThread struct {
 	BranchOverrides map[string]string `gorm:"serializer:json"`
 	SessionID       string
 	TranscriptID    *string
+	SavedTurn       int
 	SessionCostUSD  float64 `gorm:"column:session_cost_usd"`
 	CreatedBy       *string
 	CreatedByName   string
@@ -32,7 +33,7 @@ type chatThread struct {
 func (t chatThread) entity() biz.ChatThread {
 	return biz.ChatThread{ID: t.ID, ProjectID: t.ProjectID, Title: t.Title, EnvironmentID: text(t.EnvironmentID), Overrides: t.BranchOverrides,
 		Creator:      biz.ChatUser{ID: text(t.CreatedBy), Name: t.CreatedByName},
-		Conversation: biz.ChatConversation{SessionID: t.SessionID, TranscriptID: text(t.TranscriptID), CostUSD: t.SessionCostUSD},
+		Conversation: biz.ChatConversation{SessionID: t.SessionID, TranscriptID: text(t.TranscriptID), SavedTurn: t.SavedTurn, CostUSD: t.SessionCostUSD},
 		CreatedAt:    t.CreatedAt, UpdatedAt: t.UpdatedAt}
 }
 
@@ -483,7 +484,7 @@ func (s *Store) FinishChatTurn(ctx context.Context, turn biz.ChatTurn, end biz.C
 
 	thread := map[string]any{"updated_at": end.At}
 	if c := end.Conversation; c != nil {
-		thread["transcript_id"], thread["session_cost_usd"] = nullable(c.TranscriptID), c.CostUSD
+		thread["transcript_id"], thread["saved_turn"], thread["session_cost_usd"] = nullable(c.TranscriptID), c.SavedTurn, c.CostUSD
 	}
 	finished := false
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -357,5 +358,21 @@ func TestTurnFailures(t *testing.T) {
 				t.Errorf("the error became an answer: %q", seen.text())
 			}
 		})
+	}
+}
+
+// A transcript that is too large to keep is not kept in part.
+func TestTurnWithAHugeTranscript(t *testing.T) {
+	t.Parallel()
+	l := newLab(t)
+	r := l.create(t, newWorkspace(t))
+	turn := newTurn("Hello")
+	first, err := r.Turn(t.Context(), turn, (&events{}).add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn.Transcript = append(bytes.Repeat([]byte("\n"), 64<<20), first.Transcript...)
+	if result, err := r.Turn(t.Context(), turn, (&events{}).add); err != nil || result.Outcome != biz.RunCompleted || len(result.Transcript) != 0 {
+		t.Errorf("outcome = %q, %v, transcript of %d bytes, want a completed turn without one", result.Outcome, err, len(result.Transcript))
 	}
 }

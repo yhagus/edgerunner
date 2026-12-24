@@ -272,8 +272,8 @@ type TurnResult struct {
 	Text  string
 	Usage TurnUsage
 	// Transcript is what the next turn needs to continue the conversation. It
-	// is empty when none could be saved: then the previous one is still the
-	// latest. It holds everything the agent saw, so treat it as sensitive.
+	// is empty when none could be saved, or when it is too large: then the
+	// previous one is still the latest. It holds everything the agent saw, so treat it as sensitive.
 	Transcript []byte
 	// Unreadable counts the output lines that could not be understood.
 	Unreadable int

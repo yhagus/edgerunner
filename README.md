@@ -771,8 +771,8 @@ in `RunnerSpec.Reservation`. Without that it can block the turn.
 `GET /api/v1/usage` adds up the tokens, cost and duration of Chat Thread turns
 by Project, user or Chat Thread, for a period, and needs `usage:read`. Every
 turn that a worker started counts in the moment it ended, also when it failed or
-was cancelled. What Claude Code did not report is counted as unknown, never as
-zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
+was cancelled. The tokens include those of an answer that was cut off. What
+Claude Code did not report is counted as unknown, never as zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
 their IDs, and no prompt, title or name.
 
 ## Test Runs
@@ -1084,7 +1084,9 @@ worker runs it in a runner of its own, within the [guardrails](#guardrails).
 - A turn uses the Agent Profile and an Auth Profile of the user who sends it,
   with the permissions they have when it starts, and continues the Claude Code
   session of the thread. The session's transcript is an artifact that the API
-  never serves. Only that user learns which Auth Profile a turn used.
+  never serves. When it is over 64 MiB or cannot be stored, the turn ends with the
+  notice `conversation_not_saved`, which says after which turn the next one goes
+  on. Only the user who sends a turn learns which Auth Profile it used.
 - Sending a turn pins a commit for every Tracked Repository, and fails with 409
   `REPOSITORY_REFS_UNRESOLVED` when one has none; the details name them.
 - The agent cites code as `<folder>/<path>:<line>` or

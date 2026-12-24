@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -60,8 +61,14 @@ const (
 	ChatItemNotice ChatItemType = "notice"
 )
 
-// noticeMCPUnavailable tells that an MCP server of the user did not connect.
-const noticeMCPUnavailable TurnNoticeKind = "mcp_unavailable"
+// Notices of the platform.
+const (
+	// noticeMCPUnavailable tells that an MCP server of the user did not connect.
+	noticeMCPUnavailable TurnNoticeKind = "mcp_unavailable"
+	// noticeNotSaved tells that the agent will not remember the turn. Its text
+	// says so, and what the next turn continues.
+	noticeNotSaved TurnNoticeKind = "conversation_not_saved"
+)
 
 // ChatItem is a passage of the agent's answer, a tool call or a notice.
 type ChatItem struct {
@@ -325,9 +332,21 @@ func (r *chatRecorder) notice(kind TurnNoticeKind, message string) {
 	r.publish(chatEventNotice, chatNoticeEvent{r.turnID, r.next(), item, kind, message})
 }
 
+// notSaved says that the conversation of a turn was not saved, and that the
+// next turn continues previous.
+func notSaved(previous ChatConversation) ChatItem {
+	next := "The next turn starts a new conversation."
+	if previous.TranscriptID != "" {
+		next = fmt.Sprintf("The next turn goes on after turn %d.", previous.SavedTurn)
+	}
+	return ChatItem{Type: ChatItemNotice, Notice: noticeNotSaved,
+		Text: "The conversation of this turn could not be saved, so the agent will not remember it. " + next}
+}
+
 // finish ends the activity and returns it. answer is the last answer of the
-// agent, which is added when it may be missing.
-func (r *chatRecorder) finish(answer string) ChatActivity {
+// agent, which is added when it may be missing. last lists notices about the
+// whole turn. Both are kept even when the turn showed too much.
+func (r *chatRecorder) finish(answer string, last ...ChatItem) ChatActivity {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.endPassage()
@@ -335,6 +354,10 @@ func (r *chatRecorder) finish(answer string) ChatActivity {
 		text, _ := cutText(r.redact.String(answer), maxChatAnswer)
 		r.activity.Items = append(r.activity.Items, ChatItem{Type: ChatItemText, Text: text})
 		r.publish(chatEventText, chatTextEvent{r.turnID, r.next(), len(r.activity.Items) - 1, text})
+	}
+	for _, item := range last {
+		r.activity.Items = append(r.activity.Items, item)
+		r.publish(chatEventNotice, chatNoticeEvent{r.turnID, r.next(), len(r.activity.Items) - 1, item.Notice, item.Text})
 	}
 	return r.activity
 }
