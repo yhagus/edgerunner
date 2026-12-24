@@ -5,7 +5,7 @@ const props = defineProps<{
 }>()
 
 const text = computed(() => {
-  const name = props.run.launchedBy?.name ?? 'a deleted user'
+  const name = props.run.launchedBy?.name ?? deletedUserName
   if (props.run.chatThreadId) return `by the agent for ${name}`
   // The name outlives the Scheduled Run, its ID does not.
   return props.run.scheduledRunName ? `on schedule for ${name}` : `by ${name}`

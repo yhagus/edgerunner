@@ -66,7 +66,7 @@ it appears, so no shared file changes:
 <script setup lang="ts">
 definePageMeta({
   permission: 'projects:read',
-  navigation: { section: 'workspace', label: 'Projects', icon: 'i-lucide-folder', order: 10 },
+  navigation: { section: 'general', label: 'Projects', icon: 'i-lucide-folder', order: 10 },
 })
 </script>
 
@@ -75,7 +75,7 @@ definePageMeta({
 </template>
 ```
 
-Sections are `workspace`, `administration`, `account` and `project`. `/` opens
+Sections are `general`, `administration`, `account` and `project`. `/` opens
 the first entry that the user may see. Write icons as literals: the build
 bundles the ones it finds in the sources.
 

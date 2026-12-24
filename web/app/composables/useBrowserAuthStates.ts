@@ -10,7 +10,7 @@ export function useBrowserAuthStates() {
   return {
     listAuthStates: (environmentId: string) =>
       unwrap(api.GET(base, { params: { path: { projectId, environmentId } } })),
-    /** Saves the session of the browser of a live Test Run, for its Target Environment. */
+    /** Saves the browser session of a live Test Run, for its Target Environment. */
     saveAuthState: (
       testRunId: string,
       body: Schemas['BrowserAuthStateServiceCreateBrowserAuthStateBody'],

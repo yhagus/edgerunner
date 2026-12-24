@@ -4,7 +4,7 @@ import type * as v from 'valibot'
 import { apiErrorOf } from '~/api/api-error'
 
 /**
- * Saves the session of the browser of a live Test Run as a Browser Auth State. It has a
+ * Saves the browser session of a live Test Run as a Browser Auth State. It has a
  * z-index because it also opens from the full-size view, itself a dialog.
  */
 const props = defineProps<{
@@ -91,7 +91,7 @@ async function handleSubmit({
           color="warning"
           variant="subtle"
           :title="`${takenLabel} exists already`"
-          description="Replace its session, for example because the login has expired, or enter another label. Run Presets with it use the new session from then on."
+          description="Replace its browser session, for example because the login has expired, or enter another label. Run Presets with it use the new browser session from then on."
           :ui="{ title: 'text-highlighted', description: 'text-default' }"
         />
       </UForm>

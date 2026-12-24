@@ -4,13 +4,13 @@ import type { NavigationItem } from '~/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
-const workspace = useNavigation('workspace')
+const general = useNavigation('general')
 const administration = useNavigation('administration')
 const account = useNavigation('account')
 
 const groups = computed(() =>
   [
-    { label: 'Workspace', entries: workspace.value },
+    { label: 'General', entries: general.value },
     { label: 'Administration', entries: administration.value },
     { label: 'Account', entries: account.value },
   ]

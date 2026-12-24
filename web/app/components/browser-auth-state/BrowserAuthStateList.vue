@@ -112,7 +112,7 @@ async function deleteState() {
         <p class="text-xs text-muted">{{ browserAuthStateContent(state) }}</p>
         <p class="text-xs text-muted md:hidden">
           Saved <NuxtTime :datetime="state.capturedAt" relative numeric="auto" title /> by
-          {{ state.capturedBy?.name ?? 'a deleted account' }}
+          {{ state.capturedBy?.name ?? deletedUserName }}
         </p>
         <div v-if="presetsWith(state).length > 0" class="mt-1 text-xs text-muted md:hidden">
           Used by
@@ -139,7 +139,7 @@ async function deleteState() {
       </template>
       <template #capturedAt-cell="{ row: { original: state } }">
         <NuxtTime :datetime="state.capturedAt" relative numeric="auto" title />
-        <p class="text-xs text-muted">by {{ state.capturedBy?.name ?? 'a deleted account' }}</p>
+        <p class="text-xs text-muted">by {{ state.capturedBy?.name ?? deletedUserName }}</p>
       </template>
       <template #actions-cell="{ row: { original: state } }">
         <div class="flex justify-end">

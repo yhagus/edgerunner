@@ -55,7 +55,7 @@ const ownership = computed(() => {
   if (!schedule) return 'Its Test Runs use your permission.'
   if (schedule.owner?.userId === profile.value?.id)
     return 'Its Test Runs keep using your permission.'
-  const now = schedule.owner?.name ?? 'an account that was deleted'
+  const now = schedule.owner?.name ?? deletedUserName
   return `Its Test Runs use the permission of ${now}. After saving, they use yours.`
 })
 

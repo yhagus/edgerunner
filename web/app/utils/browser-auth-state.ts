@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import type { Schemas } from '~/api/api-client'
 
-/** A saved session of a browser. The API never returns what is in it. */
+/** A saved browser session. The API never returns what is in it. */
 export type BrowserAuthState = Schemas['BrowserAuthStateView']
 
 /** The API's limit, see api/project/v1/browser_auth_state.proto. */
@@ -22,8 +22,10 @@ export const browserAuthStateErrors = {
   BROWSER_NOT_OPEN: 'No page is open in the browser right now. Try again when there is one.',
   BROWSER_AUTH_STATE_EMPTY:
     'The browser has no cookies and nothing in its storage yet. Sign in first.',
-  BROWSER_AUTH_STATE_TOO_LARGE: 'The session is larger than 1 MiB, the most that can be saved.',
-  TAKEOVER_HELD: 'Somebody else has control of the browser, so only they can save its session.',
+  BROWSER_AUTH_STATE_TOO_LARGE:
+    'The browser session is larger than 1 MiB, the most that can be saved.',
+  TAKEOVER_HELD:
+    'Somebody else has control of the browser, so only they can save the browser session.',
   TAKEOVER_LOST: 'You no longer have control of the browser. Take control again, then save.',
 }
 
