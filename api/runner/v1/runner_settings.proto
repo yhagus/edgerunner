@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package api.runner.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/runner/v1;runnerv1";
+
+// RunnerSettingsService manages the guardrails of the runners. They start with
+// the RUNNER_* configuration. The first change stores all of them, and from
+// then on the configuration no longer counts.
+service RunnerSettingsService {
+  rpc GetRunnerSettings(GetRunnerSettingsRequest) returns (RunnerSettingsView) {
+    option (google.api.http) = {get: "/api/v1/runner-settings"};
+    option (api.policy.v1.access) = {permission: "runner_settings:read"};
+  }
+  // UpdateRunnerSettings changes the settings that the request has. They apply
+  // to every turn and Test Run that gets its runner afterwards, in all
+  // processes; the others go on as they started. A lower max_concurrent stops
+  // nothing: new runs wait until enough others ended.
+  rpc UpdateRunnerSettings(UpdateRunnerSettingsRequest) returns (RunnerSettingsView) {
+    option (google.api.http) = {patch: "/api/v1/runner-settings" body: "*"};
+    option (api.policy.v1.access) = {permission: "runner_settings:update"};
+  }
+}
+
+message RunnerSettingsView {
+  // Runners at once, over all turns and Test Runs of all Projects. A Test Run
+  // that an agent starts while every slot is taken shares the slot of its turn,
+  // so there can be up to twice as many containers.
+  int32 max_concurrent = 1;
+  // The longest Chat Thread turn. Waiting for a runner does not count.
+  int32 turn_timeout_seconds = 2;
+  // The longest Test Run. Waiting for a runner does not count.
+  int32 run_timeout_seconds = 3;
+  // A runner that does nothing for this long is removed.
+  int32 idle_timeout_seconds = 4;
+  // The most calls to the model for one prompt.
+  int32 max_prompt_turns = 5;
+  // The most that one prompt may cost by the estimate of Claude Code, which can
+  // be a guess for models without a list price. 0 sets no budget.
+  double max_prompt_budget_usd = 6;
+  // null while the settings are those of the configuration.
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message GetRunnerSettingsRequest {}
+message UpdateRunnerSettingsRequest {
+  optional int32 max_concurrent = 1 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // The timeouts are at most 8 hours.
+  optional int32 turn_timeout_seconds = 2 [(buf.validate.field).int32 = {gte: 1 lte: 28800}];
+  optional int32 run_timeout_seconds = 3 [(buf.validate.field).int32 = {gte: 1 lte: 28800}];
+  optional int32 idle_timeout_seconds = 4 [(buf.validate.field).int32 = {gte: 1 lte: 28800}];
+  optional int32 max_prompt_turns = 5 [(buf.validate.field).int32 = {gte: 1 lte: 1000}];
+  optional double max_prompt_budget_usd = 6 [(buf.validate.field).double = {gte: 0 lte: 10000}];
+}

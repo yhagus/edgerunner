@@ -92,7 +92,8 @@ func TestChatTurnSurvivesItsWorker(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			stack := support.NewStack(t, nil)
+			// The next turn needs the slot of the interrupted one.
+			stack := support.NewStack(t, map[string]string{"RUNNER_MAX_CONCURRENT": "1"})
 			c := newChatStage(t, stack, stack.Start(t, "api"))
 			worker := stack.Start(t, "worker")
 			stack.ScriptRunner(t, fake.Script{Match: "Work on", Turn: []fake.Step{

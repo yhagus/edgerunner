@@ -126,7 +126,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer git.close()
-	runners, err := newRunnerFeature(cfg, logger, store, git, secrets)
+	runners, err := newRunnerFeature(cfg, logger, store, cache, audit, git, secrets)
 	if err != nil {
 		return err
 	}
@@ -141,10 +141,11 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
-		Artifacts:   &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		TestRuns:    testRuns.service,
-		ChatThreads: chat.threads,
-		QAFindings:  findings,
+		Artifacts:      &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		TestRuns:       testRuns.service,
+		ChatThreads:    chat.threads,
+		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
+		QAFindings: findings,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server

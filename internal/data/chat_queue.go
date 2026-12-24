@@ -30,21 +30,19 @@ const (
 type ChatTurnQueue struct {
 	client    *asynq.Client
 	inspector *asynq.Inspector
-	timeout   time.Duration
 }
 
 // NewChatTurnQueue connects lazily to logical database db of Redis at addr.
-// timeout is the longest a turn takes with everything around it. Close
-// releases the connections.
-func NewChatTurnQueue(addr string, db int, timeout time.Duration) *ChatTurnQueue {
-	return &ChatTurnQueue{client: asynq.NewClient(queueRedis(addr, db)), inspector: asynq.NewInspector(queueRedis(addr, db)), timeout: timeout}
+// Close releases the connections.
+func NewChatTurnQueue(addr string, db int) *ChatTurnQueue {
+	return &ChatTurnQueue{client: asynq.NewClient(queueRedis(addr, db)), inspector: asynq.NewInspector(queueRedis(addr, db))}
 }
 
 func (q *ChatTurnQueue) Close() error { return errors.Join(q.client.Close(), q.inspector.Close()) }
 
 // EnqueueTurn implements biz.ChatTurnQueue.
 func (q *ChatTurnQueue) EnqueueTurn(ctx context.Context, turnID string) error {
-	task := asynq.NewTask(chatTurnTask, []byte(turnID), asynq.TaskID(turnID), asynq.Queue(chatQueue), asynq.MaxRetry(chatTurnRetries), asynq.Timeout(q.timeout))
+	task := asynq.NewTask(chatTurnTask, []byte(turnID), asynq.TaskID(turnID), asynq.Queue(chatQueue), asynq.MaxRetry(chatTurnRetries), asynq.Timeout(noTaskTimeout))
 	_, err := q.client.EnqueueContext(ctx, task)
 	if errors.Is(err, asynq.ErrTaskIDConflict) {
 		err = q.revive(turnID)
@@ -78,13 +76,13 @@ type ChatTurnWorker struct {
 }
 
 // NewChatTurnWorker prepares a worker that passes the IDs of queued turns to
-// run, up to concurrency at a time.
-func NewChatTurnWorker(addr string, db, concurrency int, logger *slog.Logger, run func(context.Context, string) error) *ChatTurnWorker {
+// run.
+func NewChatTurnWorker(addr string, db int, logger *slog.Logger, run func(context.Context, string) error) *ChatTurnWorker {
 	logger = logger.With("component", "chat")
 	w := &ChatTurnWorker{run: run}
 	w.ctx, w.cancel = context.WithCancelCause(context.Background())
 	w.server = asynq.NewServer(queueRedis(addr, db), asynq.Config{
-		Concurrency:     concurrency,
+		Concurrency:     runnerTasks,
 		Queues:          map[string]int{chatQueue: 1},
 		BaseContext:     func() context.Context { return w.ctx },
 		ShutdownTimeout: 12 * time.Second, // Kratos waits for 15.

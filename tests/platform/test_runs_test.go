@@ -35,6 +35,7 @@ type testRun struct {
 	DurationMS                                              float64
 	CreatedAt                                               time.Time
 	StartedAt, CancelRequestedAt, FinishedAt                *time.Time
+	WaitingForRunnerSince                                   *time.Time
 	OmittedArtifacts                                        []struct {
 		Name, Reason string
 		Size         float64

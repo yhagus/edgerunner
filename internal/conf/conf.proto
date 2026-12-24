@@ -112,6 +112,9 @@ message Runner {
   repeated string allowed_networks = 10;
   // The workspace root as the Docker host sees it, if that differs.
   string host_workspace_root = 11;
+  // The most that one prompt may cost by the estimate of Claude Code; 0 sets
+  // no budget.
+  double max_prompt_budget_usd = 12;
 }
 
 // Artifacts selects where Test Artifacts are stored and for how long.

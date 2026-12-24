@@ -40,6 +40,7 @@ const (
 // as server-sent events, outside Protobuf. Its events only preview what this
 // service returns:
 //
+//	waiting_for_runner {since}: as many runners as allowed are busy
 //	run_started {startedAt}
 //	tests_found {total}
 //	test_started {id, title, file, line, attempt}
@@ -161,6 +162,7 @@ func (c *testRunServiceClient) CreateTestRunEventLink(ctx context.Context, in *C
 // as server-sent events, outside Protobuf. Its events only preview what this
 // service returns:
 //
+//	waiting_for_runner {since}: as many runners as allowed are busy
 //	run_started {startedAt}
 //	tests_found {total}
 //	test_started {id, title, file, line, attempt}

@@ -38,6 +38,7 @@ type testRun struct {
 	OmittedCount      int
 	Omitted           []biz.OmittedArtifact `gorm:"serializer:json"`
 	CreatedAt         time.Time
+	WaitingSince      *time.Time
 	StartedAt         *time.Time
 	CancelRequestedAt *time.Time
 	FinishedAt        *time.Time
@@ -67,7 +68,7 @@ func (row testRun) entity() biz.TestRun {
 		Failure:          biz.TestRunFailure{Code: row.FailureCode, Detail: row.FailureDetail},
 		Counts:           biz.TestCounts{Total: row.Total, Passed: row.Passed, Failed: row.Failed, Skipped: row.Skipped, Flaky: row.Flaky},
 		ResultsTruncated: row.ResultsTruncated, Omitted: biz.OmittedArtifacts{Count: row.OmittedCount, Named: row.Omitted},
-		CreatedAt: row.CreatedAt, StartedAt: row.StartedAt, CancelRequestedAt: row.CancelRequestedAt, FinishedAt: row.FinishedAt}
+		CreatedAt: row.CreatedAt, WaitingSince: row.WaitingSince, StartedAt: row.StartedAt, CancelRequestedAt: row.CancelRequestedAt, FinishedAt: row.FinishedAt}
 }
 
 // value returns the text behind s, or "" for NULL.
@@ -185,6 +186,12 @@ func (s *Store) StartTestRun(ctx context.Context, id string, environment biz.Tar
 // SetTestRunAssets implements biz.TestRunRepo.
 func (s *Store) SetTestRunAssets(ctx context.Context, id, commit string) error {
 	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunRunning, map[string]any{"assets_commit": commit})
+	return err
+}
+
+// SetTestRunWaiting implements biz.TestRunRepo.
+func (s *Store) SetTestRunWaiting(ctx context.Context, id string, since time.Time) error {
+	_, err := changeTestRun(s.db.WithContext(ctx), id, biz.TestRunQueued, map[string]any{"waiting_since": since})
 	return err
 }
 

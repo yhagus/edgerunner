@@ -392,16 +392,21 @@ type ChatTurnView struct {
 	// Something is missing from items because the turn showed too much. The last
 	// answer of the agent is always there.
 	ItemsTruncated bool `protobuf:"varint,15,opt,name=items_truncated,json=itemsTruncated,proto3" json:"items_truncated,omitempty"`
-	// Zero until the turn ended, and for a turn that Claude Code did not finish.
+	// Zero until the turn ended, and but for the durations also for a turn that
+	// Claude Code did not finish.
 	Usage     *ChatTurnUsage         `protobuf:"bytes,16,opt,name=usage,proto3" json:"usage,omitempty"`
 	Assets    *ChatTurnAssets        `protobuf:"bytes,17,opt,name=assets,proto3" json:"assets,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Null while the turn is queued.
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	// Null until the turn ended.
-	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// When the queued turn began to wait because as many runners as allowed were
+	// busy; null when it did not have to. The turn waits as long as its status is
+	// queued. It can be cancelled, and its timeout has not begun.
+	WaitingForRunnerSince *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=waiting_for_runner_since,json=waitingForRunnerSince,proto3" json:"waiting_for_runner_since,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ChatTurnView) Reset() {
@@ -570,6 +575,13 @@ func (x *ChatTurnView) GetStartedAt() *timestamppb.Timestamp {
 func (x *ChatTurnView) GetEndedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *ChatTurnView) GetWaitingForRunnerSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WaitingForRunnerSince
 	}
 	return nil
 }
@@ -884,8 +896,9 @@ type ChatTurnUsage struct {
 	CacheCreationTokens int32                  `protobuf:"varint,3,opt,name=cache_creation_tokens,json=cacheCreationTokens,proto3" json:"cache_creation_tokens,omitempty"`
 	CacheReadTokens     int32                  `protobuf:"varint,4,opt,name=cache_read_tokens,json=cacheReadTokens,proto3" json:"cache_read_tokens,omitempty"`
 	ModelCalls          int32                  `protobuf:"varint,5,opt,name=model_calls,json=modelCalls,proto3" json:"model_calls,omitempty"`
-	// An estimate for this turn alone, not a bill. It is a guess unless
-	// cost_known, because the model has no list price.
+	// An estimate for this turn alone, not a bill. Unless cost_known, it is
+	// unknown or a guess, because the model has no list price. Users without
+	// usage:read always get 0 and cost_known false.
 	CostUsd    float64 `protobuf:"fixed64,6,opt,name=cost_usd,json=costUsd,proto3" json:"cost_usd,omitempty"`
 	CostKnown  bool    `protobuf:"varint,7,opt,name=cost_known,json=costKnown,proto3" json:"cost_known,omitempty"`
 	DurationMs int32   `protobuf:"varint,8,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
@@ -1006,7 +1019,7 @@ type ChatTurnAssets struct {
 	Skipped      []*ChatSkippedAsset `protobuf:"bytes,5,rep,name=skipped,proto3" json:"skipped,omitempty"`
 	SkippedTotal int32               `protobuf:"varint,6,opt,name=skipped_total,json=skippedTotal,proto3" json:"skipped_total,omitempty"`
 	// Set when nothing was committed: an operator finds the files in this
-	// Workspace for about a day.
+	// Workspace for at least a day.
 	WorkspaceId   string `protobuf:"bytes,7,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2074,7 +2087,7 @@ const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12)\n" +
-	"\x04user\x18\x04 \x01(\v2\x15.api.chat.v1.ChatUserR\x04user\"\xdc\x06\n" +
+	"\x04user\x18\x04 \x01(\v2\x15.api.chat.v1.ChatUserR\x04user\"\xb1\a\n" +
 	"\fChatTurnView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x16\n" +
@@ -2098,7 +2111,8 @@ const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"created_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"started_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
-	"\bended_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\"?\n" +
+	"\bended_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12S\n" +
+	"\x18waiting_for_runner_since\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x15waitingForRunnerSince\"?\n" +
 	"\x0fChatTurnFailure\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\xbc\x01\n" +
@@ -2296,40 +2310,41 @@ var file_api_chat_v1_chat_thread_proto_depIdxs = []int32{
 	28, // 13: api.chat.v1.ChatTurnView.created_at:type_name -> google.protobuf.Timestamp
 	28, // 14: api.chat.v1.ChatTurnView.started_at:type_name -> google.protobuf.Timestamp
 	28, // 15: api.chat.v1.ChatTurnView.ended_at:type_name -> google.protobuf.Timestamp
-	9,  // 16: api.chat.v1.ChatItem.tool:type_name -> api.chat.v1.ChatToolUse
-	12, // 17: api.chat.v1.ChatTurnAssets.conflicts:type_name -> api.chat.v1.ChatAssetConflict
-	13, // 18: api.chat.v1.ChatTurnAssets.skipped:type_name -> api.chat.v1.ChatSkippedAsset
-	3,  // 19: api.chat.v1.ListChatThreadsResponse.items:type_name -> api.chat.v1.ChatThreadView
-	1,  // 20: api.chat.v1.CreateChatThreadRequest.branch_overrides:type_name -> api.chat.v1.BranchOverride
-	2,  // 21: api.chat.v1.UpdateChatThreadRequest.branch_overrides:type_name -> api.chat.v1.BranchOverrides
-	2,  // 22: api.chat.v1.CreateChatTurnRequest.branch_overrides:type_name -> api.chat.v1.BranchOverrides
-	5,  // 23: api.chat.v1.ListChatTurnsResponse.items:type_name -> api.chat.v1.ChatTurnView
-	28, // 24: api.chat.v1.CreateChatEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	14, // 25: api.chat.v1.ChatThreadService.ListChatThreads:input_type -> api.chat.v1.ListChatThreadsRequest
-	16, // 26: api.chat.v1.ChatThreadService.GetChatThread:input_type -> api.chat.v1.GetChatThreadRequest
-	17, // 27: api.chat.v1.ChatThreadService.CreateChatThread:input_type -> api.chat.v1.CreateChatThreadRequest
-	18, // 28: api.chat.v1.ChatThreadService.UpdateChatThread:input_type -> api.chat.v1.UpdateChatThreadRequest
-	19, // 29: api.chat.v1.ChatThreadService.DeleteChatThread:input_type -> api.chat.v1.DeleteChatThreadRequest
-	21, // 30: api.chat.v1.ChatThreadService.CreateChatTurn:input_type -> api.chat.v1.CreateChatTurnRequest
-	22, // 31: api.chat.v1.ChatThreadService.ListChatTurns:input_type -> api.chat.v1.ListChatTurnsRequest
-	24, // 32: api.chat.v1.ChatThreadService.GetChatTurn:input_type -> api.chat.v1.GetChatTurnRequest
-	25, // 33: api.chat.v1.ChatThreadService.CancelChatTurn:input_type -> api.chat.v1.CancelChatTurnRequest
-	26, // 34: api.chat.v1.ChatThreadService.CreateChatEventLink:input_type -> api.chat.v1.CreateChatEventLinkRequest
-	15, // 35: api.chat.v1.ChatThreadService.ListChatThreads:output_type -> api.chat.v1.ListChatThreadsResponse
-	3,  // 36: api.chat.v1.ChatThreadService.GetChatThread:output_type -> api.chat.v1.ChatThreadView
-	3,  // 37: api.chat.v1.ChatThreadService.CreateChatThread:output_type -> api.chat.v1.ChatThreadView
-	3,  // 38: api.chat.v1.ChatThreadService.UpdateChatThread:output_type -> api.chat.v1.ChatThreadView
-	20, // 39: api.chat.v1.ChatThreadService.DeleteChatThread:output_type -> api.chat.v1.DeleteChatThreadResponse
-	5,  // 40: api.chat.v1.ChatThreadService.CreateChatTurn:output_type -> api.chat.v1.ChatTurnView
-	23, // 41: api.chat.v1.ChatThreadService.ListChatTurns:output_type -> api.chat.v1.ListChatTurnsResponse
-	5,  // 42: api.chat.v1.ChatThreadService.GetChatTurn:output_type -> api.chat.v1.ChatTurnView
-	5,  // 43: api.chat.v1.ChatThreadService.CancelChatTurn:output_type -> api.chat.v1.ChatTurnView
-	27, // 44: api.chat.v1.ChatThreadService.CreateChatEventLink:output_type -> api.chat.v1.CreateChatEventLinkResponse
-	35, // [35:45] is the sub-list for method output_type
-	25, // [25:35] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	28, // 16: api.chat.v1.ChatTurnView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
+	9,  // 17: api.chat.v1.ChatItem.tool:type_name -> api.chat.v1.ChatToolUse
+	12, // 18: api.chat.v1.ChatTurnAssets.conflicts:type_name -> api.chat.v1.ChatAssetConflict
+	13, // 19: api.chat.v1.ChatTurnAssets.skipped:type_name -> api.chat.v1.ChatSkippedAsset
+	3,  // 20: api.chat.v1.ListChatThreadsResponse.items:type_name -> api.chat.v1.ChatThreadView
+	1,  // 21: api.chat.v1.CreateChatThreadRequest.branch_overrides:type_name -> api.chat.v1.BranchOverride
+	2,  // 22: api.chat.v1.UpdateChatThreadRequest.branch_overrides:type_name -> api.chat.v1.BranchOverrides
+	2,  // 23: api.chat.v1.CreateChatTurnRequest.branch_overrides:type_name -> api.chat.v1.BranchOverrides
+	5,  // 24: api.chat.v1.ListChatTurnsResponse.items:type_name -> api.chat.v1.ChatTurnView
+	28, // 25: api.chat.v1.CreateChatEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	14, // 26: api.chat.v1.ChatThreadService.ListChatThreads:input_type -> api.chat.v1.ListChatThreadsRequest
+	16, // 27: api.chat.v1.ChatThreadService.GetChatThread:input_type -> api.chat.v1.GetChatThreadRequest
+	17, // 28: api.chat.v1.ChatThreadService.CreateChatThread:input_type -> api.chat.v1.CreateChatThreadRequest
+	18, // 29: api.chat.v1.ChatThreadService.UpdateChatThread:input_type -> api.chat.v1.UpdateChatThreadRequest
+	19, // 30: api.chat.v1.ChatThreadService.DeleteChatThread:input_type -> api.chat.v1.DeleteChatThreadRequest
+	21, // 31: api.chat.v1.ChatThreadService.CreateChatTurn:input_type -> api.chat.v1.CreateChatTurnRequest
+	22, // 32: api.chat.v1.ChatThreadService.ListChatTurns:input_type -> api.chat.v1.ListChatTurnsRequest
+	24, // 33: api.chat.v1.ChatThreadService.GetChatTurn:input_type -> api.chat.v1.GetChatTurnRequest
+	25, // 34: api.chat.v1.ChatThreadService.CancelChatTurn:input_type -> api.chat.v1.CancelChatTurnRequest
+	26, // 35: api.chat.v1.ChatThreadService.CreateChatEventLink:input_type -> api.chat.v1.CreateChatEventLinkRequest
+	15, // 36: api.chat.v1.ChatThreadService.ListChatThreads:output_type -> api.chat.v1.ListChatThreadsResponse
+	3,  // 37: api.chat.v1.ChatThreadService.GetChatThread:output_type -> api.chat.v1.ChatThreadView
+	3,  // 38: api.chat.v1.ChatThreadService.CreateChatThread:output_type -> api.chat.v1.ChatThreadView
+	3,  // 39: api.chat.v1.ChatThreadService.UpdateChatThread:output_type -> api.chat.v1.ChatThreadView
+	20, // 40: api.chat.v1.ChatThreadService.DeleteChatThread:output_type -> api.chat.v1.DeleteChatThreadResponse
+	5,  // 41: api.chat.v1.ChatThreadService.CreateChatTurn:output_type -> api.chat.v1.ChatTurnView
+	23, // 42: api.chat.v1.ChatThreadService.ListChatTurns:output_type -> api.chat.v1.ListChatTurnsResponse
+	5,  // 43: api.chat.v1.ChatThreadService.GetChatTurn:output_type -> api.chat.v1.ChatTurnView
+	5,  // 44: api.chat.v1.ChatThreadService.CancelChatTurn:output_type -> api.chat.v1.ChatTurnView
+	27, // 45: api.chat.v1.ChatThreadService.CreateChatEventLink:output_type -> api.chat.v1.CreateChatEventLinkResponse
+	36, // [36:46] is the sub-list for method output_type
+	26, // [26:36] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_api_chat_v1_chat_thread_proto_init() }

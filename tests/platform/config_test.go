@@ -68,6 +68,8 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		{"turn timeout", map[string]string{"RUNNER_TURN_TIMEOUT": "soon"}, "RUNNER_TURN_TIMEOUT"},
 		{"run timeout", map[string]string{"RUNNER_RUN_TIMEOUT": "-1m"}, "RUNNER_RUN_TIMEOUT"},
 		{"idle timeout", map[string]string{"RUNNER_IDLE_TIMEOUT": "500ms"}, "RUNNER_IDLE_TIMEOUT"},
+		{"turn timeout beyond the clean-up of Workspaces", map[string]string{"RUNNER_TURN_TIMEOUT": "9h"}, "RUNNER_TURN_TIMEOUT"},
+		{"prompt budget", map[string]string{"RUNNER_MAX_PROMPT_BUDGET_USD": "NaN"}, "RUNNER_MAX_PROMPT_BUDGET_USD"},
 		{"prompt turns", map[string]string{"RUNNER_MAX_PROMPT_TURNS": "many"}, "RUNNER_MAX_PROMPT_TURNS"},
 		{"artifact driver", map[string]string{"ARTIFACT_DRIVER": "ftp"}, "ARTIFACT_DRIVER"},
 		{"retention", map[string]string{"ARTIFACT_RETENTION_DAYS": "0"}, "ARTIFACT_RETENTION_DAYS"},
@@ -141,7 +143,7 @@ func TestPlatformSettings(t *testing.T) {
 		"RUNNER_EXECUTOR": "fake", "RUNNER_FAKE_DIR": "/srv/qa/fake",
 		"RUNNER_IMAGE": "registry.acme.internal/runner:2", "RUNNER_NETWORK": "qa", "RUNNER_MAX_CONCURRENT": "8",
 		"RUNNER_ALLOWED_NETWORKS": "10.1.0.0/16, 10.2.3.4:8443,fd12::/16,[fd34::1]:443", "RUNNER_HOST_WORKSPACE_ROOT": "/var/lib/docker/volumes/qa/_data/workspaces",
-		"RUNNER_TURN_TIMEOUT": "20m", "RUNNER_RUN_TIMEOUT": "1h", "RUNNER_IDLE_TIMEOUT": "2m", "RUNNER_MAX_PROMPT_TURNS": "12",
+		"RUNNER_TURN_TIMEOUT": "20m", "RUNNER_RUN_TIMEOUT": "1h", "RUNNER_IDLE_TIMEOUT": "2m", "RUNNER_MAX_PROMPT_TURNS": "12", "RUNNER_MAX_PROMPT_BUDGET_USD": "2.5",
 		"ARTIFACT_DRIVER": "s3", "ARTIFACT_RETENTION_DAYS": "7", "ARTIFACT_RUN_MAX_FILES": "20", "ARTIFACT_RUN_MAX_MB": "30", "ARTIFACT_S3_ENDPOINT": "https://s3.acme.internal/", "ARTIFACT_S3_REGION": "auto",
 		"ARTIFACT_S3_BUCKET": "qa-artifacts", "ARTIFACT_S3_ACCESS_KEY_ID": "qa-writer", "ARTIFACT_S3_SECRET_ACCESS_KEY": "s3-signing-value",
 	} {
@@ -153,7 +155,7 @@ func TestPlatformSettings(t *testing.T) {
 		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowLocalRemotes: true,
 		Runner: &conf.Runner{Executor: "fake", FakeDir: "/srv/qa/fake", Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
 			AllowedNetworks: []string{"10.1.0.0/16", "10.2.3.4/32:8443", "fd12::/16", "[fd34::1/128]:443"}, HostWorkspaceRoot: "/var/lib/docker/volumes/qa/_data/workspaces",
-			TurnTimeoutSeconds: 1200, RunTimeoutSeconds: 3600, IdleTimeoutSeconds: 120, MaxPromptTurns: 12},
+			TurnTimeoutSeconds: 1200, RunTimeoutSeconds: 3600, IdleTimeoutSeconds: 120, MaxPromptTurns: 12, MaxPromptBudgetUsd: 2.5},
 		Artifacts: &conf.Artifacts{Driver: "s3", RetentionDays: 7, RunMaxFiles: 20, RunMaxMb: 30, S3: &conf.S3{Endpoint: "https://s3.acme.internal", Region: "auto",
 			Bucket: "qa-artifacts", AccessKeyId: "qa-writer", SecretAccessKey: "s3-signing-value"}},
 	}
