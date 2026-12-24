@@ -19,13 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TestRunService_CreateTestRun_FullMethodName          = "/api.project.v1.TestRunService/CreateTestRun"
-	TestRunService_ListTestRuns_FullMethodName           = "/api.project.v1.TestRunService/ListTestRuns"
-	TestRunService_GetTestRun_FullMethodName             = "/api.project.v1.TestRunService/GetTestRun"
-	TestRunService_CancelTestRun_FullMethodName          = "/api.project.v1.TestRunService/CancelTestRun"
-	TestRunService_ListTestRunResults_FullMethodName     = "/api.project.v1.TestRunService/ListTestRunResults"
-	TestRunService_ListTestRunArtifacts_FullMethodName   = "/api.project.v1.TestRunService/ListTestRunArtifacts"
-	TestRunService_CreateTestRunEventLink_FullMethodName = "/api.project.v1.TestRunService/CreateTestRunEventLink"
+	TestRunService_CreateTestRun_FullMethodName            = "/api.project.v1.TestRunService/CreateTestRun"
+	TestRunService_ListTestRuns_FullMethodName             = "/api.project.v1.TestRunService/ListTestRuns"
+	TestRunService_GetTestRun_FullMethodName               = "/api.project.v1.TestRunService/GetTestRun"
+	TestRunService_CancelTestRun_FullMethodName            = "/api.project.v1.TestRunService/CancelTestRun"
+	TestRunService_ListTestRunResults_FullMethodName       = "/api.project.v1.TestRunService/ListTestRunResults"
+	TestRunService_ListTestRunArtifacts_FullMethodName     = "/api.project.v1.TestRunService/ListTestRunArtifacts"
+	TestRunService_CreateTestRunEventLink_FullMethodName   = "/api.project.v1.TestRunService/CreateTestRunEventLink"
+	TestRunService_CreateTestRunPreviewLink_FullMethodName = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
 )
 
 // TestRunServiceClient is the client API for TestRunService service.
@@ -48,9 +49,14 @@ const (
 //	  error, counts}, where counts has the fields of TestRunCounts
 //	log {lines: [{text, stderr}], skipped}, where skipped counts the lines
 //	  left out of the stream; the Test Artifact run.log has them
+//	preview {state}, where state is that of TestRunView.preview
 //	artifacts_saving {}
 //	run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //	reset {}: events are missing, load the run again
+//
+// GET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with
+// the screen of a run whose preview is starting or live, for noVNC. See "Live
+// preview" in the README.
 type TestRunServiceClient interface {
 	// CreateTestRun queues a run and returns it at once.
 	CreateTestRun(ctx context.Context, in *CreateTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error)
@@ -70,6 +76,10 @@ type TestRunServiceClient interface {
 	// CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
 	CreateTestRunEventLink(ctx context.Context, in *CreateTestRunEventLinkRequest, opts ...grpc.CallOption) (*CreateTestRunEventLinkResponse, error)
+	// CreateTestRunPreviewLink returns a short-lived URL of the live preview for
+	// a WebSocket, which cannot send an Authorization header. It fails with
+	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
+	CreateTestRunPreviewLink(ctx context.Context, in *CreateTestRunPreviewLinkRequest, opts ...grpc.CallOption) (*CreateTestRunPreviewLinkResponse, error)
 }
 
 type testRunServiceClient struct {
@@ -150,6 +160,16 @@ func (c *testRunServiceClient) CreateTestRunEventLink(ctx context.Context, in *C
 	return out, nil
 }
 
+func (c *testRunServiceClient) CreateTestRunPreviewLink(ctx context.Context, in *CreateTestRunPreviewLinkRequest, opts ...grpc.CallOption) (*CreateTestRunPreviewLinkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTestRunPreviewLinkResponse)
+	err := c.cc.Invoke(ctx, TestRunService_CreateTestRunPreviewLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TestRunServiceServer is the server API for TestRunService service.
 // All implementations must embed UnimplementedTestRunServiceServer
 // for forward compatibility.
@@ -170,9 +190,14 @@ func (c *testRunServiceClient) CreateTestRunEventLink(ctx context.Context, in *C
 //	  error, counts}, where counts has the fields of TestRunCounts
 //	log {lines: [{text, stderr}], skipped}, where skipped counts the lines
 //	  left out of the stream; the Test Artifact run.log has them
+//	preview {state}, where state is that of TestRunView.preview
 //	artifacts_saving {}
 //	run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //	reset {}: events are missing, load the run again
+//
+// GET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with
+// the screen of a run whose preview is starting or live, for noVNC. See "Live
+// preview" in the README.
 type TestRunServiceServer interface {
 	// CreateTestRun queues a run and returns it at once.
 	CreateTestRun(context.Context, *CreateTestRunRequest) (*TestRunView, error)
@@ -192,6 +217,10 @@ type TestRunServiceServer interface {
 	// CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
 	CreateTestRunEventLink(context.Context, *CreateTestRunEventLinkRequest) (*CreateTestRunEventLinkResponse, error)
+	// CreateTestRunPreviewLink returns a short-lived URL of the live preview for
+	// a WebSocket, which cannot send an Authorization header. It fails with
+	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
+	CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error)
 	mustEmbedUnimplementedTestRunServiceServer()
 }
 
@@ -222,6 +251,9 @@ func (UnimplementedTestRunServiceServer) ListTestRunArtifacts(context.Context, *
 }
 func (UnimplementedTestRunServiceServer) CreateTestRunEventLink(context.Context, *CreateTestRunEventLinkRequest) (*CreateTestRunEventLinkResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateTestRunEventLink not implemented")
+}
+func (UnimplementedTestRunServiceServer) CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTestRunPreviewLink not implemented")
 }
 func (UnimplementedTestRunServiceServer) mustEmbedUnimplementedTestRunServiceServer() {}
 func (UnimplementedTestRunServiceServer) testEmbeddedByValue()                        {}
@@ -370,6 +402,24 @@ func _TestRunService_CreateTestRunEventLink_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TestRunService_CreateTestRunPreviewLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTestRunPreviewLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TestRunServiceServer).CreateTestRunPreviewLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TestRunService_CreateTestRunPreviewLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TestRunServiceServer).CreateTestRunPreviewLink(ctx, req.(*CreateTestRunPreviewLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TestRunService_ServiceDesc is the grpc.ServiceDesc for TestRunService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -404,6 +454,10 @@ var TestRunService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateTestRunEventLink",
 			Handler:    _TestRunService_CreateTestRunEventLink_Handler,
+		},
+		{
+			MethodName: "CreateTestRunPreviewLink",
+			Handler:    _TestRunService_CreateTestRunPreviewLink_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

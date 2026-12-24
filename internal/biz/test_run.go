@@ -29,6 +29,7 @@ type TestRun struct {
 	// AssetsCommit is empty before the start and for uncommitted QA Assets.
 	AssetsCommit string
 	Status       TestRunStatus
+	Preview      PreviewState
 	// Failure is empty for a run that passed or has not ended.
 	Failure TestRunFailure
 	Counts  TestCounts
@@ -61,6 +62,9 @@ type TestSelection struct {
 	// test runs when it matches one of each. None means all.
 	Files, Tags []string
 	Retries     int
+	// SlowMotion is how long a browser that can be watched waits before each
+	// action.
+	SlowMotion time.Duration
 }
 
 // TestRunStatus is the state of a Test Run.
@@ -195,6 +199,9 @@ type TestRunRepo interface {
 	SetTestRunAssets(ctx context.Context, id, commit string) error
 	// SetTestRunWaiting records that a queued run waits for a runner.
 	SetTestRunWaiting(ctx context.Context, id string, since time.Time) error
+	// SetTestRunPreview changes the Preview of a running run. The end of a run
+	// also ends its preview.
+	SetTestRunPreview(ctx context.Context, id string, state PreviewState) error
 	// SaveTestRunProgress stores the counts and the results that changed. ok is
 	// false when the run is no longer running.
 	SaveTestRunProgress(ctx context.Context, id string, counts TestCounts, truncated bool, results []TestResult) (ok bool, err error)
@@ -282,12 +289,18 @@ func newTestRun(in NewTestRun, environment TargetEnvironment, refs []RepositoryR
 			return TestRun{}, err
 		}
 	}
+	if in.Selection.SlowMotion > 0 && !in.Selection.Mode.HasScreen() {
+		return TestRun{}, &InvalidField{Code: InvalidTestRun, Field: "slowMotionMs", Reason: "Only for a mode with a live preview"}
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return TestRun{}, err
 	}
 	run := TestRun{ID: id.String(), ProjectID: in.ProjectID, Environment: environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
-		ChatThreadID: in.ChatThreadID, Selection: in.Selection, Refs: refs, Status: status, CreatedAt: time.Now().UTC()}
+		ChatThreadID: in.ChatThreadID, Selection: in.Selection, Refs: refs, Status: status, Preview: PreviewNone, CreatedAt: time.Now().UTC()}
+	if in.Selection.Mode.HasScreen() {
+		run.Preview = PreviewStarting
+	}
 	if status == TestRunRunning {
 		run.StartedAt = new(run.CreatedAt)
 	}

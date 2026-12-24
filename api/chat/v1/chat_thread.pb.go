@@ -405,8 +405,10 @@ type ChatTurnView struct {
 	// busy; null when it did not have to. The turn waits as long as its status is
 	// queued. It can be cancelled, and its timeout has not begun.
 	WaitingForRunnerSince *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=waiting_for_runner_since,json=waitingForRunnerSince,proto3" json:"waiting_for_runner_since,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// As sent.
+	SlowMotionMs  int32 `protobuf:"varint,22,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChatTurnView) Reset() {
@@ -584,6 +586,13 @@ func (x *ChatTurnView) GetWaitingForRunnerSince() *timestamppb.Timestamp {
 		return x.WaitingForRunnerSince
 	}
 	return nil
+}
+
+func (x *ChatTurnView) GetSlowMotionMs() int32 {
+	if x != nil {
+		return x.SlowMotionMs
+	}
+	return 0
 }
 
 type ChatTurnFailure struct {
@@ -1623,8 +1632,11 @@ type CreateChatTurnRequest struct {
 	// they stay as they are.
 	TargetEnvironmentId *string          `protobuf:"bytes,6,opt,name=target_environment_id,json=targetEnvironmentId,proto3,oneof" json:"target_environment_id,omitempty"`
 	BranchOverrides     *BranchOverrides `protobuf:"bytes,7,opt,name=branch_overrides,json=branchOverrides,proto3" json:"branch_overrides,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// How long the browser waits before each action when the agent explores the
+	// Target Environment, so that people can follow it. 500 is a good choice.
+	SlowMotionMs  int32 `protobuf:"varint,8,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateChatTurnRequest) Reset() {
@@ -1704,6 +1716,13 @@ func (x *CreateChatTurnRequest) GetBranchOverrides() *BranchOverrides {
 		return x.BranchOverrides
 	}
 	return nil
+}
+
+func (x *CreateChatTurnRequest) GetSlowMotionMs() int32 {
+	if x != nil {
+		return x.SlowMotionMs
+	}
+	return 0
 }
 
 type ListChatTurnsRequest struct {
@@ -2087,7 +2106,7 @@ const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12)\n" +
-	"\x04user\x18\x04 \x01(\v2\x15.api.chat.v1.ChatUserR\x04user\"\xb1\a\n" +
+	"\x04user\x18\x04 \x01(\v2\x15.api.chat.v1.ChatUserR\x04user\"\xd7\a\n" +
 	"\fChatTurnView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x16\n" +
@@ -2112,7 +2131,8 @@ const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
 	"\bended_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12S\n" +
-	"\x18waiting_for_runner_since\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x15waitingForRunnerSince\"?\n" +
+	"\x18waiting_for_runner_since\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x15waitingForRunnerSince\x12$\n" +
+	"\x0eslow_motion_ms\x18\x16 \x01(\x05R\fslowMotionMs\"?\n" +
 	"\x0fChatTurnFailure\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\xbc\x01\n" +
@@ -2196,7 +2216,7 @@ const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x1a\n" +
-	"\x18DeleteChatThreadResponse\"\x86\x03\n" +
+	"\x18DeleteChatThreadResponse\"\xb8\x03\n" +
 	"\x15CreateChatTurnRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
@@ -2206,7 +2226,9 @@ const file_api_chat_v1_chat_thread_proto_rawDesc = "" +
 	"\x0fauth_profile_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\rauthProfileId\x12\x1e\n" +
 	"\x05model\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x05model\x12A\n" +
 	"\x15target_environment_id\x18\x06 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\x13targetEnvironmentId\x88\x01\x01\x12G\n" +
-	"\x10branch_overrides\x18\a \x01(\v2\x1c.api.chat.v1.BranchOverridesR\x0fbranchOverridesB\x18\n" +
+	"\x10branch_overrides\x18\a \x01(\v2\x1c.api.chat.v1.BranchOverridesR\x0fbranchOverrides\x120\n" +
+	"\x0eslow_motion_ms\x18\b \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\xd0\x0f(\x00R\fslowMotionMsB\x18\n" +
 	"\x16_target_environment_id\"\xab\x01\n" +
 	"\x14ListChatTurnsRequest\x12\x1d\n" +
 	"\n" +

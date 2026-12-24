@@ -72,16 +72,27 @@ func Main(m *testing.M) {
 }
 
 func runMain(m *testing.M) int {
-	ctx, cancel := context.WithTimeout(context.Background(), platformStartTimeout)
-	defer cancel()
-	p := &platform{}
-	defer p.close()
-	if err := p.start(ctx); err != nil {
+	stop, err := StartPlatform()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "start test platform:", err)
 		return 1
 	}
-	shared = p
+	defer stop()
 	return m.Run()
+}
+
+// StartPlatform does the part of Main before the tests, for a package whose
+// TestMain prepares more than that. The caller calls stop after the tests.
+func StartPlatform() (stop func(), err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), platformStartTimeout)
+	defer cancel()
+	p := &platform{}
+	if err := p.start(ctx); err != nil {
+		p.close()
+		return nil, err
+	}
+	shared = p
+	return p.close, nil
 }
 
 // start builds the commands while the containers boot, then prepares the

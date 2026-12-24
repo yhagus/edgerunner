@@ -1,6 +1,10 @@
 package server
 
-import "edgerunner/internal/service"
+import (
+	"sync"
+
+	"edgerunner/internal/service"
+)
 
 // Services holds the application services that every transport serves. To add
 // a service, add its field here, construct it in cmd/server/main.go and
@@ -38,4 +42,6 @@ type Services struct {
 
 	// Raw lists the HTTP routes that are not Protobuf operations.
 	Raw []RawRoute
+	// live is set by NewTransports. See patientServer.
+	live *sync.WaitGroup
 }

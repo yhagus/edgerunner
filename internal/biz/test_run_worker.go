@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"edgerunner/internal/redact"
 )
 
 const (
@@ -69,6 +71,7 @@ type TestRunWorker struct {
 	Events       LiveEvents
 	Leases       Leases
 	Queue        TestRunQueue
+	Screens      Screens
 	Limits       ArtifactLimits
 	Logger       *slog.Logger
 	Jobs         JobRecorder // Optional.
@@ -185,6 +188,12 @@ type execution struct {
 	assetsDir string
 	// stopped is how the run ends when its ctx does.
 	stopped TestRunEnd
+	// previewed is called when the live preview changes its state, or is nil.
+	previewed func(state PreviewState)
+	// prepared is called before the runner starts, or is nil.
+	prepared func(hide *redact.Redactor, secrets map[string]Secret)
+	// explorations are what the browser of an exploratory run does.
+	explorations <-chan Exploration
 }
 
 // run executes a run that is running and records its end. It holds the
@@ -240,6 +249,10 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		return failed("environment secrets not read", err, RunInternal)
 	}
 
+	if how.prepared != nil {
+		how.prepared(hide, secrets)
+	}
+
 	progress := w.startProgress(lease.Held(), run, hide, func() { stop(errTestRunGone) })
 	defer progress.stop()
 	defer func() {
@@ -264,7 +277,7 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		return end
 	}
 
-	result, err := w.playwright(ctx, lease, work, how.reservation, workspace, run, secrets, progress.handle)
+	result, err := w.playwright(ctx, lease, work, workspace, run, how, secrets, progress.handle)
 	progress.stop()
 	end, stopped := interrupted()
 	switch {
@@ -288,9 +301,9 @@ func endedBy(status TestRunStatus, code TestRunFailureCode) TestRunEnd {
 
 // playwright runs the tests in a runner of their own. The runner is gone when
 // it returns.
-func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context.Context, reservation *RunnerReservation, workspace Workspace, run TestRun,
+func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context.Context, workspace Workspace, run TestRun, how execution,
 	secrets map[string]Secret, event func(PlaywrightEvent)) (PlaywrightResult, error) {
-	runner, err := w.Runners.Create(work, RunnerSpec{Reservation: reservation, Workspace: workspace, Labels: map[string]string{"test_run": run.ID}})
+	runner, err := w.Runners.Create(work, RunnerSpec{Reservation: how.reservation, Workspace: workspace, Labels: map[string]string{"test_run": run.ID}})
 	if err != nil {
 		return PlaywrightResult{}, err
 	}
@@ -306,9 +319,12 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	// down or lost its lease has none.
 	defer context.AfterFunc(ctx, destroy)()
 	defer context.AfterFunc(lease.Held(), destroy)()
+	if run.Selection.Mode.HasScreen() {
+		defer w.showScreen(ctx, run, runner, how.previewed)()
+	}
 	return runner.Playwright(work, PlaywrightRun{Mode: run.Selection.Mode, Files: run.Selection.Files, Grep: tagPattern(run.Selection.Tags),
 		Retries: run.Selection.Retries, WebBaseURL: withSlash(run.Environment.WebBaseURL), APIBaseURL: withSlash(run.Environment.APIBaseURL),
-		Secrets: secrets, Timeout: reservation.Settings.RunTimeout}, event)
+		SlowMotion: run.Selection.SlowMotion, Explorations: how.explorations, Secrets: secrets, Timeout: how.reservation.Settings.RunTimeout}, event)
 }
 
 // tagPattern returns the regular expression that finds one of tags as a whole

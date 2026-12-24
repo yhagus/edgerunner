@@ -129,7 +129,7 @@ func TestSweepRemovesOnlyExpiredRunners(t *testing.T) {
 		for _, label := range labels {
 			args = append(args, "--label="+label)
 		}
-		id, err := dockerCLI(append(args, image, "600")...)
+		id, err := dockerCLI(append(args, runnerImage, "600")...)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -187,6 +187,15 @@ const (
 	AssetLimitReached Failure = "QA_ASSET_LIMIT_REACHED"
 	// TestRunFinished stops cancelling a Test Run that has ended.
 	TestRunFinished Failure = "TEST_RUN_FINISHED"
+	// InvalidTestRun rejects a value that does not go with the mode of a Test
+	// Run.
+	InvalidTestRun Failure = "INVALID_TEST_RUN"
+	// TestRunHasNoPreview rejects watching a Test Run whose browser, if any,
+	// has no screen.
+	TestRunHasNoPreview Failure = "TEST_RUN_HAS_NO_PREVIEW"
+	// WebSocketRequired rejects another request where a viewer has to open a
+	// WebSocket.
+	WebSocketRequired Failure = "WEBSOCKET_REQUIRED"
 	// ChatThreadBusy rejects a turn, or the deletion of a Chat Thread, while
 	// another turn is active. The error is a *ChatThreadBusyError.
 	ChatThreadBusy Failure = "CHAT_THREAD_BUSY"

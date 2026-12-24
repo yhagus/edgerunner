@@ -20,6 +20,21 @@ service RunnerService {
   // stream. When the stream breaks first, the daemon kills the program with
   // everything it started.
   rpc Run(stream RunRequest) returns (stream RunResponse);
+  // Display connects one more viewer to the screen of the live run that is
+  // going on. Any number of these calls can go on next to Run.
+  //
+  // The chunks carry the RFB protocol of VNC in both directions, cut anywhere.
+  // The first one from the daemon comes once the screen is there; a run that is
+  // just starting gets some time for that, after which the call fails with
+  // UNAVAILABLE. The stream ends with the screen. A viewer that asks for
+  // more than it reads is cut off with RESOURCE_EXHAUSTED: it never holds up
+  // the screen, the run or other viewers.
+  rpc Display(stream DisplayChunk) returns (stream DisplayChunk);
+}
+
+message DisplayChunk {
+  // At most MaxChunk bytes.
+  bytes data = 1;
 }
 
 message DescribeRequest {}
@@ -44,7 +59,8 @@ message RunRequest {
     // A file for the program to read. Its path is relative to RunDir.
     FileChunk file = 2;
     Launch launch = 3;
-    // One JSON-RPC message for the Platform MCP server's client.
+    // One message for the program: JSON-RPC for the Platform MCP server's
+    // client, or a Command for the browser of an exploratory run.
     bytes tool = 4;
     Interrupt interrupt = 5;
   }
@@ -88,7 +104,8 @@ message RunResponse {
     bytes stderr = 2;
     // One line from the platform's Playwright reporter, without its line feed.
     bytes progress = 3;
-    // One JSON-RPC message from the Platform MCP server's client.
+    // One message from the program: JSON-RPC from the Platform MCP server's
+    // client, or the Answer of an exploratory run.
     bytes tool = 4;
     FileChunk file = 5;
     Exited exited = 6;

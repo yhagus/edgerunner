@@ -96,6 +96,7 @@ type ChatPrompt struct {
 	// AuthProfileID is a shared Auth Profile or a personal one of the user. An
 	// empty Model selects its default.
 	AuthProfileID, Model string
+	SlowMotion           time.Duration
 	// EnvironmentID and Overrides replace those of the thread unless nil.
 	EnvironmentID *string
 	Overrides     *map[string]string
@@ -138,7 +139,7 @@ func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user
 	}
 	turn := ChatTurn{ID: id.String(), ThreadID: threadID, ProjectID: projectID, Status: ChatTurnQueued, User: user, Prompt: prompt.Text,
 		EnvironmentID: target.Environment.ID, EnvironmentName: target.Environment.Name,
-		AuthProfileID: auth.ProfileID, Model: auth.Model, CreatedAt: chatNow()}
+		AuthProfileID: auth.ProfileID, Model: auth.Model, SlowMotion: prompt.SlowMotion, CreatedAt: chatNow()}
 	for _, ref := range target.Repositories {
 		turn.Repositories = append(turn.Repositories, ChatRepository{RepositoryRef: ref})
 	}

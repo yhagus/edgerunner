@@ -1,0 +1,176 @@
+//go:build linux
+
+package main
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"io"
+	"net"
+	"slices"
+	"sync"
+	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"edgerunner/internal/rfb"
+	"edgerunner/internal/runner/protocol"
+)
+
+const (
+	// screenTimeout is how long a viewer waits for the screen of a run that is
+	// just starting.
+	screenTimeout = 30 * time.Second
+	// maxUnsent is how much a viewer may lag behind. It has room for two whole
+	// pictures without compression, and a VNC client asks for a picture only
+	// after it got the one before.
+	maxUnsent = 8 << 20
+)
+
+// Display implements protocol.RunnerServiceServer.
+//
+// The VNC server serves everybody in turn and waits for a viewer who does not
+// read. So this always reads, and keeps what the viewer has yet to take.
+func (d *daemon) Display(stream protocol.RunnerService_DisplayServer) error {
+	ctx, cancel := context.WithCancel(stream.Context())
+	defer cancel()
+	screen, err := dialScreen(ctx)
+	if err != nil {
+		return err
+	}
+	defer screen.Close()
+	defer context.AfterFunc(ctx, func() { screen.Close() })()
+	go func() { // It ends with the stream, right after this function.
+		defer cancel()
+		for {
+			chunk, err := stream.Recv()
+			if err != nil {
+				return
+			}
+			if _, err := screen.Write(chunk.GetData()); err != nil {
+				return
+			}
+		}
+	}()
+	pending := newBacklog()
+	go func() { // It ends when screen is closed.
+		err := pending.fill(screen)
+		// At once, although the viewer has yet to take what is there: from here
+		// on the VNC server would wait.
+		screen.Close()
+		pending.end(err)
+	}()
+	for {
+		data, err := pending.take()
+		if err != nil {
+			if errors.Is(err, errTooSlow) {
+				return status.Error(codes.ResourceExhausted, "the viewer is too slow")
+			}
+			return nil // The screen or the viewer is gone.
+		}
+		for part := range slices.Chunk(data, protocol.MaxChunk) {
+			if err := stream.Send(&protocol.DisplayChunk{Data: part}); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// dialScreen connects to the VNC server and waits for it if need be.
+func dialScreen(ctx context.Context) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, screenTimeout)
+	defer cancel()
+	var dialer net.Dialer
+	for {
+		conn, err := dialer.DialContext(ctx, "tcp4", net.JoinHostPort("127.0.0.1", vncPort))
+		if err == nil {
+			return conn, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, status.Error(codes.Unavailable, "there is no screen")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// parkPointer moves the pointer, which starts in the middle of the screen, to
+// the corner. Playwright does not use it, so it would only be in the way until
+// somebody takes over the browser.
+func parkPointer(ctx context.Context) {
+	screen, err := dialScreen(ctx)
+	if err != nil {
+		return // The viewers find out.
+	}
+	defer screen.Close()
+	_ = screen.SetDeadline(time.Now().Add(screenTimeout)) // It is a new connection.
+	hello := append([]byte(rfb.Greeting), 1, 1)           // No password, and others may connect.
+	move := binary.BigEndian.AppendUint16(append(hello, 5, 0), screenWidth-1)
+	if _, err := screen.Write(binary.BigEndian.AppendUint16(move, screenHeight-1)); err != nil {
+		return
+	}
+	_ = screen.(*net.TCPConn).CloseWrite() // The server hangs up once it did all this.
+	_, _ = io.Copy(io.Discard, screen)
+}
+
+// errTooSlow ends the connection of a viewer with more than maxUnsent to read.
+var errTooSlow = errors.New("too much unsent")
+
+// backlog is a queue of bytes between one writer and one reader.
+type backlog struct {
+	mu     sync.Mutex
+	arrive *sync.Cond
+	data   []byte
+	err    error
+}
+
+func newBacklog() *backlog {
+	b := &backlog{}
+	b.arrive = sync.NewCond(&b.mu)
+	return b
+}
+
+// fill adds what it reads from r until that fails or the queue is full.
+func (b *backlog) fill(r io.Reader) error {
+	buffer := make([]byte, protocol.MaxChunk)
+	for {
+		n, err := r.Read(buffer)
+		b.mu.Lock()
+		b.data = append(b.data, buffer[:n]...)
+		full := len(b.data) > maxUnsent
+		b.mu.Unlock()
+		b.arrive.Signal()
+		if err != nil {
+			return err
+		}
+		if full {
+			return errTooSlow
+		}
+	}
+}
+
+// end makes take fail with err once the queue is empty, or at once when the
+// queue is full.
+func (b *backlog) end(err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.err = err
+	b.arrive.Signal()
+}
+
+// take waits for the next bytes and returns all there are.
+func (b *backlog) take() ([]byte, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for len(b.data) == 0 && b.err == nil {
+		b.arrive.Wait()
+	}
+	if len(b.data) == 0 || errors.Is(b.err, errTooSlow) {
+		return nil, b.err
+	}
+	data := b.data
+	b.data = nil
+	return data, nil
+}

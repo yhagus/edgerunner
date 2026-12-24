@@ -48,7 +48,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	mcpcatalogv1.RegisterMcpCatalogServiceHTTPServer(srv, services.MCPCatalog)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	artifactv1.RegisterArtifactServiceHTTPServer(srv, services.Artifacts)
-	mountRaw(srv, auth.Auth, services.Raw)
+	mountRaw(srv, auth.Auth, services.Raw, services.live)
 	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)
 	projectv1.RegisterTrackedRepositoryServiceHTTPServer(srv, services.TrackedRepositories)

@@ -29,7 +29,7 @@ func newTestRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store,
 	live, leases := &data.LiveEvents{Redis: cache}, &data.Leases{Redis: cache}
 	queue := data.NewTestRunQueue(cfg.RedisAddr, int(cfg.RedisDb))
 	worker := biz.TestRunWorker{Repo: store, Environments: store, Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets},
-		Runners: runners.executor, Workspaces: runners.workspaces, Artifacts: artifacts, Events: live, Leases: leases, Queue: queue,
+		Runners: runners.executor, Workspaces: runners.workspaces, Artifacts: artifacts, Events: live, Leases: leases, Queue: queue, Screens: &data.Screens{Redis: cache},
 		Limits: biz.ArtifactLimits{Files: int(cfg.Artifacts.RunMaxFiles), Bytes: int64(cfg.Artifacts.RunMaxMb) << 20}, Logger: logger, Jobs: jobs}
 	runs := biz.TestRunUsecase{Repo: store, Branches: biz.BranchMappingUsecase{Repo: store, Commits: git.mirrors}, Queue: queue, Leases: leases,
 		Events: live, Artifacts: artifacts, Users: store, Worker: worker, Audit: auth.Audit, Logger: logger}

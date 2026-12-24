@@ -70,7 +70,7 @@
     },
     {
       "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again"
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "TrackedRepositoryService"
@@ -3361,6 +3361,51 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/test-runs/{id}/preview-links": {
+      "post": {
+        "summary": "CreateTestRunPreviewLink returns a short-lived URL of the live preview for\na WebSocket, which cannot send an Authorization header. It fails with\nTEST_RUN_HAS_NO_PREVIEW for a mode without a screen.",
+        "operationId": "TestRunService_CreateTestRunPreviewLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateTestRunPreviewLinkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceCreateTestRunPreviewLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/test-runs/{id}/results": {
       "get": {
         "summary": "ListTestRunResults returns the tests in the order in which they started,\nalso while the run is going on.",
@@ -4777,6 +4822,11 @@
         },
         "branchOverrides": {
           "$ref": "#/definitions/v1BranchOverrides"
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How long the browser waits before each action when the agent explores the\nTarget Environment, so that people can follow it. 500 is a good choice."
         }
       }
     },
@@ -5092,10 +5142,18 @@
           "type": "integer",
           "format": "int32",
           "description": "How often a failed test is tried again."
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How long the browser waits before each action, so that people can follow\nit. For ui_live only; 500 is a good choice."
         }
       }
     },
     "TestRunServiceCreateTestRunEventLinkBody": {
+      "type": "object"
+    },
+    "TestRunServiceCreateTestRunPreviewLinkBody": {
       "type": "object"
     },
     "TrackedRepositoryServiceCreateTrackedRepositoryBody": {
@@ -5784,6 +5842,11 @@
           "type": "string",
           "format": "date-time",
           "description": "When the queued turn began to wait because as many runners as allowed were\nbusy; null when it did not have to. The turn waits as long as its status is\nqueued. It can be cancelled, and its timeout has not begun."
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "As sent."
         }
       },
       "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."
@@ -5997,6 +6060,19 @@
         "url": {
           "type": "string",
           "description": "Path and token, relative to the origin of the API."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1CreateTestRunPreviewLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Path and token, relative to the origin of the API. Open it with ws or wss."
         },
         "expiresAt": {
           "type": "string",
@@ -7895,7 +7971,7 @@
         },
         "mode": {
           "type": "string",
-          "description": "ui_headless, ui_live or api_only. exploratory is reserved for runs of the\nagent."
+          "description": "ui_headless, ui_live or api_only, or exploratory for a browser that the\nagent of the Chat Thread drives without a Test Spec."
         },
         "status": {
           "type": "string",
@@ -7989,6 +8065,15 @@
           "type": "string",
           "format": "date-time",
           "description": "When the queued run began to wait because as many runners as allowed were\nbusy; null when it did not have to. The run waits as long as its status is\nqueued. It can be cancelled, and its timeout has not begun."
+        },
+        "preview": {
+          "type": "string",
+          "description": "Whether the browser can be watched: none (this mode has no screen),\nstarting, live or ended."
+        },
+        "slowMotionMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How long the browser waits before each action."
         }
       }
     },

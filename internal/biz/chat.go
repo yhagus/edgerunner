@@ -98,7 +98,10 @@ type ChatTurn struct {
 	// deleted.
 	AuthProfileID string
 	Model         string
-	Activity      ChatActivity
+	// SlowMotion is how long a browser that the agent drives waits before each
+	// action, for the viewers.
+	SlowMotion time.Duration
+	Activity   ChatActivity
 	// Usage is zero until the turn ended. See UsageRepo for what outlives it.
 	Usage  TurnUsage
 	Assets ChatAssets
@@ -289,6 +292,9 @@ const (
 	// chatEventTurn tells that the status of a turn changed. Viewers load the
 	// turn for the rest.
 	chatEventTurn = "turn"
+	// chatEventPreview tells which Test Run the agent started to watch live, and
+	// when that is over.
+	chatEventPreview = "preview"
 	// chatEventDeleted is the final event.
 	chatEventDeleted    = "deleted"
 	chatEventText       = "text"
@@ -308,6 +314,12 @@ type chatTurnEvent struct {
 	User   chatTurnEventActor `json:"user"`
 	// WaitingSince is null unless the turn had to wait for a runner.
 	WaitingSince *time.Time `json:"waitingForRunnerSince"`
+}
+
+type chatPreviewEvent struct {
+	TurnID    string       `json:"turnId"`
+	TestRunID string       `json:"testRunId"`
+	State     PreviewState `json:"state"`
 }
 
 type chatTurnEventActor struct {

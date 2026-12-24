@@ -33,17 +33,27 @@ type Progress struct {
 	Error      string  `json:"error,omitempty"`
 }
 
-// ProgressSocket is where the daemon listens for the reporter.
-const ProgressSocket = "/run/runnerd/progress.sock"
+// Sockets of the daemon for programs it runs.
+const (
+	// ProgressSocket is where it listens for the reporter.
+	ProgressSocket = "/run/runnerd/progress.sock"
+	// ExploreSocket is where it hands the steps of an exploratory run to the
+	// browser. See Command and Answer.
+	ExploreSocket = "/run/runnerd/explore.sock"
+)
 
 // Environment variables of the Playwright process beside the Environment
 // Secrets, which cannot have these names.
 const (
-	// VariableMode holds a biz.PlaywrightMode. ModeLive needs a screen, and
-	// ModeAPI gets no browser.
-	VariableMode       = "RUNNER_MODE"
-	ModeLive           = "ui_live"
-	ModeAPI            = "api_only"
+	// VariableMode holds a biz.PlaywrightMode. ModeLive and ModeExploratory
+	// have a screen, and ModeAPI gets no browser.
+	VariableMode    = "RUNNER_MODE"
+	ModeLive        = "ui_live"
+	ModeExploratory = "exploratory"
+	ModeAPI         = "api_only"
+	// VariableSlowMotion is how many milliseconds a browser waits before each
+	// action.
+	VariableSlowMotion = "RUNNER_SLOW_MOTION"
 	VariableWebBaseURL = "WEB_BASE_URL"
 	VariableAPIBaseURL = "API_BASE_URL"
 )
