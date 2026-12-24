@@ -44,6 +44,7 @@ type scheduledRun struct {
 
 type webhookDelivery struct {
 	TestRunID, Status, FailureCode, FailureMessage string
+	DueCode, DueMessage                            string
 	Attempts, ResponseStatus                       int
 	NextAttemptAt                                  *time.Time
 }

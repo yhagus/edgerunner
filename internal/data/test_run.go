@@ -290,7 +290,7 @@ func (s *Store) FinishTestRun(ctx context.Context, id string, from biz.TestRunSt
 			return err
 		}
 		if end.Status.Failed() {
-			if err := addDelivery(tx, id, end.At); err != nil {
+			if err := addRunDelivery(tx, id, end.At); err != nil {
 				return err
 			}
 		}

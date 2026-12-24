@@ -10215,7 +10215,8 @@
       "type": "object",
       "properties": {
         "testRunId": {
-          "type": "string"
+          "type": "string",
+          "description": "Empty when the message is about a due time without a Test Run."
         },
         "status": {
           "type": "string",
@@ -10248,6 +10249,14 @@
         "failureMessage": {
           "type": "string",
           "description": "Explains the code to a user."
+        },
+        "dueCode": {
+          "type": "string",
+          "description": "Why the due time that the message is about has no Test Run: a code of\nDueTimeResult. Empty when it is about a run."
+        },
+        "dueMessage": {
+          "type": "string",
+          "description": "Explains due_code to a user."
         }
       }
     },
@@ -10281,7 +10290,7 @@
           }
         }
       },
-      "description": "{event: \"scheduled_run.failed\", deliveryId, project: {id, name},\n   scheduledRun: {id, name}, runPreset: {id, name}, environment: {id, name},\n   testRun: {id, url, status, mode, reason, message, counts, startedAt,\n   finishedAt}, failedTests: [{title, file, line}], failedTestCount}\n\nfailedTests has at most 10. A message can arrive twice, with the same\ndeliveryId.",
+      "description": "{event: \"scheduled_run.failed\", deliveryId, project: {id, name},\n   scheduledRun: {id, name}, runPreset: {id, name}, environment: {id, name},\n   testRun: {id, url, status, mode, reason, message, counts, startedAt,\n   finishedAt}, failedTests: [{title, file, line}], failedTestCount}\n\nfailedTests has at most 10. A message can arrive twice, with the same\ndeliveryId.\n\nIt also gets one when a due time got no Test Run, unless that is because the\nprevious run goes on. Each reason is sent once until the schedule launches a\nrun again or gets another webhook. For generic, testRun is then missing,\nfailedTests empty, and there is this instead:\n\n  {event: \"scheduled_run.not_launched\", ...,\n   dueTime: {dueAt, reason, message, url}}",
       "title": "WebhookInput is a failure webhook. After a run of the schedule ended as\nfailed, timed_out or error, it gets a POST request: a message in the format of\nSlack or Discord, or this JSON for generic:"
     },
     "v1WebhookView": {

@@ -109,7 +109,8 @@ func webhookDeliveryView(d *biz.WebhookDelivery) *v1.WebhookDeliveryView {
 		return nil
 	}
 	view := &v1.WebhookDeliveryView{TestRunId: d.RunID, Status: string(d.Status), Attempts: int32(d.Attempts), AttemptedAt: optionalTime(d.AttemptedAt),
-		ResponseStatus: int32(d.ResponseStatus), FailureCode: string(d.Failure), FailureMessage: d.Failure.Message()}
+		ResponseStatus: int32(d.ResponseStatus), FailureCode: string(d.Failure), FailureMessage: d.Failure.Message(),
+		DueCode: string(d.Due.Reason), DueMessage: d.Due.Reason.Message()}
 	if d.Status == biz.DeliveryPending {
 		view.NextAttemptAt = timestamppb.New(d.NextAttemptAt)
 	}

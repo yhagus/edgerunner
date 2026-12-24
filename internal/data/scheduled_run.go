@@ -114,7 +114,7 @@ func (s *Store) ScheduledRuns(ctx context.Context, projectID, id string) ([]biz.
 	}
 	var deliveries []webhookDelivery
 	err = s.db.WithContext(ctx).Raw(`SELECT DISTINCT ON (scheduled_run_id) * FROM webhook_deliveries
-		WHERE scheduled_run_id IN ? ORDER BY scheduled_run_id, created_at DESC, run_id DESC`, ids).Scan(&deliveries).Error
+		WHERE scheduled_run_id IN ? ORDER BY scheduled_run_id, created_at DESC, id DESC`, ids).Scan(&deliveries).Error
 	for _, d := range deliveries {
 		schedules[position[d.ScheduledRunID]].LastDelivery = new(d.entity())
 	}
@@ -147,6 +147,13 @@ func (s *Store) UpdateScheduledRun(ctx context.Context, r biz.ScheduledRun) (boo
 			"webhook_kind", "webhook_url", "webhook_headers", "webhook_header_names", "updated_at", "version"}
 		if !r.Enabled {
 			columns = append(columns, "pending_run_id", "pending_due_at", "pending_since")
+		}
+		// A new receiver does not know what the one before was told. Sealing the
+		// same URL again gives other bytes.
+		err := tx.Model(&scheduledRun{}).Where("project_id = ? AND id = ? AND version = ? AND webhook_url IS DISTINCT FROM ?", r.ProjectID, r.ID, known, row.WebhookURL).
+			UpdateColumn("reported_reasons", gorm.Expr("'[]'")).Error
+		if err != nil {
+			return err
 		}
 		result := tx.Model(&scheduledRun{}).Where("project_id = ? AND id = ? AND version = ?", r.ProjectID, r.ID, known).Select(columns).Updates(&row)
 		saved = result.RowsAffected == 1
@@ -191,12 +198,21 @@ func (s *Store) TakeDueTime(ctx context.Context, r biz.ScheduledRun, pending biz
 }
 
 // SettleDueTime implements biz.ScheduledRunRepo.
-func (s *Store) SettleDueTime(ctx context.Context, id, runID string, result biz.DueResult, done bool) error {
+func (s *Store) SettleDueTime(ctx context.Context, id, runID string, result biz.DueResult, done bool, now time.Time) error {
 	changes := map[string]any{"last_due_at": result.DueAt, "last_outcome": result.Outcome, "last_reason": result.Reason}
 	if done {
 		changes["pending_run_id"], changes["pending_due_at"], changes["pending_since"] = nil, nil, nil
 	}
-	return s.db.WithContext(ctx).Model(&scheduledRun{}).Where("id = ? AND pending_run_id = ?", id, runID).UpdateColumns(changes).Error
+	if result.Outcome == biz.DueLaunched {
+		changes["reported_reasons"] = gorm.Expr("'[]'")
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		settled := tx.Model(&scheduledRun{}).Where("id = ? AND pending_run_id = ?", id, runID).UpdateColumns(changes)
+		if settled.Error != nil || settled.RowsAffected == 0 || !done || result.Outcome != biz.DueFailed {
+			return settled.Error
+		}
+		return addDueDelivery(tx, runID, id, result, now)
+	})
 }
 
 // ActiveScheduledRun implements biz.ScheduledRunRepo.

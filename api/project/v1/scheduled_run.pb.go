@@ -454,8 +454,9 @@ func (x *WebhookView) GetLastDelivery() *WebhookDeliveryView {
 }
 
 type WebhookDeliveryView struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	TestRunId string                 `protobuf:"bytes,1,opt,name=test_run_id,json=testRunId,proto3" json:"test_run_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when the message is about a due time without a Test Run.
+	TestRunId string `protobuf:"bytes,1,opt,name=test_run_id,json=testRunId,proto3" json:"test_run_id,omitempty"`
 	// pending (also between attempts), delivered or failed.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// At most 5, over about 2.5 hours.
@@ -472,8 +473,13 @@ type WebhookDeliveryView struct {
 	FailureCode string `protobuf:"bytes,7,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
 	// Explains the code to a user.
 	FailureMessage string `protobuf:"bytes,8,opt,name=failure_message,json=failureMessage,proto3" json:"failure_message,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Why the due time that the message is about has no Test Run: a code of
+	// DueTimeResult. Empty when it is about a run.
+	DueCode string `protobuf:"bytes,9,opt,name=due_code,json=dueCode,proto3" json:"due_code,omitempty"`
+	// Explains due_code to a user.
+	DueMessage    string `protobuf:"bytes,10,opt,name=due_message,json=dueMessage,proto3" json:"due_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WebhookDeliveryView) Reset() {
@@ -562,6 +568,20 @@ func (x *WebhookDeliveryView) GetFailureMessage() string {
 	return ""
 }
 
+func (x *WebhookDeliveryView) GetDueCode() string {
+	if x != nil {
+		return x.DueCode
+	}
+	return ""
+}
+
+func (x *WebhookDeliveryView) GetDueMessage() string {
+	if x != nil {
+		return x.DueMessage
+	}
+	return ""
+}
+
 // WebhookInput is a failure webhook. After a run of the schedule ended as
 // failed, timed_out or error, it gets a POST request: a message in the format of
 // Slack or Discord, or this JSON for generic:
@@ -573,6 +593,14 @@ func (x *WebhookDeliveryView) GetFailureMessage() string {
 //
 // failedTests has at most 10. A message can arrive twice, with the same
 // deliveryId.
+//
+// It also gets one when a due time got no Test Run, unless that is because the
+// previous run goes on. Each reason is sent once until the schedule launches a
+// run again or gets another webhook. For generic, testRun is then missing,
+// failedTests empty, and there is this instead:
+//
+//	{event: "scheduled_run.not_launched", ...,
+//	 dueTime: {dueAt, reason, message, url}}
 type WebhookInput struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -1278,7 +1306,7 @@ const file_api_project_v1_scheduled_run_proto_rawDesc = "" +
 	"\vWebhookView\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fheader_names\x18\x02 \x03(\tR\vheaderNames\x12H\n" +
-	"\rlast_delivery\x18\x03 \x01(\v2#.api.project.v1.WebhookDeliveryViewR\flastDelivery\"\xe1\x02\n" +
+	"\rlast_delivery\x18\x03 \x01(\v2#.api.project.v1.WebhookDeliveryViewR\flastDelivery\"\x9d\x03\n" +
 	"\x13WebhookDeliveryView\x12\x1e\n" +
 	"\vtest_run_id\x18\x01 \x01(\tR\ttestRunId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1a\n" +
@@ -1287,7 +1315,11 @@ const file_api_project_v1_scheduled_run_proto_rawDesc = "" +
 	"\x0fnext_attempt_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x12'\n" +
 	"\x0fresponse_status\x18\x06 \x01(\x05R\x0eresponseStatus\x12!\n" +
 	"\ffailure_code\x18\a \x01(\tR\vfailureCode\x12'\n" +
-	"\x0ffailure_message\x18\b \x01(\tR\x0efailureMessage\"\xa8\x01\n" +
+	"\x0ffailure_message\x18\b \x01(\tR\x0efailureMessage\x12\x19\n" +
+	"\bdue_code\x18\t \x01(\tR\adueCode\x12\x1f\n" +
+	"\vdue_message\x18\n" +
+	" \x01(\tR\n" +
+	"dueMessage\"\xa8\x01\n" +
 	"\fWebhookInput\x122\n" +
 	"\x04kind\x18\x01 \x01(\tB\x1e\xbaH\x1br\x19R\x05slackR\adiscordR\agenericR\x04kind\x12\x1c\n" +
 	"\x03url\x18\x02 \x01(\tB\n" +

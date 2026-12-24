@@ -36,7 +36,8 @@ const (
 	WebhookGeneric WebhookKind = "generic"
 )
 
-// Webhook is where a Scheduled Run reports the runs that fail. The URL and the
+// Webhook is where a Scheduled Run reports the runs that fail, and why it could
+// not launch one. The URL and the
 // headers are secret, because anybody who knows them can send messages.
 type Webhook struct {
 	Kind WebhookKind
@@ -141,10 +142,15 @@ func checkWebhookHeaders(headers []WebhookHeader) string {
 	return ""
 }
 
-// WebhookDelivery is the message about one failed Test Run.
+// WebhookDelivery is the message about one failed Test Run, or about a due time
+// for which none could be created.
 type WebhookDelivery struct {
-	RunID, ScheduleID string
-	Status            DeliveryStatus
+	ID, ScheduleID string
+	// RunID is empty in a message about a due time, and Due zero in one about a
+	// run.
+	RunID  string
+	Due    DueResult
+	Status DeliveryStatus
 	// Attempts counts those that began.
 	Attempts      int
 	NextAttemptAt time.Time
@@ -221,31 +227,31 @@ type WebhookSender interface {
 	Send(ctx context.Context, r WebhookRequest) (status int, failure WebhookFailure)
 }
 
-// WebhookRepo stores deliveries. The one of a failed run is stored together
-// with the end of the run.
+// WebhookRepo stores deliveries. Each is stored together with what it is about:
+// see TestRunRepo.FinishTestRun and ScheduledRunRepo.SettleDueTime.
 type WebhookRepo interface {
-	// DueDeliveries returns the run IDs of pending deliveries whose next attempt
+	// DueDeliveries returns the IDs of pending deliveries whose next attempt
 	// is not after now.
 	DueDeliveries(ctx context.Context, now time.Time, limit int) ([]string, error)
 	// ClaimDelivery begins an attempt at a due delivery and puts the next one
 	// off until the given time. ok is false when it is not due any more.
-	ClaimDelivery(ctx context.Context, runID string, now, until time.Time) (d WebhookDelivery, ok bool, err error)
+	ClaimDelivery(ctx context.Context, id string, now, until time.Time) (d WebhookDelivery, ok bool, err error)
 	// SettleDelivery stores the result of the attempt that d counts last.
 	SettleDelivery(ctx context.Context, d WebhookDelivery) error
 
 	ScheduledRuns(ctx context.Context, projectID, id string) ([]ScheduledRun, error)
 	Projects(ctx context.Context, id string) ([]Project, error)
+	RunPresets(ctx context.Context, projectID, id string) ([]RunPreset, error)
 	TestRun(ctx context.Context, projectID, id string) (TestRun, error)
 	TestRunResults(ctx context.Context, id string, status TestStatus, offset, limit int) ([]TestResult, int, error)
 }
 
 // WebhookQueue hands deliveries to the workers.
 type WebhookQueue interface {
-	// EnqueueDelivery queues the delivery about the run with the ID.
-	EnqueueDelivery(ctx context.Context, runID string) error
+	EnqueueDelivery(ctx context.Context, id string) error
 }
 
-// WebhookWorker reports failed scheduled runs. Each message arrives at least
+// WebhookWorker reports the trouble of Scheduled Runs. Each message arrives at least
 // once if the receiver accepts it within the attempts: a worker that crashes
 // after sending makes it arrive twice, with the same delivery ID.
 type WebhookWorker struct {
@@ -274,18 +280,17 @@ func (w WebhookWorker) QueueJob() PeriodicJob {
 	}}
 }
 
-// Deliver makes one attempt at the delivery about the run with the ID, if it is
-// due. An error means that the result could not be stored; another attempt
+// Deliver makes one attempt at the delivery with the ID, if it is due. An error means that the result could not be stored; another attempt
 // follows either way.
-func (w WebhookWorker) Deliver(ctx context.Context, runID string) error {
+func (w WebhookWorker) Deliver(ctx context.Context, id string) error {
 	now := time.Now().UTC()
-	d, ok, err := w.Repo.ClaimDelivery(ctx, runID, now, now.Add(webhookLease))
+	d, ok, err := w.Repo.ClaimDelivery(ctx, id, now, now.Add(webhookLease))
 	if err != nil || !ok {
 		return err
 	}
 	d.ResponseStatus, d.Failure = 0, WebhookInternal
 	if request, err := w.request(ctx, d); err != nil {
-		w.Logger.ErrorContext(ctx, "webhook message not prepared", "test_run_id", runID, "error", err)
+		w.Logger.ErrorContext(ctx, "webhook message not prepared", "delivery_id", id, "error", err)
 	} else {
 		d.ResponseStatus, d.Failure = w.Sender.Send(ctx, request)
 	}
@@ -297,7 +302,7 @@ func (w WebhookWorker) Deliver(ctx context.Context, runID string) error {
 	default:
 		d.NextAttemptAt = now.Add(webhookPauses[d.Attempts-1])
 	}
-	w.Logger.InfoContext(ctx, "webhook attempted", "test_run_id", runID, "scheduled_run_id", d.ScheduleID, "status", string(d.Status),
+	w.Logger.InfoContext(ctx, "webhook attempted", "delivery_id", id, "scheduled_run_id", d.ScheduleID, "status", string(d.Status),
 		"attempt", d.Attempts, "response_status", d.ResponseStatus, "failure", string(d.Failure))
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), testRunRecordTimeout)
 	defer cancel()
@@ -314,19 +319,10 @@ func (w WebhookWorker) request(ctx context.Context, d WebhookDelivery) (WebhookR
 	if schedule.Webhook.Kind == "" {
 		return WebhookRequest{}, errors.New("the webhook was removed")
 	}
-	run, err := w.Repo.TestRun(ctx, schedule.ProjectID, d.RunID)
+	event, err := w.event(ctx, d, schedule)
 	if err != nil {
 		return WebhookRequest{}, err
 	}
-	projects, err := w.Repo.Projects(ctx, schedule.ProjectID)
-	if err != nil {
-		return WebhookRequest{}, err
-	}
-	tests, count, err := w.Repo.TestRunResults(ctx, run.ID, TestFailed, 0, maxWebhookTests)
-	if err != nil {
-		return WebhookRequest{}, err
-	}
-	event := newWebhookEvent(w.Dashboard, projects[0], run, tests, count)
 	body, err := event.encode(schedule.Webhook.Kind)
 	if err != nil {
 		return WebhookRequest{}, err
@@ -351,4 +347,28 @@ func (w WebhookWorker) request(ctx context.Context, d WebhookDelivery) (WebhookR
 		request.Headers[h.Name] = NewSecret(h.Value)
 	}
 	return request, nil
+}
+
+// event returns what a delivery of the schedule tells.
+func (w WebhookWorker) event(ctx context.Context, d WebhookDelivery, schedule ScheduledRun) (webhookEvent, error) {
+	projects, err := w.Repo.Projects(ctx, schedule.ProjectID)
+	if err != nil {
+		return webhookEvent{}, err
+	}
+	if d.RunID == "" {
+		presets, err := w.Repo.RunPresets(ctx, schedule.ProjectID, schedule.Preset.ID)
+		if err != nil {
+			return webhookEvent{}, err
+		}
+		return newDueTimeEvent(w.Dashboard, projects[0], schedule, presets[0], d), nil
+	}
+	run, err := w.Repo.TestRun(ctx, schedule.ProjectID, d.RunID)
+	if err != nil {
+		return webhookEvent{}, err
+	}
+	tests, count, err := w.Repo.TestRunResults(ctx, run.ID, TestFailed, 0, maxWebhookTests)
+	if err != nil {
+		return webhookEvent{}, err
+	}
+	return newTestRunEvent(w.Dashboard, projects[0], run, tests, count), nil
 }

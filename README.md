@@ -1056,10 +1056,12 @@ schedules cannot be deleted, and runs survive both.
 ### Failure webhooks
 
 A schedule can report runs that end as `failed`, `timed_out` or `error` to Slack,
-Discord or any other receiver of JSON. A cancelled run is not reported, nor is a
-time without a run.
+Discord or any other receiver of JSON, but not a cancelled run. It also reports
+that a due time got no run, except for `PREVIOUS_RUN_ACTIVE`: each reason once,
+until the schedule launches a run again or gets another webhook. `INTERNAL` is
+reported when the platform stops trying, after an hour or at the next due time.
 
-- The end of a run and its message are stored together. Up to five attempts
+- The end of a run, or of a due time, and its message are stored together. Up to five attempts
   follow, after pauses of 1, 5, 30 and 120 minutes; answers such as `404` end them at
   once. A message can arrive twice, with the same `deliveryId`.
 - The URL and the headers are write-only and encrypted with

@@ -154,8 +154,11 @@ type ScheduledRunRepo interface {
 	// so that only one worker takes a due time.
 	TakeDueTime(ctx context.Context, s ScheduledRun, pending PendingRun, next time.Time) (ok bool, err error)
 	// SettleDueTime stores the result of the schedule's due time with that
-	// runID, and with done also ends it. It does nothing for another one.
-	SettleDueTime(ctx context.Context, id, runID string, result DueResult, done bool) error
+	// runID, and with done also ends it. It does nothing for another one. The
+	// end of a time that is DueFailed is stored together with a WebhookDelivery,
+	// if the schedule has a webhook that did not get its reason since a run was
+	// launched.
+	SettleDueTime(ctx context.Context, id, runID string, result DueResult, done bool, now time.Time) error
 	// ActiveScheduledRun returns the ID of a Test Run of the schedule that has
 	// not ended, or empty.
 	ActiveScheduledRun(ctx context.Context, id string) (string, error)
@@ -329,7 +332,9 @@ func (uc ScheduledRunUsecase) Dispatch(ctx context.Context) error {
 func (uc ScheduledRunUsecase) dispatch(ctx context.Context, s ScheduledRun) error {
 	now := uc.now()
 	if s.NextRunAt != nil && !s.NextRunAt.After(now) {
-		// This also gives up a due time that is still pending.
+		if err := uc.giveUp(ctx, s, now); err != nil {
+			return err
+		}
 		schedule, err := ParseCron(s.Cron, s.TimeZone)
 		if err != nil {
 			return err
@@ -354,7 +359,22 @@ func (uc ScheduledRunUsecase) dispatch(ctx context.Context, s ScheduledRun) erro
 	}
 	result.DueAt = s.Pending.DueAt
 	done := err == nil || now.Sub(s.Pending.Since) > launchPatience
-	return errors.Join(err, uc.Repo.SettleDueTime(ctx, s.ID, s.Pending.RunID, result, done))
+	return errors.Join(err, uc.Repo.SettleDueTime(ctx, s.ID, s.Pending.RunID, result, done, now))
+}
+
+// giveUp ends a due time that is still pending when the next one comes.
+func (uc ScheduledRunUsecase) giveUp(ctx context.Context, s ScheduledRun, now time.Time) error {
+	if s.Pending == nil {
+		return nil
+	}
+	result := DueResult{DueAt: s.Pending.DueAt, Outcome: DueLaunched}
+	_, err := uc.Presets.Runs.Find(ctx, s.ProjectID, s.Pending.RunID)
+	if errors.Is(err, NotFound) {
+		result.Outcome, result.Reason = DueFailed, DueInternal
+	} else if err != nil {
+		return err
+	}
+	return uc.Repo.SettleDueTime(ctx, s.ID, s.Pending.RunID, result, true, now)
 }
 
 // launch creates the Test Run of the due time that is pending, unless there is

@@ -25,7 +25,7 @@ const (
 	webhookTaskTimeout = 30 * time.Second
 )
 
-// WebhookQueue queues messages about failed Scheduled Runs.
+// WebhookQueue queues messages about Scheduled Runs.
 type WebhookQueue struct{ client *asynq.Client }
 
 // NewWebhookQueue connects lazily to logical database db of Redis at addr.
@@ -38,8 +38,8 @@ func (q *WebhookQueue) Close() error { return q.client.Close() }
 
 // EnqueueDelivery implements biz.WebhookQueue. A task is not repeated, because
 // the delivery is queued again when it is due.
-func (q *WebhookQueue) EnqueueDelivery(ctx context.Context, runID string) error {
-	task := asynq.NewTask(webhookTask, []byte(runID), asynq.Queue(webhookQueue), asynq.MaxRetry(0), asynq.Timeout(webhookTaskTimeout), asynq.Unique(webhookTaskTimeout))
+func (q *WebhookQueue) EnqueueDelivery(ctx context.Context, id string) error {
+	task := asynq.NewTask(webhookTask, []byte(id), asynq.Queue(webhookQueue), asynq.MaxRetry(0), asynq.Timeout(webhookTaskTimeout), asynq.Unique(webhookTaskTimeout))
 	if _, err := q.client.EnqueueContext(ctx, task); err != nil && !errors.Is(err, asynq.ErrDuplicateTask) {
 		return fmt.Errorf("enqueue webhook delivery: %w", err)
 	}
@@ -49,11 +49,11 @@ func (q *WebhookQueue) EnqueueDelivery(ctx context.Context, runID string) error 
 // WebhookServer delivers queued messages. It runs as a Kratos server.
 type WebhookServer struct {
 	server  *asynq.Server
-	deliver func(ctx context.Context, runID string) error
+	deliver func(ctx context.Context, id string) error
 	stopped chan struct{}
 }
 
-// NewWebhookServer prepares a server that passes each queued run ID to deliver.
+// NewWebhookServer prepares a server that passes each queued delivery ID to deliver.
 func NewWebhookServer(addr string, db int, logger *slog.Logger, deliver func(context.Context, string) error) *WebhookServer {
 	logger = logger.With("component", "webhooks")
 	return &WebhookServer{deliver: deliver, stopped: make(chan struct{}), server: asynq.NewServer(queueRedis(addr, db), asynq.Config{
@@ -96,7 +96,7 @@ func (s *WebhookServer) Stop(ctx context.Context) error {
 func (s *WebhookServer) process(ctx context.Context, t *asynq.Task) error {
 	id := string(t.Payload())
 	ctx, span := telemetry.Tracer().Start(ctx, "webhook.deliver", trace.WithSpanKind(trace.SpanKindConsumer),
-		trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("test_run.id", id)))
+		trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("webhook_delivery.id", id)))
 	defer span.End()
 	err := s.deliver(ctx, id)
 	if err != nil {
