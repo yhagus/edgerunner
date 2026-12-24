@@ -31,10 +31,12 @@ const problem = computed(() => {
   </p>
   <p v-if="delivery" class="wrap-anywhere">
     <ULink
+      v-if="delivery.testRunId"
       :to="testRunLink(schedule.projectId, delivery.testRunId)"
       class="text-highlighted underline hover:no-underline"
       >Latest report</ULink
     >
+    <template v-else>Latest report</template>
     <template v-if="delivery.status === 'delivered'">
       delivered
       <NuxtTime
