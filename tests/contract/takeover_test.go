@@ -240,7 +240,13 @@ const found = (value: unknown) => fs.writeFileSync('/artifacts/found.json', JSON
 const mark = (name: string) => fs.writeFileSync('/artifacts/did-' + name, '');
 void [expect, hold, found, mark, shop];
 `+spec)
-	l.Runner = newLab(t, []protocol.Destination{rule}).create(t, l.workspace)
+	// Several pages need more processes than the other tests allow.
+	runner, err := newLab(t, []protocol.Destination{rule}).Create(t.Context(), biz.RunnerSpec{Workspace: l.workspace,
+		Limits: biz.RunnerLimits{MemoryBytes: 2 << 30, CPUs: limits.CPUs, Processes: 1024}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Runner = runner
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	l.interrupt = cancel
@@ -435,7 +441,10 @@ test('files', async ({ page }) => {
 `)
 	l.awaitMark(t, "ready")
 	_, resume := l.pause(t)
-	before := l.screen.Picture()
+	field := func(c color.RGBA) bool { return c == color.RGBA{238, 238, 238, 255} }
+	before := l.screen.Await(t, "the field", func(p *image.RGBA) bool {
+		return count(p, image.Rect(300, 230+barHeight, 500, 280+barHeight), field) > 9000
+	})
 	clickAt(t, l.screen, 340, 240)
 	time.Sleep(2 * time.Second)
 	after := l.screen.Picture()
@@ -459,6 +468,7 @@ test('files', async ({ page }) => {
 	pressKey(t, l.screen, keyControl, true)
 	typeText(t, l.screen, "l")
 	pressKey(t, l.screen, keyControl, false)
+	time.Sleep(time.Second) // The address bar opens.
 	typeText(t, l.screen, "file:///etc/passwd")
 	pressKey(t, l.screen, keyEnter, true)
 	pressKey(t, l.screen, keyEnter, false)
