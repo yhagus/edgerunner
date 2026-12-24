@@ -92,8 +92,9 @@ const (
 	displayName   = ":99"
 	displaySocket = "/tmp/.X11-unix/X99"
 	vncPort       = "5900"
-	// screenSize has room for a page of 1280x720 and the frame of its window.
-	screenSize = "1280x808x24"
+	// The screen has room for a page of 1280x720 and the bars of its window.
+	screenWidth  = 1280
+	screenHeight = 808
 	// displayTimeout is how long the X server may take to start.
 	displayTimeout = 15 * time.Second
 )
@@ -114,7 +115,7 @@ func (r *execution) startDisplay() error {
 		}
 		return nil
 	}
-	if err := helper("/usr/bin/Xvfb", displayName, "-screen", "0", screenSize, "-nolisten", "tcp"); err != nil {
+	if err := helper("/usr/bin/Xvfb", displayName, "-screen", "0", fmt.Sprintf("%dx%dx24", screenWidth, screenHeight), "-nolisten", "tcp"); err != nil {
 		return err
 	}
 	deadline := time.Now().Add(displayTimeout)

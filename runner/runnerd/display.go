@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -54,7 +55,13 @@ func (d *daemon) Display(stream protocol.RunnerService_DisplayServer) error {
 		}
 	}()
 	pending := newBacklog()
-	go func() { pending.end(pending.fill(screen)) }() // It ends when screen is closed.
+	go func() { // It ends when screen is closed.
+		err := pending.fill(screen)
+		// At once, although the viewer has yet to take what is there: from here
+		// on the VNC server would wait.
+		screen.Close()
+		pending.end(err)
+	}()
 	for {
 		data, err := pending.take()
 		if err != nil {
@@ -99,9 +106,9 @@ func parkPointer(ctx context.Context) {
 	}
 	defer screen.Close()
 	_ = screen.SetDeadline(time.Now().Add(screenTimeout)) // It is a new connection.
-	const far = 0xff
-	hello := append([]byte(rfb.Greeting), 1, 1) // No password, and others may connect.
-	if _, err := screen.Write(append(hello, 5, 0, far, far, far, far)); err != nil {
+	hello := append([]byte(rfb.Greeting), 1, 1)           // No password, and others may connect.
+	move := binary.BigEndian.AppendUint16(append(hello, 5, 0), screenWidth-1)
+	if _, err := screen.Write(binary.BigEndian.AppendUint16(move, screenHeight-1)); err != nil {
 		return
 	}
 	_ = screen.(*net.TCPConn).CloseWrite() // The server hangs up once it did all this.

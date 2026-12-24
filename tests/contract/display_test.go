@@ -120,7 +120,10 @@ func TestLiveRunCanBeWatched(t *testing.T) {
 	for _, s := range screens {
 		keepPicture(t, "1-page", s.Await(t, "the page", func(p *image.RGBA) bool { return count(p, page, white) > 850_000 }))
 		// Nobody uses the pointer of the screen, so it is out of the way.
-		s.Await(t, "no pointer", func(p *image.RGBA) bool { return count(p, image.Rect(600, 390, 680, 440), white) == 80*50 })
+		dark := func(c color.RGBA) bool { return int(c.R)+int(c.G)+int(c.B) < 100 }
+		s.Await(t, "no pointer", func(p *image.RGBA) bool {
+			return count(p, image.Rect(0, 0, 14, 20), dark)+count(p, image.Rect(600, 390, 680, 440), dark) == 0
+		})
 	}
 	// Somebody asks for pictures without end and takes none of them.
 	stalled, err := r.Display(t.Context())

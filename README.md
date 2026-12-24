@@ -668,6 +668,47 @@ tests real containers of it against a fake LLM endpoint (`tests/contract`). Run
 it after a change to the image, the daemon, the launcher or the arguments of
 Claude Code and Playwright. It is not part of `go test ./...`.
 
+#### Live previews without a browser
+
+A fake run with a screen (`ui_live` or `exploratory`) serves a real RFB stream of
+640 by 360 pixels, so noVNC shows it like any other. Script it with `screen`
+steps, here for a browser spec in `web/e2e`:
+
+```ts
+await scriptRunner(stack.runnerDirectory, {
+  match: 'watch.spec.ts',
+  playwright: [
+    { waitFor: 'launched' },                    // The preview is "starting".
+    { screen: { color: '#ff0000' } },           // "live", all red.
+    { waitFor: 'seen' },
+    { screen: { color: '#0000ff', x: 100, y: 100, width: 50, height: 50 } },
+    { waitFor: 'over' },                        // The run ends: "ended".
+  ],
+})
+```
+
+Then compare pixels of noVNC's canvas, and let the script go on with
+`signalRunner`. Without a `screen` step the screen is grey from the start. A
+keyboard or pointer event that reaches the browser is written to
+`input/<n>.json` in the directory of the fake runner, so an empty or missing
+folder proves that a viewer only watches.
+
+For `browser_explore`, a turn calls the tool and the script of its browser answers
+with `answer` steps:
+
+```ts
+await scriptRunner(stack.runnerDirectory, {
+  match: 'Explore',
+  turn: [{ tool: { name: 'browser_explore', input: {} } }, { waitFor: 'done' }],
+})
+await scriptRunner(stack.runnerDirectory, {
+  playwright: [
+    { screen: { color: '#ff0000' } },
+    { answer: { url: 'https://dev.acme.test/', title: 'Shop', snapshot: '- button "Buy" [ref=e2]' } },
+  ],
+})
+```
+
 ### Guardrails
 
 `GET|PATCH /api/v1/runner-settings` holds the limits of the runners: how many
@@ -736,6 +777,78 @@ listed on the run with a reason, and so is what cannot be stored for another
 one. The output of the run is `run.log`, up to 10 MiB. The trace viewer that
 Playwright copies into a report, `report/trace/`, is left out on purpose.
 
+### Live preview
+
+A run with the mode `ui_live`, and one by the agent's `browser_explore`
+(`exploratory`), has a browser with a window that people can watch from its start
+to its end (ADR-0003, ADR-0007). `preview` of a run is `starting`, then `live`,
+then `ended`; other modes have `none`. Every change is an event `preview {state}`
+of the run.
+
+Whoever has `test_runs:read` may watch, up to 12 viewers per run.
+`POST .../test-runs/{id}/preview-links` returns the URL of a WebSocket that works
+for ten minutes; an open one goes on after that. Give it to noVNC:
+
+```js
+const { url } = await createPreviewLink(run.id)
+const socket = new WebSocket(new URL(url, apiOrigin.replace(/^http/, 'ws')))
+socket.binaryType = 'arraybuffer'
+socket.addEventListener('close', ({ code, reason }) => { /* see below */ })
+const rfb = new RFB(canvasParent, socket)
+rfb.viewOnly = true
+rfb.scaleViewport = true
+```
+
+- There is no subprotocol and no password. The size is 1280 by 808 pixels, the
+  page with the bars of its window.
+- The socket opens at once. While the browser is `starting`, or its run is
+  queued, nothing arrives and noVNC is `connecting`: show the `preview` of the run.
+- The server says why it closes the socket:
+
+| Code | Reason | Meaning |
+|---|---|---|
+| 1000 | `ended` | The browser is gone: the run ended, was cancelled or crashed |
+| 1001 | `shutdown` | The API restarts: open a new link |
+| 1002 | `protocol` | The viewer sent something that is not RFB |
+| 1008 | `access_lost` | The user was signed out, deactivated or lost the permission |
+| 1011 | `lost` | The worker is gone. Open a new link: it ends as `ended` once the run does |
+| 1013 | `too_many_viewers` | Try again later |
+
+Viewers only watch. The API parses what each of them sends (`rfb.Filter`) and
+drops keys, pointer events and the clipboard, whatever noVNC is told; the VNC
+server in the runner would accept them from anybody. `Filter.Control` is the
+place to let one viewer's input through.
+
+The bytes of a viewer go from the runner through the worker and Redis to the
+API, which need not reach each other. At most 512 KiB of a viewer wait in Redis
+and 8 MiB in the runner. A viewer who reads slowly gets fewer pictures and holds
+up nobody else. The screen shows Environment Secrets that a page shows, like
+screenshots and videos do.
+
+`slowMotionMs` of a run, from 0 to 2000, makes the browser wait before each
+action. That of a chat turn does so for `browser_explore`. In both, a drawn
+pointer moves to where Playwright clicks and a frame marks the element, because
+Playwright does not move the pointer of the screen. That one waits in a corner.
+
+### Exploring with the agent
+
+`browser_explore` gives the agent a browser on the Target Environment. The first
+call opens it in a runner of its own, and it stays open until the agent closes it
+or the turn ends. A call has up to 20 steps, such as `open`, `click` and `fill`,
+and answers with an accessibility snapshot of the page, whose refs name the
+elements for the next steps, and with a locator for each element that was used.
+
+- The session is one Test Run of the mode `exploratory`, linked to the Chat
+  Thread, with a trace, a video, screenshots and a log of its steps.
+- The agent can use the browser and nothing else: it sends no scripts, and opens
+  only addresses of the Target Environment. Links may lead elsewhere.
+- It types an Environment Secret by its name. The runner fills in the value, on
+  pages of the Target Environment only, and the answers show `[REDACTED]`. A value
+  that is too short to be redacted is refused.
+- Texts of a page are cut, redacted and marked as data. The agent gets no pictures.
+- While the browser is open, `run_playwright_*` asks the agent to close it first:
+  a turn has one runner besides its own.
+
 ### Environment Secrets in results
 
 Only the Playwright process gets the Environment Secrets. `internal/redact`
@@ -800,16 +913,20 @@ characters.
 | `tool_call` | `{turnId, seq, item, name, input, inputTruncated}`: a new item |
 | `tool_result` | `{turnId, seq, item, status, output, outputTruncated}`: completes the call |
 | `notice` | `{turnId, seq, item, notice, text}`: a new item |
+| `preview` | `{turnId, testRunId, state}`: the agent's browser is `starting`, `live` or `ended`; watch the [live preview](#live-preview) of the run |
 | `deleted` | `{threadId}`: the final event |
 
 `item` is an index in the `items` of the turn. A new stream starts with the
 oldest event kept: load the turns first, then apply an event with a `seq` only
 if it is higher than `itemsSeq` of its turn. The same rule holds after `reset`.
+After loading a page, `GET .../test-runs?chatThreadId=<id>&mode=exploratory&status=running`
+finds a browser that is open already.
 
 To give the agent another Platform MCP tool, pass a `biz.TurnTools` to
 `newChatFeature` in `cmd/server/chat.go`. It gets a `biz.TurnScope` with the
 Project, thread, turn, user, Target Environment, Workspace and the slot of the
-turn's runner.
+turn's runner. A tool whose work goes on between calls ends it in
+`TurnScope.AfterTurn`.
 
 ## QA Findings
 
