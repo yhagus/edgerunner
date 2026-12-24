@@ -119,7 +119,7 @@ func (s *Server) Stop(t *testing.T) {
 	}
 }
 
-// Kill ends the server without giving it time to clean up, as a crash does.
+// Kill ends the server at once, as a crash does.
 func (s *Server) Kill(t *testing.T) {
 	t.Helper()
 	if err := s.cmd.Process.Kill(); err != nil {

@@ -92,7 +92,8 @@ message TestRunView {
   // The commit of the QA Assets that ran. Empty before the start, and for a
   // run by the agent, which tests files that are not committed yet.
   string assets_commit = 11;
-  // The Chat Thread whose agent launched the run, or empty.
+  // The Chat Thread whose agent launched the run. Empty for any other run, and
+  // after the thread was deleted, which the run survives.
   string chat_thread_id = 12;
   // null after the user was deleted.
   TestRunUser launched_by = 13;

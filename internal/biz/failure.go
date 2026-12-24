@@ -187,6 +187,13 @@ const (
 	AssetLimitReached Failure = "QA_ASSET_LIMIT_REACHED"
 	// TestRunFinished stops cancelling a Test Run that has ended.
 	TestRunFinished Failure = "TEST_RUN_FINISHED"
+	// ChatThreadBusy rejects a turn, or the deletion of a Chat Thread, while
+	// another turn is active. The error is a *ChatThreadBusyError.
+	ChatThreadBusy Failure = "CHAT_THREAD_BUSY"
+	// ChatThreadIdle rejects cancelling a turn that is not active.
+	ChatThreadIdle Failure = "CHAT_THREAD_IDLE"
+	// InvalidChatRequest rejects a value of a Chat Thread or prompt.
+	InvalidChatRequest Failure = "INVALID_CHAT_REQUEST"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.

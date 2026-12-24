@@ -68,11 +68,12 @@ func TestStringHidesEveryEncoding(t *testing.T) {
 
 func TestStringKeepsTheRest(t *testing.T) {
 	t.Parallel()
-	r := redact.New("hunter22", "abc", "first line\nsecond line", "  padded  ")
+	r := redact.New("hunter22", "a1b", "admin", "1234", "first line\nsecond line", "  padded  ")
 	for text, want := range map[string]string{
+		"admin is a word and 1234 is not":        "admin is a word and [REDACTED] is not",
 		"hunter2 is not it, hunter22 is":         "hunter2 is not it, [REDACTED] is",
 		"hunter22hunter22":                       "[REDACTED][REDACTED]",
-		"abc is too short to tell from words":    "abc is too short to tell from words",
+		"a1b is too short to tell from words":    "a1b is too short to tell from words",
 		"a log prints second line on its own":    "a log prints [REDACTED] on its own",
 		"padded without the spaces, 100% & \\o/": "[REDACTED] without the spaces, 100% & \\o/",
 		"":                                       "",
@@ -83,6 +84,41 @@ func TestStringKeepsTheRest(t *testing.T) {
 	}
 	if got := redact.New().String("anything"); got != "anything" {
 		t.Errorf("without secrets = %q", got)
+	}
+}
+
+// Whatever way a text is cut into pieces, no part of a secret is shown.
+func TestSplitHidesSecretsAcrossPieces(t *testing.T) {
+	t.Parallel()
+	r := redact.New("abcabcd", "line one\nline two", "short", "", "abcabcdef", "cdefgh", "p@ss w0rd")
+	for text, want := range map[string]string{
+		"x abcabcabcd y":                      "x abc[REDACTED] y",
+		"abcabcdef":                           "[REDACTED]",
+		"abcab":                               "abcab",
+		`{"key":"line one\nline two"}`:        `{"key":"[REDACTED]"}`,
+		"line one\nline two and line one":     "[REDACTED] and [REDACTED]",
+		"a short text with nothing secret":    "a short text with nothing secret",
+		"/login?p=p%40ss%20w0rd&q=100%":       "/login?p=[REDACTED]&q=100%",
+		`in quotes \"p@ss\u0020w0rd\" & more`: `in quotes \"[REDACTED]\" & more`,
+	} {
+		if got := r.String(text); got != want {
+			t.Errorf("String(%q) = %q, want %q", text, got, want)
+		}
+		for cut := range len(text) {
+			first, rest := r.Split(text[:cut])
+			second, rest := r.Split(rest + text[cut:])
+			if got := first + second + r.String(rest); got != want {
+				t.Errorf("%q cut at %d shows %q, want %q", text, cut, got, want)
+			}
+		}
+	}
+	// Most of an ordinary text is shown at once.
+	if safe, rest := r.Split("an ordinary sentence"); safe != "an ordinary sentence" || rest != "" {
+		t.Errorf("Split keeps %q back", rest)
+	}
+	var zero redact.Redactor
+	if text := "anything"; zero.String(text) != text {
+		t.Error("the zero Redactor changes a text")
 	}
 }
 
@@ -117,11 +153,11 @@ func wantFile(t *testing.T, r *redact.Redactor, content, want string) {
 
 func TestFileKeepsJSONValid(t *testing.T) {
 	t.Parallel()
-	r := redact.New("1234", "nabc", "title")
+	r := redact.New("1234", "nabc4", "titles")
 	// Numbers change only as a whole, field names stay, and an escape is not
 	// torn apart.
-	wantFile(t, r, `{"title":"a title","pin":1234,"time":512345.25,"text":"\nabc nabc","ok":true}`,
-		`{"title":"a [REDACTED]","pin":0,"time":512345.25,"text":"\nabc [REDACTED]","ok":true}`)
+	wantFile(t, r, `{"titles":"a titles","pin":1234,"time":512345.25,"text":"\nabc4 nabc4","ok":true}`,
+		`{"titles":"a [REDACTED]","pin":0,"time":512345.25,"text":"\nabc4 [REDACTED]","ok":true}`)
 	wantFile(t, r, "{\"pin\":1234}\n{\"half a line 1234\n", "{\"pin\":0}\n{\"half a line [REDACTED]\n")
 	wantFile(t, r, "a plain 1234\nline", "a plain [REDACTED]\nline")
 }
@@ -253,7 +289,7 @@ func TestFileRefusesWhatItCannotRead(t *testing.T) {
 }
 
 func FuzzFileKeepsJSONValid(f *testing.F) {
-	f.Add("nabc", `{"a\u001b":["\\nabc\nabc",1234,-1.5e3]}`)
+	f.Add("nabc4", `{"a\u001b":["\\nabc4\nabc4",1234,-1.5e3]}`)
 	f.Add(`\"\`, `["\\\"\\"]`)
 	f.Add("%%25", `["%25%2525"]`)
 	f.Fuzz(func(t *testing.T, secret, content string) {

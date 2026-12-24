@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
-
-	"edgerunner/internal/redact"
 )
 
 const (
@@ -184,11 +183,7 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		}
 	}
 	secrets, err := w.Secrets.ForPlaywright(work, run.ProjectID, run.Environment.ID)
-	var values []string
-	for _, secret := range secrets {
-		values = append(values, secret.Reveal())
-	}
-	hide := redact.New(values...)
+	hide := newRedactor(slices.Collect(maps.Values(secrets))...)
 	failed := func(message string, err error, code TestRunFailureCode) TestRunEnd {
 		if end, ok := interrupted(); ok {
 			return end

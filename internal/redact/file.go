@@ -55,7 +55,7 @@ const zipMagic = "PK\x03\x04"
 // caller closes the result before it closes file.
 func (r *Redactor) File(file io.ReaderAt, size int64) io.ReadCloser {
 	whole := io.NewSectionReader(file, 0, size)
-	if r.empty {
+	if r.starts == nil {
 		return io.NopCloser(whole)
 	}
 	start := make([]byte, min(size, sniffed))
@@ -304,6 +304,14 @@ func (r *Redactor) aroundPrograms(text string) string {
 // fieldName matches a key that is a name rather than data.
 var fieldName = regexp.MustCompile(`^[A-Za-z]+$`)
 
+// JSON is String for a text that is JSON, which it keeps valid.
+func (r *Redactor) JSON(text string) string {
+	if r.starts == nil || !json.Valid([]byte(text)) {
+		return r.String(text)
+	}
+	return r.json(text)
+}
+
 // json redacts valid JSON so that it stays valid and keeps its structure.
 func (r *Redactor) json(text string) string {
 	var out strings.Builder
@@ -319,7 +327,7 @@ func (r *Redactor) json(text string) string {
 			}
 			inside, after := text[i+1:end], strings.TrimLeft(text[end+1:], " \t\r\n")
 			if !strings.HasPrefix(after, ":") || !fieldName.MatchString(inside) {
-				inside = r.redact(inside, false, true)
+				inside, _ = r.redact(inside, inString)
 			}
 			out.WriteString(`"` + inside + `"`)
 			i = end + 1
@@ -328,7 +336,7 @@ func (r *Redactor) json(text string) string {
 			if end := strings.IndexFunc(number, func(c rune) bool { return !strings.ContainsRune("+-.eE0123456789", c) }); end >= 0 {
 				number = number[:end]
 			}
-			if r.match(number, 0, false) == len(number) {
+			if end, _ := r.match(number, 0, whole); end == len(number) {
 				out.WriteString("0")
 			} else {
 				out.WriteString(number)

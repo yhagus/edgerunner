@@ -49,7 +49,8 @@ type TestRunView struct {
 	// The commit of the QA Assets that ran. Empty before the start, and for a
 	// run by the agent, which tests files that are not committed yet.
 	AssetsCommit string `protobuf:"bytes,11,opt,name=assets_commit,json=assetsCommit,proto3" json:"assets_commit,omitempty"`
-	// The Chat Thread whose agent launched the run, or empty.
+	// The Chat Thread whose agent launched the run. Empty for any other run, and
+	// after the thread was deleted, which the run survives.
 	ChatThreadId string `protobuf:"bytes,12,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
 	// null after the user was deleted.
 	LaunchedBy *TestRunUser   `protobuf:"bytes,13,opt,name=launched_by,json=launchedBy,proto3" json:"launched_by,omitempty"`

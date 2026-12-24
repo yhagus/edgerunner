@@ -26,6 +26,8 @@ type Services struct {
 
 	QAAssets *service.QAAssetService
 
+	ChatThreads *service.ChatThreadService
+
 	Artifacts *service.ArtifactService
 	TestRuns  *service.TestRunService
 

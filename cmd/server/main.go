@@ -128,25 +128,29 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	defer git.close()
 	runners := newRunnerFeature(cfg, logger, store, git, secrets)
 	defer runners.close()
-	live, leases := &data.LiveEvents{Redis: cache}, &data.Leases{Redis: cache}
-	testRuns := newTestRunFeature(cfg, logger, store, git, runners, secrets, artifacts, live, leases, auth.Auth, audit, tel.Metrics)
+	testRuns := newTestRunFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
 	defer testRuns.close()
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools)
+	defer chat.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
-		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		TestRuns:  testRuns.service,
-		Raw:       slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs))}
+		Artifacts:   &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		TestRuns:    testRuns.service,
+		ChatThreads: chat.threads,
+		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs),
+			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
-		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, []biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover})
+		periodic := []biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover}
+		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, append(periodic, chat.jobs...))
 		defer cleanup()
-		servers = append(servers, worker, git.worker, testRuns.worker)
+		servers = append(servers, worker, git.worker, testRuns.worker, chat.worker)
 	}
 	app := kratos.New(
 		kratos.Name(appName),

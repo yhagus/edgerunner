@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 
 	"edgerunner/internal/biz"
 )
@@ -57,7 +59,8 @@ func describe(err error) problem {
 		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
 		biz.TrackedRepositoryNotSynced, biz.TestRunFinished,
-		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert:
+		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
+		biz.ChatThreadBusy, biz.ChatThreadIdle:
 		p.Status, p.Message = 409, "Conflict"
 	case requestTooLarge:
 		p.Status, p.Message = 413, "Request too large"
@@ -72,6 +75,15 @@ func describe(err error) problem {
 		for _, path := range conflicts.Paths {
 			p.Details = append(p.Details, detail{path, []string{"Changed again by a later commit"}})
 		}
+	}
+	if unresolved, ok := errors.AsType[*biz.UnresolvedRefsError](err); ok {
+		reasons := unresolved.Reasons()
+		for _, name := range slices.Sorted(maps.Keys(reasons)) {
+			p.Details = append(p.Details, detail{name, []string{reasons[name]}})
+		}
+	}
+	if busy, ok := errors.AsType[*biz.ChatThreadBusyError](err); ok {
+		p.Details = append(p.Details, detail{"activeTurn", []string{busy.Reason()}})
 	}
 	return p
 }

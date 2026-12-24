@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -22,26 +23,18 @@ const (
 // testTag matches a tag as Playwright defines it.
 var testTag = regexp.MustCompile(`^@[A-Za-z0-9_:./-]{1,60}$`)
 
-// AgentRunScope is what the Test Runs of one agent turn belong to.
-type AgentRunScope struct {
-	ProjectID, EnvironmentID, ChatThreadID string
-	// UserID is who sent the prompt.
-	UserID string
-	// AssetsDir is the AssetsDir of the turn's Workspace. The tools test what
-	// the agent has written there, although it is not committed yet.
-	AssetsDir string
-	// RefOverrides are those of the Chat Thread, by Tracked Repository ID.
-	RefOverrides map[string]string
+// ProfileReader reads the current permissions of a user, as UserRepo does.
+type ProfileReader interface {
+	Profile(ctx context.Context, userID string) (Profile, error)
 }
 
-// AgentTools returns the Platform MCP tools run_playwright_ui and
-// run_playwright_api for one agent turn. Each call is a Test Run of the
-// Project, linked to the Chat Thread, in a runner of its own, because that of
-// the turn is busy. The caller has checked that the user may prompt the agent
-// and holds test_runs:create: append the tools only then.
+// ForTurn is a TurnTools: it makes run_playwright_ui and run_playwright_api.
+// Each call is a Test Run of the Project, linked to the Chat Thread, in a
+// runner of its own, because that of the turn is busy. It tests a copy of what
+// the agent has written so far, although that is not committed yet.
 //
-// The call returns when the run has ended. The end of the turn cancels it.
-func (uc TestRunUsecase) AgentTools(scope AgentRunScope) []AgentTool {
+// A call returns when the run has ended. The end of the turn cancels the run.
+func (uc TestRunUsecase) ForTurn(scope TurnScope) []AgentTool {
 	schema := objectSchema(map[string]toolProperty{
 		"files": {"type": "array", "items": map[string]any{"type": "string"},
 			"description": "Paths of Test Specs relative to the working directory, such as tests/api/login.spec.ts. Default: all."},
@@ -69,7 +62,7 @@ type playwrightInput struct {
 	Retries int      `json:"retries"`
 }
 
-func (uc TestRunUsecase) runForAgent(ctx context.Context, scope AgentRunScope, mode PlaywrightMode, input json.RawMessage) (string, error) {
+func (uc TestRunUsecase) runForAgent(ctx context.Context, scope TurnScope, mode PlaywrightMode, input json.RawMessage) (string, error) {
 	var in playwrightInput
 	if err := decodeToolInput(input, &in); err != nil {
 		return "", err
@@ -82,11 +75,12 @@ func (uc TestRunUsecase) runForAgent(ctx context.Context, scope AgentRunScope, m
 			return "", &ToolError{Message: "tags: each must start with @, such as @smoke"}
 		}
 	}
-	run, err := uc.execute(ctx, NewTestRun{ProjectID: scope.ProjectID, EnvironmentID: scope.EnvironmentID, RefOverrides: scope.RefOverrides,
-		LaunchedBy: scope.UserID, ChatThreadID: scope.ChatThreadID,
-		Selection: TestSelection{Mode: mode, Files: in.Files, Tags: in.Tags, Retries: in.Retries}}, scope.AssetsDir)
-	if errors.Is(err, NotFound) {
+	run, err := uc.runForTurn(ctx, scope, TestSelection{Mode: mode, Files: in.Files, Tags: in.Tags, Retries: in.Retries})
+	switch {
+	case errors.Is(err, NotFound):
 		return "", &ToolError{Message: "The Target Environment no longer exists."}
+	case errors.Is(err, Forbidden):
+		return "", &ToolError{Message: "The user who sent the prompt may not start Test Runs."}
 	}
 	if err != nil {
 		return "", explain(err)
@@ -98,12 +92,30 @@ func (uc TestRunUsecase) runForAgent(ctx context.Context, scope AgentRunScope, m
 	return describeRun(run, failed, count), nil
 }
 
-// execute creates a run and executes it here instead of queuing it: only this
-// process knows the QA Assets of the turn, and the turn waits for the result.
-func (uc TestRunUsecase) execute(ctx context.Context, in NewTestRun, assetsDir string) (_ TestRun, err error) {
+// runForTurn creates a run and executes it here instead of queuing it: the
+// turn waits for the result, and a queued run could outlive it.
+func (uc TestRunUsecase) runForTurn(ctx context.Context, scope TurnScope, selection TestSelection) (_ TestRun, err error) {
+	in := NewTestRun{ProjectID: scope.ProjectID, EnvironmentID: scope.Environment.ID, Selection: selection,
+		LaunchedBy: scope.User.ID, ChatThreadID: scope.ThreadID}
 	var run TestRun
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
-	if run, err = uc.describe(ctx, in, TestRunRunning); err != nil {
+	user, err := uc.Users.Profile(ctx, scope.User.ID)
+	if errors.Is(err, NotFound) || err == nil && !slices.Contains(user.Permissions, "test_runs:create") {
+		return TestRun{}, Forbidden
+	}
+	if err != nil {
+		return TestRun{}, err
+	}
+	// The environment as it is now, with the code that the agent sees.
+	environments, err := uc.Worker.Environments.TargetEnvironments(ctx, in.ProjectID, in.EnvironmentID)
+	if err != nil {
+		return TestRun{}, err
+	}
+	refs := make([]RepositoryRef, len(scope.Workspace.Repositories))
+	for i, repository := range scope.Workspace.Repositories {
+		refs[i] = repository.RepositoryRef
+	}
+	if run, err = newTestRun(in, environments[0], refs, TestRunRunning); err != nil {
 		return TestRun{}, err
 	}
 	// The lease comes first: a running run without one counts as lost.
@@ -115,8 +127,7 @@ func (uc TestRunUsecase) execute(ctx context.Context, in NewTestRun, assetsDir s
 	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
 		return TestRun{}, err
 	}
-	uc.Worker.run(ctx, lease, run, execution{assetsDir: assetsDir,
-		stopped: endedBy(TestRunCancelled, RunCancelledByUser)})
+	uc.Worker.run(ctx, lease, run, execution{assetsDir: scope.Workspace.AssetsDir, stopped: endedBy(TestRunCancelled, RunCancelledByUser)})
 	if err := ctx.Err(); err != nil {
 		return TestRun{}, err
 	}

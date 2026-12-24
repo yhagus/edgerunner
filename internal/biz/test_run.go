@@ -224,6 +224,7 @@ type TestRunUsecase struct {
 	Leases    Leases
 	Events    LiveEvents
 	Artifacts *ArtifactStore
+	Users     ProfileReader
 	Worker    TestRunWorker
 	Audit     *Auditor
 	Logger    *slog.Logger
@@ -246,7 +247,11 @@ type NewTestRun struct {
 func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
 	run := TestRun{Status: TestRunQueued}
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
-	if run, err = uc.describe(ctx, in, TestRunQueued); err != nil {
+	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.RefOverrides)
+	if err != nil {
+		return TestRun{}, err
+	}
+	if run, err = newTestRun(in, resolved.Environment, resolved.Repositories, TestRunQueued); err != nil {
 		return TestRun{}, err
 	}
 	if err := uc.Repo.InsertTestRun(ctx, run); err != nil {
@@ -262,8 +267,8 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 	return uc.Repo.TestRun(ctx, run.ProjectID, run.ID)
 }
 
-// describe checks in and returns the run to store.
-func (uc TestRunUsecase) describe(ctx context.Context, in NewTestRun, status TestRunStatus) (TestRun, error) {
+// newTestRun checks the selection of in and returns the run to store.
+func newTestRun(in NewTestRun, environment TargetEnvironment, refs []RepositoryRef, status TestRunStatus) (TestRun, error) {
 	for i, file := range in.Selection.Files {
 		if err := CheckAssetPath(file); err != nil {
 			if invalid, ok := errors.AsType[*InvalidField](err); ok {
@@ -272,16 +277,12 @@ func (uc TestRunUsecase) describe(ctx context.Context, in NewTestRun, status Tes
 			return TestRun{}, err
 		}
 	}
-	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.RefOverrides)
-	if err != nil {
-		return TestRun{}, err
-	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return TestRun{}, err
 	}
-	run := TestRun{ID: id.String(), ProjectID: in.ProjectID, Environment: resolved.Environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
-		ChatThreadID: in.ChatThreadID, Selection: in.Selection, Refs: resolved.Repositories, Status: status, CreatedAt: time.Now().UTC()}
+	run := TestRun{ID: id.String(), ProjectID: in.ProjectID, Environment: environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
+		ChatThreadID: in.ChatThreadID, Selection: in.Selection, Refs: refs, Status: status, CreatedAt: time.Now().UTC()}
 	if status == TestRunRunning {
 		run.StartedAt = new(run.CreatedAt)
 	}

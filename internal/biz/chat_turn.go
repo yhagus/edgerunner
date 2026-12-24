@@ -1,0 +1,636 @@
+package biz
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+
+	"edgerunner/internal/redact"
+)
+
+const (
+	// chatLeaseWait is how long a turn waits for the previous one of its thread
+	// to let go of the lease, which it does right after its end is stored.
+	chatLeaseWait = 20 * time.Second
+	// chatPrepareTimeout bounds what comes before Claude Code starts.
+	chatPrepareTimeout = 10 * time.Minute
+	// chatDestroyTimeout and chatRecordTimeout bound what must happen after a
+	// turn, also during a shutdown.
+	chatDestroyTimeout = 45 * time.Second
+	chatRecordTimeout  = 30 * time.Second
+	// maxTranscript is far above what a runner returns.
+	maxTranscript = 128 << 20
+	// maxReportedAssets bounds the conflicts and the skipped files of a turn.
+	maxReportedAssets = 100
+	// maxCommitPrompt is how much of a prompt its commit repeats.
+	maxCommitPrompt = 100
+	// ChatTranscriptOwner is the type of a transcript's owner.
+	ChatTranscriptOwner = "chat_thread"
+)
+
+// ChatTurnMargin is how much longer than its timeout a turn can take.
+const ChatTurnMargin = chatLeaseWait + chatPrepareTimeout + chatDestroyTimeout + 5*time.Minute
+
+const (
+	// chatRecoverInterval is how often turns are looked for whose worker died.
+	chatRecoverInterval = 15 * time.Second
+	// chatRecoverAge leaves alone what has only just been sent.
+	chatRecoverAge = 30 * time.Second
+	// chatCleanUpInterval is how often transcripts are deleted that no thread
+	// refers to, and chatCleanUpAge how old they are at least: a turn stores its
+	// transcript before it says so.
+	chatCleanUpInterval = 10 * time.Minute
+	chatCleanUpAge      = time.Hour
+	chatCleanUpBatch    = 500
+)
+
+// ChatTurnJob names turns for a JobRecorder. Their outcomes are the final
+// statuses, skipped (ended before a worker took it) and error (not recorded).
+const ChatTurnJob = "chat_turn"
+
+// WorkspaceStore creates and removes Workspaces, as workspace.Workspaces does.
+type WorkspaceStore interface {
+	Prepare(ctx context.Context, projectID string, refs []RepositoryRef) (Workspace, error)
+	// Find returns the directories of an existing Workspace, or NotFound.
+	Find(id string) (Workspace, error)
+	Remove(workspace Workspace) error
+}
+
+// AssetTurnCommitter commits what a turn left, as gitstore.Assets does.
+type AssetTurnCommitter interface {
+	CommitTurn(ctx context.Context, projectID string, turn AssetTurn) (AssetTurnResult, error)
+}
+
+// TurnScope is what the tools of one turn are bound to.
+type TurnScope struct {
+	ProjectID, ThreadID, TurnID string
+	// User sent the prompt.
+	User        ChatUser
+	Environment TargetEnvironment
+	// Workspace is that of the turn. Its AssetsDir holds what the agent has
+	// written so far.
+	Workspace Workspace
+}
+
+// TurnTools makes the Platform MCP tools of a feature for one turn. The tools
+// see what the scope says and nothing else, whatever input the agent sends.
+// They run while the turn does, which ends with their ctx.
+type TurnTools func(scope TurnScope) []AgentTool
+
+// ForScope is the TurnTools of the reading tools.
+func (p PlatformTools) ForScope(scope TurnScope) []AgentTool {
+	return p.ForTurn(scope.ProjectID, scope.Environment.ID, scope.Workspace.Repositories)
+}
+
+// ChatTurnRepo is what a worker needs of the stored turns.
+type ChatTurnRepo interface {
+	// UnfinishedChatTurn returns an active turn, or NotFound.
+	UnfinishedChatTurn(ctx context.Context, id string) (ChatTurn, error)
+	// StartChatTurn makes a queued turn running and returns the conversation it
+	// continues. started is false when it is not queued any more.
+	StartChatTurn(ctx context.Context, id string, now time.Time) (c ChatConversation, started bool, err error)
+	// SetChatTurnWorkspace records where a running turn works and the folders
+	// of its repositories.
+	SetChatTurnWorkspace(ctx context.Context, id string, w Workspace, repositories []ChatRepository) error
+	// SaveChatActivity stores the activity of a turn. running is false, and
+	// nothing stored, when the turn ended or was deleted elsewhere.
+	SaveChatActivity(ctx context.Context, id string, activity ChatActivity) (running bool, err error)
+	// FinishChatTurn stores the end of a running turn. finished is false, and
+	// nothing stored, when the turn ended or was deleted elsewhere.
+	FinishChatTurn(ctx context.Context, id string, end ChatTurnEnd) (finished bool, err error)
+	// UnfinishedChatTurns lists the active turns sent before the given time.
+	UnfinishedChatTurns(ctx context.Context, before time.Time) ([]ChatTurn, error)
+	// UnusedTranscripts lists artifacts of owner type ChatTranscriptOwner from
+	// before the given time that no Chat Thread refers to.
+	UnusedTranscripts(ctx context.Context, before time.Time, limit int) ([]string, error)
+	TargetEnvironments(ctx context.Context, projectID, id string) ([]TargetEnvironment, error)
+	Profile(ctx context.Context, userID string) (Profile, error)
+}
+
+// ChatTurnRunner executes the turns that ChatUsecase queues. A turn never runs
+// twice: when its worker dies, the turn ends as interrupted.
+type ChatTurnRunner struct {
+	Repo          ChatTurnRepo
+	Runners       RunnerExecutor
+	Workspaces    WorkspaceStore
+	Assets        AssetTurnCommitter
+	AuthProfiles  AuthProfileUsecase
+	AgentProfiles AgentProfileUsecase
+	Secrets       EnvironmentSecretUsecase
+	Transcripts   *ArtifactStore
+	Queue         ChatTurnQueue
+	Leases        Leases
+	Events        LiveEvents
+	// Tools lists where the Platform MCP tools of a turn come from. A feature
+	// adds its own here.
+	Tools []TurnTools
+	// Timeout is the longest that Claude Code may work on a turn, and
+	// MaxModelCalls how often it may call the model.
+	Timeout       time.Duration
+	MaxModelCalls int
+	Logger        *slog.Logger
+	Jobs          JobRecorder // Optional.
+}
+
+// Run executes a queued turn to its end. It does nothing when the turn has
+// ended or is gone. An error means that it should be called again.
+func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
+	started, outcome := time.Now(), "error"
+	defer func() {
+		if uc.Jobs != nil {
+			uc.Jobs.RecordJob(ctx, ChatTurnJob, outcome, time.Since(started))
+		}
+	}()
+	turn, err := uc.Repo.UnfinishedChatTurn(ctx, id)
+	if errors.Is(err, NotFound) {
+		outcome = "skipped"
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read chat turn: %w", err)
+	}
+	lease, err := uc.acquire(ctx, turn)
+	if err != nil {
+		return err
+	}
+	defer uc.release(ctx, lease, turn)
+	conversation, ok, err := uc.Repo.StartChatTurn(lease.Work(), id, chatNow())
+	if err != nil {
+		return fmt.Errorf("start chat turn: %w", err)
+	}
+	if !ok {
+		outcome = "skipped"
+		return uc.abandon(ctx, id)
+	}
+	turn.Status = ChatTurnRunning
+	uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(turn))
+	end := uc.execute(lease.Work(), turn, conversation)
+	finished, err := uc.finish(ctx, turn, end)
+	if err != nil {
+		return err
+	}
+	outcome = string(end.Status)
+	if finished && end.Conversation != nil && conversation.TranscriptID != "" {
+		if err := uc.Transcripts.Delete(context.WithoutCancel(ctx), conversation.TranscriptID); err != nil { // CleanUpJob tries again.
+			uc.Logger.WarnContext(ctx, "replaced transcript not removed", "turn_id", id, "error", err)
+		}
+	}
+	return nil
+}
+
+// acquire takes the lease of the thread for turn.
+func (uc *ChatTurnRunner) acquire(ctx context.Context, turn ChatTurn) (Lease, error) {
+	for deadline := time.Now().Add(chatLeaseWait); ; {
+		lease, err := uc.Leases.Acquire(ctx, chatTurnLease(turn.ThreadID), turn.ID)
+		held, isHeld := errors.AsType[*LeaseHeldError](err)
+		if !isHeld {
+			return lease, err
+		}
+		// Its own ID means that another worker runs the turn, or has just died.
+		if held.Owner == turn.ID || time.Now().After(deadline) {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, context.Cause(ctx)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
+func (uc *ChatTurnRunner) release(ctx context.Context, lease Lease, turn ChatTurn) {
+	if err := lease.Release(context.WithoutCancel(ctx)); err != nil { // It ends by itself.
+		uc.Logger.WarnContext(ctx, "lease of a chat turn not released", "turn_id", turn.ID, "error", err)
+	}
+}
+
+// failed ends a turn before the agent did anything.
+func failed(code ChatFailureCode) ChatTurnEnd {
+	return ChatTurnEnd{Status: ChatTurnFailed, Failure: newChatFailure(code), Assets: ChatAssets{Status: ChatAssetsUnchanged}}
+}
+
+// stopped says how a turn ended whose ctx did, and false when it did not.
+func stopped(ctx context.Context) (ChatTurnEnd, bool) {
+	switch {
+	case ctx.Err() == nil:
+		return ChatTurnEnd{}, false
+	case errors.Is(context.Cause(ctx), ErrStopRequested):
+		end := failed("")
+		end.Status, end.Failure = ChatTurnCancelled, nil
+		return end, true
+	case errors.Is(context.Cause(ctx), context.DeadlineExceeded):
+		end := failed(ChatTimedOut)
+		end.Status = ChatTurnTimedOut
+		return end, true
+	default: // The worker stops, or lost the lease.
+		return failed(ChatInterrupted), true
+	}
+}
+
+// failure ends a turn that err kept from starting. It logs what only an
+// operator can put right.
+func (uc *ChatTurnRunner) failure(ctx context.Context, turn ChatTurn, err error) ChatTurnEnd {
+	if end, ok := stopped(ctx); ok {
+		return end
+	}
+	code := ChatInternal
+	for _, known := range []struct {
+		err  error
+		code ChatFailureCode
+	}{
+		{Forbidden, ChatNotAllowed}, {AccountDeactivated, ChatNotAllowed},
+		{errAuthProfileGone, ChatAuthProfileUnavailable}, {ModelNotAllowed, ChatModelNotAllowed},
+		{errEnvironmentGone, ChatEnvironmentGone},
+		{ErrUnknownRevision, ChatRepositoryUnavailable}, {TrackedRepositoryNotSynced, ChatRepositoryUnavailable},
+		{ErrRepositoryTooLarge, ChatRepositoryTooLarge},
+		{errConversationLost, ChatConversationLost}, {ErrRunnerUnavailable, ChatRunnerUnavailable},
+		{context.DeadlineExceeded, ChatTimedOut},
+	} {
+		if errors.Is(err, known.err) {
+			code = known.code
+			break
+		}
+	}
+	level := slog.LevelWarn
+	if code == ChatInternal || code == ChatRunnerUnavailable || code == ChatConversationLost {
+		level = slog.LevelError
+	}
+	uc.Logger.Log(ctx, level, "chat turn not started", "turn_id", turn.ID, "code", string(code), "error", err)
+	end := failed(code)
+	if code == ChatTimedOut {
+		end.Status = ChatTurnTimedOut
+	}
+	return end
+}
+
+// What keeps a turn from starting, besides failures of other use cases.
+var (
+	errAuthProfileGone  = errors.New("the auth profile is not available")
+	errEnvironmentGone  = errors.New("the target environment is gone")
+	errConversationLost = errors.New("the transcript cannot be read")
+)
+
+// preparation is all that a turn needs besides its Workspace.
+type preparation struct {
+	turn        AgentTurn
+	environment TargetEnvironment
+	redact      *redact.Redactor
+}
+
+// execute runs a turn and cleans up after it. ctx ends when the turn has to
+// stop; what must happen afterwards goes on without it. That is safe even
+// when the lease was lost: QA Assets merge, and FinishChatTurn stores only
+// the first end.
+func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversation ChatConversation) ChatTurnEnd {
+	prepareCtx, cancel := context.WithTimeout(ctx, chatPrepareTimeout)
+	defer cancel()
+	prepared, err := uc.prepare(prepareCtx, turn, conversation)
+	if err != nil {
+		return uc.failure(ctx, turn, err)
+	}
+	refs := make([]RepositoryRef, len(turn.Repositories))
+	for i, r := range turn.Repositories {
+		refs[i] = r.RepositoryRef
+	}
+	workspace, err := uc.Workspaces.Prepare(prepareCtx, turn.ProjectID, refs)
+	if err != nil {
+		return uc.failure(ctx, turn, err)
+	}
+	folders := make([]ChatRepository, len(workspace.Repositories))
+	for i, r := range workspace.Repositories {
+		folders[i] = ChatRepository{RepositoryRef: r.RepositoryRef, Folder: r.Name}
+	}
+	if err := uc.Repo.SetChatTurnWorkspace(prepareCtx, turn.ID, workspace, folders); err != nil {
+		uc.removeWorkspace(ctx, turn, workspace)
+		return uc.failure(ctx, turn, err)
+	}
+	runner, err := uc.Runners.Create(prepareCtx, RunnerSpec{Workspace: workspace, Labels: map[string]string{"chat_thread": turn.ThreadID, "chat_turn": turn.ID}})
+	if err != nil {
+		uc.removeWorkspace(ctx, turn, workspace)
+		return uc.failure(ctx, turn, err)
+	}
+
+	scope := TurnScope{ProjectID: turn.ProjectID, ThreadID: turn.ThreadID, TurnID: turn.ID, User: turn.User,
+		Environment: prepared.environment, Workspace: workspace}
+	for _, tools := range uc.Tools {
+		prepared.turn.Tools = append(prepared.turn.Tools, tools(scope)...)
+	}
+	end := uc.converse(ctx, turn, runner, prepared, conversation)
+
+	destroyCtx, stopWaiting := context.WithTimeout(context.WithoutCancel(ctx), chatDestroyTimeout)
+	defer stopWaiting()
+	destroyErr := runner.Destroy(destroyCtx)
+	if destroyErr != nil {
+		uc.Logger.ErrorContext(ctx, "runner of a chat turn not removed", "turn_id", turn.ID, "runner", runner.ID(), "error", destroyErr)
+	}
+	end.Assets = uc.commit(ctx, turn, workspace, prepared.redact)
+	// A runner that may still exist uses the Workspace, which is cleaned up
+	// later, like one that keeps files.
+	if destroyErr == nil && end.Assets.WorkspaceID == "" {
+		uc.removeWorkspace(ctx, turn, workspace)
+	}
+	return end
+}
+
+// prepare resolves everything with the current permissions of the user who
+// sent the turn.
+func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversation ChatConversation) (preparation, error) {
+	if turn.User.ID == "" {
+		return preparation{}, Forbidden
+	}
+	user, err := uc.Repo.Profile(ctx, turn.User.ID)
+	if errors.Is(err, NotFound) || err == nil && !slices.Contains(user.Permissions, "chat_threads:prompt") {
+		return preparation{}, Forbidden
+	}
+	if err != nil {
+		return preparation{}, err
+	}
+	auth, err := uc.AuthProfiles.Resolve(ctx, turn.User.ID, turn.AuthProfileID, turn.Model)
+	if errors.Is(err, NotFound) {
+		return preparation{}, errAuthProfileGone
+	}
+	if err != nil {
+		return preparation{}, err
+	}
+	profile, err := uc.AgentProfiles.Resolve(ctx, turn.User.ID)
+	if err != nil {
+		return preparation{}, err
+	}
+	if turn.EnvironmentID == "" {
+		return preparation{}, errEnvironmentGone
+	}
+	environments, err := uc.Repo.TargetEnvironments(ctx, turn.ProjectID, turn.EnvironmentID)
+	if errors.Is(err, NotFound) {
+		return preparation{}, errEnvironmentGone
+	}
+	if err != nil {
+		return preparation{}, err
+	}
+	// The agent never gets these. They are read to hide them, should a test
+	// or a file reveal one.
+	secrets, err := uc.Secrets.ForPlaywright(ctx, turn.ProjectID, turn.EnvironmentID)
+	if err != nil {
+		return preparation{}, err
+	}
+	transcript, err := uc.transcript(ctx, conversation)
+	if err != nil {
+		return preparation{}, err
+	}
+	hidden := append([]Secret{auth.Token}, slices.Collect(maps.Values(secrets))...)
+	for _, server := range profile.RemoteServers {
+		hidden = slices.AppendSeq(hidden, maps.Values(server.Headers))
+	}
+	for _, server := range profile.CatalogServers {
+		hidden = slices.AppendSeq(hidden, maps.Values(server.Environment))
+	}
+	return preparation{
+		turn: AgentTurn{Prompt: turn.Prompt, SessionID: conversation.SessionID, Transcript: transcript, SessionCostUSD: conversation.CostUSD,
+			Auth: auth, Profile: profile, Timeout: uc.Timeout, MaxTurns: uc.MaxModelCalls},
+		environment: environments[0], redact: newRedactor(hidden...),
+	}, nil
+}
+
+// transcript reads the transcript of the previous turn; empty when there was
+// none.
+func (uc *ChatTurnRunner) transcript(ctx context.Context, conversation ChatConversation) ([]byte, error) {
+	if conversation.TranscriptID == "" {
+		return nil, nil
+	}
+	_, content, err := uc.Transcripts.Open(ctx, conversation.TranscriptID, transcriptName)
+	if errors.Is(err, NotFound) || errors.Is(err, ErrBlobMissing) {
+		return nil, fmt.Errorf("%w: %w", errConversationLost, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer content.Close()
+	data, err := io.ReadAll(io.LimitReader(content, maxTranscript+1))
+	if err != nil {
+		return nil, fmt.Errorf("read transcript: %w", err)
+	}
+	if len(data) == 0 || len(data) > maxTranscript {
+		return nil, fmt.Errorf("%w: it has %d bytes", errConversationLost, len(data))
+	}
+	return data, nil
+}
+
+// transcriptName is the file name of every transcript.
+const transcriptName = "transcript.jsonl"
+
+// converse runs the agent, records what it shows and stores the transcript.
+func (uc *ChatTurnRunner) converse(ctx context.Context, turn ChatTurn, runner Runner, prepared preparation, conversation ChatConversation) ChatTurnEnd {
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	after := context.WithoutCancel(ctx)
+	recorder := newChatRecorder(turn.ID, prepared.redact, func(eventType string, data any) {
+		uc.publish(after, turn.ThreadID, eventType, data)
+	})
+	recording, endRecording := context.WithCancel(after)
+	defer endRecording()
+	var background sync.WaitGroup
+	background.Go(func() {
+		save := func(ctx context.Context, activity ChatActivity) (bool, error) {
+			return uc.Repo.SaveChatActivity(ctx, turn.ID, activity)
+		}
+		recorder.run(recording, uc.Logger, save, func() { stop(errChatTurnGone) })
+	})
+	result, err := runner.Turn(ctx, prepared.turn, recorder.handle)
+	endRecording()
+	background.Wait()
+
+	end := uc.ending(ctx, turn, result, err, prepared.redact)
+	end.Usage = result.Usage
+	end.Activity = recorder.finish(result.Text)
+	if len(result.Transcript) > 0 {
+		end.Conversation = uc.keepTranscript(after, turn, result, conversation)
+	}
+	return end
+}
+
+// ending says how a turn ended that the runner carried out.
+func (uc *ChatTurnRunner) ending(ctx context.Context, turn ChatTurn, result TurnResult, err error, hide *redact.Redactor) ChatTurnEnd {
+	log := func(message string, args ...any) {
+		uc.Logger.WarnContext(ctx, message, append([]any{"turn_id", turn.ID}, args...)...)
+	}
+	if err == nil && result.Outcome == RunCompleted {
+		return ChatTurnEnd{Status: ChatTurnCompleted}
+	}
+	if end, ok := stopped(ctx); ok {
+		return end
+	}
+	switch {
+	case errors.Is(err, ErrRunnerLost):
+		log("runner lost during a chat turn", "error", err)
+		return failed(ChatRunnerLost)
+	case err != nil:
+		uc.Logger.ErrorContext(ctx, "chat turn failed", "turn_id", turn.ID, "error", err)
+		return failed(ChatInternal)
+	case result.Outcome == RunTimedOut:
+		end := failed(ChatTimedOut)
+		end.Status = ChatTurnTimedOut
+		return end
+	default:
+		end := failed("")
+		end.Failure = turnFailure(result.Failure)
+		// The address may be that of a personal Auth Profile, which is no
+		// secret to operators.
+		log("chat turn failed", "code", string(end.Failure.Code), "detail", hide.String(result.Detail))
+		return end
+	}
+}
+
+// keepTranscript stores the transcript for the next turn. It returns nil when
+// that fails: then the next turn continues from the previous one.
+func (uc *ChatTurnRunner) keepTranscript(ctx context.Context, turn ChatTurn, result TurnResult, conversation ChatConversation) *ChatConversation {
+	ctx, cancel := context.WithTimeout(ctx, chatRecordTimeout)
+	defer cancel()
+	stored, err := uc.Transcripts.Put(ctx, NewArtifact{Kind: ArtifactThreadTranscript, Name: transcriptName, Keep: true,
+		Owner: ArtifactOwner{Type: ChatTranscriptOwner, ID: turn.ThreadID}}, bytes.NewReader(result.Transcript))
+	if err != nil {
+		uc.Logger.ErrorContext(ctx, "transcript of a chat turn not stored", "turn_id", turn.ID, "error", err)
+		return nil
+	}
+	return &ChatConversation{SessionID: conversation.SessionID, TranscriptID: stored.ID, CostUSD: result.Usage.SessionCostUSD}
+}
+
+// commit commits the QA Assets that a turn changed and reports what happened.
+func (uc *ChatTurnRunner) commit(ctx context.Context, turn ChatTurn, workspace Workspace, hide *redact.Redactor) ChatAssets {
+	message := fmt.Sprintf("Agent turn %d: %s", turn.Number, hide.String(firstLine(turn.Prompt, maxCommitPrompt)))
+	result, err := uc.Assets.CommitTurn(ctx, turn.ProjectID, AssetTurn{Dir: workspace.AssetsDir, Base: workspace.AssetsCommit, Message: message,
+		Author: AssetAuthor{UserID: turn.User.ID, Name: turn.User.Name, ThreadID: turn.ThreadID}})
+	if err != nil {
+		uc.Logger.ErrorContext(ctx, "QA Assets of a chat turn not committed", "turn_id", turn.ID, "workspace_id", workspace.ID, "error", err)
+		status := ChatAssetsFailed
+		if errors.Is(err, AssetLimitReached) {
+			status = ChatAssetsOverLimit
+		}
+		return ChatAssets{Status: status, WorkspaceID: workspace.ID}
+	}
+	report := ChatAssets{Status: ChatAssetsUnchanged, CommitID: result.CommitID,
+		ConflictsTotal: len(result.Conflicts), SkippedTotal: len(result.Skipped),
+		Conflicts: result.Conflicts[:min(len(result.Conflicts), maxReportedAssets)], Skipped: result.Skipped[:min(len(result.Skipped), maxReportedAssets)]}
+	if result.CommitID != "" {
+		report.Status = ChatAssetsCommitted
+	}
+	return report
+}
+
+func (uc *ChatTurnRunner) removeWorkspace(ctx context.Context, turn ChatTurn, workspace Workspace) {
+	if err := uc.Workspaces.Remove(workspace); err != nil { // Workspaces are cleaned up again later.
+		uc.Logger.WarnContext(ctx, "Workspace of a chat turn not removed", "turn_id", turn.ID, "workspace_id", workspace.ID, "error", err)
+	}
+}
+
+// finish stores the end of a turn and tells the viewers. finished is false
+// when the turn had ended or was deleted: CleanUpJob then deletes the
+// transcript of end.
+func (uc *ChatTurnRunner) finish(ctx context.Context, turn ChatTurn, end ChatTurnEnd) (finished bool, err error) {
+	end.At = chatNow()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chatRecordTimeout)
+	defer cancel()
+	if finished, err = uc.Repo.FinishChatTurn(ctx, turn.ID, end); err != nil {
+		return false, fmt.Errorf("record chat turn: %w", err)
+	}
+	if !finished {
+		return false, nil
+	}
+	turn.Status = end.Status
+	uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(turn))
+	return true, nil
+}
+
+// abandon ends a running turn whose worker died. The caller holds the lease.
+func (uc *ChatTurnRunner) abandon(ctx context.Context, id string) error {
+	turn, err := uc.Repo.UnfinishedChatTurn(ctx, id)
+	if errors.Is(err, NotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read chat turn: %w", err)
+	}
+	uc.Logger.WarnContext(ctx, "chat turn interrupted by the end of its worker", "turn_id", turn.ID)
+	end := failed(ChatInterrupted)
+	end.Activity = turn.Activity
+	if turn.StartedAt != nil {
+		end.Usage.Duration = time.Since(*turn.StartedAt)
+	}
+	workspace, err := uc.Workspaces.Find(turn.WorkspaceID)
+	if err == nil {
+		workspace.AssetsCommit = turn.AssetsCommit
+		if end.Assets = uc.commit(ctx, turn, workspace, &redact.Redactor{}); end.Assets.WorkspaceID == "" {
+			uc.removeWorkspace(ctx, turn, workspace)
+		}
+	} else if !errors.Is(err, NotFound) {
+		uc.Logger.ErrorContext(ctx, "Workspace of an interrupted chat turn not found", "turn_id", turn.ID, "error", err)
+		end.Assets = ChatAssets{Status: ChatAssetsFailed, WorkspaceID: turn.WorkspaceID}
+	}
+	_, err = uc.finish(ctx, turn, end)
+	return err
+}
+
+// RecoverJob ends the turns whose worker died and queues again what the queue
+// lost.
+func (uc *ChatTurnRunner) RecoverJob() PeriodicJob {
+	return PeriodicJob{Name: "chat_turns.recover", Every: chatRecoverInterval, Run: uc.recover}
+}
+
+func (uc *ChatTurnRunner) recover(ctx context.Context) error {
+	turns, err := uc.Repo.UnfinishedChatTurns(ctx, chatNow().Add(-chatRecoverAge))
+	if err != nil {
+		return fmt.Errorf("list unfinished chat turns: %w", err)
+	}
+	var errs []error
+	for _, turn := range turns {
+		if turn.Status == ChatTurnQueued {
+			errs = append(errs, uc.Queue.EnqueueTurn(ctx, turn.ID))
+			continue
+		}
+		lease, err := uc.Leases.Acquire(ctx, chatTurnLease(turn.ThreadID), turn.ID)
+		if _, held := errors.AsType[*LeaseHeldError](err); held {
+			continue // It has a worker.
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		errs = append(errs, uc.abandon(lease.Held(), turn.ID))
+		uc.release(ctx, lease, turn)
+	}
+	return errors.Join(errs...)
+}
+
+// CleanUpJob deletes the transcripts that no Chat Thread refers to: replaced
+// ones and those of deleted threads and Projects.
+func (uc *ChatTurnRunner) CleanUpJob() PeriodicJob {
+	return PeriodicJob{Name: "chat_transcripts.clean_up", Every: chatCleanUpInterval, Run: uc.cleanUp}
+}
+
+func (uc *ChatTurnRunner) cleanUp(ctx context.Context) error {
+	unused, err := uc.Repo.UnusedTranscripts(ctx, time.Now().Add(-chatCleanUpAge), chatCleanUpBatch)
+	if err != nil {
+		return fmt.Errorf("list unused transcripts: %w", err)
+	}
+	var errs []error
+	for _, id := range unused {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(append(errs, err)...)
+		}
+		errs = append(errs, uc.Transcripts.Delete(ctx, id))
+	}
+	return errors.Join(errs...)
+}
+
+// publish tells the viewers of a thread. They learn from the API what they
+// miss here.
+func (uc *ChatTurnRunner) publish(ctx context.Context, threadID, eventType string, data any) {
+	if err := uc.Events.Publish(ctx, ChatSubject(threadID), eventType, data); err != nil {
+		uc.Logger.WarnContext(ctx, "live event of a chat turn lost", "thread_id", threadID, "event", eventType, "error", err)
+	}
+}

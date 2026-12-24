@@ -12,15 +12,20 @@ import (
 	"encoding/hex"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
 const (
 	// Mark takes the place of a secret.
 	Mark = "[REDACTED]"
-	// MinLength is the length in bytes from which a secret is redacted.
-	// Shorter ones cannot be told from ordinary text.
+	// MinLength is the length in bytes from which a secret is redacted. It is
+	// low enough for a PIN.
 	MinLength = 4
+	// MinWordLength is that of a secret made of letters only. A shorter one is
+	// a word such as "test", "admin" or "true": replacing it everywhere would
+	// garble the text, and tell the reader which word it is.
+	MinWordLength = 6
 	// minBase64 is the shortest piece of Base64 to look for. Shorter ones
 	// appear by chance in every picture that is embedded in a text.
 	minBase64 = 6
@@ -29,27 +34,28 @@ const (
 	minCut = 4
 )
 
-// Redactor hides a set of secrets. It is safe for concurrent use.
+// Redactor hides a set of secrets. It is safe for concurrent use. The zero
+// value hides nothing.
 type Redactor struct {
-	// starts lists the patterns that a match can begin with at each byte.
-	starts [256][]pattern
-	empty  bool
+	// starts lists the patterns that a match can begin with at each byte. It is
+	// nil without secrets.
+	starts *[256][]pattern
 }
 
 // pattern is a text to find, by character.
 type pattern []rune
 
 // New returns a Redactor for values. It also finds each line of a value with
-// several lines, because logs are read by line. Values shorter than MinLength
-// are ignored.
+// several lines, because logs are read by line. Values that are too short for
+// MinLength or MinWordLength are ignored.
 func New(values ...string) *Redactor {
-	r := &Redactor{empty: true}
+	r := &Redactor{}
 	known := map[string]bool{}
 	for _, value := range values {
 		for _, form := range append(strings.Split(value, "\n"), value) {
 			r.addForm(known, form)
 			r.addForm(known, strings.TrimSpace(form))
-			if name := unsafeInName.ReplaceAllString(form, "-"); len(strings.ReplaceAll(name, "-", "")) >= MinLength {
+			if name := unsafeInName.ReplaceAllString(form, "-"); longEnough(strings.Trim(name, "-")) {
 				r.addForm(known, name)
 			}
 		}
@@ -61,10 +67,15 @@ func New(values ...string) *Redactor {
 // after the title of a test.
 var unsafeInName = regexp.MustCompile(`[\x00-,./:-@\[-\x60{-\x7f]+`)
 
+func longEnough(secret string) bool {
+	word := !strings.ContainsFunc(secret, func(r rune) bool { return !unicode.IsLetter(r) })
+	return len(secret) >= MinWordLength || !word && len(secret) >= MinLength
+}
+
 // addForm adds a text with its Base64 and hexadecimal encodings. The matcher
 // takes care of the encodings that work character by character.
 func (r *Redactor) addForm(known map[string]bool, form string) {
-	if len(form) < MinLength || known[form] {
+	if !longEnough(form) || known[form] {
 		return
 	}
 	known[form] = true
@@ -86,7 +97,9 @@ func (r *Redactor) addForm(known map[string]bool, form string) {
 }
 
 func (r *Redactor) add(text string) {
-	r.empty = false
+	if r.starts == nil {
+		r.starts = &[256][]pattern{}
+	}
 	p := pattern(text)
 	starts := map[byte]bool{'%': true, '\\': true, '&': true, text[0]: true}
 	if p[0] == ' ' {
@@ -98,55 +111,90 @@ func (r *Redactor) add(text string) {
 }
 
 // String returns text without the secrets.
-func (r *Redactor) String(text string) string { return r.redact(text, false, false) }
+func (r *Redactor) String(text string) string {
+	safe, _ := r.redact(text, whole)
+	return safe
+}
 
 // CutString returns text, whose end was cut off, without the secrets. It
 // also hides the start of a secret at the end.
-func (r *Redactor) CutString(text string) string { return r.redact(text, true, false) }
+func (r *Redactor) CutString(text string) string {
+	safe, _ := r.redact(text, cut)
+	return safe
+}
 
-// redact replaces the secrets in text. With escapes set, text is the inside
-// of a JSON string, whose escapes stay whole.
-func (r *Redactor) redact(text string, cut, escapes bool) string {
-	if r.empty {
-		return text
+// Split redacts the start of a text that goes on. It returns the part that is
+// safe to show, and a rest that could be the beginning of a secret, to put in
+// front of the next piece. At the end of the text, String redacts the rest.
+func (r *Redactor) Split(text string) (safe, rest string) { return r.redact(text, goesOn) }
+
+// ending says what the end of a text means.
+type ending int
+
+const (
+	whole ending = iota
+	// cut means that the rest is missing.
+	cut
+	// goesOn means that the rest is yet to come.
+	goesOn
+	// inString is the whole inside of a JSON string, whose escapes must not be
+	// torn apart.
+	inString
+)
+
+// redact replaces the secrets in text. rest is what could be the beginning of
+// one when the text goes on.
+func (r *Redactor) redact(text string, at ending) (safe, rest string) {
+	if r.starts == nil {
+		return text, ""
 	}
 	var out strings.Builder
 	copied := 0
 	for i := 0; i < len(text); {
-		end := r.match(text, i, cut)
+		end, open := r.match(text, i, at)
+		if open && at == goesOn {
+			out.WriteString(text[copied:i])
+			return out.String(), text[i:]
+		}
+		if open {
+			end = len(text)
+		}
 		switch {
 		case end > i:
 			out.WriteString(text[copied:i])
 			out.WriteString(Mark)
 			i, copied = end, end
-		case escapes && text[i] == '\\' && i+1 < len(text) && text[i+1] == 'u':
+		case at == inString && text[i] == '\\' && i+1 < len(text) && text[i+1] == 'u':
 			i += 6
-		case escapes && text[i] == '\\':
+		case at == inString && text[i] == '\\':
 			i += 2
 		default:
 			i++
 		}
 	}
 	if copied == 0 {
-		return text
+		return text, ""
 	}
 	out.WriteString(text[copied:])
-	return out.String()
+	return out.String(), ""
 }
 
-// match returns the end of the longest secret at text[i:], or 0.
-func (r *Redactor) match(text string, i int, cut bool) int {
-	longest := 0
+// match returns the end of the longest secret at text[i:], or 0. open tells
+// that the text ends within what may be a secret.
+func (r *Redactor) match(text string, i int, at ending) (longest int, open bool) {
 	for _, p := range r.starts[text[i]] {
-		longest = max(longest, p.match(text, i, cut))
+		end, unfinished := p.match(text, i, at)
+		longest, open = max(longest, end), open || unfinished
 	}
-	return longest
+	return longest, open
 }
+
+// maxEncoded is the most bytes that one encoded character usually takes.
+const maxEncoded = 12
 
 // match returns the end of p at text[i:], or 0. Each character may be encoded
-// in its own way, and colour codes may be in between. With cut set, the end of
-// the text also ends a match that has begun.
-func (p pattern) match(text string, i int, cut bool) int {
+// in its own way, and colour codes may be in between.
+func (p pattern) match(text string, i int, end ending) (longest int, open bool) {
 	// Some texts can be read in two ways: %25 is an encoded percent sign or
 	// three characters. ends holds where each way of reading got to.
 	var buffer, spare [8]int
@@ -158,23 +206,24 @@ func (p pattern) match(text string, i int, cut bool) int {
 				at = skipColours(text, at)
 			}
 			if at >= len(text) {
-				if cut && n >= minCut {
-					return len(text)
-				}
+				open = open || end == goesOn || end == cut && n >= minCut
 				continue
+			}
+			// An encoded character may lack its end.
+			if end == goesOn && len(text)-at < maxEncoded && strings.IndexByte("%\\&\x1b", text[at]) >= 0 {
+				open = true
 			}
 			next = appendCharacter(next, text, at, char)
 		}
 		if len(next) == 0 {
-			return 0
+			return 0, open
 		}
 		ends, next = next, ends
 	}
-	longest := 0
-	for _, end := range ends {
-		longest = max(longest, end)
+	for _, at := range ends {
+		longest = max(longest, at)
 	}
-	return longest
+	return longest, open
 }
 
 // appendCharacter appends the possible ends of char at text[at:] to ends.

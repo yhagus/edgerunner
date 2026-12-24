@@ -9,8 +9,9 @@ CREATE TABLE test_runs (
     web_base_url text NOT NULL,
     api_base_url text NOT NULL,
     launched_by uuid REFERENCES users(id) ON DELETE SET NULL,
-    -- The Chat Thread whose agent launched the run, if any.
-    chat_thread_id uuid,
+    -- The Chat Thread whose agent launched the run, if any. The run and its
+    -- Test Artifacts stay when the thread is deleted.
+    chat_thread_id uuid REFERENCES chat_threads(id) ON DELETE SET NULL,
     mode text NOT NULL CHECK (mode IN ('exploratory', 'ui_live', 'ui_headless', 'api_only')),
     -- The selection: paths of Test Specs and tags. Empty means all.
     files jsonb NOT NULL,
