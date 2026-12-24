@@ -133,7 +133,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	defer runners.close()
 	testRuns := newTestRunFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
 	defer testRuns.close()
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools)
+	findings := newQAFindingService(cfg, store, artifacts, git, audit)
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
 	defer chat.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
@@ -144,6 +145,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		TestRuns:       testRuns.service,
 		ChatThreads:    chat.threads,
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
+		QAFindings: findings,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server

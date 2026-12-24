@@ -81,6 +81,9 @@ type TurnScope struct {
 	// Workspace is that of the turn. Its AssetsDir holds what the agent has
 	// written so far.
 	Workspace Workspace
+	// Hide removes the secrets that the turn could reveal from text. A tool that
+	// stores what the agent wrote passes it through this first.
+	Hide *redact.Redactor
 }
 
 // TurnTools makes the Platform MCP tools of a feature for one turn. The tools
@@ -369,7 +372,7 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 	}
 
 	scope := TurnScope{ProjectID: turn.ProjectID, ThreadID: turn.ThreadID, TurnID: turn.ID, User: turn.User,
-		Environment: prepared.environment, Workspace: workspace, Reservation: reservation}
+		Environment: prepared.environment, Workspace: workspace, Reservation: reservation, Hide: prepared.redact}
 	for _, tools := range uc.Tools {
 		prepared.turn.Tools = append(prepared.turn.Tools, tools(scope)...)
 	}

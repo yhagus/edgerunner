@@ -61,6 +61,10 @@
       "description": "QaAssetService reads and edits the QA Asset files of a Project. Every\nchange is a commit in the Project's internal Git repository, attributed to\nthe caller.\n\nReads work as in RepositoryExplorerService. ref is a commit SHA, for looking\nat the past; empty means the latest commit."
     },
     {
+      "name": "QaFindingService",
+      "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
+    },
+    {
       "name": "TargetEnvironmentService",
       "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
@@ -2354,6 +2358,258 @@
         ],
         "tags": [
           "QaAssetService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings": {
+      "get": {
+        "summary": "ListQaFindings returns the latest finding first.",
+        "operationId": "QaFindingService_ListQaFindings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListQaFindingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "severity",
+            "description": "Filters. An empty one matches every finding.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "A part of the title, ignoring case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "post": {
+        "summary": "CreateQaFinding resolves every code reference to a commit and keeps a copy\nof the lines. Linking code also needs tracked_repositories:read, a Test\nRun or its Test Artifacts test_runs:read, and a Target Environment\ntarget_environments:read, here and in UpdateQaFinding.",
+        "operationId": "QaFindingService_CreateQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaFindingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceCreateQaFindingBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}": {
+      "get": {
+        "operationId": "QaFindingService_GetQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaFindingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "delete": {
+        "operationId": "QaFindingService_DeleteQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteQaFindingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateQaFinding changes the fields that are present.",
+        "operationId": "QaFindingService_UpdateQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaFindingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceUpdateQaFindingBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/export": {
+      "get": {
+        "summary": "ExportQaFinding returns the finding as a Markdown bug report for an\nexternal issue tracker, with links to the dashboard.",
+        "operationId": "QaFindingService_ExportQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ExportQaFindingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
         ]
       }
     },
@@ -4655,6 +4911,88 @@
         }
       }
     },
+    "QaFindingServiceCreateQaFindingBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "Empty means open."
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "Empty takes the environment of the Test Run. With a Test Run, only the\nenvironment of that run is accepted."
+        },
+        "testRunId": {
+          "type": "string"
+        },
+        "artifactIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Test Artifacts of the Test Run, as ListTestRunArtifacts returns them."
+        },
+        "codeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingCodeReferenceInput"
+          }
+        }
+      }
+    },
+    "QaFindingServiceUpdateQaFindingBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "$ref": "#/definitions/v1QaFindingSteps",
+          "description": "An array replaces all steps."
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "Empty removes the environment."
+        },
+        "testRunId": {
+          "type": "string",
+          "description": "Empty removes the Test Run. Another run takes its environment along and\ndrops the Test Artifacts of the former one."
+        },
+        "artifactIds": {
+          "$ref": "#/definitions/v1QaFindingArtifactIds",
+          "description": "An array replaces all Test Artifacts. One that has expired can stay."
+        },
+        "codeReferences": {
+          "$ref": "#/definitions/v1QaFindingCodeReferences",
+          "description": "An array replaces all code references."
+        }
+      }
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -5710,6 +6048,9 @@
     "v1DeleteProjectResponse": {
       "type": "object"
     },
+    "v1DeleteQaFindingResponse": {
+      "type": "object"
+    },
     "v1DeleteRemoteMcpServerResponse": {
       "type": "object"
     },
@@ -5742,6 +6083,18 @@
           "type": "string",
           "format": "date-time",
           "description": "When the value was last set."
+        }
+      }
+    },
+    "v1ExportQaFindingResponse": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string",
+          "description": "A file name for a download, such as qa-finding-\u003cid\u003e.md."
+        },
+        "markdown": {
+          "type": "string"
         }
       }
     },
@@ -6263,6 +6616,30 @@
         }
       }
     },
+    "v1ListQaFindingsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingSummary"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListRolesResponse": {
       "type": "object",
       "properties": {
@@ -6678,6 +7055,317 @@
         }
       },
       "description": "QaAssetCommit is one change in the history of the QA Assets."
+    },
+    "v1QaFindingArtifact": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The ID, kind and name of a TestArtifactView."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False after the artifact expired."
+        }
+      }
+    },
+    "v1QaFindingArtifactIds": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1QaFindingCodeReference": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryName": {
+          "type": "string",
+          "description": "The name of the Tracked Repository when the reference was saved."
+        },
+        "branch": {
+          "type": "string",
+          "description": "Where the code was found; empty when no branch was named."
+        },
+        "commit": {
+          "type": "string",
+          "description": "The full SHA. It never moves with the branch."
+        },
+        "path": {
+          "type": "string"
+        },
+        "startLine": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counted from 1. Both ends belong to the reference."
+        },
+        "endLine": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "The lines as they are at the commit, at most 40 of them and 4000 bytes.\nEmpty when the file is too large to read that far."
+        },
+        "excerptTruncated": {
+          "type": "boolean",
+          "description": "The excerpt lacks a part of the lines."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False after the Tracked Repository was deleted. The Repository Explorer\ncan still answer GIT_REF_NOT_FOUND, when the commit is gone from the remote."
+        }
+      },
+      "description": "QaFindingCodeReference names lines of a file at a commit."
+    },
+    "v1QaFindingCodeReferenceInput": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string",
+          "description": "An existing branch. Without a commit, the tip of the branch is pinned, or\nthat of the default branch, whose name is then filled in."
+        },
+        "commit": {
+          "type": "string",
+          "description": "A commit SHA of at least 7 digits."
+        },
+        "path": {
+          "type": "string",
+          "description": "A file, from the root of the repository."
+        },
+        "startLine": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "endLine": {
+          "type": "integer",
+          "format": "int32",
+          "description": "0 means start_line."
+        }
+      },
+      "description": "QaFindingCodeReferenceInput asks for a code reference. One that the finding\nalready has stays as it is, also when its code is gone."
+    },
+    "v1QaFindingCodeReferences": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingCodeReferenceInput"
+          }
+        }
+      }
+    },
+    "v1QaFindingEnvironment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty after the Target Environment was deleted."
+        },
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        }
+      },
+      "description": "QaFindingEnvironment is the Target Environment as it was when the finding\nwas linked to it."
+    },
+    "v1QaFindingSteps": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1QaFindingSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "environmentName": {
+          "type": "string",
+          "description": "Empty when it is not known."
+        },
+        "testRunId": {
+          "type": "string",
+          "description": "Empty without a Test Run."
+        },
+        "artifactCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "codeReferenceCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1QaFindingUser"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "QaFindingSummary is a finding in a list."
+    },
+    "v1QaFindingTestRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "description": "The mode, status and time of a TestRunView; the last ones known when the\nrun is no longer available."
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "available": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1QaFindingUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty after the user was deleted; the name stays."
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1QaFindingView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "description": "critical, high, medium or low."
+        },
+        "status": {
+          "type": "string",
+          "description": "draft (not reviewed by a user yet), open, in_progress, resolved or\ndismissed."
+        },
+        "description": {
+          "type": "string",
+          "description": "What is wrong and what was expected. May be empty and have several lines."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The steps to reproduce it, in order. A step may have several lines."
+        },
+        "environment": {
+          "$ref": "#/definitions/v1QaFindingEnvironment",
+          "description": "Where it was found; null when that is not known."
+        },
+        "testRun": {
+          "$ref": "#/definitions/v1QaFindingTestRun",
+          "description": "The Test Run that shows it; null without one."
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingArtifact"
+          },
+          "description": "Test Artifacts of the Test Run that show it."
+        },
+        "codeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingCodeReference"
+          }
+        },
+        "origin": {
+          "type": "string",
+          "description": "user, or agent for one that the agent drafted."
+        },
+        "chatThreadId": {
+          "type": "string",
+          "description": "The Chat Thread and turn in which the agent drafted it. Empty for any\nother finding, and after the thread was deleted."
+        },
+        "chatTurnId": {
+          "type": "string"
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1QaFindingUser",
+          "description": "The author, or the user whose prompt made the agent draft it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1RefreshRequest": {
       "type": "object",

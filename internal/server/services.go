@@ -31,6 +31,8 @@ type Services struct {
 	Artifacts *service.ArtifactService
 	TestRuns  *service.TestRunService
 
+	QAFindings *service.QAFindingService
+
 	RunnerSettings *service.RunnerSettingsService
 	Usage          *service.UsageService
 

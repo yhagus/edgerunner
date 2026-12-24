@@ -438,7 +438,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
-| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links open |
+| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links and exported QA Findings open |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty (off) | OTLP/HTTP collector for traces |
 | `METRICS_ENABLED` | `false` | Serve Prometheus `/metrics` |
 | `METRICS_TOKEN` | empty | Bearer token for `/metrics`, 24 characters or more |
@@ -810,6 +810,32 @@ To give the agent another Platform MCP tool, pass a `biz.TurnTools` to
 `newChatFeature` in `cmd/server/chat.go`. It gets a `biz.TurnScope` with the
 Project, thread, turn, user, Target Environment, Workspace and the slot of the
 turn's runner.
+
+## QA Findings
+
+`/api/v1/projects/{projectId}/qa-findings` holds the defects of a Project.
+`api/project/v1/qa_finding.proto` describes the operations.
+
+- A finding stays useful when what it links to is gone. Saving it pins every
+  code reference to a full commit SHA and copies up to 40 lines (4000 bytes)
+  of the code. It also keeps what the Target Environment, the Test Run and the
+  Test Artifacts were. `available` tells which links still work, except for a
+  commit that is gone from the remote: the Repository Explorer then answers
+  `GIT_REF_NOT_FOUND`.
+- Links stay inside the Project, and need the permission to read what they lead
+  to. Test Artifacts belong to the Test Run of the finding, whose Target
+  Environment the finding takes over.
+- An edit can keep a code reference or Test Artifact that is gone, by sending it
+  as the API returned it.
+- The agent records drafts with `create_qa_finding_draft`: status `draft`, origin
+  `agent`, with the thread and turn. It needs `qa_findings:create`, names code by
+  folder and lines, and can draft 20 findings per turn. The secrets of the turn
+  are redacted from the texts and the copied code.
+
+`GET .../{id}/export` returns a Markdown report for an issue tracker, with links
+to `WEB_APP_URL`. Titles, steps and code are untrusted, so all of it shows as
+plain text or code: nothing becomes a heading, link, image or HTML, and a
+mention such as `@name` becomes code, so that pasting a report notifies nobody.
 
 ## Mail
 
