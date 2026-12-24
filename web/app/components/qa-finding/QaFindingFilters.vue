@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { refDebounced } from '@vueuse/core'
-
 /** Narrows down the list of QA Findings. The query of the page holds the choices. */
 const props = defineProps<{ filter: QaFindingFilter }>()
 
@@ -9,7 +7,6 @@ const router = useRouter()
 
 /** USelect takes no empty value. */
 const anyValue = 'any'
-const searchDelayMilliseconds = 250
 /** The API's limit, see api/project/v1/qa_finding.proto. */
 const searchLength = 200
 
@@ -35,25 +32,9 @@ function chooseItem(name: 'severity' | 'status', value: string) {
   choose(name, value === anyValue ? undefined : value)
 }
 
-const search = ref(props.filter.search ?? '')
-const settledSearch = refDebounced(search, searchDelayMilliseconds)
-/** What the address has because of this field. */
-let chosenSearch = search.value
-
-watch(settledSearch, (text) => {
-  const wanted = text.trim()
-  if (wanted === chosenSearch) return
-  chosenSearch = wanted
-  choose('search', wanted || undefined)
-})
-// The way back, or "Show all QA Findings", changes the address by itself.
-watch(
-  () => props.filter.search ?? '',
-  (text) => {
-    if (text === chosenSearch) return
-    chosenSearch = text
-    search.value = text
-  },
+const search = useSearchText(
+  () => props.filter.search,
+  (text) => choose('search', text),
 )
 </script>
 

@@ -101,7 +101,7 @@ const actions = computed(() => {
       </div>
     </div>
 
-    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.75fr]">
       <div>
         <dt class="text-xs text-muted">Next run</dt>
         <dd>

@@ -67,14 +67,14 @@ const threadId = computed(() => props.filter.chatThreadId)
       :model-value="filter.status ?? anyValue"
       :items="statusItems"
       aria-label="Status"
-      class="w-36"
+      class="w-32"
       @update:model-value="(value) => choose('status', value)"
     />
     <USelect
       :model-value="filter.mode ?? anyValue"
       :items="modeItems"
       aria-label="Mode"
-      class="w-44"
+      class="w-40"
       @update:model-value="(value) => choose('mode', value)"
     />
     <USelect
@@ -89,7 +89,7 @@ const threadId = computed(() => props.filter.chatThreadId)
       :model-value="filter.runPresetId ?? anyValue"
       :items="presetItems"
       aria-label="Run Preset"
-      class="w-44"
+      class="w-36"
       @update:model-value="(value) => choose('preset', value)"
     />
     <USelect
@@ -97,7 +97,7 @@ const threadId = computed(() => props.filter.chatThreadId)
       :model-value="filter.scheduledRunId ?? anyValue"
       :items="scheduleItems"
       aria-label="Scheduled Run"
-      class="w-44"
+      class="w-40"
       @update:model-value="(value) => choose('schedule', value)"
     />
     <p v-if="threadId" class="flex items-center gap-1 text-sm text-muted">

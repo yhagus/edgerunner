@@ -125,7 +125,7 @@ test('runs when it is due, skips a time meanwhile and reports the failure', asyn
   await form.getByLabel('Name of header 1').fill('X-Alert-Token')
   await form.getByLabel('Value of header 1').fill('header-secret')
   await form.getByRole('button', { name: 'Save webhook' }).click()
-  await expect(item).toContainText('With the headers X-Alert-Token')
+  await expect(item).toContainText('Headers: X-Alert-Token')
 
   await makeScheduledRunDue(stack.database, schedule.id)
   await expect(item).toContainText(/Queued|Running/, { timeout: dispatchTimeout })

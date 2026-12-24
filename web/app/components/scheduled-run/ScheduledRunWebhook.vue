@@ -19,7 +19,7 @@ const delivery = computed(() => props.schedule.webhook?.lastDelivery)
 const problem = computed(() => {
   if (!delivery.value?.failureCode) return undefined
   const { failureMessage, responseStatus } = delivery.value
-  return responseStatus > 0 ? `${failureMessage} (HTTP ${responseStatus})` : failureMessage
+  return responseStatus > 0 ? `HTTP ${responseStatus}: ${failureMessage}` : failureMessage
 })
 </script>
 
@@ -27,7 +27,7 @@ const problem = computed(() => {
   <p>{{ receiver }}</p>
   <p v-if="headerNames.length > 0" class="text-xs wrap-anywhere text-muted">
     <UIcon name="i-lucide-lock" class="align-text-bottom" aria-hidden="true" />
-    With the headers {{ headerNames.join(', ') }}
+    Headers: {{ headerNames.join(', ') }}
   </p>
   <p v-if="delivery" class="wrap-anywhere">
     <ULink
