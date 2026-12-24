@@ -188,7 +188,7 @@ func TestScreenConnectionEndsWithEitherSide(t *testing.T) {
 	}
 
 	// A process that dies says nothing, like one behind a frozen link.
-	conn = connect(t, api, screen)
+	connect(t, api, screen)
 	toAPI.set(linkFrozen)
 	if err := soon("the worker", left); err == nil || errors.Is(err, io.EOF) {
 		t.Errorf("after the viewer was lost: %v, want an error", err)
