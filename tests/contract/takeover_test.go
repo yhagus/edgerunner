@@ -25,7 +25,9 @@ import (
 const (
 	loginPassword = "Teapots-4711-secret"
 	loginSession  = "s3ssion-0815-of-the-qa-user"
-	loginToken    = "local-storage-token-0815"
+	// loginInterim is the session until the server replaces it, as many do.
+	loginInterim = "s3ssion-0001-right-after-login"
+	loginToken   = "local-storage-token-0815"
 )
 
 // newLoginShop serves a shop that is only there for users with a session. Its
@@ -34,6 +36,9 @@ const (
 func newLoginShop(t *testing.T) (baseURL string, rule protocol.Destination) {
 	t.Helper()
 	mux := http.NewServeMux()
+	setSession := func(w http.ResponseWriter, session string) {
+		http.SetCookie(w, &http.Cookie{Name: "sid", Value: session, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	}
 	signedIn := func(r *http.Request) bool {
 		cookie, err := r.Cookie("sid")
 		return err == nil && cookie.Value == loginSession
@@ -52,8 +57,16 @@ func newLoginShop(t *testing.T) (baseURL string, rule protocol.Destination) {
 <button `+button+` onclick="document.body.style.background = '#00ff00'; this.textContent = 'Bought'">Buy</button>`)
 	})
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
+		next := "/"
 		if r.FormValue("password") == loginPassword {
-			http.SetCookie(w, &http.Cookie{Name: "sid", Value: loginSession, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+			setSession(w, loginInterim)
+			next = "/welcome"
+		}
+		http.Redirect(w, r, next, http.StatusSeeOther)
+	})
+	mux.HandleFunc("GET /welcome", func(w http.ResponseWriter, r *http.Request) {
+		if cookie, err := r.Cookie("sid"); err == nil && cookie.Value == loginInterim {
+			setSession(w, loginSession)
 		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
@@ -63,6 +76,12 @@ func newLoginShop(t *testing.T) (baseURL string, rule protocol.Destination) {
 		}
 	})
 	return serveOnHost(t, mux)
+}
+
+// showsLogin tells whether a picture has the button of the login.
+func showsLogin(p *image.RGBA) bool {
+	grey := func(c color.RGBA) bool { return c.R == c.G && c.G == c.B && c.R > 220 && c.R < 250 }
+	return count(p, image.Rect(310, 200+barHeight, 490, 270+barHeight), grey) > 8000
 }
 
 // barHeight is that of the bars of the browser window above the page.
@@ -111,7 +130,7 @@ func TestPersonSignsInForATest(t *testing.T) {
 	t.Parallel()
 	shop, rule := newLoginShop(t)
 	s := newStage(t, shop, shop, []protocol.Destination{rule}, map[string]string{"TAKEOVER_RECONNECT_GRACE": "2s"})
-	s.stack.KeepSecret(loginPassword, loginSession, loginToken)
+	s.stack.KeepSecret(loginPassword, loginSession, loginInterim, loginToken)
 	// The test may take less time than the person does.
 	s.addTestSpec(t, "tests/browser/buy.spec.ts", `
 import { test, expect } from '@playwright/test';
@@ -133,11 +152,7 @@ test('knows me', async ({ request }) => {
 	preview := s.api.OpenPreview(t, path, s.engineer)
 	screen := support.WatchScreen(t, preview)
 	other := support.WatchScreen(t, s.api.OpenPreview(t, path, s.api.SignIn(t, biz.RoleAdmin)))
-	loginPage := func(p *image.RGBA) bool {
-		grey := func(c color.RGBA) bool { return c.R == c.G && c.G == c.B && c.R > 220 && c.R < 250 }
-		return count(p, image.Rect(310, 200+barHeight, 490, 270+barHeight), grey) > 8000
-	}
-	screen.Await(t, "the login", loginPage)
+	screen.Await(t, "the login", showsLogin)
 	time.Sleep(time.Second) // The click on "Buy" waits by now.
 
 	var held struct{ TakeoverID string }
@@ -203,7 +218,7 @@ func (s stage) wantNoLogin(t *testing.T, id string) {
 	t.Helper()
 	for _, a := range s.artifacts(t, id) {
 		for name, text := range texts(t, a.Name, a.content) {
-			for _, secret := range []string{loginPassword, loginSession, loginToken} {
+			for _, secret := range []string{loginPassword, loginSession, loginInterim, loginToken} {
 				if strings.Contains(text, secret) {
 					t.Errorf("%s of run %s contains %s", name, id, secret)
 				}
