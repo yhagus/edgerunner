@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One Target Environment with its Branch Mappings and Environment Secrets. */
+/** One Target Environment with its Branch Mappings, Environment Secrets and Browser Auth States. */
 defineProps<{ environment: TargetEnvironment }>()
 const emit = defineEmits<{ edit: [] }>()
 
@@ -40,5 +40,6 @@ const { can } = usePermissions()
 
     <BranchMappingList :environment="environment" />
     <EnvironmentSecretList v-if="can('environment_secrets:read')" :environment="environment" />
+    <BrowserAuthStateList v-if="can('browser_auth_states:read')" :environment="environment" />
   </div>
 </template>

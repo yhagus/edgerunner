@@ -79,6 +79,11 @@ const otherRunningTests = computed(() => props.progress.runningTests.length - sh
     <p v-else-if="streamStatus === 'refused'" role="status" class="text-sm">
       Live progress is not available. This page asks for news every few seconds instead.
     </p>
-    <LiveBrowserPreview v-if="run.preview !== 'none'" :run="run" class="max-w-4xl" />
+    <TakeoverPreview
+      v-if="run.preview !== 'none'"
+      :run="run"
+      :latest-takeover="progress.takeover"
+      class="max-w-4xl"
+    />
   </section>
 </template>

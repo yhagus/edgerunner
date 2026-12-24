@@ -2,9 +2,16 @@ import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import { isLaunchMode } from './test-run'
 import type { LaunchMode } from './test-run'
 
+export interface ChosenAuthState {
+  id: string
+  label: string
+}
+
 /** What the launch form starts with. */
 export interface TestRunDraft {
   environmentId?: string
+  /** A Browser Auth State of the Target Environment. Its ID is empty after it was deleted. */
+  authState?: ChosenAuthState | null
   mode?: LaunchMode
   /** Paths of Test Specs in the QA Assets. */
   files?: string[]
@@ -73,9 +80,10 @@ export function newRunPresetLink(projectId: string, draft: TestRunDraft = {}): L
 }
 
 function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
-  const { environmentId, mode, files = [], tags = [], retries, isSlowMotion } = draft
+  const { environmentId, authState, mode, files = [], tags = [], retries, isSlowMotion } = draft
   return {
     ...(environmentId && { environment: environmentId }),
+    ...(authState && { authState: authState.id, authStateLabel: authState.label }),
     ...(mode && { mode }),
     ...(files.length > 0 && { file: files }),
     ...(tags.length > 0 && { tag: tags }),
@@ -87,10 +95,13 @@ function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
 /** Reads the draft from the query of a link. Ignores what makes no sense. */
 export function testRunDraftOf(query: LocationQuery): TestRunDraft {
   const [environmentId] = textsOf(query.environment)
+  const [authStateId = ''] = textsOf(query.authState)
+  const [authStateLabel] = textsOf(query.authStateLabel)
   const [mode] = textsOf(query.mode)
   const retries = Number(textsOf(query.retries)[0])
   return {
     ...(environmentId && { environmentId }),
+    ...(authStateLabel && { authState: { id: authStateId, label: authStateLabel } }),
     ...(isLaunchMode(mode) && { mode }),
     files: textsOf(query.file),
     tags: textsOf(query.tag),

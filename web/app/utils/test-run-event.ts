@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { plainText } from './plain-text'
+import type { Takeover } from './takeover'
 import type { TestRunCounts } from './test-run'
 
 const counts = v.object({
@@ -28,6 +29,13 @@ const eventSchemas = [
   }),
   /** The browser of the run can be watched from now on, or no longer. */
   v.object({ type: v.literal('preview'), state: v.string() }),
+  /** Somebody took or lost control of the browser, or its automation stopped or went on. */
+  v.object({
+    type: v.literal('takeover'),
+    holder: v.nullable(v.object({ userId: v.string(), name: v.string(), claimedAt: v.string() })),
+    automation: v.string(),
+    ended: v.nullable(v.object({ reason: v.string(), userId: v.string(), name: v.string() })),
+  }),
   v.object({ type: v.literal('artifacts_saving') }),
   v.object({ type: v.literal('run_finished') }),
 ] as const
@@ -61,6 +69,8 @@ export interface TestRunProgress {
   counts?: TestRunCounts
   /** `starting`, `live` or `ended`. */
   preview?: string
+  /** Undefined also when events are missing. */
+  takeover?: Takeover
   /** The tests that are going on, in the order in which they started. */
   runningTests: Pick<Extract<TestRunEvent, { type: 'test_started' }>, 'id' | 'title' | 'file'>[]
   /** The latest output. */
@@ -103,6 +113,10 @@ export function applyTestRunEvent(progress: TestRunProgress, event: TestRunEvent
       return { ...progress, log: withOutput(progress.log, event) }
     case 'preview':
       return { ...progress, preview: event.state }
+    case 'takeover': {
+      const { type: _, ...takeover } = event
+      return { ...progress, takeover }
+    }
     case 'artifacts_saving':
       return { ...progress, runningTests: [], isSavingArtifacts: true }
     case 'run_finished':
@@ -110,10 +124,11 @@ export function applyTestRunEvent(progress: TestRunProgress, event: TestRunEvent
   }
 }
 
-/** Marks the place in the log where events got lost. */
+/** Marks the place in the log where events got lost, and forgets what they may have changed. */
 export function noteMissedEvents(progress: TestRunProgress): TestRunProgress {
   const text = 'Some output is missing here.'
-  return { ...progress, log: withLines(progress.log, [{ text, source: 'gap' }]) }
+  const log = withLines(progress.log, [{ text, source: 'gap' }])
+  return { ...progress, takeover: undefined, log }
 }
 
 function without<Test extends { id: string }>(tests: readonly Test[], id: string): Test[] {

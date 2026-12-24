@@ -78,6 +78,63 @@ test('everyone watches the answer grow before the turn ends', async ({
   }
 })
 
+test('an answer that starts before the prompt is confirmed stays', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Look at the cart')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ text: 'I will read ' }, { waitFor: `${prompt} 1` }, { text: 'the cart first.' }],
+  })
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  stack.dashboard.delayAnswers(`${chat.apiPath}/turns`, 1500)
+  await sendPrompt(page, prompt)
+
+  await expect(turn(page, 1).getByText('I will read', { exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('') // Confirmed.
+  await expect(turn(page, 1).getByText('I will read', { exact: true })).toBeVisible()
+  await signalRunner(stack.runnerDirectory, `${prompt} 1`)
+  await expect(turn(page, 1).getByText('I will read the cart first.')).toBeVisible()
+})
+
+test('new text does not pull a reader back who has just scrolled up', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Look at the cart')
+  const lines = Array.from({ length: 60 }, (_, index) => `Line ${index + 1}.`)
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [
+      { text: lines.join('\n\n') },
+      { waitFor: `${prompt} 1` },
+      { text: '\n\nThe very end.' },
+      { waitFor: `${prompt} 2` },
+    ],
+  })
+  const page = await signIn('viewer', chat.path)
+  await chat.sendPrompt(prompt)
+  await expect(page.getByText('Line 60.')).toBeInViewport()
+
+  // Browsers report a scroll only with the next frame. New text can be faster,
+  // which this makes certain.
+  await page.evaluate(() =>
+    document.addEventListener('scroll', (event) => event.stopImmediatePropagation(), true),
+  )
+  await page.getByText('Line 20.').evaluate((element) => element.scrollIntoView())
+  await signalRunner(stack.runnerDirectory, `${prompt} 1`)
+  await expect(page.getByText('The very end.')).toBeAttached()
+  await expect(page.getByText('Line 20.')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Latest' })).toBeVisible()
+  await signalRunner(stack.runnerDirectory, `${prompt} 2`)
+})
+
 test('a watcher who loses the connection misses and repeats nothing', async ({
   adminApi,
   signIn,

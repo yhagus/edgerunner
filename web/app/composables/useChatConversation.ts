@@ -40,13 +40,18 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
     retryTimer = setTimeout(() => void load(), retryMilliseconds)
   }
 
+  /** Await the records first: events change the history while a request is under way. */
+  function addTurns(records: readonly ChatTurn[]) {
+    history.value = mergeTurns(history.value, records)
+  }
+
   /** Loads the thread and its newest turns, at first and after events were missed. */
   const load = coalesce(async () => {
     const isFirstLoad = !thread.value
     try {
       const [threadRecord, page] = await Promise.all([readThread(threadId), listTurns(threadId)])
       thread.value = threadRecord
-      history.value = mergeTurns(history.value, page.items)
+      addTurns(page.items)
       if (isFirstLoad) olderPageToken.value = page.nextPageToken
       error.value = undefined
     } catch (failure) {
@@ -77,7 +82,7 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
 
   async function loadTurn(id: string) {
     try {
-      history.value = mergeTurns(history.value, [await readTurn(threadId, id)])
+      addTurns([await readTurn(threadId, id)])
     } catch (failure) {
       if (isTemporary(failure)) retryLater()
       else if (apiErrorOf(failure)?.status === 404) history.value = removeTurn(history.value, id)
@@ -104,13 +109,13 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
 
   async function loadOlderTurns() {
     const page = await listTurns(threadId, olderPageToken.value)
-    history.value = mergeTurns(history.value, page.items)
+    addTurns(page.items)
     olderPageToken.value = page.nextPageToken
   }
 
   async function send(body: Schemas['ChatThreadServiceCreateChatTurnBody']) {
     try {
-      history.value = mergeTurns(history.value, [await sendPrompt(threadId, body)])
+      addTurns([await sendPrompt(threadId, body)])
     } catch (failure) {
       // Shows the turn that somebody else was faster with.
       if (apiErrorOf(failure)?.code === 'CHAT_THREAD_BUSY') void load()
@@ -120,7 +125,7 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
   }
 
   async function cancel(turnId: string) {
-    history.value = mergeTurns(history.value, [await cancelTurn(threadId, turnId)])
+    addTurns([await cancelTurn(threadId, turnId)])
   }
 
   async function rename(title: string) {

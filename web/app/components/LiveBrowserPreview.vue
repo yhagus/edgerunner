@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * The browser of a Test Run, live, from its start to its end. People only
- * watch, unless `interactive` passes on their keys and pointer to whoever holds
- * the controls. The `controls` slot is a row above the screen that stays with it
- * in full size, for who has the controls and how to get them.
+ * watch, unless `interactive` passes on their keys and pointer: see
+ * `TakeoverPreview`. The `controls` slot is above the screen and stays with it in
+ * full size.
  */
 const props = withDefaults(
   defineProps<{
@@ -13,19 +13,36 @@ const props = withDefaults(
   }>(),
   { title: 'Live preview', interactive: false },
 )
+const emit = defineEmits<{
+  /** A connection got an ID, with which it can get control of the browser. */
+  viewer: [viewerId: string]
+}>()
 defineSlots<{
   /** Buttons beside the one for full size. */
   actions?(): unknown
-  controls?(props: { isLive: boolean }): unknown
+  controls?(props: {
+    isLive: boolean
+    /** Sends the keyboard to the browser, until the user leaves with `leaveScreenKeys`. */
+    focusScreen: () => void
+    /** Presses keys in the browser, given as X11 keysyms. */
+    pressKeys: (keysyms: readonly number[]) => void
+    /** Moves the focus to this slot, when the button that had it is gone. */
+    focusControls: () => void
+  }): unknown
 }>()
 
 const { createPreviewLink } = useTestRuns()
 const container = useTemplateRef('container')
-const { status, start, stop } = useLivePreview({
+const { status, start, stop, focusScreen, pressKeys } = useLivePreview({
   createLink: () => createPreviewLink(props.run.id),
   container,
   isInteractive: () => props.interactive,
+  onViewer: (viewerId) => emit('viewer', viewerId),
 })
+
+const controls = useTemplateRef('controls')
+const focusControls = () => controls.value?.focus()
+useScreenKeyboard(container, focusControls)
 
 // Before the browser is live, the API would only keep the connection waiting.
 const isBrowserLive = computed(() => props.run.preview === 'live')
@@ -84,25 +101,43 @@ const fullSizeFrame = useTemplateRef('fullSizeFrame')
 
     <Teleport :to="fullSizeFrame" :disabled="!fullSizeFrame">
       <div class="flex flex-col gap-2" :class="{ 'h-full': fullSizeFrame }">
-        <slot name="controls" :is-live="phase === 'live'" />
+        <!-- Takes the focus of a user who leaves the screen with the keyboard. -->
         <div
-          class="relative overflow-hidden rounded-md border border-default bg-elevated"
-          :class="
+          v-if="$slots.controls"
+          ref="controls"
+          role="group"
+          aria-label="Control of the browser"
+          tabindex="-1"
+          class="rounded-md outline-offset-4 outline-primary focus-visible:outline-2"
+        >
+          <slot
+            name="controls"
+            :is-live="phase === 'live'"
+            :focus-screen="focusScreen"
+            :press-keys="pressKeys"
+            :focus-controls="focusControls"
+          />
+        </div>
+        <div
+          class="relative overflow-hidden rounded-md border border-default bg-elevated outline-offset-2 outline-primary has-[canvas:focus]:outline-2"
+          :class="[
             fullSizeFrame
               ? 'min-h-0 flex-1'
-              : 'aspect-[1280/808] max-h-(--live-preview-max-height,55dvh) w-full'
-          "
+              : 'aspect-[1280/808] max-h-(--live-preview-max-height,55dvh) w-full',
+            { 'border-primary': interactive },
+          ]"
         >
           <!-- Without pointer events, a touch on the screen scrolls the page and a click cannot focus it. -->
           <div
             ref="container"
-            role="img"
+            :role="interactive ? 'application' : 'img'"
             aria-label="Screen of the browser"
             class="absolute inset-0"
             :class="{ 'pointer-events-none': !interactive }"
           />
           <div
             role="status"
+            aria-label="State of the screen"
             class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm"
             :class="{ 'pointer-events-none': !message }"
           >

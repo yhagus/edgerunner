@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { newTestRunLink, testRunDraftOf } from '~/utils/test-run-link'
 
 describe('link to the launch form', () => {
+  it.each(['a1', ''])('names a Browser Auth State, also a deleted one (ID "%s")', (id) => {
+    const { query } = newTestRunLink('p1', { authState: { id, label: 'Admin' } })
+
+    expect(testRunDraftOf(query ?? {}).authState).toEqual({ id, label: 'Admin' })
+  })
+
   it('fills in the form', () => {
     const { query } = newTestRunLink('p1', {
       environmentId: 'e1',

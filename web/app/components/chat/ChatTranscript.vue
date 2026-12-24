@@ -7,6 +7,8 @@ const props = defineProps<{
   turns: readonly ChatTurn[]
   hasOlder: boolean
   loadOlder: () => Promise<void>
+  /** How the agent's browser is shown, which takes some of the space. */
+  browserView: AgentBrowserView
 }>()
 
 const nearEndPixels = 48
@@ -17,11 +19,13 @@ const followsEnd = ref(true)
 let readingPlace: ReadingPlace | undefined
 /** The size of the container that both of these belong to. */
 let knownSize = ''
+let knownScrollTop = 0
 
 function handleScroll() {
   // After a change of size, the observer below has to scroll first.
   if (!container.value || sizeOf(container.value) !== knownSize) return
   const { clientHeight, scrollHeight, scrollTop } = container.value
+  knownScrollTop = scrollTop
   followsEnd.value = scrollHeight - scrollTop - clientHeight < nearEndPixels
   readingPlace = readingPlaceIn(container.value)
 }
@@ -34,14 +38,25 @@ function scrollToEnd() {
   container.value?.scrollTo({ top: container.value.scrollHeight })
 }
 
-onMounted(scrollToEnd)
-// The agent's browser takes some of the space whenever it opens.
-useResizeObserver(container, () => {
+/** The event of a scroll comes with the next frame, so a change can be faster. */
+function catchUpWithScroll() {
+  if (container.value?.scrollTop !== knownScrollTop) handleScroll()
+}
+
+function handleResize() {
   if (!container.value) return
   knownSize = sizeOf(container.value)
   if (followsEnd.value) scrollToEnd()
   else if (readingPlace) returnToReadingPlace(container.value, readingPlace)
-})
+}
+
+onMounted(scrollToEnd)
+useResizeObserver(container, handleResize)
+// With the change itself: the observer comes later, when somebody may have scrolled.
+watch(() => props.browserView, catchUpWithScroll)
+watch(() => props.browserView, handleResize, { flush: 'post' })
+// Before the new text is there, so that it does not pull back who just scrolled up.
+watch(() => props.turns, catchUpWithScroll)
 watch(
   () => props.turns,
   () => followsEnd.value && scrollToEnd(),
