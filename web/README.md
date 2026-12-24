@@ -12,13 +12,14 @@ Start the API first, see "Development in Docker" in the parent README. Open the
 dashboard as `localhost`, not `127.0.0.1`: the API only trusts `CORS_ORIGINS`,
 and browsers keep its refresh cookie within one site.
 
-| Command             | Does                                                            |
-| ------------------- | --------------------------------------------------------------- |
-| `bun run check`     | Lint, format check, type check and unit tests, at the same time |
-| `bun run format`    | Format with oxfmt                                               |
-| `bun run test:e2e`  | Browser tests against a real server; needs Docker and Go        |
-| `bun run build`     | Build the static site into `.output/public`                     |
-| `bun run api:types` | Regenerate `app/api/schema.gen.ts` from the API's specification |
+| Command                | Does                                                            |
+| ---------------------- | --------------------------------------------------------------- |
+| `bun run check`        | Lint, format check, type check and unit tests, at the same time |
+| `bun run format`       | Format with oxfmt                                               |
+| `bun run test:e2e`     | Browser tests against a real server; needs Docker and Go        |
+| `bun run build`        | Build the static site into `.output/public`                     |
+| `bun run api:types`    | Regenerate `app/api/schema.gen.ts` from the API's specification |
+| `bun run trace-viewer` | Copy Playwright's trace viewer into `public/trace-viewer`       |
 
 Install the browser of the E2E tests once with `bunx playwright install chromium`.
 
@@ -33,6 +34,27 @@ use another origin of the same site, build with `NUXT_PUBLIC_API_BASE_URL` and
 add the dashboard to the API's `CORS_ORIGINS`. Serve it over HTTP/2: every open
 Chat Thread keeps a connection, and with HTTP/1.1 browsers open only six per
 host. A proxy must not buffer answers of the type `text/event-stream`.
+
+Use HTTPS too: browsers refuse the service worker that the trace viewer needs on
+every plain HTTP address but `localhost`.
+
+## Test Artifacts and the trace viewer
+
+Tests write the Test Artifacts, so nothing in them is trusted. Reports run in a
+sandboxed frame without an origin. Playwright's trace viewer needs a service
+worker, so it shares the origin of the dashboard, where a script could act as
+the signed-in user. `scripts/copy-trace-viewer.ts` copies the viewer from the
+installed `playwright-core` and adds two barriers to Playwright's own:
+
+- a `Content-Security-Policy` in its pages allows only the scripts of the viewer
+  and no forms;
+- a guard in its service worker (`scripts/trace-viewer-guard.ts`) refuses scripts
+  that come from a trace, and traces that the page did not hand over itself. A
+  link to `/trace-viewer/` can therefore not open a trace from elsewhere.
+
+After an update of Playwright, `e2e/test-artifacts.spec.ts` checks all of that.
+Keep `playwright-core` and `@playwright/test` at the same version, and not older
+than the one in the runner image: a viewer reads traces of older versions only.
 
 ## Adding a feature
 
@@ -111,8 +133,17 @@ data and call no API:
 - `<CodeEditor v-model :label :path :max-bytes>` edits a file and keeps its line
   endings. It and `<MarkdownEditor>` are a `<TextEditor>` with a language.
 
-They use CodeMirror, which renders only the lines in sight and downloads the
-language of a file when it opens. Never render file content as HTML.
+**Test Runs.** `app/utils/test-run-link.ts` links to them:
+`testRunLink(projectId, runId)`, `testArtifactLink(projectId, runId, artifactId)`,
+`testRunsLink(projectId, { chatThreadId })`, and `newTestRunLink(projectId, {
+environmentId, mode, files, tags, retries })` for the launch form, already filled
+in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
+a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
+`useArtifactLink(artifactId)` gives other elements a signed URL. Show
+`<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
+
+The components for code use CodeMirror, which renders only the lines in sight and
+downloads the language of a file when it opens. Never render file content as HTML.
 
 **Live events.** `useLiveStream({ createLink, eventTypes, finalEventTypes, onEvent,
 onReset })` from `app/composables/useLiveStream.ts` follows a server-sent event
@@ -155,7 +186,10 @@ Agent turns and Test Runs use fake runners: script one with
 `waitFor` step holds it until `signalRunner`, so no test has to sleep.
 `createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
 a prompt needs. `stack.dashboard.cutEventStreams({ refusals })` breaks live
-streams, as an expired signed URL does.
+streams, as an expired signed URL does. `createTestRunStage` from
+`e2e/support/test-runs.ts` creates a Project whose Test Runs follow your script,
+and `createSampleTestRun` gives a run the real report, trace, video and
+screenshot of the test in `e2e/sample-run`, which the setup runs once.
 `recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
 API answered, to prove that a secret is not in it.
 

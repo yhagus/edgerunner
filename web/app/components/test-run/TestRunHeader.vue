@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { describeError } from '~/api/api-error'
+
+/** Names a Test Run, and lets the user cancel it or launch the same again. */
+const props = defineProps<{ run: TestRun; cancel: () => Promise<void> }>()
+
+const toast = useToast()
+const { can } = usePermissions()
+
+const cancelling = ref(false)
+const isStopping = computed(() => cancelling.value || Boolean(props.run.cancelRequestedAt))
+
+async function handleCancel() {
+  cancelling.value = true
+  try {
+    await props.cancel()
+  } catch (error) {
+    toast.add({
+      title: 'The Test Run was not cancelled',
+      description: describeError(error, testRunErrors),
+      color: 'error',
+    })
+  } finally {
+    cancelling.value = false
+  }
+}
+
+/** What the form starts with. An exploration by the agent cannot be launched there. */
+const relaunchDraft = computed((): TestRunDraft | undefined => {
+  const { mode, environment, files, tags, retries } = props.run
+  if (!can('test_runs:create') || !isLaunchMode(mode)) return undefined
+  return { mode, environmentId: environment.id, files, tags, retries }
+})
+</script>
+
+<template>
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0 space-y-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-lg font-semibold wrap-anywhere text-highlighted">
+          {{ testRunSelection(run) }}
+        </h2>
+        <TestRunStatusBadge :run="run" />
+      </div>
+      <p class="text-sm text-muted">
+        {{ testRunMode(run.mode).label }} on {{ run.environment.name }} · launched
+        <NuxtTime :datetime="run.createdAt" relative numeric="auto" title />
+        <TestRunLauncher :run="run" class="ms-1" />
+      </p>
+    </div>
+    <div class="flex gap-2">
+      <UButton
+        v-if="isActiveTestRun(run) && can('test_runs:cancel')"
+        :label="isStopping ? 'Stopping…' : 'Cancel Test Run'"
+        icon="i-lucide-ban"
+        color="error"
+        variant="outline"
+        :disabled="isStopping"
+        @click="handleCancel"
+      />
+      <UButton
+        v-else-if="!isActiveTestRun(run) && relaunchDraft"
+        label="Run again"
+        icon="i-lucide-rotate-cw"
+        color="neutral"
+        variant="outline"
+        :to="newTestRunLink(run.projectId, relaunchDraft)"
+      />
+    </div>
+  </header>
+</template>
