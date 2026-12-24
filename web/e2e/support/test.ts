@@ -28,6 +28,8 @@ interface WorkerFixtures {
     dashboard: DashboardServer
     /** Directory for files of the server and the tests, removed with the worker. */
     storage: string
+    /** Where the fake runners look for scripts, see `scriptRunner`. */
+    runnerDirectory: string
   }
 }
 
@@ -61,6 +63,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         run('docker', ['exec', postgresId, command, '-U', settings.DB_USER ?? '', ...args])
       await inPostgres('createdb', '--template', templateDatabase, database)
       const storage = await mkdtemp(join(tmpdir(), 'qa-web-agent-e2e-storage-'))
+      const runnerDirectory = join(storage, 'runner')
 
       let apiAddress = ''
       const dashboard = await startDashboardServer(() => apiAddress)
@@ -72,6 +75,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         GIT_MIRROR_ROOT: join(storage, 'mirrors'),
         QA_ASSET_ROOT: join(storage, 'qa-assets'),
         ARTIFACT_ROOT: join(storage, 'artifacts'),
+        RUNNER_EXECUTOR: 'fake',
+        RUNNER_FAKE_DIR: runnerDirectory,
         GIT_ALLOW_LOCAL_REMOTES: 'true',
         WEB_APP_URL: dashboard.url,
         CORS_ORIGINS: dashboard.url,
@@ -79,7 +84,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       })
       apiAddress = controlPlane.address
 
-      await use({ url: dashboard.url, controlPlane, dashboard, storage })
+      await use({ url: dashboard.url, controlPlane, dashboard, storage, runnerDirectory })
 
       await dashboard.close()
       await controlPlane.stop()

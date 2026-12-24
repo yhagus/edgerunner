@@ -124,6 +124,8 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
   await remote.tag('v1.0')
 ```
 
+Agent turns and Test Runs use fake runners: script one with
+`scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`.
 `recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
 API answered, to prove that a secret is not in it.
 
