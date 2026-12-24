@@ -8,17 +8,23 @@ const threadId = String(useRoute().params.threadId)
 
 const { browser, refresh: refreshBrowser } = useAgentBrowser(threadId)
 const isBrowserShown = ref(true)
+const browserView = computed((): AgentBrowserView => {
+  if (!browser.value) return 'none'
+  return isBrowserShown.value ? 'shown' : 'hidden'
+})
 </script>
 
 <template>
   <div class="@container flex min-h-0 min-w-0 flex-1">
     <div
       class="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
-      :class="{ '@2xl:flex-row': browser && isBrowserShown }"
+      :class="{ '@2xl:flex-row': browserView === 'shown' }"
     >
       <ChatConversation
         :thread-id="threadId"
+        :browser-view="browserView"
         class="min-w-0 flex-1"
+        :class="{ 'min-h-96 @2xl:min-h-0': browserView === 'shown' }"
         @changed="(thread) => emit('changed', thread)"
         @browser-changed="refreshBrowser()"
         @deleted="emit('deleted', threadId)"

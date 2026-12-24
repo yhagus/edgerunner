@@ -13,6 +13,8 @@ export const runPresetErrors = {
     'This Project has 100 Run Presets, the most possible. Delete one that is no longer needed first.',
   RUN_PRESET_ENVIRONMENT_MISSING:
     'The Target Environment of this Run Preset was deleted. Edit the Run Preset and choose another one.',
+  RUN_PRESET_AUTH_STATE_MISSING:
+    'The Browser Auth State of this Run Preset was deleted. Edit the Run Preset and choose another one, or none to test signed out.',
   RUN_PRESET_IN_USE:
     'Scheduled Runs launch this Run Preset. Give them another one or delete them first.',
 }

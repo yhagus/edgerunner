@@ -92,7 +92,9 @@ test('shows the browser of a Test Run from its start to its end', async ({
   const page = await signIn('viewer', run.path)
   const preview = livePreview(page)
 
-  await expect(preview.getByRole('status')).toHaveText('The browser is starting')
+  await expect(preview.getByRole('status', { name: 'State of the screen' })).toHaveText(
+    'The browser is starting',
+  )
   await stage.signal('launched')
   await expect(preview.getByText('Live', { exact: true })).toBeVisible()
   await expectScreen(preview, red, { x: 120, y: 120 })
@@ -139,7 +141,9 @@ test('connects again with a new link, and keeps every link to itself', async ({
   await expectScreen(preview, red)
 
   stack.dashboard.cutWebSockets()
-  await expect(preview.getByRole('status')).toHaveText('The connection broke. Connecting again…')
+  await expect(preview.getByRole('status', { name: 'State of the screen' })).toHaveText(
+    'The connection broke. Connecting again…',
+  )
   await watched.signal('painted')
   await expectScreen(preview, blue)
 
@@ -174,7 +178,9 @@ test('says so when the user may no longer watch', async ({ adminApi, signIn, sta
   const [user] = (await found.json()).items
   const changed = await adminApi.patch(`/api/v1/users/${user.id}`, { data: { roleIds: [] } })
   expect(changed.ok(), await changed.text()).toBe(true)
-  await expect(livePreview(page).getByRole('status')).toContainText(
+  await expect(
+    livePreview(page).getByRole('status', { name: 'State of the screen' }),
+  ).toContainText(
     'You can no longer watch this browser',
     { timeout: 15_000 }, // The API looks every few seconds.
   )
@@ -192,7 +198,7 @@ test('keys and clicks of people who watch do nothing', async ({ adminApi, signIn
   await page.keyboard.type('hello')
   await expect(preview.locator('canvas')).not.toBeFocused()
   // From the button before the screen, one Tab leads past it.
-  await preview.getByRole('button', { name: 'full size' }).focus()
+  await preview.getByRole('button', { name: 'Take control' }).focus()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('tab', { name: 'Tests' })).toBeFocused()
 

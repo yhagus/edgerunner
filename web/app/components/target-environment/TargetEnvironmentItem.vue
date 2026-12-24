@@ -43,8 +43,8 @@ const actions = computed(() => {
       <div class="flex shrink-0 items-center gap-1">
         <UButton
           :to="path"
-          label="Branches and secrets"
-          :aria-label="`Branches and secrets of ${environment.name}`"
+          label="Branches, secrets and auth states"
+          :aria-label="`Branches, secrets and auth states of ${environment.name}`"
           color="neutral"
           variant="outline"
         />

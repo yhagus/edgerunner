@@ -4,7 +4,8 @@ import type { SelectItem } from '@nuxt/ui'
 /**
  * Chooses what the next prompt runs with, and how fast the agent's browser works.
  * All fits in one row, unless that is very narrow: a second one would move the
- * prompt while the user types and the agent opens its browser.
+ * prompt while the user types and the agent opens its browser. Beside that browser
+ * the icons make room for the names.
  */
 const props = defineProps<{
   environments: TargetEnvironment[]
@@ -16,6 +17,13 @@ const overrides = defineModel<Record<string, string>>('overrides', { required: t
 const authProfileId = defineModel<string | undefined>('authProfileId', { required: true })
 const model = defineModel<string | undefined>('model', { required: true })
 const isSlowMotion = defineModel<boolean>('slowMotion', { required: true })
+
+const selectUi = {
+  base: '@sm:@max-2xl:ps-1.5 @sm:@max-2xl:pe-6',
+  leading: '@sm:@max-2xl:hidden',
+  trailing: '@sm:@max-2xl:pe-1',
+  content: 'min-w-48',
+}
 
 const environmentItems = computed(() =>
   props.environments.map(({ id, name }) => ({ value: id, label: name })),
@@ -48,7 +56,7 @@ const modelItems = computed(
       placeholder="Target Environment"
       aria-label="Target Environment"
       class="max-w-44 shrink-0 @sm:max-w-24 @2xl:max-w-44"
-      :ui="{ content: 'min-w-48' }"
+      :ui="selectUi"
     />
     <ChatBranchOverrides
       v-if="environmentId"
@@ -73,7 +81,7 @@ const modelItems = computed(
         placeholder="Auth Profile"
         aria-label="Auth Profile"
         class="max-w-44"
-        :ui="{ content: 'min-w-48' }"
+        :ui="selectUi"
       />
       <USelect
         v-if="modelItems.length > 0"
@@ -83,7 +91,7 @@ const modelItems = computed(
         variant="ghost"
         aria-label="Model"
         class="max-w-52"
-        :ui="{ content: 'min-w-48' }"
+        :ui="selectUi"
       />
     </template>
     <UButton

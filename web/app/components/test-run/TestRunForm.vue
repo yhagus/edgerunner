@@ -21,12 +21,15 @@ const launching = ref(false)
 const failure = ref<string>()
 const form = useTemplateRef('form')
 
-async function handleSubmit({ data: { isSlowMotion, ...data } }: FormSubmitEvent<TestRunSettings>) {
+async function handleSubmit({
+  data: { isSlowMotion, authState, ...data },
+}: FormSubmitEvent<TestRunSettings>) {
   failure.value = undefined
   launching.value = true
   try {
     const run = await launchRun({
       ...data,
+      authStateId: authState?.id ?? '',
       // Only this mode has a browser that people can watch.
       ...(isSlowMotion && data.mode === 'ui_live' && { slowMotionMs: slowMotionMilliseconds }),
       refOverrides: Object.entries(refOverrides.value).map(([repositoryId, name]) => ({
@@ -38,7 +41,8 @@ async function handleSubmit({ data: { isSlowMotion, ...data } }: FormSubmitEvent
   } catch (error) {
     form.value?.setErrors(testRunSettingsErrors(error))
     failure.value = describeError(error, {
-      NOT_FOUND: 'The Target Environment or a Tracked Repository no longer exists.',
+      NOT_FOUND:
+        'The Target Environment, its Browser Auth State or a Tracked Repository no longer exists.',
     })
   } finally {
     launching.value = false
