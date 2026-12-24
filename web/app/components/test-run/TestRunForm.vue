@@ -10,8 +10,10 @@ const { can } = usePermissions()
 const { launchRun, projectId } = useTestRuns()
 
 const input = ref(testRunSettingsOf(props.draft, props.environments))
-/** Refs by the ID of their Tracked Repository. They belong to one Target Environment. */
-const refOverrides = ref<Record<string, string>>({})
+/** They belong to one Target Environment. */
+const refOverrides = ref<RefOverrides>(
+  input.value.environmentId === props.draft.environmentId ? { ...props.draft.refOverrides } : {},
+)
 watch(
   () => input.value.environmentId,
   () => (refOverrides.value = {}),

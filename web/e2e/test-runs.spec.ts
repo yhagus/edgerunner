@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { createChatStage } from './support/chats'
-import { createSyncedRepository } from './support/projects'
+import { createSyncedRepository, syncRepository } from './support/projects'
 import { createQaAsset } from './support/qa-assets'
 import { scriptRunner } from './support/runner'
 import { createTargetEnvironment } from './support/target-environments'
@@ -150,6 +150,54 @@ test('records the refs of the code, overridden or unknown', async ({
     'its commit is unknown',
   )
   await expect(page.getByRole('main')).toContainText('Passed 1')
+})
+
+test('keeps the chosen refs when a Test Run is launched again, and says which are gone', async ({
+  adminApi,
+  newGitRemote,
+  signIn,
+  stack,
+}) => {
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  const [kept, changed, removed] = await Promise.all(
+    [1, 2, 3].map(async () => {
+      const remote = await newGitRemote()
+      return { remote, ...(await createSyncedRepository(adminApi, stage.project.id, remote.url)) }
+    }),
+  )
+  if (!kept || !changed || !removed) throw new Error('a Tracked Repository is missing')
+  const run = await stage.launch({
+    refOverrides: [kept, changed, removed].map(({ id }) => ({
+      repositoryId: id,
+      ref: 'feature/login',
+    })),
+  })
+  await stage.waitUntilOver(run.id)
+  await changed.remote.deleteBranch('feature/login')
+  await syncRepository(adminApi, changed)
+  const repositories = `/api/v1/projects/${stage.project.id}/tracked-repositories`
+  expect((await adminApi.delete(`${repositories}/${removed.id}`)).ok()).toBe(true)
+
+  const page = await signIn('qa_engineer', run.path)
+  await page.getByRole('link', { name: 'Run again' }).click()
+
+  const refs = page.getByRole('list', { name: 'Code under test' })
+  await expect(refs.getByRole('listitem', { name: kept.name })).toContainText('Instead of main')
+  const gone = refs.getByRole('listitem', { name: changed.name })
+  await expect(gone).toContainText('feature/login no longer exists')
+  await expect(page.getByText('A Tracked Repository is no longer in this Project')).toBeVisible()
+  await gone.getByRole('button', { name: `Ref of ${changed.name}` }).click()
+  await page.getByRole('option', { name: 'staging' }).click()
+  await expect(gone).toContainText('Instead of main')
+  await page.getByRole('button', { name: 'Start Test Run' }).click()
+
+  const recorded = details(page).getByRole('list', { name: 'Code under test, at the launch' })
+  await expect(recorded.getByRole('listitem', { name: kept.name })).toContainText(
+    'feature/login, chosen for this run',
+  )
+  await expect(recorded.getByRole('listitem', { name: changed.name })).toContainText(
+    'staging, chosen for this run',
+  )
 })
 
 test('cancels a Test Run and launches the same again', async ({ adminApi, signIn, stack }) => {

@@ -46,10 +46,10 @@ export function useRepositoryExplorer(repositoryId: string) {
     }
   }
 
-  /** Whether the repository still has a commit. It can lose one whose branch was deleted. */
-  async function hasCommit(sha: string): Promise<boolean> {
+  /** Whether the repository still has a ref. It can lose commits when a branch is deleted. */
+  async function hasRef(ref: string): Promise<boolean> {
     try {
-      const query = { ref: sha, limit: 1 }
+      const query = { ref, limit: 1 }
       await unwrap(api.GET(`${base}/commits`, { params: { path, query } }))
       return true
     } catch (error) {
@@ -73,7 +73,7 @@ export function useRepositoryExplorer(repositoryId: string) {
     readRepository: () => unwrap(api.GET(base, { params: { path } })),
     readTree,
     readPath,
-    hasCommit,
+    hasRef,
     branchOf,
     linkTo: (view: ExplorerView) => explorerLink(projectId, repositoryId, view),
     listBranches,

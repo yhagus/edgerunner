@@ -1,4 +1,5 @@
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
+import type { RefOverrides } from './branch-mapping'
 import { isLaunchMode } from './test-run'
 import type { LaunchMode } from './test-run'
 
@@ -19,6 +20,8 @@ export interface TestRunDraft {
   tags?: string[]
   retries?: number
   isSlowMotion?: boolean
+  /** Of the Target Environment. A Run Preset has none. */
+  refOverrides?: RefOverrides
 }
 
 interface Link {
@@ -76,11 +79,13 @@ export function newTestRunLink(projectId: string, draft: TestRunDraft = {}): Lin
 
 /** Links to the form of a new Run Preset, already filled in. */
 export function newRunPresetLink(projectId: string, draft: TestRunDraft = {}): Link {
-  return { path: `${runPresetsLink(projectId)}/new`, query: draftQuery(draft) }
+  const { refOverrides: _ofOneRun, ...settings } = draft
+  return { path: `${runPresetsLink(projectId)}/new`, query: draftQuery(settings) }
 }
 
 function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
   const { environmentId, authState, mode, files = [], tags = [], retries, isSlowMotion } = draft
+  const refs = Object.entries(draft.refOverrides ?? {}).map(([id, name]) => `${id}:${name}`)
   return {
     ...(environmentId && { environment: environmentId }),
     ...(authState && { authState: authState.id, authStateLabel: authState.label }),
@@ -89,6 +94,7 @@ function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
     ...(tags.length > 0 && { tag: tags }),
     ...(retries && { retries: String(retries) }),
     ...(isSlowMotion && { slow: 'true' }),
+    ...(refs.length > 0 && { ref: refs }),
   }
 }
 
@@ -99,6 +105,7 @@ export function testRunDraftOf(query: LocationQuery): TestRunDraft {
   const [authStateLabel] = textsOf(query.authStateLabel)
   const [mode] = textsOf(query.mode)
   const retries = Number(textsOf(query.retries)[0])
+  const refOverrides = refOverridesOf(textsOf(query.ref))
   return {
     ...(environmentId && { environmentId }),
     ...(authStateLabel && { authState: { id: authStateId, label: authStateLabel } }),
@@ -107,7 +114,17 @@ export function testRunDraftOf(query: LocationQuery): TestRunDraft {
     tags: textsOf(query.tag),
     ...(Number.isInteger(retries) && retries > 0 && { retries }),
     ...(textsOf(query.slow)[0] === 'true' && { isSlowMotion: true }),
+    ...(Object.keys(refOverrides).length > 0 && { refOverrides }),
   }
+}
+
+/** Reads texts such as "<ID of a Tracked Repository>:feature/login". */
+function refOverridesOf(texts: string[]): RefOverrides {
+  const pairs = texts.map((text) => {
+    const separator = text.indexOf(':')
+    return [text.slice(0, Math.max(0, separator)), text.slice(separator + 1)] as const
+  })
+  return Object.fromEntries(pairs.filter(([id, name]) => id && name))
 }
 
 function textsOf(value: LocationQueryValue | LocationQueryValue[] | undefined): string[] {
