@@ -204,7 +204,7 @@ type exploration struct {
 	cancel context.CancelFunc
 	// ended is closed after the end of the run is recorded.
 	ended chan struct{}
-	// ready is closed once hide and secrets are set. hide is that of the run.
+	// ready is closed once hide and secrets are set.
 	ready   chan struct{}
 	hide    *redact.Redactor
 	secrets map[string]Secret

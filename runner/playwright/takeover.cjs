@@ -151,6 +151,7 @@ function listen(context) {
 }
 
 const REMEMBER_TIMEOUT = 5_000;
+const READ_TIMEOUT = 1_000;
 
 // Reports the session of a context that a person may have signed in to.
 async function remember(context) {
@@ -166,7 +167,8 @@ exports.rememberAll = rememberAll;
 
 async function session(context) {
   const { values, reading } = seen.get(context);
-  await Promise.all(reading);
+  // A response without an end must not cost the rest.
+  await Promise.race([Promise.all(reading), new Promise((resolve) => setTimeout(resolve, READ_TIMEOUT))]);
   const state = await stateOf(context);
   const cookies = [...state.cookies, ...[...values].map((value) => ({ name: '', value }))];
   const origins = state.origins.map(({ indexedDB, ...origin }) => origin);

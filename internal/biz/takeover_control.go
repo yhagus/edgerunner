@@ -229,6 +229,9 @@ func (c *browserControl) leave(input *viewerInput) {
 // learn hides texts that the viewer typed. A single character is none: hiding
 // it would leave nothing of a page for the agent to read.
 func (v *viewerInput) learn(texts []string) {
+	if len(texts) == 0 { // As for nearly every event of a pointer.
+		return
+	}
 	v.hide.Extend(slices.DeleteFunc(texts, func(text string) bool { return utf8.RuneCountInString(text) < 2 })...)
 }
 
