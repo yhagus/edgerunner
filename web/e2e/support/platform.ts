@@ -9,6 +9,8 @@ export const redisDatabases = 256
 export interface Platform {
   binaryDirectory: string
   postgresId: string
+  /** What the Playwright run in e2e/sample-run left, see `recordSampleRun`. */
+  sampleRunDirectory: string
   settings: Settings
 }
 
