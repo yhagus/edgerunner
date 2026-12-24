@@ -193,6 +193,14 @@ const (
 	// TestRunHasNoPreview rejects watching a Test Run whose browser, if any,
 	// has no screen.
 	TestRunHasNoPreview Failure = "TEST_RUN_HAS_NO_PREVIEW"
+	// TestRunNotLive rejects taking control of a browser that is not there yet
+	// or no longer, or reading its session.
+	TestRunNotLive Failure = "TEST_RUN_NOT_LIVE"
+	// TakeoverHeld rejects a second controller of a live browser. The error is a
+	// *TakeoverHeldError.
+	TakeoverHeld Failure = "TAKEOVER_HELD"
+	// TakeoverLost tells somebody that they no longer control the browser.
+	TakeoverLost Failure = "TAKEOVER_LOST"
 	// WebSocketRequired rejects another request where a viewer has to open a
 	// WebSocket.
 	WebSocketRequired Failure = "WEBSOCKET_REQUIRED"

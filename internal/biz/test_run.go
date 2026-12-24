@@ -235,6 +235,7 @@ type TestRunUsecase struct {
 	Queue     TestRunQueue
 	Leases    Leases
 	Events    LiveEvents
+	Takeovers Takeovers
 	Artifacts *ArtifactStore
 	Users     ProfileReader
 	Worker    TestRunWorker

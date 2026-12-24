@@ -77,6 +77,9 @@ const (
 	AuditTestRunCreate AuditAction = "test_run.create"
 	AuditTestRunCancel AuditAction = "test_run.cancel"
 
+	AuditTakeoverClaim   AuditAction = "interactive_takeover.claim"
+	AuditTakeoverRelease AuditAction = "interactive_takeover.release"
+
 	AuditQAFindingCreate AuditAction = "qa_finding.create"
 	AuditQAFindingUpdate AuditAction = "qa_finding.update"
 	AuditQAFindingDelete AuditAction = "qa_finding.delete"

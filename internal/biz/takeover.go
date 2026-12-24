@@ -1,0 +1,204 @@
+package biz
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// PermissionTakeover lets a user take control of live browsers.
+const PermissionTakeover = "interactive_takeover:claim"
+
+// ViewerTTL is how long a viewer ID opens a preview. It covers the life of
+// the link that it is part of.
+const ViewerTTL = ResourceTokenTTL + time.Minute
+
+// Takeover says who controls the browser of a live run.
+type Takeover struct {
+	// Holder is nil when nobody does.
+	Holder *TakeoverHolder
+	// ExpiresAt is when the holder loses control without another sign of life.
+	ExpiresAt time.Time
+	// Paused tells that the automation has stopped for the holder.
+	Paused bool
+	// Ended is how the latest takeover ended, nil while there is a holder and
+	// when nobody ever had control.
+	Ended *TakeoverEnd
+	// Closed is set once the browser can no longer be controlled.
+	Closed bool
+}
+
+// TakeoverHolder is one user in one tab of a browser.
+type TakeoverHolder struct {
+	// ID names this takeover. Only its holder knows it.
+	ID        string
+	User      TestRunUser
+	SessionID string // The Login Session.
+	ViewerID  string // The preview whose keyboard and pointer count, or empty.
+	ClaimedAt time.Time
+}
+
+// TakeoverEnd is how somebody lost control.
+type TakeoverEnd struct {
+	Reason TakeoverEndReason
+	User   TestRunUser
+}
+
+// TakeoverEndReason says why control ended.
+type TakeoverEndReason string
+
+// The reasons.
+const (
+	TakeoverReleased TakeoverEndReason = "released"
+	// TakeoverExpired means that the holder showed no sign of life.
+	TakeoverExpired TakeoverEndReason = "expired"
+	// TakeoverDisconnected means that the holder's preview closed and did not
+	// come back in time.
+	TakeoverDisconnected TakeoverEndReason = "disconnected"
+	// TakeoverAccessLost means that the user signed out, was deactivated or
+	// lost PermissionTakeover.
+	TakeoverAccessLost TakeoverEndReason = "access_lost"
+	TakeoverRunEnded   TakeoverEndReason = "run_ended"
+)
+
+// ErrTakeoverClosed rejects a claim on a browser that is about to end.
+var ErrTakeoverClosed = errors.New("the browser can no longer be controlled")
+
+// TakeoverHeldError rejects a second holder. It matches TakeoverHeld.
+type TakeoverHeldError struct{ Holder TakeoverHolder }
+
+func (e *TakeoverHeldError) Error() string { return string(TakeoverHeld) }
+
+// Unwrap returns the failure code.
+func (e *TakeoverHeldError) Unwrap() error { return TakeoverHeld }
+
+// Reason says who has control.
+func (e *TakeoverHeldError) Reason() string {
+	return e.Holder.User.Name + " has control of the browser"
+}
+
+// Takeovers grants control of live browsers across processes, to one holder at
+// a time. A browser is named by the ID of its Test Run.
+//
+// Control ends by itself: some time after the last sign of life, and much
+// sooner after Disconnect. Every method returns an error matching Unavailable
+// within seconds when Redis cannot be reached.
+type Takeovers interface {
+	// Claim gives control to holder, or returns a *TakeoverHeldError or
+	// ErrTakeoverClosed.
+	Claim(ctx context.Context, run string, holder TakeoverHolder) (Takeover, error)
+	// Renew is a sign of life of the holder with the ID. Another viewerID than
+	// before moves control to that preview; an empty one keeps it. Without
+	// another preview it does not save a holder whose preview closed. It returns
+	// TakeoverLost when the takeover is over.
+	Renew(ctx context.Context, run, id, viewerID string) (Takeover, error)
+	// End takes control away from the holder with the ID. It does nothing when
+	// that takeover is over.
+	End(ctx context.Context, run, id string, reason TakeoverEndReason) error
+	// SetPaused records whether the automation has stopped for the holder.
+	SetPaused(ctx context.Context, run, id string, paused bool) error
+	// Close ends the takeover with TakeoverRunEnded and refuses others.
+	Close(ctx context.Context, run string) error
+	// Current returns who has control.
+	Current(ctx context.Context, run string) (Takeover, error)
+	// Follow calls seen with the state at once, soon after every change, and
+	// from time to time, until ctx ends. While Redis is away it does not call
+	// seen: the takeover it reported last ends at its ExpiresAt all the same.
+	Follow(ctx context.Context, run string, seen func(Takeover))
+
+	// Attend admits a viewer with the ID once: a second preview from the same
+	// link gets false, and can never have control.
+	Attend(ctx context.Context, viewerID string) (bool, error)
+	// Alive is a sign of life of a preview. It counts when that has control.
+	Alive(ctx context.Context, run, viewerID string) error
+	// Disconnect reports that a preview closed. When it has control, that ends
+	// soon unless Renew moves it to another one.
+	Disconnect(ctx context.Context, run, viewerID string) error
+	// Beat is how often a preview has to show that it is alive.
+	Beat() time.Duration
+}
+
+// ClaimTakeover gives by control of the browser of a live run. viewerID is the
+// preview that gets the keyboard and the pointer, from its link. Without one
+// the automation only pauses. The errors are those of Previewed,
+// TestRunNotLive and *TakeoverHeldError.
+func (uc TestRunUsecase) ClaimTakeover(ctx context.Context, by Identity, projectID, id, viewerID string) (_ Takeover, err error) {
+	defer func() { uc.auditTakeover(ctx, AuditTakeoverClaim, projectID, id, err) }()
+	if _, err := uc.controllable(ctx, projectID, id); err != nil {
+		return Takeover{}, err
+	}
+	takeover, err := uc.Takeovers.Claim(ctx, id, TakeoverHolder{ID: uuid.NewString(), User: TestRunUser{ID: by.Profile.ID, Name: by.Profile.Name},
+		SessionID: by.SessionID, ViewerID: viewerID, ClaimedAt: time.Now().UTC()})
+	if errors.Is(err, ErrTakeoverClosed) {
+		return Takeover{}, TestRunNotLive
+	}
+	return takeover, err
+}
+
+// controllable returns a run whose browser is there right now.
+func (uc TestRunUsecase) controllable(ctx context.Context, projectID, id string) (TestRun, error) {
+	run, err := uc.Previewed(ctx, projectID, id)
+	if err == nil && (run.Status != TestRunRunning || run.Preview != PreviewLive) {
+		err = TestRunNotLive
+	}
+	return run, err
+}
+
+// RenewTakeover keeps control, and moves it to the preview viewerID after a
+// reconnect. It returns TakeoverLost when by no longer has the takeover.
+func (uc TestRunUsecase) RenewTakeover(ctx context.Context, by Identity, projectID, id, takeoverID, viewerID string) (Takeover, error) {
+	if _, err := uc.ownTakeover(ctx, by, projectID, id, takeoverID); err != nil {
+		return Takeover{}, err
+	}
+	return uc.Takeovers.Renew(ctx, id, takeoverID, viewerID)
+}
+
+// ReleaseTakeover gives control back. A takeover that is over is no error.
+func (uc TestRunUsecase) ReleaseTakeover(ctx context.Context, by Identity, projectID, id, takeoverID string) (err error) {
+	defer func() { uc.auditTakeover(ctx, AuditTakeoverRelease, projectID, id, err) }()
+	if _, err := uc.ownTakeover(ctx, by, projectID, id, takeoverID); errors.Is(err, TakeoverLost) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return uc.Takeovers.End(ctx, id, takeoverID, TakeoverReleased)
+}
+
+// ownTakeover returns the takeover with the ID if by holds it, or TakeoverLost.
+// Its ID alone is not enough: control belongs to one Login Session.
+func (uc TestRunUsecase) ownTakeover(ctx context.Context, by Identity, projectID, id, takeoverID string) (Takeover, error) {
+	if _, err := uc.Previewed(ctx, projectID, id); err != nil {
+		return Takeover{}, err
+	}
+	takeover, err := uc.Takeovers.Current(ctx, id)
+	if err != nil {
+		return Takeover{}, err
+	}
+	if h := takeover.Holder; h == nil || h.ID != takeoverID || h.User.ID != by.Profile.ID || h.SessionID != by.SessionID {
+		return Takeover{}, TakeoverLost
+	}
+	return takeover, nil
+}
+
+// Takeover returns the run with who controls its browser. It returns the
+// errors of Previewed.
+func (uc TestRunUsecase) Takeover(ctx context.Context, projectID, id string) (TestRun, Takeover, error) {
+	run, err := uc.Previewed(ctx, projectID, id)
+	if err != nil {
+		return TestRun{}, Takeover{}, err
+	}
+	takeover, err := uc.Takeovers.Current(ctx, id)
+	return run, takeover, err
+}
+
+func (uc TestRunUsecase) auditTakeover(ctx context.Context, action AuditAction, projectID, id string, err error) {
+	uc.Audit.Result(ctx, AuditEvent{Action: action, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
+}
+
+// mayTakeOver reports whether by holds PermissionTakeover.
+func mayTakeOver(by Identity) bool {
+	return slices.Contains(by.Profile.Permissions, PermissionTakeover)
+}
