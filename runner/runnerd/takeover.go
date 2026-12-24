@@ -53,7 +53,7 @@ type takeover struct {
 type browserProcess struct {
 	conn   net.Conn
 	paused bool
-	// open says that the session of a browser context is still to come.
+	// open says whether it has a browser context.
 	open bool
 	// gone is closed when it disconnected.
 	gone chan struct{}
@@ -161,7 +161,7 @@ func (t *takeover) remove(client *browserProcess) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.setPaused(client, false)
-	if client.open { // It was killed.
+	if t.used && client.open { // It was killed, and nobody knows its session.
 		t.sessions.miss()
 	}
 	for i, other := range t.clients {

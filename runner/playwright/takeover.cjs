@@ -98,7 +98,7 @@ function connect() {
 const send = (message = {}) => socket.write(`${JSON.stringify({ ...reported, missing, ...message })}\n`);
 
 function report() {
-  const now = { paused: [...contexts.keys()].some(isPaused), open: used && contexts.size > 0 };
+  const now = { paused: [...contexts.keys()].some(isPaused), open: contexts.size > 0 };
   if (now.paused === reported.paused && now.open === reported.open) return;
   reported = now;
   send();
@@ -111,7 +111,6 @@ function obey(order) {
   if (order.used && !used) {
     used = true;
     for (const context of contexts.keys()) listen(context);
-    report();
   }
   if (paused && !wanted) goOn();
   else follow();

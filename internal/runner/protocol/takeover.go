@@ -47,8 +47,8 @@ type TakeoverReport struct {
 	// Session is the state of one browser context, for the control plane to hide:
 	// see TakeSessionsResponse.
 	Session json.RawMessage `json:"session,omitempty"`
-	// Open says that a browser context is open that a person may have signed in
-	// to. A process that ends like that never reported its last session.
+	// Open says that a browser context is open. A process that ends like that
+	// never reported its last session.
 	Open bool `json:"open,omitempty"`
 	// Missing says that the session of a browser context could not be read. It
 	// stays set.
