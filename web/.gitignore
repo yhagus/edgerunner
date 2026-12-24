@@ -3,6 +3,7 @@ node_modules/
 .output/
 dist
 app/api/schema.gen.ts
+public/trace-viewer/
 test-results/
 playwright-report/
 *.tsbuildinfo

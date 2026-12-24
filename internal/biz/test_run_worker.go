@@ -34,9 +34,9 @@ const (
 	maxFailureDetail = 4 << 10
 )
 
-// TestRunOverhead is how much longer than its timeout a run may take, to
-// start the runner and to store what it left.
-const TestRunOverhead = saveTimeout + 10*time.Minute
+// testRunOverhead is how much longer than its timeout a run may take after it
+// got a slot, to start the runner and to store what it left.
+const testRunOverhead = saveTimeout + 10*time.Minute
 
 // TestRunJob names Test Runs for a JobRecorder. Their outcomes are the final
 // statuses.
@@ -63,25 +63,37 @@ type TestRunWorker struct {
 	Repo         TestRunRepo
 	Environments EnvironmentReader
 	Secrets      EnvironmentSecretUsecase
-	Runners      RunnerExecutor
+	Runners      *LimitedRunners
 	Workspaces   RunWorkspaces
 	Artifacts    *ArtifactStore
 	Events       LiveEvents
 	Leases       Leases
 	Queue        TestRunQueue
 	Screens      Screens
-	// Timeout is the longest that Playwright may take.
-	Timeout time.Duration
-	Limits  ArtifactLimits
-	Logger  *slog.Logger
-	Jobs    JobRecorder // Optional.
+	Limits       ArtifactLimits
+	Logger       *slog.Logger
+	Jobs         JobRecorder // Optional.
 }
 
-// Execute runs the queued run with the ID. The end of ctx stops the worker:
-// the run then ends as an error, because its tests may have changed the
-// Target Environment already. An error means that nothing has happened and
-// that it should be tried again.
+// Execute runs the queued run with the ID. It first waits for a runner, for
+// any length of time, while the run stays queued. The end of ctx stops the
+// worker: a run that has started then ends as an error, because its tests may
+// have changed the Target Environment already. An error means that nothing has
+// happened and that it should be tried again.
 func (w TestRunWorker) Execute(ctx context.Context, id string) error {
+	reservation, err := w.reserve(ctx, id)
+	if errors.Is(err, NotFound) || errors.Is(err, errNotQueued) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if reservation != nil {
+		defer reservation.Release(ctx)
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, reservation.Settings.RunTimeout+testRunOverhead)
+		defer cancel()
+	}
 	lease, err := w.Leases.Acquire(ctx, testRunKey(id), id)
 	if held := (*LeaseHeldError)(nil); errors.As(err, &held) {
 		return nil // Delivered twice. Recover takes care when the holder is dead.
@@ -98,7 +110,7 @@ func (w TestRunWorker) Execute(ctx context.Context, id string) error {
 		return err
 	case run.Status == TestRunRunning: // The worker that had it crashed.
 		return w.abandon(ctx, run)
-	case run.Status.Finished():
+	case run.Status.Finished(), reservation == nil:
 		return nil
 	}
 	environment, err := w.environment(ctx, run)
@@ -115,8 +127,37 @@ func (w TestRunWorker) Execute(ctx context.Context, id string) error {
 		return err
 	}
 	run.Status, run.Environment, run.StartedAt = TestRunRunning, environment, &now
-	w.run(ctx, lease, run, execution{stopped: TestRunEnd{Status: TestRunError, Failure: TestRunFailure{Code: RunWorkerStopped}}})
+	w.run(ctx, lease, run, execution{reservation: reservation, stopped: endedBy(TestRunError, RunWorkerStopped)})
 	return nil
+}
+
+// reserve waits for a runner for a queued run. It returns nil for a run that
+// has started.
+func (w TestRunWorker) reserve(ctx context.Context, id string) (*RunnerReservation, error) {
+	run, err := w.Repo.TestRun(ctx, "", id)
+	if err != nil || run.Status != TestRunQueued {
+		return nil, err
+	}
+	return w.Runners.Reserve(ctx, RunnerRequest{Since: run.CreatedAt, Waiting: func(ctx context.Context) error {
+		run, err := w.Repo.TestRun(ctx, "", id)
+		if err != nil {
+			return err
+		}
+		if run.Status != TestRunQueued {
+			return errNotQueued
+		}
+		if run.WaitingSince != nil {
+			return nil
+		}
+		since := time.Now().UTC()
+		if err := w.Repo.SetTestRunWaiting(ctx, id, since); err != nil {
+			return err
+		}
+		if err := w.Events.Publish(ctx, testRunKey(id), eventRunWaiting, runWaitingEvent{Since: since}); err != nil {
+			w.Logger.WarnContext(ctx, "waiting test run not announced", "test_run_id", id, "error", err) // The API tells it.
+		}
+		return nil
+	}})
 }
 
 // environment reads the Target Environment again: its addresses and its
@@ -140,6 +181,7 @@ func (w TestRunWorker) release(ctx context.Context, lease Lease) {
 
 // execution is what differs between a run from the queue and one by an agent.
 type execution struct {
+	reservation *RunnerReservation
 	// assetsDir holds the QA Assets of an agent turn, or is empty.
 	assetsDir string
 	// stopped is how the run ends when its ctx does.
@@ -251,7 +293,7 @@ func endedBy(status TestRunStatus, code TestRunFailureCode) TestRunEnd {
 // it returns.
 func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context.Context, workspace Workspace, run TestRun, how execution,
 	secrets map[string]Secret, event func(PlaywrightEvent)) (PlaywrightResult, error) {
-	runner, err := w.Runners.Create(work, RunnerSpec{Workspace: workspace, Labels: map[string]string{"test_run": run.ID}})
+	runner, err := w.Runners.Create(work, RunnerSpec{Reservation: how.reservation, Workspace: workspace, Labels: map[string]string{"test_run": run.ID}})
 	if err != nil {
 		return PlaywrightResult{}, err
 	}
@@ -272,7 +314,7 @@ func (w TestRunWorker) playwright(ctx context.Context, lease Lease, work context
 	}
 	return runner.Playwright(work, PlaywrightRun{Mode: run.Selection.Mode, Files: run.Selection.Files, Grep: tagPattern(run.Selection.Tags),
 		Retries: run.Selection.Retries, WebBaseURL: withSlash(run.Environment.WebBaseURL), APIBaseURL: withSlash(run.Environment.APIBaseURL),
-		SlowMotion: run.Selection.SlowMotion, Secrets: secrets, Timeout: w.Timeout}, event)
+		SlowMotion: run.Selection.SlowMotion, Secrets: secrets, Timeout: how.reservation.Settings.RunTimeout}, event)
 }
 
 // tagPattern returns the regular expression that finds one of tags as a whole

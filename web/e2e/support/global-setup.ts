@@ -8,6 +8,7 @@ import { commandEnvironment, startControlPlane } from './control-plane'
 import type { Settings } from './control-plane'
 import { publishPlatform, redisDatabases, templateDatabase } from './platform'
 import { repositoryRoot, run, webDirectory } from './run'
+import { recordSampleRun } from './sample-run'
 
 const databaseUser = 'e2e'
 const databasePassword = 'e2e-only-database-password'
@@ -23,16 +24,18 @@ export default async function globalSetup() {
   // Covers a failed setup and Ctrl+C, when Playwright skips the teardown.
   process.once('exit', cleanUp)
 
+  const sampleRunDirectory = join(binaryDirectory, 'sample-run')
   const [postgres, redis] = await Promise.all([
     startPostgres(),
     startRedis(),
     run('go', ['build', '-o', binaryDirectory, './cmd/...'], { cwd: repositoryRoot }),
     run('bun', ['run', 'build'], { cwd: webDirectory }),
+    recordSampleRun(sampleRunDirectory),
   ])
   const settings = baseSettings(postgres.address, redis.address)
   await run('docker', ['exec', postgres.id, 'createdb', '-U', databaseUser, templateDatabase])
   await prepareTemplate(binaryDirectory, { ...settings, DB_NAME: templateDatabase })
-  publishPlatform({ binaryDirectory, postgresId: postgres.id, settings })
+  publishPlatform({ binaryDirectory, postgresId: postgres.id, sampleRunDirectory, settings })
 
   return cleanUp
 }

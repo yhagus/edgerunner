@@ -71,11 +71,15 @@ type TestRunView struct {
 	// The run had more tests than ListTestRunResults keeps. The counts and the
 	// reports have them all.
 	ResultsTruncated bool `protobuf:"varint,22,opt,name=results_truncated,json=resultsTruncated,proto3" json:"results_truncated,omitempty"`
+	// When the queued run began to wait because as many runners as allowed were
+	// busy; null when it did not have to. The run waits as long as its status is
+	// queued. It can be cancelled, and its timeout has not begun.
+	WaitingForRunnerSince *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=waiting_for_runner_since,json=waitingForRunnerSince,proto3" json:"waiting_for_runner_since,omitempty"`
 	// Whether the browser can be watched: none (this mode has no screen),
 	// starting, live or ended.
-	Preview string `protobuf:"bytes,23,opt,name=preview,proto3" json:"preview,omitempty"`
+	Preview string `protobuf:"bytes,24,opt,name=preview,proto3" json:"preview,omitempty"`
 	// How long the browser waits before each action.
-	SlowMotionMs  int32 `protobuf:"varint,24,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
+	SlowMotionMs  int32 `protobuf:"varint,25,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -262,6 +266,13 @@ func (x *TestRunView) GetResultsTruncated() bool {
 		return x.ResultsTruncated
 	}
 	return false
+}
+
+func (x *TestRunView) GetWaitingForRunnerSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WaitingForRunnerSince
+	}
+	return nil
 }
 
 func (x *TestRunView) GetPreview() string {
@@ -1781,7 +1792,7 @@ var File_api_project_v1_test_run_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xad\b\n" +
+	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x82\t\n" +
 	"\vTestRunView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1811,9 +1822,10 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"finishedAt\x12L\n" +
 	"\x11omitted_artifacts\x18\x14 \x03(\v2\x1f.api.project.v1.OmittedArtifactR\x10omittedArtifacts\x124\n" +
 	"\x16omitted_artifact_count\x18\x15 \x01(\x05R\x14omittedArtifactCount\x12+\n" +
-	"\x11results_truncated\x18\x16 \x01(\bR\x10resultsTruncated\x12\x18\n" +
-	"\apreview\x18\x17 \x01(\tR\apreview\x12$\n" +
-	"\x0eslow_motion_ms\x18\x18 \x01(\x05R\fslowMotionMs\"|\n" +
+	"\x11results_truncated\x18\x16 \x01(\bR\x10resultsTruncated\x12S\n" +
+	"\x18waiting_for_runner_since\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\x15waitingForRunnerSince\x12\x18\n" +
+	"\apreview\x18\x18 \x01(\tR\apreview\x12$\n" +
+	"\x0eslow_motion_ms\x18\x19 \x01(\x05R\fslowMotionMs\"|\n" +
 	"\x12TestRunEnvironment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -2002,35 +2014,36 @@ var file_api_project_v1_test_run_proto_depIdxs = []int32{
 	23, // 7: api.project.v1.TestRunView.cancel_requested_at:type_name -> google.protobuf.Timestamp
 	23, // 8: api.project.v1.TestRunView.finished_at:type_name -> google.protobuf.Timestamp
 	6,  // 9: api.project.v1.TestRunView.omitted_artifacts:type_name -> api.project.v1.OmittedArtifact
-	8,  // 10: api.project.v1.CreateTestRunRequest.ref_overrides:type_name -> api.project.v1.TestRunRefOverride
-	0,  // 11: api.project.v1.ListTestRunsResponse.items:type_name -> api.project.v1.TestRunView
-	13, // 12: api.project.v1.ListTestRunResultsResponse.items:type_name -> api.project.v1.TestRunResultView
-	23, // 13: api.project.v1.TestArtifactView.created_at:type_name -> google.protobuf.Timestamp
-	23, // 14: api.project.v1.TestArtifactView.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 15: api.project.v1.ListTestRunArtifactsResponse.items:type_name -> api.project.v1.TestArtifactView
-	23, // 16: api.project.v1.CreateTestRunPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	23, // 17: api.project.v1.CreateTestRunEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	7,  // 18: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
-	9,  // 19: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
-	11, // 20: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
-	12, // 21: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
-	14, // 22: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
-	17, // 23: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
-	21, // 24: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
-	19, // 25: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
-	0,  // 26: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
-	10, // 27: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
-	0,  // 28: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
-	0,  // 29: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
-	15, // 30: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
-	18, // 31: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
-	22, // 32: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
-	20, // 33: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
-	26, // [26:34] is the sub-list for method output_type
-	18, // [18:26] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	23, // 10: api.project.v1.TestRunView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
+	8,  // 11: api.project.v1.CreateTestRunRequest.ref_overrides:type_name -> api.project.v1.TestRunRefOverride
+	0,  // 12: api.project.v1.ListTestRunsResponse.items:type_name -> api.project.v1.TestRunView
+	13, // 13: api.project.v1.ListTestRunResultsResponse.items:type_name -> api.project.v1.TestRunResultView
+	23, // 14: api.project.v1.TestArtifactView.created_at:type_name -> google.protobuf.Timestamp
+	23, // 15: api.project.v1.TestArtifactView.expires_at:type_name -> google.protobuf.Timestamp
+	16, // 16: api.project.v1.ListTestRunArtifactsResponse.items:type_name -> api.project.v1.TestArtifactView
+	23, // 17: api.project.v1.CreateTestRunPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	23, // 18: api.project.v1.CreateTestRunEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	7,  // 19: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
+	9,  // 20: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
+	11, // 21: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
+	12, // 22: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
+	14, // 23: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
+	17, // 24: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
+	21, // 25: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
+	19, // 26: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
+	0,  // 27: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
+	10, // 28: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
+	0,  // 29: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
+	0,  // 30: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
+	15, // 31: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
+	18, // 32: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
+	22, // 33: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
+	20, // 34: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
+	27, // [27:35] is the sub-list for method output_type
+	19, // [19:27] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_test_run_proto_init() }

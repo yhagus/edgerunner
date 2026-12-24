@@ -35,9 +35,11 @@ export interface RunnerRequest {
   args: string[]
   env: Record<string, string>
   stdin: string
+  /** Directories of the host by their path in the container. */
+  mounts: { source: string; target: string }[]
 }
 
-/** Finds the runs whose prompt contains `text`, oldest first. */
+/** Finds the runs whose prompt or arguments contain `text`, oldest first. */
 export async function runnerRequests(directory: string, text: string): Promise<RunnerRequest[]> {
   const folder = join(directory, 'requests')
   const names = (await readdir(folder)).filter((name) => name.endsWith('.json')).toSorted()

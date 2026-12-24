@@ -61,12 +61,16 @@
       "description": "QaAssetService reads and edits the QA Asset files of a Project. Every\nchange is a commit in the Project's internal Git repository, attributed to\nthe caller.\n\nReads work as in RepositoryExplorerService. ref is a commit SHA, for looking\nat the past; empty means the latest commit."
     },
     {
+      "name": "QaFindingService",
+      "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
+    },
+    {
       "name": "TargetEnvironmentService",
       "description": "TargetEnvironmentService manages the Target Environments of a Project.\nEverything below another Project is NOT_FOUND."
     },
     {
       "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them\n  preview {state}, where state is that of TestRunView.preview\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "TrackedRepositoryService"
@@ -76,6 +80,14 @@
     },
     {
       "name": "PermissionService"
+    },
+    {
+      "name": "RunnerSettingsService",
+      "description": "RunnerSettingsService manages the guardrails of the runners. They start with\nthe RUNNER_* configuration. The first change stores all of them, and from\nthen on the configuration no longer counts."
+    },
+    {
+      "name": "UsageService",
+      "description": "UsageService reports what the turns of all Chat Threads consumed. Every turn\nthat a worker started counts, however it ended. Usage stays when the turn,\nits Chat Thread, Project or user is deleted."
     }
   ],
   "consumes": [
@@ -2349,6 +2361,258 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-findings": {
+      "get": {
+        "summary": "ListQaFindings returns the latest finding first.",
+        "operationId": "QaFindingService_ListQaFindings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListQaFindingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "severity",
+            "description": "Filters. An empty one matches every finding.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "A part of the title, ignoring case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "post": {
+        "summary": "CreateQaFinding resolves every code reference to a commit and keeps a copy\nof the lines. Linking code also needs tracked_repositories:read, a Test\nRun or its Test Artifacts test_runs:read, and a Target Environment\ntarget_environments:read, here and in UpdateQaFinding.",
+        "operationId": "QaFindingService_CreateQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaFindingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceCreateQaFindingBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}": {
+      "get": {
+        "operationId": "QaFindingService_GetQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaFindingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "delete": {
+        "operationId": "QaFindingService_DeleteQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteQaFindingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateQaFinding changes the fields that are present.",
+        "operationId": "QaFindingService_UpdateQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QaFindingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceUpdateQaFindingBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/export": {
+      "get": {
+        "summary": "ExportQaFinding returns the finding as a Markdown bug report for an\nexternal issue tracker, with links to the dashboard.",
+        "operationId": "QaFindingService_ExportQaFinding",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ExportQaFindingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments": {
       "get": {
         "operationId": "TargetEnvironmentService_ListTargetEnvironments",
@@ -3927,6 +4191,151 @@
         ]
       }
     },
+    "/api/v1/runner-settings": {
+      "get": {
+        "operationId": "RunnerSettingsService_GetRunnerSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunnerSettingsView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "RunnerSettingsService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateRunnerSettings changes the settings that the request has. They apply\nto every turn and Test Run that gets its runner afterwards, in all\nprocesses; the others go on as they started. A lower max_concurrent stops\nnothing: new runs wait until enough others ended.",
+        "operationId": "RunnerSettingsService_UpdateRunnerSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunnerSettingsView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateRunnerSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "RunnerSettingsService"
+        ]
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "summary": "ListUsage adds up turns by Project, user or Chat Thread, the most tokens\nfirst.",
+        "operationId": "UsageService_ListUsage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListUsageResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupBy",
+            "description": "project (the default), user or chat_thread.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "from",
+            "description": "Only turns that ended in this period. to itself is not part of it.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "date-time"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "date-time"
+          },
+          {
+            "name": "projectIds",
+            "description": "Only turns of one of these. None matches every turn. IDs of deleted ones\nwork too.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "userIds",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "chatThreadIds",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "UsageService"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "operationId": "UserService_ListUsers",
@@ -4544,6 +4953,88 @@
         },
         "message": {
           "type": "string"
+        }
+      }
+    },
+    "QaFindingServiceCreateQaFindingBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "Empty means open."
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "Empty takes the environment of the Test Run. With a Test Run, only the\nenvironment of that run is accepted."
+        },
+        "testRunId": {
+          "type": "string"
+        },
+        "artifactIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Test Artifacts of the Test Run, as ListTestRunArtifacts returns them."
+        },
+        "codeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingCodeReferenceInput"
+          }
+        }
+      }
+    },
+    "QaFindingServiceUpdateQaFindingBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "$ref": "#/definitions/v1QaFindingSteps",
+          "description": "An array replaces all steps."
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "Empty removes the environment."
+        },
+        "testRunId": {
+          "type": "string",
+          "description": "Empty removes the Test Run. Another run takes its environment along and\ndrops the Test Artifacts of the former one."
+        },
+        "artifactIds": {
+          "$ref": "#/definitions/v1QaFindingArtifactIds",
+          "description": "An array replaces all Test Artifacts. One that has expired can stay."
+        },
+        "codeReferences": {
+          "$ref": "#/definitions/v1QaFindingCodeReferences",
+          "description": "An array replaces all code references."
         }
       }
     },
@@ -5170,7 +5661,7 @@
         },
         "workspaceId": {
           "type": "string",
-          "description": "Set when nothing was committed: an operator finds the files in this\nWorkspace for about a day."
+          "description": "Set when nothing was committed: an operator finds the files in this\nWorkspace for at least a day."
         }
       },
       "description": "ChatTurnAssets says what became of the QA Asset files the agent changed."
@@ -5239,7 +5730,7 @@
         "costUsd": {
           "type": "number",
           "format": "double",
-          "description": "An estimate for this turn alone, not a bill. It is a guess unless\ncost_known, because the model has no list price."
+          "description": "An estimate for this turn alone, not a bill. Unless cost_known, it is\nunknown or a guess, because the model has no list price. Users without\nusage:read always get 0 and cost_known false."
         },
         "costKnown": {
           "type": "boolean"
@@ -5323,7 +5814,7 @@
         },
         "usage": {
           "$ref": "#/definitions/v1ChatTurnUsage",
-          "description": "Zero until the turn ended, and for a turn that Claude Code did not finish."
+          "description": "Zero until the turn ended, and but for the durations also for a turn that\nClaude Code did not finish."
         },
         "assets": {
           "$ref": "#/definitions/v1ChatTurnAssets"
@@ -5341,6 +5832,11 @@
           "type": "string",
           "format": "date-time",
           "description": "Null until the turn ended."
+        },
+        "waitingForRunnerSince": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the queued turn began to wait because as many runners as allowed were\nbusy; null when it did not have to. The turn waits as long as its status is\nqueued. It can be cancelled, and its timeout has not begun."
         }
       },
       "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."
@@ -5618,6 +6114,9 @@
     "v1DeleteProjectResponse": {
       "type": "object"
     },
+    "v1DeleteQaFindingResponse": {
+      "type": "object"
+    },
     "v1DeleteRemoteMcpServerResponse": {
       "type": "object"
     },
@@ -5650,6 +6149,18 @@
           "type": "string",
           "format": "date-time",
           "description": "When the value was last set."
+        }
+      }
+    },
+    "v1ExportQaFindingResponse": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string",
+          "description": "A file name for a download, such as qa-finding-\u003cid\u003e.md."
+        },
+        "markdown": {
+          "type": "string"
         }
       }
     },
@@ -6171,6 +6682,30 @@
         }
       }
     },
+    "v1ListQaFindingsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingSummary"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListRolesResponse": {
       "type": "object",
       "properties": {
@@ -6280,6 +6815,34 @@
             "type": "object",
             "$ref": "#/definitions/v1TrackedRepositoryView"
           }
+        }
+      }
+    },
+    "v1ListUsageResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UsageGroup"
+          }
+        },
+        "totals": {
+          "$ref": "#/definitions/v1UsageTotals",
+          "description": "Over all groups, not only this page."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -6559,6 +7122,317 @@
       },
       "description": "QaAssetCommit is one change in the history of the QA Assets."
     },
+    "v1QaFindingArtifact": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The ID, kind and name of a TestArtifactView."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False after the artifact expired."
+        }
+      }
+    },
+    "v1QaFindingArtifactIds": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1QaFindingCodeReference": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryName": {
+          "type": "string",
+          "description": "The name of the Tracked Repository when the reference was saved."
+        },
+        "branch": {
+          "type": "string",
+          "description": "Where the code was found; empty when no branch was named."
+        },
+        "commit": {
+          "type": "string",
+          "description": "The full SHA. It never moves with the branch."
+        },
+        "path": {
+          "type": "string"
+        },
+        "startLine": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counted from 1. Both ends belong to the reference."
+        },
+        "endLine": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "The lines as they are at the commit, at most 40 of them and 4000 bytes.\nEmpty when the file is too large to read that far."
+        },
+        "excerptTruncated": {
+          "type": "boolean",
+          "description": "The excerpt lacks a part of the lines."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False after the Tracked Repository was deleted. The Repository Explorer\ncan still answer GIT_REF_NOT_FOUND, when the commit is gone from the remote."
+        }
+      },
+      "description": "QaFindingCodeReference names lines of a file at a commit."
+    },
+    "v1QaFindingCodeReferenceInput": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string",
+          "description": "An existing branch. Without a commit, the tip of the branch is pinned, or\nthat of the default branch, whose name is then filled in."
+        },
+        "commit": {
+          "type": "string",
+          "description": "A commit SHA of at least 7 digits."
+        },
+        "path": {
+          "type": "string",
+          "description": "A file, from the root of the repository."
+        },
+        "startLine": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "endLine": {
+          "type": "integer",
+          "format": "int32",
+          "description": "0 means start_line."
+        }
+      },
+      "description": "QaFindingCodeReferenceInput asks for a code reference. One that the finding\nalready has stays as it is, also when its code is gone."
+    },
+    "v1QaFindingCodeReferences": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingCodeReferenceInput"
+          }
+        }
+      }
+    },
+    "v1QaFindingEnvironment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty after the Target Environment was deleted."
+        },
+        "name": {
+          "type": "string"
+        },
+        "webBaseUrl": {
+          "type": "string"
+        },
+        "apiBaseUrl": {
+          "type": "string"
+        }
+      },
+      "description": "QaFindingEnvironment is the Target Environment as it was when the finding\nwas linked to it."
+    },
+    "v1QaFindingSteps": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1QaFindingSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "environmentName": {
+          "type": "string",
+          "description": "Empty when it is not known."
+        },
+        "testRunId": {
+          "type": "string",
+          "description": "Empty without a Test Run."
+        },
+        "artifactCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "codeReferenceCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1QaFindingUser"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "QaFindingSummary is a finding in a list."
+    },
+    "v1QaFindingTestRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "description": "The mode, status and time of a TestRunView; the last ones known when the\nrun is no longer available."
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "available": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1QaFindingUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty after the user was deleted; the name stays."
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1QaFindingView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "description": "critical, high, medium or low."
+        },
+        "status": {
+          "type": "string",
+          "description": "draft (not reviewed by a user yet), open, in_progress, resolved or\ndismissed."
+        },
+        "description": {
+          "type": "string",
+          "description": "What is wrong and what was expected. May be empty and have several lines."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The steps to reproduce it, in order. A step may have several lines."
+        },
+        "environment": {
+          "$ref": "#/definitions/v1QaFindingEnvironment",
+          "description": "Where it was found; null when that is not known."
+        },
+        "testRun": {
+          "$ref": "#/definitions/v1QaFindingTestRun",
+          "description": "The Test Run that shows it; null without one."
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingArtifact"
+          },
+          "description": "Test Artifacts of the Test Run that show it."
+        },
+        "codeReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QaFindingCodeReference"
+          }
+        },
+        "origin": {
+          "type": "string",
+          "description": "user, or agent for one that the agent drafted."
+        },
+        "chatThreadId": {
+          "type": "string",
+          "description": "The Chat Thread and turn in which the agent drafted it. Empty for any\nother finding, and after the thread was deleted."
+        },
+        "chatTurnId": {
+          "type": "string"
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1QaFindingUser",
+          "description": "The author, or the user whose prompt made the agent draft it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1RefreshRequest": {
       "type": "object",
       "properties": {
@@ -6714,6 +7588,46 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1RunnerSettingsView": {
+      "type": "object",
+      "properties": {
+        "maxConcurrent": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Runners at once, over all turns and Test Runs of all Projects. A Test Run\nthat an agent starts while every slot is taken shares the slot of its turn,\nso there can be up to twice as many containers."
+        },
+        "turnTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The longest Chat Thread turn. Waiting for a runner does not count."
+        },
+        "runTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The longest Test Run. Waiting for a runner does not count."
+        },
+        "idleTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "A runner that does nothing for this long is removed."
+        },
+        "maxPromptTurns": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The most calls to the model for one prompt."
+        },
+        "maxPromptBudgetUsd": {
+          "type": "number",
+          "format": "double",
+          "description": "The most that one prompt may cost by the estimate of Claude Code, which can\nbe a guess for models without a list price. 0 sets no budget."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null while the settings are those of the configuration."
         }
       }
     },
@@ -7137,6 +8051,11 @@
           "type": "boolean",
           "description": "The run had more tests than ListTestRunResults keeps. The counts and the\nreports have them all."
         },
+        "waitingForRunnerSince": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the queued run began to wait because as many runners as allowed were\nbusy; null when it did not have to. The run waits as long as its status is\nqueued. It can be cancelled, and its timeout has not begun."
+        },
         "preview": {
           "type": "string",
           "description": "Whether the browser can be watched: none (this mode has no screen),\nstarting, live or ended."
@@ -7240,6 +8159,129 @@
           "type": "string"
         }
       }
+    },
+    "v1UpdateRunnerSettingsRequest": {
+      "type": "object",
+      "properties": {
+        "maxConcurrent": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "turnTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The timeouts are at most 8 hours."
+        },
+        "runTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "idleTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxPromptTurns": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxPromptBudgetUsd": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "v1UsageCost": {
+      "type": "object",
+      "properties": {
+        "usd": {
+          "type": "number",
+          "format": "double",
+          "description": "An estimate, not a bill."
+        }
+      }
+    },
+    "v1UsageGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Of the Project, user or Chat Thread. Empty for the turns of users that were\ndeleted before the turns started."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the Project or user, or the title of the Chat Thread. Empty\nwhen it was deleted, for a thread without a title, and for callers without\nprojects:read or chat_threads:read respectively."
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Set for a Chat Thread, also after it was deleted."
+        },
+        "totals": {
+          "$ref": "#/definitions/v1UsageTotals"
+        }
+      }
+    },
+    "v1UsageTotals": {
+      "type": "object",
+      "properties": {
+        "turns": {
+          "type": "number",
+          "format": "double"
+        },
+        "unreportedTurns": {
+          "type": "number",
+          "format": "double",
+          "description": "Turns whose tokens are unknown, because they ended before Claude Code\nreported them. They add nothing to the tokens."
+        },
+        "inputTokens": {
+          "type": "number",
+          "format": "double",
+          "description": "Input that was neither written to nor read from the cache."
+        },
+        "outputTokens": {
+          "type": "number",
+          "format": "double"
+        },
+        "cacheCreationTokens": {
+          "type": "number",
+          "format": "double"
+        },
+        "cacheReadTokens": {
+          "type": "number",
+          "format": "double"
+        },
+        "totalTokens": {
+          "type": "number",
+          "format": "double",
+          "description": "All four kinds of tokens."
+        },
+        "modelCalls": {
+          "type": "number",
+          "format": "double"
+        },
+        "cost": {
+          "$ref": "#/definitions/v1UsageCost",
+          "description": "The estimated cost of the turns where it is known. null when it is known\nfor none of them."
+        },
+        "unknownCostTurns": {
+          "type": "number",
+          "format": "double",
+          "description": "Turns that are missing from cost: their model has no list price, or they\nare among unreported_turns."
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double",
+          "description": "From the start of Claude Code to its end, without waiting for a runner."
+        },
+        "modelDurationMs": {
+          "type": "number",
+          "format": "double",
+          "description": "How much of the duration was spent waiting for the model."
+        }
+      },
+      "description": "UsageTotals adds up turns. The numbers are whole, except for the cost."
     },
     "v1UserView": {
       "type": "object",

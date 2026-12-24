@@ -69,7 +69,7 @@ type chatTurn struct {
 		Skipped                        []struct{ Path, Reason string }
 		ConflictsTotal, SkippedTotal   int
 	}
-	StartedAt, EndedAt *time.Time
+	StartedAt, EndedAt, WaitingForRunnerSince *time.Time
 }
 
 func (turn chatTurn) ended() bool { return turn.Status != "queued" && turn.Status != "running" }
@@ -180,6 +180,7 @@ type chatEvent struct {
 	Text, Name, Input, Output, Notice string
 	InputTruncated, OutputTruncated   bool
 	User                              chatUser
+	WaitingForRunnerSince             *time.Time
 }
 
 // follow reads events until the turn ended and returns them.

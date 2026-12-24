@@ -37,6 +37,9 @@ type TestRun struct {
 	ResultsTruncated bool
 	Omitted          OmittedArtifacts
 	CreatedAt        time.Time
+	// WaitingSince is when the queued run began to wait for a free runner, or
+	// nil when it did not have to.
+	WaitingSince *time.Time
 	// StartedAt, CancelRequestedAt and FinishedAt are nil until then.
 	StartedAt, CancelRequestedAt, FinishedAt *time.Time
 }
@@ -194,6 +197,8 @@ type TestRunRepo interface {
 	// longer queued, so that only one worker ever starts a run.
 	StartTestRun(ctx context.Context, id string, environment TargetEnvironment, at time.Time) (ok bool, err error)
 	SetTestRunAssets(ctx context.Context, id, commit string) error
+	// SetTestRunWaiting records that a queued run waits for a runner.
+	SetTestRunWaiting(ctx context.Context, id string, since time.Time) error
 	// SetTestRunPreview changes the Preview of a running run. The end of a run
 	// also ends its preview.
 	SetTestRunPreview(ctx context.Context, id string, state PreviewState) error

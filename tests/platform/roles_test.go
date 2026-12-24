@@ -30,6 +30,7 @@ var (
 		"target_environments:create", "target_environments:delete", "target_environments:read", "target_environments:update",
 		"test_runs:cancel", "test_runs:create", "test_runs:read",
 		"tracked_repositories:create", "tracked_repositories:delete", "tracked_repositories:read", "tracked_repositories:sync", "tracked_repositories:update",
+		"usage:read",
 	}
 	viewerGrants = []string{
 		"browser_auth_states:read",

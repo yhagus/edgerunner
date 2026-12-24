@@ -19,16 +19,18 @@ const (
 	// keepSnapshots is how long the files of a commit stay on disk after
 	// their last use.
 	keepSnapshots = 24 * time.Hour
-	// abandonedAfter is added to the configured timeouts to tell a Workspace
-	// in use from one that a crash left.
-	abandonedAfter = 24 * time.Hour
+	// abandonedAfter tells a Workspace in use from one that a crash left. A
+	// turn or run may take all of its timeout and its runner be idle for as
+	// long again, whatever an administrator sets; the day is for the rest.
+	abandonedAfter = 24*time.Hour + 2*biz.MaxRunnerTimeout
 	// runnerStopTimeout bounds removing the runners at shutdown.
 	runnerStopTimeout = 10 * time.Second
 )
 
 // runnerFeature is what agent turns and Test Runs are built from.
 type runnerFeature struct {
-	executor   biz.RunnerExecutor
+	executor   *biz.LimitedRunners
+	settings   biz.RunnerSettingsUsecase
 	workspaces *workspace.Workspaces
 	// sweep are the periodic jobs that remove containers left behind.
 	sweep []biz.PeriodicJob
@@ -38,20 +40,22 @@ type runnerFeature struct {
 	close func()
 }
 
-func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, git gitFeature, secrets *biz.SecretCipher) (runnerFeature, error) {
-	longest := abandonedAfter
-	for _, seconds := range []int32{cfg.Runner.TurnTimeoutSeconds, cfg.Runner.RunTimeoutSeconds, cfg.Runner.IdleTimeoutSeconds} {
-		longest += time.Duration(seconds) * time.Second
-	}
-	launcher, sweep, err := newLauncher(cfg, longest, logger)
+func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, cache *data.Redis, audit *biz.Auditor, git gitFeature, secrets *biz.SecretCipher) (runnerFeature, error) {
+	launcher, sweep, err := newLauncher(cfg, abandonedAfter, logger)
 	if err != nil {
 		return runnerFeature{}, err
 	}
 	executor := runner.NewExecutor(launcher, logger)
+	settings := biz.RunnerSettingsUsecase{Repo: store, Audit: audit, Defaults: biz.RunnerSettings{
+		MaxConcurrent: int(cfg.Runner.MaxConcurrent), TurnTimeout: time.Duration(cfg.Runner.TurnTimeoutSeconds) * time.Second,
+		RunTimeout: time.Duration(cfg.Runner.RunTimeoutSeconds) * time.Second, IdleTimeout: time.Duration(cfg.Runner.IdleTimeoutSeconds) * time.Second,
+		MaxPromptTurns: int(cfg.Runner.MaxPromptTurns), MaxPromptBudgetUSD: cfg.Runner.MaxPromptBudgetUsd}}
+	limited := &biz.LimitedRunners{Runners: executor, Slots: &data.RunnerSlots{Redis: cache}, Settings: settings, Logger: logger}
 	return runnerFeature{
-		executor: executor,
+		executor: limited,
+		settings: settings,
 		workspaces: &workspace.Workspaces{Root: cfg.WorkspaceRoot, Snapshots: git.mirrors, Assets: git.assetStore,
-			KeepSnapshots: keepSnapshots, MaxAge: longest},
+			KeepSnapshots: keepSnapshots, MaxAge: abandonedAfter},
 		sweep: sweep,
 		tools: biz.PlatformTools{Repositories: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
 			Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets}},
@@ -60,6 +64,9 @@ func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, 
 			defer cancel()
 			if err := executor.Close(ctx); err != nil {
 				logger.Error("runners left behind", "error", err)
+			}
+			if err := limited.Drain(ctx); err != nil { // The slots become free by themselves.
+				logger.Warn("runner slots not released", "error", err)
 			}
 		},
 	}, nil

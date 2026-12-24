@@ -77,11 +77,17 @@ const (
 	AuditTestRunCreate AuditAction = "test_run.create"
 	AuditTestRunCancel AuditAction = "test_run.cancel"
 
+	AuditQAFindingCreate AuditAction = "qa_finding.create"
+	AuditQAFindingUpdate AuditAction = "qa_finding.update"
+	AuditQAFindingDelete AuditAction = "qa_finding.delete"
+
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
 	AuditChatThreadDelete AuditAction = "chat_thread.delete"
 	AuditChatTurnSend     AuditAction = "chat_turn.send"
 	AuditChatTurnCancel   AuditAction = "chat_turn.cancel"
+
+	AuditRunnerSettingsUpdate AuditAction = "runner_settings.update"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -114,6 +120,11 @@ const (
 	TargetChatThread = "chat_thread"
 
 	TargetTestRun = "test_run"
+
+	TargetQAFinding = "qa_finding"
+
+	// TargetRunnerSettings has no ID: there is one set of them.
+	TargetRunnerSettings = "runner_settings"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

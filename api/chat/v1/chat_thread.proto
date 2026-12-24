@@ -153,7 +153,8 @@ message ChatTurnView {
   // Something is missing from items because the turn showed too much. The last
   // answer of the agent is always there.
   bool items_truncated = 15;
-  // Zero until the turn ended, and for a turn that Claude Code did not finish.
+  // Zero until the turn ended, and but for the durations also for a turn that
+  // Claude Code did not finish.
   ChatTurnUsage usage = 16;
   ChatTurnAssets assets = 17;
   google.protobuf.Timestamp created_at = 18;
@@ -161,6 +162,10 @@ message ChatTurnView {
   google.protobuf.Timestamp started_at = 19;
   // Null until the turn ended.
   google.protobuf.Timestamp ended_at = 20;
+  // When the queued turn began to wait because as many runners as allowed were
+  // busy; null when it did not have to. The turn waits as long as its status is
+  // queued. It can be cancelled, and its timeout has not begun.
+  google.protobuf.Timestamp waiting_for_runner_since = 21;
 }
 
 message ChatTurnFailure {
@@ -214,8 +219,9 @@ message ChatTurnUsage {
   int32 cache_creation_tokens = 3;
   int32 cache_read_tokens = 4;
   int32 model_calls = 5;
-  // An estimate for this turn alone, not a bill. It is a guess unless
-  // cost_known, because the model has no list price.
+  // An estimate for this turn alone, not a bill. Unless cost_known, it is
+  // unknown or a guess, because the model has no list price. Users without
+  // usage:read always get 0 and cost_known false.
   double cost_usd = 6;
   bool cost_known = 7;
   int32 duration_ms = 8;
@@ -240,7 +246,7 @@ message ChatTurnAssets {
   repeated ChatSkippedAsset skipped = 5;
   int32 skipped_total = 6;
   // Set when nothing was committed: an operator finds the files in this
-  // Workspace for about a day.
+  // Workspace for at least a day.
   string workspace_id = 7;
 }
 message ChatAssetConflict {

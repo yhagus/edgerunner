@@ -73,6 +73,9 @@ type RunnerSpec struct {
 	// Labels are shown on the container for operators, such as the ID of the
 	// Chat Thread. They hold no secrets.
 	Labels map[string]string
+	// Reservation is the slot of the runner, see LimitedRunners. Executors
+	// below that ignore it.
+	Reservation *RunnerReservation
 }
 
 // RunnerLimits bounds what a container may use. Zero values select defaults.

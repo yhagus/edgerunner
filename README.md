@@ -133,8 +133,8 @@ grants of all but `admin`; `internal/biz/permission.go` holds the catalog.
 | Role | Gets |
 | --- | --- |
 | `admin` | Every permission |
-| `qa_engineer` | Reads and writes everything in a Project, launches Test Runs, prompts the agent, claims Interactive Takeover, and manages Git Credentials and their own Auth Profiles and Agent Profile. Reads shared Auth Profiles, the MCP Catalog and Runner Settings |
-| `viewer` | Reads everything in a Project, with Environment Secrets and Browser Auth States by name only. No access to Auth Profiles, Agent Profiles, Git Credentials, the MCP Catalog, Runner Settings or accounts |
+| `qa_engineer` | Reads and writes everything in a Project, launches Test Runs, prompts the agent, claims Interactive Takeover, and manages Git Credentials and their own Auth Profiles and Agent Profile. Reads shared Auth Profiles, the MCP Catalog, Runner Settings and the usage of all users |
+| `viewer` | Reads everything in a Project, with Environment Secrets and Browser Auth States by name only. No access to Auth Profiles, Agent Profiles, Git Credentials, the MCP Catalog, Runner Settings, usage and cost, or accounts |
 
 `shared_auth_profiles:*` and `personal_auth_profiles:*` are separate
 permissions. Upgrading an older installation turns its `user` role into
@@ -438,7 +438,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
-| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links open |
+| `WEB_APP_URL` | `http://localhost:3000` | Frontend that mailed links and exported QA Findings open |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty (off) | OTLP/HTTP collector for traces |
 | `METRICS_ENABLED` | `false` | Serve Prometheus `/metrics` |
 | `METRICS_TOKEN` | empty | Bearer token for `/metrics`, 24 characters or more |
@@ -458,11 +458,12 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_ALLOWED_NETWORKS` | empty | What runners may reach besides the public internet: comma-separated addresses or CIDR networks, each with an optional port, such as `10.1.0.0/16,10.2.3.4:8443` |
 | `RUNNER_HOST_WORKSPACE_ROOT` | empty | `WORKSPACE_ROOT` as the Docker host sees it, when the server runs in a container and the path differs |
 | `DOCKER_HOST` | the local socket | Docker Engine that runs the runners; the other variables of the Docker CLI work too, its contexts do not |
-| `RUNNER_MAX_CONCURRENT` | `2` | Runner containers at once, 1–100 |
-| `RUNNER_TURN_TIMEOUT` | `15m` | Longest Chat Thread turn |
-| `RUNNER_RUN_TIMEOUT` | `30m` | Longest Test Run |
-| `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm |
+| `RUNNER_MAX_CONCURRENT` | `2` | Runners at once over all processes, 1–100. This and the next five apply until an administrator changes one, see [Guardrails](#guardrails) |
+| `RUNNER_TURN_TIMEOUT` | `15m` | Longest Chat Thread turn, at most `8h` |
+| `RUNNER_RUN_TIMEOUT` | `30m` | Longest Test Run, at most `8h` |
+| `RUNNER_IDLE_TIMEOUT` | `10m` | How long an unused runner stays warm, at most `8h` |
 | `RUNNER_MAX_PROMPT_TURNS` | `50` | Most agent turns one prompt may take, 1–1000 |
+| `RUNNER_MAX_PROMPT_BUDGET_USD` | `0` | Most that one prompt may cost by the estimate of Claude Code, up to 10000; `0` sets no budget |
 | `ARTIFACT_DRIVER` | `local` | Where Test Artifacts are stored: `local` or `s3` |
 | `ARTIFACT_ROOT` | `.data/artifacts` | Directory of the `local` driver, separate from the other three |
 | `ARTIFACT_RETENTION_DAYS` | `30` | Days until a Test Artifact is deleted, 1–3650 |
@@ -487,8 +488,8 @@ there.
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
 role, user, Auth Profile, Agent Profile, MCP Catalog, Project, Git
-Credential, Tracked Repository, Target Environment, Branch Mapping and
-Environment Secret change are recorded with their outcome.
+Credential, Tracked Repository, Target Environment, Branch Mapping,
+Environment Secret and Runner Settings change are recorded with their outcome.
 Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
@@ -584,7 +585,8 @@ control plane. `internal/runner/protocol` documents the protocol,
   directory for artifacts and a snapshot of each Tracked Repository at a
   commit, without Git data, links or executable files. Snapshots live under
   `WORKSPACE_ROOT` and are shared between runs; a periodic job deletes them a
-  day after their last use, together with Workspaces that a crash left. The
+  day after their last use. Workspaces that a crash left go a day after the
+  longest run that the guardrails can allow (`biz.MaxRunnerTimeout`). The
   mirrors and the QA Asset history are never mounted.
 - The token of the Auth Profile is only in the environment of Claude Code, and
   the headers and parameters of MCP servers only in a file on a tmpfs.
@@ -666,13 +668,54 @@ tests real containers of it against a fake LLM endpoint (`tests/contract`). Run
 it after a change to the image, the daemon, the launcher or the arguments of
 Claude Code and Playwright. It is not part of `go test ./...`.
 
+### Guardrails
+
+`GET|PATCH /api/v1/runner-settings` holds the limits of the runners: how many
+run at once, the timeouts of a turn, of a Test Run and of an idle runner, and
+the most calls to the model and cost of one prompt. Only `admin` gets
+`runner_settings:update`. The `RUNNER_*` configuration applies until the first
+change, which stores all of them in PostgreSQL. Every process reads them when a
+run gets its runner, so a change needs no restart and never touches a run that
+has started.
+
+`biz.LimitedRunners` wraps the executor and counts the runners of all processes
+in Redis. Turns, queued Test Runs and those that an agent starts share one
+ceiling:
+
+- Work that finds no slot stays `queued`, with `waitingForRunnerSince`, however
+  long it takes. It can be cancelled, its timeout has not begun and nothing is
+  prepared for it. The work that was asked for first goes first, whether it is a
+  turn or a Test Run.
+- A Test Run that an agent starts takes a free slot. When there is none, it
+  shares the slot of its turn, one at a time, because the turn waits for it: if
+  it waited for another turn to end, a ceiling of 1 or enough busy turns would
+  block forever. So **there can be up to twice as many containers as slots**;
+  size the server for that. See ADR-0006.
+- A slot is free when its runner is gone, however that happened. A worker renews
+  its slots, and those of one that was killed are free after 30 seconds. While
+  Redis is down nobody gets a slot. A runner that outlives the outage counts
+  again afterwards, and may put the count above the ceiling for a while.
+
+A tool that starts a runner of its own during a turn calls
+`LimitedRunners.Reserve` with `Within: scope.Reservation`, and passes the result
+in `RunnerSpec.Reservation`. Without that it can block the turn.
+
+### Usage
+
+`GET /api/v1/usage` adds up the tokens, cost and duration of Chat Thread turns
+by Project, user or Chat Thread, for a period, and needs `usage:read`. Every
+turn that a worker started counts in the moment it ended, also when it failed or
+was cancelled. What Claude Code did not report is counted as unknown, never as
+zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
+their IDs, and no prompt, title or name.
+
 ## Test Runs
 
 `/api/v1/projects/{projectId}/test-runs` runs Test Specs against a Target
 Environment without an agent. `api/project/v1/test_run.proto` describes the
 operations, the failure codes and the live events. A run is queued, and a
-worker executes it in a runner of its own; one worker runs up to
-`RUNNER_MAX_CONCURRENT` at a time.
+worker executes it in a runner of its own as soon as the
+[guardrails](#guardrails) allow it.
 
 - A run is never started twice. PostgreSQL lets one worker start it, and the
   worker holds a lease in Redis while it runs. When a worker is stopped, it ends
@@ -722,9 +765,7 @@ of text, is not stored.
 
 A Chat Thread is a conversation of the users of a Project with the agent. Each
 prompt is a turn: `POST .../chat-threads/{id}/turns` stores and queues it, and a
-worker runs it in a runner of its own. `RUNNER_MAX_CONCURRENT` turns run at a
-time in one worker process, for up to `RUNNER_TURN_TIMEOUT` and
-`RUNNER_MAX_PROMPT_TURNS` calls to the model.
+worker runs it in a runner of its own, within the [guardrails](#guardrails).
 
 - One turn of a thread is active at a time, enforced by the database. A second
   one gets 409 `CHAT_THREAD_BUSY`, whose details name the user who is busy.
@@ -739,7 +780,7 @@ time in one worker process, for up to `RUNNER_TURN_TIMEOUT` and
   to its Tracked Repository and commit.
 - After a turn its QA Asset changes are committed with the user and the thread.
   `assets` reports clashes, skipped files and a commit over the limit; files
-  that were not committed stay in the named Workspace for about a day.
+  that were not committed stay in the named Workspace for at least a day.
 - A turn never runs twice. When its worker stops or dies it ends as failed with
   `INTERRUPTED`, within about a minute, and keeps its files and what it showed.
 
@@ -754,7 +795,7 @@ characters.
 | Event | Data |
 |---|---|
 | `thread` | `{threadId}`: load the thread again |
-| `turn` | `{turnId, number, status, user: {id, name}}`: the status changed; load the turn for the rest |
+| `turn` | `{turnId, number, status, user: {id, name}, waitingForRunnerSince}`: the status changed, or a queued turn began to wait for a runner; load the turn for the rest |
 | `text` | `{turnId, seq, item, text}`: append to a passage, or start it when `item` is new |
 | `tool_call` | `{turnId, seq, item, name, input, inputTruncated}`: a new item |
 | `tool_result` | `{turnId, seq, item, status, output, outputTruncated}`: completes the call |
@@ -767,7 +808,34 @@ if it is higher than `itemsSeq` of its turn. The same rule holds after `reset`.
 
 To give the agent another Platform MCP tool, pass a `biz.TurnTools` to
 `newChatFeature` in `cmd/server/chat.go`. It gets a `biz.TurnScope` with the
-Project, thread, turn, user, Target Environment and Workspace.
+Project, thread, turn, user, Target Environment, Workspace and the slot of the
+turn's runner.
+
+## QA Findings
+
+`/api/v1/projects/{projectId}/qa-findings` holds the defects of a Project.
+`api/project/v1/qa_finding.proto` describes the operations.
+
+- A finding stays useful when what it links to is gone. Saving it pins every
+  code reference to a full commit SHA and copies up to 40 lines (4000 bytes)
+  of the code. It also keeps what the Target Environment, the Test Run and the
+  Test Artifacts were. `available` tells which links still work, except for a
+  commit that is gone from the remote: the Repository Explorer then answers
+  `GIT_REF_NOT_FOUND`.
+- Links stay inside the Project, and need the permission to read what they lead
+  to. Test Artifacts belong to the Test Run of the finding, whose Target
+  Environment the finding takes over.
+- An edit can keep a code reference or Test Artifact that is gone, by sending it
+  as the API returned it.
+- The agent records drafts with `create_qa_finding_draft`: status `draft`, origin
+  `agent`, with the thread and turn. It needs `qa_findings:create`, names code by
+  folder and lines, and can draft 20 findings per turn. The secrets of the turn
+  are redacted from the texts and the copied code.
+
+`GET .../{id}/export` returns a Markdown report for an issue tracker, with links
+to `WEB_APP_URL`. Titles, steps and code are untrusted, so all of it shows as
+plain text or code: nothing becomes a heading, link, image or HTML, and a
+mention such as `@name` becomes code, so that pasting a report notifies nobody.
 
 ## Mail
 

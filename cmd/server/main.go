@@ -126,23 +126,26 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer git.close()
-	runners, err := newRunnerFeature(cfg, logger, store, git, secrets)
+	runners, err := newRunnerFeature(cfg, logger, store, cache, audit, git, secrets)
 	if err != nil {
 		return err
 	}
 	defer runners.close()
 	testRuns := newTestRunFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
 	defer testRuns.close()
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools)
+	findings := newQAFindingService(cfg, store, artifacts, git, audit)
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
 	defer chat.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
-		Artifacts:   &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		TestRuns:    testRuns.service,
-		ChatThreads: chat.threads,
+		Artifacts:      &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		TestRuns:       testRuns.service,
+		ChatThreads:    chat.threads,
+		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
+		QAFindings: findings,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server

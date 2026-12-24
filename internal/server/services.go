@@ -35,6 +35,11 @@ type Services struct {
 	Artifacts *service.ArtifactService
 	TestRuns  *service.TestRunService
 
+	QAFindings *service.QAFindingService
+
+	RunnerSettings *service.RunnerSettingsService
+	Usage          *service.UsageService
+
 	// Raw lists the HTTP routes that are not Protobuf operations.
 	Raw []RawRoute
 	// live is set by NewTransports. See patientServer.

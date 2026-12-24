@@ -225,8 +225,9 @@ func chatTurnView(ctx context.Context, t biz.ChatTurn) *v1.ChatTurnView {
 	out := &v1.ChatTurnView{Id: t.ID, ThreadId: t.ThreadID, Number: int32(t.Number), Status: string(t.Status), User: chatUserView(t.User),
 		Prompt: t.Prompt, TargetEnvironmentId: t.EnvironmentID, TargetEnvironmentName: t.EnvironmentName, Model: t.Model,
 		ItemsSeq: int32(t.Activity.Seq), ItemsTruncated: t.Activity.Truncated,
-		Usage: chatUsageView(t.Usage), Assets: chatAssetsView(t.Assets),
-		CreatedAt: timestamppb.New(t.CreatedAt), StartedAt: optionalTime(t.StartedAt), EndedAt: optionalTime(t.EndedAt)}
+		Usage: chatUsageView(ctx, t.Usage), Assets: chatAssetsView(t.Assets),
+		CreatedAt: timestamppb.New(t.CreatedAt), StartedAt: optionalTime(t.StartedAt), EndedAt: optionalTime(t.EndedAt),
+		WaitingForRunnerSince: optionalTime(t.WaitingSince)}
 	if t.User.ID == Current(ctx).Profile.ID {
 		out.AuthProfileId = t.AuthProfileID
 	}
@@ -252,7 +253,11 @@ func chatItemView(item biz.ChatItem) *v1.ChatItem {
 	return out
 }
 
-func chatUsageView(u biz.TurnUsage) *v1.ChatTurnUsage {
+// chatUsageView leaves out the cost for users who may not see it.
+func chatUsageView(ctx context.Context, u biz.TurnUsage) *v1.ChatTurnUsage {
+	if !allowed(ctx, "usage:read") {
+		u.CostUSD, u.CostKnown = 0, false
+	}
 	return &v1.ChatTurnUsage{InputTokens: clampInt32(u.InputTokens), OutputTokens: clampInt32(u.OutputTokens),
 		CacheCreationTokens: clampInt32(u.CacheCreationTokens), CacheReadTokens: clampInt32(u.CacheReadTokens), ModelCalls: clampInt32(u.ModelCalls),
 		CostUsd: u.CostUSD, CostKnown: u.CostKnown, DurationMs: clampInt32(u.Duration.Milliseconds()), ModelDurationMs: clampInt32(u.ModelDuration.Milliseconds())}

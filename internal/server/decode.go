@@ -6,12 +6,14 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/gorilla/mux"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"edgerunner/internal/biz"
 )
@@ -100,6 +102,11 @@ func checkKeys(obj map[string]any, desc protoreflect.MessageDescriptor, prefix s
 	}
 }
 
+// timestampName is the message type of a time.
+var timestampName = (&timestamppb.Timestamp{}).ProtoReflect().Descriptor().FullName()
+
+// decodeQuery reads int32 and string fields, times in RFC 3339, and lists of
+// strings, whose parameter is repeated.
 func decodeQuery(r *http.Request, v any) error {
 	msg := v.(proto.Message)
 	failures := violations{}
@@ -110,19 +117,35 @@ func decodeQuery(r *http.Request, v any) error {
 			failures.add(key, "Unknown query parameter")
 			continue
 		}
+		if fd.IsList() && fd.Kind() == protoreflect.StringKind {
+			list := msg.ProtoReflect().Mutable(fd).List()
+			for _, value := range values {
+				list.Append(protoreflect.ValueOfString(value))
+			}
+			continue
+		}
 		if len(values) != 1 {
 			failures.add(key, "Expected one value")
 			continue
 		}
-		switch fd.Kind() {
-		case protoreflect.Int32Kind:
+		switch {
+		case fd.IsList():
+			failures.add(key, "Unsupported query parameter")
+		case fd.Kind() == protoreflect.MessageKind && fd.Message().FullName() == timestampName:
+			at, err := time.Parse(time.RFC3339, values[0])
+			if err != nil {
+				failures.add(key, "Expected a time such as 2026-01-31T00:00:00Z")
+				continue
+			}
+			msg.ProtoReflect().Set(fd, protoreflect.ValueOfMessage(timestamppb.New(at).ProtoReflect()))
+		case fd.Kind() == protoreflect.Int32Kind:
 			n, err := strconv.ParseInt(values[0], 10, 32)
 			if err != nil {
 				failures.add(key, "Expected an integer")
 				continue
 			}
 			msg.ProtoReflect().Set(fd, protoreflect.ValueOfInt32(int32(n)))
-		case protoreflect.StringKind:
+		case fd.Kind() == protoreflect.StringKind:
 			msg.ProtoReflect().Set(fd, protoreflect.ValueOfString(values[0]))
 		default:
 			failures.add(key, "Unsupported query parameter")

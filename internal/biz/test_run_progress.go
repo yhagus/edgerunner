@@ -36,6 +36,7 @@ const (
 // Types of the live events of a Test Run. api/project/v1/test_run.proto
 // describes their data.
 const (
+	eventRunWaiting      = "waiting_for_runner"
 	eventRunStarted      = "run_started"
 	eventTestsFound      = "tests_found"
 	eventTestStarted     = "test_started"
@@ -44,6 +45,10 @@ const (
 	eventArtifactsSaving = "artifacts_saving"
 	eventRunFinished     = "run_finished"
 )
+
+type runWaitingEvent struct {
+	Since time.Time `json:"since"`
+}
 
 type runStartedEvent struct {
 	StartedAt time.Time `json:"startedAt"`
