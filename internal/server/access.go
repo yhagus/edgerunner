@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/go-kratos/kratos/v3/middleware"
@@ -80,7 +79,7 @@ func authorize(auth *biz.AuthUsecase) middleware.Middleware {
 				return nil, err
 			}
 			ctx = service.WithIdentity(ctx, id)
-			if !access.GetAuthenticated() && (access.GetPermission() == "" || !slices.Contains(id.Profile.Permissions, access.GetPermission())) {
+			if !access.GetAuthenticated() && (access.GetPermission() == "" || !id.Profile.May(access.GetPermission())) {
 				err := biz.Forbidden
 				auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditAccessDenied, Details: map[string]any{"operation": tr.Operation()}}, err)
 				return nil, err

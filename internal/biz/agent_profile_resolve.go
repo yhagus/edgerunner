@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 )
 
 // ResolvedAgentProfile is what a user's Agent Profile adds to one agent turn:
@@ -54,7 +53,7 @@ func (uc AgentProfileUsecase) Resolve(ctx context.Context, userID string) (Resol
 	if !user.Active() {
 		return ResolvedAgentProfile{}, AccountDeactivated
 	}
-	if !slices.Contains(user.Permissions, "agent_profiles:read") {
+	if !user.May("agent_profiles:read") {
 		return ResolvedAgentProfile{}, nil
 	}
 	profile, err := uc.Repo.AgentProfile(ctx, userID)

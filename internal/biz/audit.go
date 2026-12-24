@@ -192,6 +192,13 @@ type AuditRepo interface {
 // auditWriteTimeout bounds the store write that follows an audited operation.
 const auditWriteTimeout = 5 * time.Second
 
+// projectEvent starts the audit event of an operation on something in a
+// Project. Prompts, titles and other texts of users stay out of its details,
+// and so does a URL that is not validated: it may contain credentials.
+func projectEvent(action AuditAction, targetType, projectID, id string) AuditEvent {
+	return AuditEvent{Action: action, TargetType: targetType, TargetID: id, Details: map[string]any{"project_id": projectID}}
+}
+
 // Auditor logs and stores audit events. A nil *Auditor records nothing.
 type Auditor struct {
 	Repo AuditRepo

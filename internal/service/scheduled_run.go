@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"slices"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -98,7 +97,7 @@ func scheduledRunView(ctx context.Context, s biz.ScheduledRun) *v1.ScheduledRunV
 		view.LastDue = &v1.DueTimeResult{DueAt: timestamppb.New(s.Latest.DueAt), Outcome: string(s.Latest.Outcome), Code: string(s.Latest.Reason),
 			Message: s.Latest.Reason.Message()}
 	}
-	if s.Webhook.Kind != "" && slices.Contains(Current(ctx).Profile.Permissions, "scheduled_runs:update") {
+	if s.Webhook.Kind != "" && Current(ctx).Profile.May("scheduled_runs:update") {
 		view.Webhook = &v1.WebhookView{Kind: string(s.Webhook.Kind), HeaderNames: s.Webhook.HeaderNames, LastDelivery: webhookDeliveryView(s.LastDelivery)}
 	}
 	return view

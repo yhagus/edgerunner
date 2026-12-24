@@ -64,7 +64,7 @@ type BrowserAuthStateUsecase struct {
 // Delete removes a state. Test Runs that wait with it fail.
 func (uc BrowserAuthStateUsecase) Delete(ctx context.Context, projectID, environmentID, id string) (err error) {
 	defer func() {
-		event := targetEnvironmentEvent(AuditBrowserAuthStateDelete, projectID, environmentID)
+		event := projectEvent(AuditBrowserAuthStateDelete, TargetTargetEnvironment, projectID, environmentID)
 		event.Details["auth_state_id"] = id
 		uc.Audit.Result(ctx, event, err)
 	}()
@@ -238,7 +238,7 @@ func (uc TestRunUsecase) SaveAuthState(ctx context.Context, by Identity, project
 	event := AuditEvent{Action: AuditBrowserAuthStateSave, TargetType: TargetTestRun, TargetID: id,
 		Details: map[string]any{"project_id": projectID, "label": in.Label, "replace": in.Replace}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if !may(by.Profile, PermissionTakeover) {
+	if !by.Profile.May(PermissionTakeover) {
 		return BrowserAuthState{}, Forbidden
 	}
 	run, err := uc.controllable(ctx, projectID, id)

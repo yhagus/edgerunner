@@ -92,7 +92,7 @@ func (uc QAFindingUsecase) draft(ctx context.Context, scope TurnScope, in findin
 		CreatedBy: scope.User, Environment: scope.Environment}
 	defer func() { uc.auditCreate(ctx, f, err) }()
 	user, err := uc.Repo.Profile(ctx, scope.User.ID)
-	if errors.Is(err, NotFound) || err == nil && !may(user, "qa_findings:create") {
+	if errors.Is(err, NotFound) || err == nil && !user.May("qa_findings:create") {
 		return f, Forbidden
 	}
 	if err != nil {

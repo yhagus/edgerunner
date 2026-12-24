@@ -191,8 +191,8 @@ type explorer struct {
 	scope   TurnScope
 	browser *browserGuard
 	// turn is taken by the call that uses the browser: one at a time.
-	turn    chan struct{}
-	session *exploration // nil without a browser. Guarded by turn.
+	turn        chan struct{}
+	exploration *exploration // nil without a browser. Guarded by turn.
 }
 
 // exploration is a browser that is open, or was until its run ended.
@@ -246,8 +246,8 @@ func (e *explorer) call(ctx context.Context, input json.RawMessage) (string, err
 		return "", ctx.Err()
 	}
 	environment := e.scope.Environment
-	if e.session != nil {
-		environment = e.session.run.Environment
+	if e.exploration != nil {
+		environment = e.exploration.run.Environment
 	}
 	steps := make([]BrowserStep, len(in.Steps))
 	for i, step := range in.Steps {
@@ -256,10 +256,10 @@ func (e *explorer) call(ctx context.Context, input json.RawMessage) (string, err
 			return "", &ToolError{Message: fmt.Sprintf("steps.%d: %v", i, err)}
 		}
 	}
-	if e.session != nil && e.session.closing { // It was idle, or an earlier call gave up waiting.
+	if e.exploration != nil && e.exploration.closing { // It was idle, or an earlier call gave up waiting.
 		return e.awaitEnd(ctx)
 	}
-	if e.session == nil {
+	if e.exploration == nil {
 		if in.Close && len(in.Steps) == 0 {
 			return "", &ToolError{Message: "No browser is open."}
 		}
@@ -267,31 +267,31 @@ func (e *explorer) call(ctx context.Context, input json.RawMessage) (string, err
 			return "", err
 		}
 	}
-	s := e.session
+	s := e.exploration
 	answer, skipped, err := e.explore(ctx, steps)
 	s.log.add(in.Steps, answer, err)
 	if err != nil || skipped || !in.Close {
 		return answer, err
 	}
-	if e.session == nil { // It ended by itself.
+	if e.exploration == nil { // It ended by itself.
 		return answer, nil
 	}
-	e.session.close()
+	e.exploration.close()
 	ended, err := e.awaitEnd(ctx)
 	return answer + "\n" + ended, err
 }
 
-// awaitEnd waits until the session has ended and says how.
+// awaitEnd waits until the exploration has ended and says how.
 func (e *explorer) awaitEnd(ctx context.Context) (string, error) {
 	select {
-	case <-e.session.ended:
+	case <-e.exploration.ended:
 		return e.describeEnd(ctx)
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
 }
 
-// open starts the Test Run of a session.
+// open starts the Test Run of an exploration.
 func (e *explorer) open(ctx context.Context, slowMotion time.Duration) error {
 	selection := TestSelection{Mode: PlaywrightExploratory, SlowMotion: max(slowMotion, e.scope.SlowMotion)}
 	// The browser outlives this call and ends with the turn, see finish.
@@ -304,7 +304,7 @@ func (e *explorer) open(ctx context.Context, slowMotion time.Duration) error {
 		return explainRun(err)
 	}
 	s := &exploration{run: run.TestRun, control: newBrowserControl(), steps: make(chan Exploration), cancel: cancel, ended: make(chan struct{}), ready: make(chan struct{}), log: &agentLog{}}
-	e.session = s
+	e.exploration = s
 	state := run.Preview
 	e.scope.Preview(run.ID, state)
 	run.how.explorations, run.how.control, run.how.agentLog = s.steps, s.control, s.log
@@ -326,7 +326,7 @@ func (e *explorer) open(ctx context.Context, slowMotion time.Duration) error {
 			e.scope.Preview(run.ID, PreviewEnded)
 		}
 	}()
-	go e.closeIdle(s, run.how.reservation.Settings.IdleTimeout) // It ends with the session.
+	go e.closeIdle(s, run.how.reservation.Settings.IdleTimeout) // It ends with the exploration.
 	return nil
 }
 
@@ -356,7 +356,7 @@ func (e *explorer) closeIdle(s *exploration, timeout time.Duration) {
 		}
 		select {
 		case e.turn <- struct{}{}:
-			if _, held, _ := s.control.look(); !held && e.session == s && !s.closing {
+			if _, held, _ := s.control.look(); !held && e.exploration == s && !s.closing {
 				s.idle = timeout
 				s.close()
 			}
@@ -379,7 +379,7 @@ const (
 // page, it only shows the page again, and skipped is set. Nothing that the
 // browser reported while somebody had control gets to the agent.
 func (e *explorer) explore(ctx context.Context, steps []BrowserStep) (_ string, skipped bool, _ error) {
-	s := e.session
+	s := e.exploration
 	ended := func() (string, bool, error) {
 		answer, err := e.describeEnd(ctx)
 		return answer, false, err
@@ -484,11 +484,11 @@ func (v BrowserView) outcomes() []BrowserStepResult {
 	return results
 }
 
-// describeEnd tells the agent how the session ended, and forgets it: the next
+// describeEnd tells the agent how the exploration ended, and forgets it: the next
 // call opens another browser.
 func (e *explorer) describeEnd(ctx context.Context) (string, error) {
-	s := e.session
-	e.session = nil
+	s := e.exploration
+	e.exploration = nil
 	run, err := e.runs.Repo.TestRun(ctx, "", s.run.ID)
 	if errors.Is(err, NotFound) {
 		return "", &ToolError{Message: "The browser is closed."}
@@ -508,7 +508,7 @@ func (e *explorer) describeEnd(ctx context.Context) (string, error) {
 func (e *explorer) finish(ctx context.Context) {
 	e.turn <- struct{}{} // Every call has returned, so nobody has it.
 	defer func() { <-e.turn }()
-	s := e.session
+	s := e.exploration
 	if s == nil {
 		return
 	}

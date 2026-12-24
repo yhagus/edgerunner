@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/hkdf"
 	"crypto/sha256"
-	"slices"
 	"strings"
 	"time"
 
@@ -72,7 +71,7 @@ func (uc *AuthUsecase) StillAllowed(ctx context.Context, id Identity, permission
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(current.Profile.Permissions, permission) {
+	if !current.Profile.May(permission) {
 		return Forbidden
 	}
 	return nil

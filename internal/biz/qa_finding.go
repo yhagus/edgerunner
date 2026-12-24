@@ -210,17 +210,14 @@ func (uc QAFindingUsecase) complete(ctx context.Context, by Profile, f *QAFindin
 	if err := uc.apply(ctx, by, f, in, hide); err != nil {
 		return err
 	}
-	f.ID, f.CreatedAt, f.Version = id.String(), findingNow(), 1
+	f.ID, f.CreatedAt, f.Version = id.String(), databaseNow(), 1
 	f.UpdatedAt = f.CreatedAt
 	return nil
 }
 
-// findingNow returns the time as PostgreSQL stores it.
-func findingNow() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }
-
 // Update applies patch to a finding for the user by.
 func (uc QAFindingUsecase) Update(ctx context.Context, by Profile, projectID, id string, patch QAFindingPatch) (_ QAFinding, err error) {
-	event := findingEvent(AuditQAFindingUpdate, projectID, id)
+	event := projectEvent(AuditQAFindingUpdate, TargetQAFinding, projectID, id)
 	event.Details["changed"] = setFields(patchField{"title", patch.Title != nil}, patchField{"description", patch.Description != nil},
 		patchField{"severity", patch.Severity != nil}, patchField{"status", patch.Status != nil}, patchField{"steps", patch.Steps != nil},
 		patchField{"environment", patch.EnvironmentID != nil}, patchField{"test_run", patch.TestRunID != nil},
@@ -234,7 +231,7 @@ func (uc QAFindingUsecase) Update(ctx context.Context, by Profile, projectID, id
 		if err := uc.apply(ctx, by, &f, patch, nothingHidden); err != nil {
 			return QAFinding{}, err
 		}
-		f.UpdatedAt = findingNow()
+		f.UpdatedAt = databaseNow()
 		saved, err := uc.Repo.UpdateQAFinding(ctx, f)
 		if err != nil {
 			return QAFinding{}, err
@@ -248,7 +245,7 @@ func (uc QAFindingUsecase) Update(ctx context.Context, by Profile, projectID, id
 
 // Delete removes a finding.
 func (uc QAFindingUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
-	defer func() { uc.Audit.Result(ctx, findingEvent(AuditQAFindingDelete, projectID, id), err) }()
+	defer func() { uc.Audit.Result(ctx, projectEvent(AuditQAFindingDelete, TargetQAFinding, projectID, id), err) }()
 	return uc.Repo.DeleteQAFinding(ctx, projectID, id)
 }
 
@@ -368,7 +365,7 @@ func (uc QAFindingUsecase) linkTestRun(ctx context.Context, by Profile, f *QAFin
 	if id == "" {
 		return nil
 	}
-	if !may(by, "test_runs:read") {
+	if !by.May("test_runs:read") {
 		return Forbidden
 	}
 	unknown := invalidFinding("testRunId", "Must be a Test Run of the Project")
@@ -395,7 +392,7 @@ func (uc QAFindingUsecase) linkEnvironment(ctx context.Context, by Profile, f *Q
 	case id == "":
 		f.Environment = TargetEnvironment{}
 		return nil
-	case !may(by, "target_environments:read"):
+	case !by.May("target_environments:read"):
 		return Forbidden
 	}
 	environments, err := uc.Repo.TargetEnvironments(ctx, f.ProjectID, id)
@@ -422,7 +419,7 @@ func (uc QAFindingUsecase) linkArtifacts(ctx context.Context, by Profile, f *QAF
 		if f.TestRun.ID == "" {
 			return invalidFinding("artifactIds."+strconv.Itoa(i), "Needs the Test Run it belongs to")
 		}
-		if !may(by, "test_runs:read") {
+		if !by.May("test_runs:read") {
 			return Forbidden
 		}
 		if stored == nil {
@@ -440,8 +437,6 @@ func (uc QAFindingUsecase) linkArtifacts(ctx context.Context, by Profile, f *QAF
 	f.Artifacts = linked
 	return nil
 }
-
-func may(user Profile, permission string) bool { return slices.Contains(user.Permissions, permission) }
 
 func invalidFinding(field, reason string) error {
 	return &InvalidField{Code: InvalidQAFinding, Field: field, Reason: reason}
@@ -466,15 +461,11 @@ func cleanText(text string) string {
 }
 
 func (uc QAFindingUsecase) auditCreate(ctx context.Context, f QAFinding, err error) {
-	event := findingEvent(AuditQAFindingCreate, f.ProjectID, f.ID)
+	event := projectEvent(AuditQAFindingCreate, TargetQAFinding, f.ProjectID, f.ID)
 	event.ActorID = f.CreatedBy.ID
 	event.Details["origin"], event.Details["severity"] = string(f.Origin), string(f.Severity)
 	if f.ChatThreadID != "" {
 		event.Details["chat_thread_id"], event.Details["chat_turn_id"] = f.ChatThreadID, f.ChatTurnID
 	}
 	uc.Audit.Result(ctx, event, err)
-}
-
-func findingEvent(action AuditAction, projectID, id string) AuditEvent {
-	return AuditEvent{Action: action, TargetType: TargetQAFinding, TargetID: id, Details: map[string]any{"project_id": projectID}}
 }

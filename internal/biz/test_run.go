@@ -340,7 +340,7 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 	}
 	if in.Selection.AuthStateID != "" {
 		user, err := uc.Users.Profile(ctx, in.LaunchedBy)
-		if errors.Is(err, NotFound) || err == nil && !may(user, PermissionUseAuthState) {
+		if errors.Is(err, NotFound) || err == nil && !user.May(PermissionUseAuthState) {
 			return TestRun{}, Forbidden
 		}
 		if err != nil {
@@ -483,7 +483,7 @@ const cancelAttempts = 3
 // ended, and Unavailable for one that keeps changing.
 func (uc TestRunUsecase) Cancel(ctx context.Context, projectID, id string) (_ TestRun, err error) {
 	defer func() {
-		uc.Audit.Result(ctx, AuditEvent{Action: AuditTestRunCancel, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
+		uc.Audit.Result(ctx, projectEvent(AuditTestRunCancel, TargetTestRun, projectID, id), err)
 	}()
 	for range cancelAttempts {
 		run, err := uc.Find(ctx, projectID, id)

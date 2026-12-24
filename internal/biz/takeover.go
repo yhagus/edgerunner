@@ -208,5 +208,5 @@ func (uc TestRunUsecase) Takeover(ctx context.Context, projectID, id string) (Te
 }
 
 func (uc TestRunUsecase) auditTakeover(ctx context.Context, action AuditAction, projectID, id string, err error) {
-	uc.Audit.Result(ctx, AuditEvent{Action: action, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
+	uc.Audit.Result(ctx, projectEvent(action, TargetTestRun, projectID, id), err)
 }

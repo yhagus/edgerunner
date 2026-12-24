@@ -77,7 +77,7 @@ func (uc EnvironmentSecretUsecase) Delete(ctx context.Context, projectID, enviro
 // audit records the operation. The key goes by "name", because the logger
 // hides attributes that sound like a key.
 func (uc EnvironmentSecretUsecase) audit(ctx context.Context, action AuditAction, projectID, environmentID, key string, err error) {
-	event := targetEnvironmentEvent(action, projectID, environmentID)
+	event := projectEvent(action, TargetTargetEnvironment, projectID, environmentID)
 	event.Details["name"] = key
 	uc.Audit.Result(ctx, event, err)
 }

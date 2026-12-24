@@ -103,7 +103,7 @@ func (w TestRunWorker) Execute(ctx context.Context, id string) error {
 		defer cancel()
 	}
 	lease, err := w.Leases.Acquire(ctx, testRunKey(id), id)
-	if held := (*LeaseHeldError)(nil); errors.As(err, &held) {
+	if _, held := errors.AsType[*LeaseHeldError](err); held {
 		return nil // Delivered twice. Recover takes care when the holder is dead.
 	}
 	if err != nil {

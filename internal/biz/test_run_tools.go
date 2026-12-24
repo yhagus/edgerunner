@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"edgerunner/internal/redact"
@@ -148,7 +147,7 @@ func (uc TestRunUsecase) beginForTurn(ctx, work context.Context, scope TurnScope
 	var run TestRun
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
 	user, err := uc.Users.Profile(ctx, scope.User.ID)
-	if errors.Is(err, NotFound) || err == nil && !slices.Contains(user.Permissions, "test_runs:create") {
+	if errors.Is(err, NotFound) || err == nil && !user.May("test_runs:create") {
 		return turnRun{}, Forbidden
 	}
 	if err != nil {

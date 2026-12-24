@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +41,9 @@ type Profile struct {
 	Roles       []Role
 	Permissions []string
 }
+
+// May reports whether the user has permission.
+func (p Profile) May(permission string) bool { return slices.Contains(p.Permissions, permission) }
 
 // SessionDenier ends sessions, as AuthUsecase does.
 type SessionDenier interface {

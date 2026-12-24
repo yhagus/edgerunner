@@ -161,7 +161,7 @@ func (uc TrackedRepositoryUsecase) Create(ctx context.Context, r TrackedReposito
 // Update applies patch to a Tracked Repository. It queues a sync when the
 // remote or the credential changes.
 func (uc TrackedRepositoryUsecase) Update(ctx context.Context, projectID, id string, patch TrackedRepositoryPatch) (_ TrackedRepository, err error) {
-	event := AuditEvent{Action: AuditTrackedRepositoryUpdate, TargetType: TargetTrackedRepository, TargetID: id, Details: map[string]any{"project_id": projectID}}
+	event := projectEvent(AuditTrackedRepositoryUpdate, TargetTrackedRepository, projectID, id)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	found, err := uc.Repo.TrackedRepositories(ctx, projectID, id)
 	if err != nil {
@@ -199,7 +199,7 @@ func (uc TrackedRepositoryUsecase) Update(ctx context.Context, projectID, id str
 // Delete removes a Tracked Repository and its mirror. A running sync stops
 // by itself and removes what it still writes.
 func (uc TrackedRepositoryUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
-	event := AuditEvent{Action: AuditTrackedRepositoryDelete, TargetType: TargetTrackedRepository, TargetID: id, Details: map[string]any{"project_id": projectID}}
+	event := projectEvent(AuditTrackedRepositoryDelete, TargetTrackedRepository, projectID, id)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if err := uc.Repo.DeleteTrackedRepository(ctx, projectID, id); err != nil {
 		return err
@@ -211,7 +211,7 @@ func (uc TrackedRepositoryUsecase) Delete(ctx context.Context, projectID, id str
 // Sync queues a sync now and returns the Tracked Repository. It returns
 // Unavailable when the queue is down.
 func (uc TrackedRepositoryUsecase) Sync(ctx context.Context, projectID, id string) (_ TrackedRepository, err error) {
-	event := AuditEvent{Action: AuditTrackedRepositorySync, TargetType: TargetTrackedRepository, TargetID: id, Details: map[string]any{"project_id": projectID}}
+	event := projectEvent(AuditTrackedRepositorySync, TargetTrackedRepository, projectID, id)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if _, err := uc.Repo.TrackedRepositories(ctx, projectID, id); err != nil {
 		return TrackedRepository{}, err

@@ -63,7 +63,7 @@ type WebhookHeader struct {
 // SetWebhook replaces the webhook of a Scheduled Run. Messages that wait go to
 // the new one.
 func (uc ScheduledRunUsecase) SetWebhook(ctx context.Context, projectID, id string, webhook NewWebhook) (_ ScheduledRun, err error) {
-	event := scheduledRunEvent(AuditWebhookSet, projectID, id)
+	event := projectEvent(AuditWebhookSet, TargetScheduledRun, projectID, id)
 	event.Details["kind"] = string(webhook.Kind)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.change(ctx, projectID, id, func(s *ScheduledRun) (err error) {
@@ -75,7 +75,7 @@ func (uc ScheduledRunUsecase) SetWebhook(ctx context.Context, projectID, id stri
 // DeleteWebhook removes the webhook of a Scheduled Run with the messages that
 // wait.
 func (uc ScheduledRunUsecase) DeleteWebhook(ctx context.Context, projectID, id string) (_ ScheduledRun, err error) {
-	defer func() { uc.Audit.Result(ctx, scheduledRunEvent(AuditWebhookDelete, projectID, id), err) }()
+	defer func() { uc.Audit.Result(ctx, projectEvent(AuditWebhookDelete, TargetScheduledRun, projectID, id), err) }()
 	return uc.change(ctx, projectID, id, func(s *ScheduledRun) error {
 		s.Webhook = Webhook{}
 		return nil

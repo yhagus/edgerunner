@@ -188,7 +188,7 @@ func (uc ScheduledRunUsecase) now() time.Time {
 // Create adds a Scheduled Run to the Project, which acts for the user by.
 // webhook is nil without one.
 func (uc ScheduledRunUsecase) Create(ctx context.Context, by Profile, projectID string, in ScheduledRunPatch, webhook *NewWebhook) (_ ScheduledRun, err error) {
-	event := scheduledRunEvent(AuditScheduledRunCreate, projectID, "")
+	event := projectEvent(AuditScheduledRunCreate, TargetScheduledRun, projectID, "")
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -216,7 +216,7 @@ func (uc ScheduledRunUsecase) Create(ctx context.Context, by Profile, projectID 
 // owner unless the patch only disables it. Otherwise a user could make a
 // schedule do something with the rights of somebody else.
 func (uc ScheduledRunUsecase) Update(ctx context.Context, by Profile, projectID, id string, patch ScheduledRunPatch) (_ ScheduledRun, err error) {
-	event := scheduledRunEvent(AuditScheduledRunUpdate, projectID, id)
+	event := projectEvent(AuditScheduledRunUpdate, TargetScheduledRun, projectID, id)
 	event.Details["changed"] = setFields(patchField{"name", patch.Name != nil}, patchField{"run_preset", patch.PresetID != nil}, patchField{"cron", patch.Cron != nil},
 		patchField{"time_zone", patch.TimeZone != nil}, patchField{"enabled", patch.Enabled != nil})
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -248,7 +248,7 @@ func (uc ScheduledRunUsecase) change(ctx context.Context, projectID, id string, 
 // apply changes s as patch says, for the user by.
 func (uc ScheduledRunUsecase) apply(ctx context.Context, by Profile, s *ScheduledRun, patch ScheduledRunPatch) error {
 	if !patch.onlyDisables() {
-		if !may(by, "test_runs:create") {
+		if !by.May("test_runs:create") {
 			return Forbidden
 		}
 		s.Owner = by.Ref()
@@ -284,7 +284,9 @@ func (uc ScheduledRunUsecase) apply(ctx context.Context, by Profile, s *Schedule
 
 // Delete removes a Scheduled Run with its webhook. Its Test Runs stay.
 func (uc ScheduledRunUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
-	defer func() { uc.Audit.Result(ctx, scheduledRunEvent(AuditScheduledRunDelete, projectID, id), err) }()
+	defer func() {
+		uc.Audit.Result(ctx, projectEvent(AuditScheduledRunDelete, TargetScheduledRun, projectID, id), err)
+	}()
 	return uc.Repo.DeleteScheduledRun(ctx, projectID, id)
 }
 
@@ -295,10 +297,6 @@ func (uc ScheduledRunUsecase) Find(ctx context.Context, projectID, id string) (S
 		return ScheduledRun{}, err
 	}
 	return schedules[0], nil
-}
-
-func scheduledRunEvent(action AuditAction, projectID, id string) AuditEvent {
-	return AuditEvent{Action: action, TargetType: TargetScheduledRun, TargetID: id, Details: map[string]any{"project_id": projectID}}
 }
 
 // DispatchJob returns the periodic job that runs Dispatch.
@@ -458,7 +456,7 @@ func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, id string) (DueRea
 		return "", err
 	case !owner.Active():
 		return DueOwnerDeactivated, nil
-	case !may(owner, "test_runs:create"):
+	case !owner.May("test_runs:create"):
 		return DueOwnerNotPermitted, nil
 	}
 	return "", nil
