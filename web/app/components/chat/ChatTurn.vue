@@ -26,7 +26,7 @@ const ending = computed(() => {
 </script>
 
 <template>
-  <article :aria-label="`Turn ${turn.number} by ${turn.user.name}`" class="space-y-3">
+  <article :aria-label="`Turn ${turn.number} by ${turn.user.name}`" class="space-y-3 text-sm">
     <header class="space-y-1 rounded-md border border-default bg-muted px-3 py-2">
       <p class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
         <span class="text-sm font-medium wrap-anywhere text-highlighted">{{ turn.user.name }}</span>

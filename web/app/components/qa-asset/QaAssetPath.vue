@@ -79,7 +79,12 @@ async function deleteOwnFile() {
       icon="i-lucide-play"
       color="neutral"
       variant="outline"
-      :to="newTestRunLink(projectId, { mode: modeOfTestSpec(path), files: [path] })"
+      :to="
+        newTestRunLink(projectId, {
+          mode: isApiTestSpec(path) ? 'api_only' : 'ui_headless',
+          files: [path],
+        })
+      "
       :ui="{ label: 'max-sm:sr-only' }"
     />
     <template v-if="ownFile">

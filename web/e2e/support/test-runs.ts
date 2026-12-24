@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { cp, readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { cp } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import type { components } from '../../app/api/schema.gen'
 import { sharedPlatform } from './platform'
 import { createProject } from './projects'
-import { scriptRunner, signalRunner } from './runner'
+import { runnerRequests, scriptRunner, signalRunner } from './runner'
 import { createTargetEnvironment } from './target-environments'
 
 type Schemas = components['schemas']
@@ -95,26 +94,12 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
   async function artifactsDirectory(): Promise<string> {
     let source: string | undefined
     await expect(async () => {
-      const requests = await runnerRequests(runnerDirectory)
-      const request = requests.find(({ args }) => args.join(' ').includes(tag))
+      const [request] = await runnerRequests(runnerDirectory, tag)
       source = request?.mounts.find(({ target }) => target === '/artifacts')?.source
       expect(source).toBeTruthy()
     }).toPass({ intervals: [100] })
     return source ?? ''
   }
-}
-
-/** Mirrors Request in internal/runner/fake/script.go. */
-interface RunnerRequest {
-  args: string[]
-  mounts: { source: string; target: string }[]
-}
-
-async function runnerRequests(runnerDirectory: string): Promise<RunnerRequest[]> {
-  const directory = join(runnerDirectory, 'requests')
-  const names = (await readdir(directory)).filter((name) => name.endsWith('.json'))
-  const files = await Promise.all(names.map((name) => readFile(join(directory, name), 'utf8')))
-  return files.map((file) => JSON.parse(file))
 }
 
 /** Runs the sample test, whose real report, trace, video and screenshot the run then has. */

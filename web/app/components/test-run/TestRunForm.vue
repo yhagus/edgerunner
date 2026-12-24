@@ -58,7 +58,16 @@ const modeItems = Object.entries(launchModes).map(([value, { label, description 
   description,
 }))
 
-const leftOutFiles = computed(() => testSpecsOutsideMode(input.files, input.mode))
+/** Chosen Test Specs that the mode does not run. */
+const leftOutFiles = computed(() =>
+  input.mode === 'api_only' ? input.files.filter((path) => !isApiTestSpec(path)) : [],
+)
+const filesHelp = computed(() => {
+  if (input.files.length > 0) return undefined
+  return input.mode === 'api_only'
+    ? `Without a choice, all Test Specs in ${apiFolder} run.`
+    : 'Without a choice, all Test Specs run.'
+})
 
 const launching = ref(false)
 const failure = ref<string>()
@@ -114,17 +123,8 @@ async function handleSubmit({ data }: FormSubmitEvent<TestRunInput>) {
       <URadioGroup v-model="input.mode" legend="Mode" :items="modeItems" variant="table" />
     </UFormField>
 
-    <UFormField
-      v-if="can('qa_assets:read')"
-      label="Test Specs"
-      name="files"
-      :help="
-        input.files.length === 0
-          ? `Without a choice, all Test Specs of the mode run: those in ${launchModes[input.mode].folder}.`
-          : undefined
-      "
-    >
-      <TestSpecPicker v-model="input.files" :folder="launchModes[input.mode].folder" />
+    <UFormField v-if="can('qa_assets:read')" label="Test Specs" name="files" :help="filesHelp">
+      <TestSpecPicker v-model="input.files" :folder="folderOfMode(input.mode)" />
       <UAlert
         v-if="leftOutFiles.length > 0"
         role="status"
@@ -132,8 +132,8 @@ async function handleSubmit({ data }: FormSubmitEvent<TestRunInput>) {
         variant="subtle"
         class="mt-2"
         :ui="{ title: 'text-highlighted', description: 'text-default' }"
-        title="This mode does not run every chosen Test Spec"
-        :description="`Outside ${launchModes[input.mode].folder}: ${leftOutFiles.join(', ')}`"
+        title="API only does not run every chosen Test Spec"
+        :description="`Not in ${apiFolder}: ${leftOutFiles.join(', ')}`"
       />
     </UFormField>
 

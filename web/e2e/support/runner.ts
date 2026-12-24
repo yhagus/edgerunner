@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /**
@@ -28,6 +28,25 @@ export async function scriptRunner(directory: string, script: RunnerScript) {
 /** Lets the scripts go on that wait for `name` with a `waitFor` step. */
 export async function signalRunner(directory: string, name: string) {
   await writeInOneStep(join(directory, 'signals'), name, null)
+}
+
+/** What a fake runner was asked to run, see Request in internal/runner/fake/script.go. */
+export interface RunnerRequest {
+  args: string[]
+  env: Record<string, string>
+  stdin: string
+  /** Directories of the host by their path in the container. */
+  mounts: { source: string; target: string }[]
+}
+
+/** Finds the runs whose prompt or arguments contain `text`, oldest first. */
+export async function runnerRequests(directory: string, text: string): Promise<RunnerRequest[]> {
+  const folder = join(directory, 'requests')
+  const names = (await readdir(folder)).filter((name) => name.endsWith('.json')).toSorted()
+  const files = await Promise.all(names.map((name) => readFile(join(folder, name), 'utf8')))
+  return files
+    .map((file): RunnerRequest => JSON.parse(file))
+    .filter(({ args, stdin }) => [...args, stdin].join(' ').includes(text))
 }
 
 /** The server must never read half a file. */

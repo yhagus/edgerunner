@@ -18,29 +18,31 @@ interface TestRunMode {
   label: string
   description: string
   icon: string
-  /** Where the Test Specs of the mode are, as in playwright.config.ts of a new Project. */
-  folder: string
 }
 
-/** The modes that a user can launch. */
+/** The folders of the starter playwright.config.ts. A Project can have others. */
+const browserFolder = 'tests/browser'
+export const apiFolder = 'tests/api'
+
+/**
+ * The modes that a user can launch. runner/playwright/playwright.config.ts
+ * says what each of them runs.
+ */
 export const launchModes = {
   ui_headless: {
     label: 'Browser',
-    description: 'Runs browser tests in the background. The fastest way to run them.',
+    description: 'Runs browser and API tests, with the browser in the background.',
     icon: 'i-lucide-app-window',
-    folder: 'tests/browser',
   },
   ui_live: {
     label: 'Browser, visible',
-    description: 'Runs browser tests in a real browser window, as a user has it.',
+    description: 'Runs the same tests one at a time, in a real browser window.',
     icon: 'i-lucide-monitor-play',
-    folder: 'tests/browser',
   },
   api_only: {
     label: 'API only',
-    description: 'Runs API tests. No browser starts.',
+    description: `Runs only the tests in ${apiFolder}. No browser starts.`,
     icon: 'i-lucide-braces',
-    folder: 'tests/api',
   },
 } as const satisfies Record<string, TestRunMode>
 
@@ -111,16 +113,12 @@ export function isTestSpec(path: string): boolean {
   return /\.(spec|test)\.[cm]?[jt]sx?$/.test(path)
 }
 
-/** The mode for a Test Spec in the folders that a new Project has. */
-export function modeOfTestSpec(path: string): LaunchMode {
-  return path.startsWith(`${launchModes.api_only.folder}/`) ? 'api_only' : 'ui_headless'
+/** Whether a Test Spec is one of the API tests, which need no browser. */
+export function isApiTestSpec(path: string): boolean {
+  return path.startsWith(`${apiFolder}/`)
 }
 
-/** The Test Specs that a mode leaves out, because they are in the folder of another one. */
-export function testSpecsOutsideMode(files: readonly string[], mode: LaunchMode): string[] {
-  const { folder } = launchModes[mode]
-  const otherFolders = Object.values(launchModes)
-    .map((other) => other.folder)
-    .filter((other) => other !== folder)
-  return files.filter((file) => otherFolders.some((other) => file.startsWith(`${other}/`)))
+/** Where to look first for the Test Specs of a mode. */
+export function folderOfMode(mode: LaunchMode): string {
+  return mode === 'api_only' ? apiFolder : browserFolder
 }

@@ -31,10 +31,12 @@ regenerate it, so it cannot drift or cause merge conflicts.
 Serve `.output/public` and answer unknown paths with `200.html`. The dashboard
 calls the API under `/api` on its own origin; pass that path to the server. To
 use another origin of the same site, build with `NUXT_PUBLIC_API_BASE_URL` and
-add the dashboard to the API's `CORS_ORIGINS`.
+add the dashboard to the API's `CORS_ORIGINS`. Serve it over HTTP/2: every open
+Chat Thread keeps a connection, and with HTTP/1.1 browsers open only six per
+host. A proxy must not buffer answers of the type `text/event-stream`.
 
-Serve it over HTTPS: browsers refuse the service worker that the trace viewer
-needs on every plain HTTP address but `localhost`.
+Use HTTPS too: browsers refuse the service worker that the trace viewer needs on
+every plain HTTP address but `localhost`.
 
 ## Test Artifacts and the trace viewer
 
@@ -140,8 +142,23 @@ a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
 
-The components for code use CodeMirror, which renders only the lines in sight and downloads the
-language of a file when it opens. Never render file content as HTML.
+The components for code use CodeMirror, which renders only the lines in sight and
+downloads the language of a file when it opens. Never render file content as HTML.
+
+**Live events.** `useLiveStream({ createLink, eventTypes, finalEventTypes, onEvent,
+onReset })` from `app/composables/useLiveStream.ts` follows a server-sent event
+stream of the API ("Live events and leases" in the parent README). `createLink`
+calls the `event-links` route. Load what the user watches first, then call its
+`start()`. It reconnects after the last event, with a new signed URL when the
+old one expired, and stops after a final event or when the component is gone.
+`onReset` means that events were missed: load everything again. Read events
+with a schema like `app/utils/chat-event.ts`. `useChatConversation` shows how to
+put loaded records and events together.
+
+**Text of the agent.** Show it with `<AgentMarkdown :source :repositories>`. It
+is untrusted: the component renders no HTML and no images, links only to
+http(s), pages of the dashboard and cited code, and `repositories` of a turn say
+which code that is. Show tool output as plain text.
 
 A field that can be null has a wrapper type in the proto, or a comment that
 says "null" when it is a timestamp or message. Without either, its generated
@@ -165,11 +182,14 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
 of a user and of a Chat Thread.
 
 Agent turns and Test Runs use fake runners: script one with
-`scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`.
-`createTestRunStage(adminApi, stack.runnerDirectory)` from
-`e2e/support/test-runs.ts` has a Project whose Test Runs follow your script, and
-`createSampleTestRun` gives a run the real report, trace, video and screenshot of
-the test in `e2e/sample-run`, which the setup runs once.
+`scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`. A
+`waitFor` step holds it until `signalRunner`, so no test has to sleep.
+`createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
+a prompt needs. `stack.dashboard.cutEventStreams({ refusals })` breaks live
+streams, as an expired signed URL does. `createTestRunStage` from
+`e2e/support/test-runs.ts` creates a Project whose Test Runs follow your script,
+and `createSampleTestRun` gives a run the real report, trace, video and
+screenshot of the test in `e2e/sample-run`, which the setup runs once.
 `recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
 API answered, to prove that a secret is not in it.
 

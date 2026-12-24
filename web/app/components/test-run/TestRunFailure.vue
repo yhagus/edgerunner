@@ -8,8 +8,7 @@ const props = defineProps<{
 /** Goes on after the API's own message. */
 const advice: Record<string, string> = {
   TESTS_FAILED: 'Look at the failed tests below, then at their traces under Artifacts.',
-  NO_TESTS_FOUND:
-    'Check the tags, and that the Test Specs are in the folder of the mode: tests/browser or tests/api.',
+  NO_TESTS_FOUND: `Check the tags and the chosen Test Specs. The mode API only runs those in ${apiFolder}.`,
   TEST_SPEC_NOT_FOUND: 'Someone moved or deleted it since. Choose the Test Specs again.',
   PLAYWRIGHT_FAILED: 'The last output says where. Correct the Test Spec, then run it again.',
   TIMED_OUT: 'Run fewer Test Specs at once, or look for a test that waits for something forever.',

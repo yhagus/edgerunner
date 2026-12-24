@@ -10,7 +10,7 @@ const facts = computed(() => {
     { term: 'Mode', text: testRunMode(mode).label },
     { term: 'Web base URL', text: environment.webBaseUrl },
     { term: 'API base URL', text: environment.apiBaseUrl },
-    { term: 'Test Specs', text: files.join('\n') || 'All of the mode' },
+    { term: 'Test Specs', text: files.join('\n') || 'All' },
     { term: 'Tags', text: tags.join(', ') || 'Any' },
     { term: 'Retries', text: String(retries) },
     ...(durationMs > 0 ? [{ term: 'Duration', text: durationText(durationMs) }] : []),

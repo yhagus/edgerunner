@@ -4,7 +4,11 @@ const props = defineProps<{ tool: ChatToolUse; isTurnActive: boolean }>()
 
 const isRunning = computed(() => props.tool.status === 'running' && props.isTurnActive)
 const name = computed(() => readableToolName(props.tool.name))
-const target = computed(() => toolTarget(props.tool.input))
+/** Starts with a space, or screen readers read "Readsrc/cart.ts". */
+const target = computed(() => {
+  const text = toolTarget(props.tool.input)
+  return text && ` ${text}`
+})
 
 const outcome = computed(() => {
   const { output, outputTruncated, status } = props.tool
@@ -29,7 +33,7 @@ const outcome = computed(() => {
       <div v-if="tool.input || tool.inputTruncated">
         <p class="mb-1 font-medium text-muted">Input</p>
         <p v-if="!tool.input" class="text-muted">Too large to show</p>
-        <pre v-else class="max-h-60 overflow-auto whitespace-pre-wrap wrap-anywhere">{{
+        <pre v-else class="max-h-60 text-default overflow-auto whitespace-pre-wrap wrap-anywhere">{{
           formattedJson(tool.input)
         }}</pre>
       </div>
@@ -39,7 +43,7 @@ const outcome = computed(() => {
         </p>
         <p v-if="outcome" class="text-muted">{{ outcome }}</p>
         <template v-else>
-          <pre class="max-h-80 overflow-auto whitespace-pre-wrap wrap-anywhere">{{
+          <pre class="max-h-80 text-default overflow-auto whitespace-pre-wrap wrap-anywhere">{{
             tool.output
           }}</pre>
           <p v-if="tool.outputTruncated" class="mt-1 text-muted">The rest is left out.</p>

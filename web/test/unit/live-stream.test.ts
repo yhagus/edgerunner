@@ -108,18 +108,22 @@ describe('openLiveStream', () => {
     expect(statuses).toEqual(['open', 'reconnecting'])
   })
 
-  it('waits longer after each failure in a row', async () => {
+  it('connects again at once, and waits longer after each failure in a row', async () => {
     open()
     await settle()
     latestSource().giveUp()
-    await vi.advanceTimersByTimeAsync(1_000)
+    await settle()
     expect(FakeEventSource.opened).toHaveLength(2)
 
     latestSource().giveUp()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(FakeEventSource.opened).toHaveLength(2)
+    expect(FakeEventSource.opened).toHaveLength(3)
+
+    latestSource().giveUp()
     await vi.advanceTimersByTimeAsync(1_000)
     expect(FakeEventSource.opened).toHaveLength(3)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(FakeEventSource.opened).toHaveLength(4)
   })
 
   it('stops after the final event', async () => {

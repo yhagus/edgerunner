@@ -206,7 +206,7 @@ test('explains that a runner was lost', async ({ adminApi, signIn, stack }) => {
 
 test('starts from a Test Spec in the QA Assets', async ({ adminApi, signIn, stack }) => {
   const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
-  const path = 'tests/api/stock.spec.ts'
+  const path = 'tests/browser/stock.spec.ts'
   await createQaAsset(adminApi, stage.project.id, path, '// test')
   const page = await signIn(
     'qa_engineer',
@@ -216,9 +216,9 @@ test('starts from a Test Spec in the QA Assets', async ({ adminApi, signIn, stac
   await page.getByRole('link', { name: `Run ${path}` }).click()
 
   await expect(page.getByRole('list', { name: 'Chosen Test Specs' })).toContainText(path)
-  await expect(modeRadio(page, 'API only')).toBeChecked()
-  await modeRadio(page, 'Browser').check()
-  await expect(page.getByText('This mode does not run every chosen Test Spec')).toBeVisible()
+  await expect(modeRadio(page, 'Browser')).toBeChecked()
+  await modeRadio(page, 'API only').check()
+  await expect(page.getByText('API only does not run every chosen Test Spec')).toBeVisible()
 })
 
 test('names a Target Environment that was deleted since', async ({ adminApi, signIn, stack }) => {
