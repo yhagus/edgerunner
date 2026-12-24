@@ -61,11 +61,13 @@ function resetRef(repositoryId: string) {
     :ui="{ footer: 'justify-end' }"
   >
     <UButton
-      :label="label"
       icon="i-lucide-git-branch"
       :color="overrideCount > 0 ? 'primary' : 'neutral'"
       variant="ghost"
-    />
+      class="shrink-0"
+    >
+      <span class="@sm:@max-2xl:sr-only">{{ label }}</span>
+    </UButton>
     <template #body>
       <RequestError
         v-if="error"

@@ -137,8 +137,8 @@ data and call no API:
 **Test Runs.** `app/utils/test-run-link.ts` links to them:
 `testRunLink(projectId, runId)`, `testArtifactLink(projectId, runId, artifactId)`,
 `testRunsLink(projectId, { chatThreadId })`, and `newTestRunLink(projectId, {
-environmentId, mode, files, tags, retries })` for the launch form, already filled
-in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
+environmentId, authState, mode, files, tags, retries })` for the launch form, already
+filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
 a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
@@ -163,10 +163,23 @@ noVNC, from its start to its end, and says in words what it waits for or why it
 stopped. It fills the width it gets, up to a height of
 `--live-preview-max-height`. A dialog shows the same connection in full size.
 Everybody only watches: with `interactive` it passes on keys and the pointer, which
-the API still has to let through. The slots `controls`, a row that stays with the
+the API still has to let through. The slots `controls`, which stays with the
 screen in full size, and `actions` take what belongs beside it. `useAgentBrowser`
 finds the browser that the agent of a Chat Thread has open. Never log the URL of a
 preview: whoever has it can watch.
+
+**Interactive Takeover.** `<TakeoverPreview :run :latest-takeover>` is that preview
+with who has control, taking it and handing it back. `latest-takeover` is what the
+events of the run told last: `progress.takeover` of `useTestRun`, or
+`useTakeoverEvents(runId)` on a page that does not follow the run. `useTakeover` keeps
+the `takeoverId` in the tab, moves control to each new connection, and releases it
+when the component or the page is gone. The screen gets every key of the holder, also
+Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
+
+**Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,
+and `useBrowserAuthStates` lists, saves and deletes them. After a deletion, a Test Run
+or Run Preset has an empty ID with the old label: ask the user for another one, or
+none, and never start signed out without asking.
 
 **Runners and usage.** `<RunnerWait :since>` says since when a queued turn or Test
 Run waits for a runner. `app/utils/usage.ts` words tokens and costs: use
@@ -234,7 +247,9 @@ Agent turns and Test Runs use fake runners: script one with
 `scriptAgentBrowser` says what the browser of `browser_explore` shows; call
 `forgetAgentBrowser` after the test. `expectScreen` from
 `e2e/support/live-preview.ts` compares a pixel of a preview, and
-`stack.dashboard.cutWebSockets()` breaks its connection.
+`stack.dashboard.cutWebSockets()` breaks its connection. `launchControllableRun` and
+`takeControl` from `e2e/support/takeovers.ts` prepare an Interactive Takeover, and
+`followScreenInput` tells which keys and clicks reached the browser.
 `createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
 a prompt needs. `stack.dashboard.cutEventStreams({ refusals })` breaks live
 streams, as an expired signed URL does. `createTestRunStage` from

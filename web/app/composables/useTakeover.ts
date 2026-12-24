@@ -21,6 +21,8 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
   const claimed = shallowRef<{ takeoverId: string; claimedAt: number }>()
   let viewerId = ''
   let events = 0
+  /** Somebody else's claim and the user's own look alike until this has an answer. */
+  let ownClaim: Promise<void> | undefined
 
   const holder = computed(() => takeover.value?.holder ?? undefined)
   const isHolder = computed(
@@ -49,8 +51,10 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     }
   })
 
-  watch(latest, (told) => {
+  watch(latest, async (told) => {
     if (!told) return void refresh()
+    await ownClaim?.catch(() => undefined)
+    if (told !== latest()) return // A newer one waits as well.
     events += 1
     takeover.value = told
     if (!timeLimitAt.value) void refresh()
@@ -58,7 +62,12 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
   takeover.value = latest()
   void refresh()
 
-  async function claim() {
+  function claim(): Promise<void> {
+    ownClaim = requestControl().finally(() => (ownClaim = undefined))
+    return ownClaim
+  }
+
+  async function requestControl() {
     try {
       const held = await unwrap(api.POST(path, { params, body: { viewerId } }))
       const claimedAt = Date.parse(held.takeover.holder?.claimedAt ?? '')

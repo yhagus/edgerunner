@@ -16,13 +16,21 @@ const { launchPreset } = useRunPresets()
 const headingId = useId()
 
 const isEnvironmentMissing = computed(() => !props.preset.environmentId)
+const isAuthStateMissing = computed(() => props.preset.authState?.id === '')
+/** Says what was deleted without which it cannot run. */
+const obstacle = computed(() => {
+  if (isEnvironmentMissing.value) return 'Its Target Environment was deleted, so it cannot run.'
+  if (!isAuthStateMissing.value) return undefined
+  return `Its Browser Auth State ${props.preset.authState?.label} was deleted, so it cannot run.`
+})
 /** A browser that is shown anyway, and API tests without one, need no second button. */
 const canWatchInstead = computed(() => props.preset.mode === 'ui_headless')
 
 const facts = computed(() => {
-  const { mode, retries, slowMotionMs, capture } = props.preset
+  const { authState, mode, retries, slowMotionMs, capture } = props.preset
   return [
     { term: 'Mode', text: testRunMode(mode).label },
+    ...(authState?.id ? [{ term: 'Signed in with', text: authState.label }] : []),
     { term: 'Retries', text: String(retries) },
     ...(slowMotionMs > 0
       ? [{ term: 'Slow motion, when live', text: `${slowMotionMs} ms before each action` }]
@@ -107,7 +115,7 @@ async function handleLaunch(way: 'as_saved' | 'live') {
     <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
       <template v-for="{ term, text } in facts" :key="term">
         <dt class="text-muted">{{ term }}</dt>
-        <dd>{{ text }}</dd>
+        <dd class="wrap-anywhere">{{ text }}</dd>
       </template>
       <template v-if="schedules.length > 0">
         <dt class="text-muted">Scheduled Runs</dt>
@@ -120,15 +128,15 @@ async function handleLaunch(way: 'as_saved' | 'live') {
         </dd>
       </template>
     </dl>
-    <p v-if="isEnvironmentMissing" class="flex items-start gap-1.5">
+    <p v-if="obstacle" class="flex items-start gap-1.5">
       <UIcon name="i-lucide-triangle-alert" class="mt-0.5 shrink-0 text-warning" />
       <span>
-        Its Target Environment was deleted, so it cannot run.
+        {{ obstacle }}
         <ULink
           v-if="can('run_presets:update')"
           :to="runPresetLink(preset.projectId, preset.id)"
           class="text-highlighted underline hover:no-underline"
-          >Choose another one</ULink
+          >{{ isEnvironmentMissing ? 'Choose another one' : 'Choose another one, or none' }}</ULink
         >
       </span>
     </p>
@@ -139,7 +147,7 @@ async function handleLaunch(way: 'as_saved' | 'live') {
         :aria-label="preset.mode === 'ui_live' ? undefined : `Run ${preset.name}`"
         :icon="preset.mode === 'ui_live' ? 'i-lucide-monitor-play' : 'i-lucide-play'"
         :loading="launching === 'as_saved'"
-        :disabled="isEnvironmentMissing || launching !== undefined"
+        :disabled="obstacle !== undefined || launching !== undefined"
         @click="handleLaunch('as_saved')"
       />
       <UButton
@@ -149,7 +157,7 @@ async function handleLaunch(way: 'as_saved' | 'live') {
         color="neutral"
         variant="outline"
         :loading="launching === 'live'"
-        :disabled="isEnvironmentMissing || launching !== undefined"
+        :disabled="obstacle !== undefined || launching !== undefined"
         @click="handleLaunch('live')"
       />
     </div>

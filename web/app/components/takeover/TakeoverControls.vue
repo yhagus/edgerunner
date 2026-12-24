@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { describeError } from '~/api/api-error'
-
 /** Says who has control of a live browser, and lets the user take it or hand it back. */
 const props = defineProps<{
   run: TestRun
@@ -11,6 +9,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   focusScreen: []
   pressKeys: [keysyms: readonly number[]]
+  /** The user took control or handed it back. The button for it is gone. */
+  changed: []
 }>()
 
 const toast = useToast()
@@ -61,10 +61,11 @@ async function change(action: () => Promise<void>, failureTitle: string) {
   changing.value = true
   try {
     await action()
+    emit('changed')
   } catch (error) {
     toast.add({
       title: failureTitle,
-      description: describeError(error, takeoverErrors),
+      description: describeTakeoverError(error),
       color: 'error',
     })
   } finally {

@@ -26,6 +26,8 @@ defineSlots<{
     focusScreen: () => void
     /** Presses keys in the browser, given as X11 keysyms. */
     pressKeys: (keysyms: readonly number[]) => void
+    /** Moves the focus to this slot, when the button that had it is gone. */
+    focusControls: () => void
   }): unknown
 }>()
 
@@ -39,7 +41,8 @@ const { status, start, stop, focusScreen, pressKeys } = useLivePreview({
 })
 
 const controls = useTemplateRef('controls')
-useScreenKeyboard(container, () => controls.value?.focus())
+const focusControls = () => controls.value?.focus()
+useScreenKeyboard(container, focusControls)
 
 // Before the browser is live, the API would only keep the connection waiting.
 const isBrowserLive = computed(() => props.run.preview === 'live')
@@ -105,13 +108,14 @@ const fullSizeFrame = useTemplateRef('fullSizeFrame')
           role="group"
           aria-label="Control of the browser"
           tabindex="-1"
-          class="rounded-md outline-offset-4 outline-primary focus:outline-2"
+          class="rounded-md outline-offset-4 outline-primary focus-visible:outline-2"
         >
           <slot
             name="controls"
             :is-live="phase === 'live'"
             :focus-screen="focusScreen"
             :press-keys="pressKeys"
+            :focus-controls="focusControls"
           />
         </div>
         <div

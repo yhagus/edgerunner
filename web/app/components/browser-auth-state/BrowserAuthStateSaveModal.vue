@@ -3,7 +3,10 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import type * as v from 'valibot'
 import { apiErrorOf, describeError, formErrors } from '~/api/api-error'
 
-/** Saves the session of the browser of a live Test Run as a Browser Auth State. */
+/**
+ * Saves the session of the browser of a live Test Run as a Browser Auth State. It has a
+ * z-index because it also opens from the full-size view, itself a dialog.
+ */
 const props = defineProps<{
   run: TestRun
   /** That of the user, while they have control. */
@@ -62,7 +65,7 @@ async function handleSubmit({
     title="Save Auth State"
     :description="`Test Runs on ${run.environment.name} can then start signed in, as this browser is now. Everyone who may launch Test Runs in this Project can use it.`"
     :dismissible="!saving"
-    :ui="{ content: 'max-w-md', footer: 'justify-end' }"
+    :ui="{ overlay: 'z-10', content: 'z-10 max-w-md', footer: 'justify-end' }"
   >
     <template #body>
       <UForm
@@ -81,6 +84,7 @@ async function handleSubmit({
         >
           <UInput
             v-model="draft.label"
+            autofocus
             autocomplete="off"
             placeholder="Admin with SSO"
             class="w-full"

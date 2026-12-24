@@ -26,3 +26,12 @@ export const browserAuthStateErrors = {
   TAKEOVER_HELD: 'Somebody else has control of the browser, so only they can save its session.',
   TAKEOVER_LOST: 'You no longer have control of the browser. Take control again, then save.',
 }
+
+/** Says how much is in a Browser Auth State: "2 cookies, storage of 1 site". */
+export function browserAuthStateContent({
+  cookies,
+  origins,
+}: Pick<BrowserAuthState, 'cookies' | 'origins'>): string {
+  const cookieText = `${cookies} ${cookies === 1 ? 'cookie' : 'cookies'}`
+  return `${cookieText}, storage of ${origins} ${origins === 1 ? 'site' : 'sites'}`
+}

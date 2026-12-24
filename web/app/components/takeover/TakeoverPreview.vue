@@ -27,13 +27,14 @@ watch(
     @viewer="takeover.handleViewer"
   >
     <template #actions><slot name="actions" /></template>
-    <template #controls="{ isLive, focusScreen, pressKeys }">
+    <template #controls="{ isLive, focusScreen, pressKeys, focusControls }">
       <TakeoverControls
         :run="run"
         :takeover="takeover"
         :is-live="isLive"
         @focus-screen="focusScreen"
         @press-keys="pressKeys"
+        @changed="focusControls"
       />
     </template>
   </LiveBrowserPreview>

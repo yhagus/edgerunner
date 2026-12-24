@@ -23,7 +23,7 @@ const shortMilliseconds = 5 * 60_000
       :class="{ 'text-warning': remaining < shortMilliseconds }"
     />
     <span class="tabular-nums">
-      The time limit keeps running: this Test Run is stopped in {{ durationText(remaining) }}, at
+      The time limit keeps running: the Test Run stops in {{ durationText(remaining) }}, at
       <NuxtTime :datetime="timeLimitAt" time-style="short" />.
     </span>
   </p>

@@ -24,6 +24,7 @@ const browserView = computed((): AgentBrowserView => {
         :thread-id="threadId"
         :browser-view="browserView"
         class="min-w-0 flex-1"
+        :class="{ 'min-h-96 @2xl:min-h-0': browserView === 'shown' }"
         @changed="(thread) => emit('changed', thread)"
         @browser-changed="refreshBrowser()"
         @deleted="emit('deleted', threadId)"

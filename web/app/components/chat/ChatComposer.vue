@@ -109,12 +109,13 @@ function detailsOf(error: unknown): string[] {
         />
         <UButton
           type="submit"
-          label="Send"
           icon="i-lucide-send"
           :loading="sending"
           :disabled="isBusy || !prompt.trim()"
           class="self-end"
-        />
+        >
+          <span class="@sm:@max-2xl:sr-only">Send</span>
+        </UButton>
       </template>
     </UChatPrompt>
   </div>

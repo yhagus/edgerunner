@@ -11,6 +11,8 @@ export interface RunnerScript {
   match: string
   turn?: Record<string, unknown>[]
   playwright?: Record<string, unknown>[]
+  /** The browser session that saving a Browser Auth State captures, as `storageState` has it. */
+  authState?: Record<string, unknown>
 }
 
 let scripts = 0
@@ -103,6 +105,8 @@ export interface RunnerRequest {
   stdin: string
   /** Directories of the host by their path in the container. */
   mounts: { source: string; target: string }[]
+  /** The content of files that only the runner sees, by name. */
+  files: Record<string, string>
 }
 
 /** Finds the runs whose prompt or arguments contain `text`, oldest first. */

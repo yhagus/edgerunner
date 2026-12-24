@@ -13,6 +13,7 @@ const hasTouchScreen = useMediaQuery('(pointer: coarse)')
 const isFieldWanted = ref<boolean>()
 const isFieldShown = computed(() => isFieldWanted.value ?? hasTouchScreen.value)
 
+const leaveHintId = useId()
 const text = ref('')
 
 function handleSend() {
@@ -23,13 +24,14 @@ function handleSend() {
 
 <template>
   <div class="space-y-2">
-    <div class="flex flex-wrap gap-1">
+    <div class="flex flex-wrap items-center gap-1">
       <UButton
         label="Type in the browser"
         icon="i-lucide-keyboard"
         color="neutral"
         variant="outline"
         :disabled="!isLive"
+        :aria-describedby="leaveHintId"
         @click="emit('focusScreen')"
       />
       <UButton
@@ -40,6 +42,13 @@ function handleSend() {
         :aria-expanded="isFieldShown"
         @click="isFieldWanted = !isFieldShown"
       />
+      <p :id="leaveHintId" class="ms-1 text-xs text-muted" :class="{ hidden: hasTouchScreen }">
+        All keys go to the browser then, also Tab and Escape.
+        <span class="whitespace-nowrap"
+          ><UKbd v-for="key in leaveScreenKeys" :key="key" class="me-0.5">{{ key }}</UKbd> leaves
+          it.</span
+        >
+      </p>
     </div>
     <form v-if="isFieldShown" class="flex flex-wrap gap-1" @submit.prevent="handleSend">
       <UInput
@@ -63,18 +72,9 @@ function handleSend() {
         @click="emit('pressKeys', [keysym])"
       />
     </form>
-    <ul role="list" class="space-y-1 text-xs text-muted">
-      <li>
-        On the screen, all keys go to the browser, also Tab and Escape. Leave it with
-        <span class="whitespace-nowrap"
-          ><UKbd v-for="key in leaveScreenKeys" :key="key" class="me-0.5">{{ key }}</UKbd>.</span
-        >
-      </li>
-      <li>
-        What you type is removed from the results of this Test Run, ordinary words too. Screenshots
-        and videos still show what the page shows.
-      </li>
-      <li>Copy and paste and file dialogs do not work in the browser.</li>
-    </ul>
+    <p class="text-xs text-muted">
+      What you type is removed from the results, ordinary words too. Screenshots and videos still
+      show what the page shows. Copy, paste and file dialogs do not work in the browser.
+    </p>
   </div>
 </template>

@@ -6,6 +6,7 @@ import type { components } from '../../app/api/schema.gen'
 import { sharedPlatform } from './platform'
 import { createProject } from './projects'
 import { runnerRequests, scriptRunner, signalRunner } from './runner'
+import type { RunnerScript } from './runner'
 import { createTargetEnvironment } from './target-environments'
 
 type Schemas = components['schemas']
@@ -61,7 +62,8 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
     tag,
     path: `/projects/${project.id}/test-runs`,
     /** Says what the runs with the tag do. */
-    script: (playwright: Step[]) => scriptRunner(runnerDirectory, { match: tag, playwright }),
+    script: (playwright: Step[], more: Pick<RunnerScript, 'authState'> = {}) =>
+      scriptRunner(runnerDirectory, { match: tag, playwright, ...more }),
     signal: (name: string) => signalRunner(runnerDirectory, `${tag.slice(1)}-${name}`),
     /** A step that waits for `signal(name)`. */
     waitFor: (name: string): Step => ({ waitFor: `${tag.slice(1)}-${name}` }),

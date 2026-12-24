@@ -39,6 +39,12 @@ const filesHelp = computed(() => {
     : 'Without a choice, all Test Specs run.'
 })
 
+// A Browser Auth State belongs to one Target Environment.
+watch(
+  () => settings.value.environmentId,
+  () => (settings.value.authState = null),
+)
+
 function handleTagsChange(tags: string[]) {
   settings.value.tags = [...new Set(tags.map(withAtSign))]
 }
@@ -57,6 +63,13 @@ function handleTagsChange(tags: string[]) {
       <span v-if="baseUrl" class="break-all">Tests run against {{ baseUrl }}</span>
     </template>
   </UFormField>
+
+  <BrowserAuthStateSelect
+    v-if="settings.environmentId"
+    :key="settings.environmentId"
+    v-model="settings.authState"
+    :environment-id="settings.environmentId"
+  />
 
   <UFormField name="mode">
     <URadioGroup v-model="settings.mode" legend="Mode" :items="modeItems" variant="table" />

@@ -1,13 +1,21 @@
 import type { Schemas } from '~/api/api-client'
+import { apiErrorOf, describeError } from '~/api/api-error'
 
 /** Who has control of a live browser. The events of its Test Run have these fields. */
 export type Takeover = Pick<Schemas['TakeoverView'], 'holder' | 'automation' | 'ended'>
 
 /** Wording for the codes that taking control can answer with. */
-export const takeoverErrors = {
+const takeoverErrors = {
   TAKEOVER_HELD: 'Somebody else has control of the browser.',
   TAKEOVER_LOST: 'You no longer have control of the browser.',
   TEST_RUN_NOT_LIVE: 'The browser is not open right now.',
+}
+
+/** Explains why the user did not get control, or could not hand it back. */
+export function describeTakeoverError(error: unknown): string {
+  const holder = apiErrorOf(error)?.fields.find(({ field }) => field === 'holder')
+  // The API names them here: "Dana Doe has control of the browser".
+  return holder ? `${holder.errors.join('. ')}.` : describeError(error, takeoverErrors)
 }
 
 /** Says why the latest takeover ended, to the user with the ID. */
