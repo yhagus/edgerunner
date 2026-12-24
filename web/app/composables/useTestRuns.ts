@@ -6,6 +6,8 @@ export interface TestRunFilter {
   mode?: string
   targetEnvironmentId?: string
   chatThreadId?: string
+  runPresetId?: string
+  scheduledRunId?: string
 }
 
 interface Page {

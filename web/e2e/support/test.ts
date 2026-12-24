@@ -30,6 +30,8 @@ interface WorkerFixtures {
     storage: string
     /** Where the fake runners look for scripts, see `scriptRunner`. */
     runnerDirectory: string
+    /** The name of the database, for `makeScheduledRunDue`. */
+    database: string
   }
 }
 
@@ -87,7 +89,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       })
       apiAddress = controlPlane.address
 
-      await use({ url: dashboard.url, controlPlane, dashboard, storage, runnerDirectory })
+      await use({ url: dashboard.url, controlPlane, dashboard, storage, runnerDirectory, database })
 
       await dashboard.close()
       await controlPlane.stop()

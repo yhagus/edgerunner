@@ -4,7 +4,6 @@ definePageMeta({ permission: 'test_runs:create' })
 
 const route = useRoute()
 const { projectId } = useTestRuns()
-const { environments, error } = useTargetEnvironments()
 
 const draft = testRunDraftOf(route.query)
 
@@ -30,30 +29,8 @@ async function handleLaunched(run: TestRun) {
       </p>
     </header>
 
-    <RequestError
-      v-if="error"
-      title="The Target Environments could not load"
-      :error="error"
-      @retry="refreshNuxtData(`environment-choices-${projectId}`)"
-    />
-    <div v-else-if="!environments" role="status" aria-label="Loading the form">
-      <USkeleton class="h-64 w-full" />
-    </div>
-    <UEmpty
-      v-else-if="environments.length === 0"
-      variant="outline"
-      icon="i-lucide-server"
-      title="This Project has no Target Environment yet"
-      description="Tests always run against a live deployment. Add where this product is published first."
-      :actions="[
-        {
-          label: 'Environments',
-          color: 'neutral',
-          variant: 'outline',
-          to: `/projects/${projectId}/environments`,
-        },
-      ]"
-    />
-    <TestRunForm v-else :environments="environments" :draft="draft" @launched="handleLaunched" />
+    <TargetEnvironmentChoices v-slot="{ environments }">
+      <TestRunForm :environments="environments" :draft="draft" @launched="handleLaunched" />
+    </TargetEnvironmentChoices>
   </div>
 </template>

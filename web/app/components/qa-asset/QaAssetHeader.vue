@@ -1,26 +1,11 @@
 <script setup lang="ts">
-/** Switches between the files and their history. */
+/** Leads to the other views of the QA Assets and to a new file. */
 const props = defineProps<{ view: QaAssetView }>()
 
 const { linkTo } = useQaAssets()
 const { can } = usePermissions()
 
 const isHistory = computed(() => props.view.view === 'commits' || props.view.view === 'commit')
-
-const tabs = computed(() => [
-  {
-    label: 'Files',
-    icon: 'i-lucide-files',
-    to: linkTo({ path: props.view.path }),
-    isCurrent: !isHistory.value,
-  },
-  {
-    label: 'History',
-    icon: 'i-lucide-history',
-    to: linkTo({ view: 'commits' }),
-    isCurrent: isHistory.value,
-  },
-])
 
 /** Where a new file most likely belongs. Its form lets the user change it. */
 const currentFolder = computed(() => {
@@ -36,20 +21,7 @@ const pastCommit = computed(() => ('ref' in props.view ? props.view.ref : undefi
 
 <template>
   <div class="flex flex-wrap items-center gap-2">
-    <nav aria-label="Views of the QA Assets" class="flex gap-1">
-      <UButton
-        v-for="{ label, icon, to, isCurrent } in tabs"
-        :key="label"
-        :label="label"
-        :icon="icon"
-        :to="to"
-        :active="isCurrent"
-        :aria-current="isCurrent ? 'page' : undefined"
-        color="neutral"
-        variant="ghost"
-        active-variant="soft"
-      />
-    </nav>
+    <QaAssetTabs :current="isHistory ? 'history' : 'files'" :path="view.path" />
     <UButton
       v-if="can('qa_assets:update')"
       label="New file"
