@@ -24,22 +24,26 @@ type runPreset struct {
 	Retries                   int
 	SlowMotionMs              int64
 	Trace, Video, Screenshots biz.CaptureMode
+	AuthStateID               *string
+	AuthStateLabel            string
 }
 
 func newRunPreset(p biz.RunPreset) runPreset {
 	return runPreset{ID: p.ID, ProjectID: p.ProjectID, Name: p.Name, Description: p.Description, EnvironmentID: optional(p.EnvironmentID),
 		Mode: p.Selection.Mode, Files: notNil(p.Selection.Files), Tags: notNil(p.Selection.Tags), Retries: p.Selection.Retries,
 		SlowMotionMs: p.Selection.SlowMotion.Milliseconds(), Trace: p.Selection.Capture.Trace, Video: p.Selection.Capture.Video,
-		Screenshots: p.Selection.Capture.Screenshots, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		Screenshots: p.Selection.Capture.Screenshots, AuthStateID: optional(p.Selection.AuthStateID), AuthStateLabel: p.AuthStateLabel,
+		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
 
 func (row runPreset) entity() biz.RunPreset {
 	return biz.RunPreset{ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Description: row.Description,
 		EnvironmentID: value(row.EnvironmentID), EnvironmentName: value(row.EnvironmentName),
 		Selection: biz.TestSelection{Mode: row.Mode, Files: row.Files, Tags: row.Tags, Retries: row.Retries,
-			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond,
-			Capture:    biz.CaptureSettings{Trace: row.Trace, Video: row.Video, Screenshots: row.Screenshots}},
-		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond, AuthStateID: value(row.AuthStateID),
+			Capture: biz.CaptureSettings{Trace: row.Trace, Video: row.Video, Screenshots: row.Screenshots}},
+		AuthStateLabel: row.AuthStateLabel,
+		CreatedAt:      row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
 func runPresetError(err error) error {
@@ -108,7 +112,7 @@ func projectHas(tx *gorm.DB, projectID string, model any, limit int) (bool, erro
 }
 
 // UpdateRunPreset implements biz.RunPresetRepo.
-func (s *Store) UpdateRunPreset(ctx context.Context, projectID, id string, change func(p *biz.RunPreset)) error {
+func (s *Store) UpdateRunPreset(ctx context.Context, projectID, id string, change func(p *biz.RunPreset) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row runPreset
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND id = ?", projectID, id).Take(&row).Error
@@ -116,7 +120,9 @@ func (s *Store) UpdateRunPreset(ctx context.Context, projectID, id string, chang
 			return runPresetError(err)
 		}
 		p := row.entity()
-		change(&p)
+		if err := change(&p); err != nil {
+			return err
+		}
 		row = newRunPreset(p)
 		return runPresetError(tx.Select("*").Updates(&row).Error)
 	})

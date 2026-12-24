@@ -33,14 +33,14 @@ func (s *RunPresetService) GetRunPreset(ctx context.Context, in *v1.GetRunPreset
 }
 
 func (s *RunPresetService) CreateRunPreset(ctx context.Context, in *v1.CreateRunPresetRequest) (*v1.RunPresetView, error) {
-	return viewPreset(s.Presets.Create(ctx, in.ProjectId, biz.RunPresetPatch{Name: &in.Name, Description: &in.Description, EnvironmentID: &in.EnvironmentId,
+	return viewPreset(s.Presets.Create(ctx, Current(ctx).Profile, in.ProjectId, biz.RunPresetPatch{Name: &in.Name, Description: &in.Description, EnvironmentID: &in.EnvironmentId,
 		Mode: new(biz.PlaywrightMode(in.Mode)), Files: &in.Files, Tags: &in.Tags, Retries: new(int(in.Retries)),
-		SlowMotion: new(time.Duration(in.SlowMotionMs) * time.Millisecond), Capture: captureSettings(in.Capture)}))
+		SlowMotion: new(time.Duration(in.SlowMotionMs) * time.Millisecond), Capture: captureSettings(in.Capture), AuthStateID: &in.AuthStateId}))
 }
 
 func (s *RunPresetService) UpdateRunPreset(ctx context.Context, in *v1.UpdateRunPresetRequest) (*v1.RunPresetView, error) {
 	patch := biz.RunPresetPatch{Name: in.Name, Description: in.Description, EnvironmentID: in.EnvironmentId,
-		Retries: optionalInt(in.Retries), Capture: captureSettings(in.Capture)}
+		Retries: optionalInt(in.Retries), Capture: captureSettings(in.Capture), AuthStateID: in.AuthStateId}
 	if in.Mode != nil {
 		patch.Mode = new(biz.PlaywrightMode(*in.Mode))
 	}
@@ -53,7 +53,7 @@ func (s *RunPresetService) UpdateRunPreset(ctx context.Context, in *v1.UpdateRun
 	if in.SlowMotionMs != nil {
 		patch.SlowMotion = new(time.Duration(*in.SlowMotionMs) * time.Millisecond)
 	}
-	return viewPreset(s.Presets.Update(ctx, in.ProjectId, in.Id, patch))
+	return viewPreset(s.Presets.Update(ctx, Current(ctx).Profile, in.ProjectId, in.Id, patch))
 }
 
 func (s *RunPresetService) DeleteRunPreset(ctx context.Context, in *v1.DeleteRunPresetRequest) (*v1.DeleteRunPresetResponse, error) {
@@ -91,8 +91,12 @@ func viewPreset(p biz.RunPreset, err error) (*v1.RunPresetView, error) {
 }
 
 func runPresetView(p biz.RunPreset) *v1.RunPresetView {
-	return &v1.RunPresetView{Id: p.ID, ProjectId: p.ProjectID, Name: p.Name, Description: p.Description,
+	view := &v1.RunPresetView{Id: p.ID, ProjectId: p.ProjectID, Name: p.Name, Description: p.Description,
 		EnvironmentId: p.EnvironmentID, EnvironmentName: p.EnvironmentName, Mode: string(p.Selection.Mode), Files: p.Selection.Files, Tags: p.Selection.Tags,
 		Retries: int32(p.Selection.Retries), SlowMotionMs: int32(p.Selection.SlowMotion.Milliseconds()), Capture: captureView(p.Selection.Capture),
 		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
+	if p.AuthStateLabel != "" {
+		view.AuthState = &v1.TestRunAuthState{Id: p.Selection.AuthStateID, Label: p.AuthStateLabel}
+	}
+	return view
 }

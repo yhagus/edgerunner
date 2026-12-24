@@ -329,7 +329,8 @@ type NewTestRun struct {
 
 // Create queues a run. It returns NotFound when the Target Environment or an
 // overridden Tracked Repository is not in the Project, UnknownBrowserAuthState
-// when the environment lacks the chosen Browser Auth State, and Unavailable when
+// when the environment lacks the chosen Browser Auth State, Forbidden when the
+// user behind the run lacks PermissionUseAuthState for it, and Unavailable when
 // the queue cannot be reached.
 func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
 	run := TestRun{Status: TestRunQueued}
@@ -342,6 +343,13 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 		return TestRun{}, err
 	}
 	if in.Selection.AuthStateID != "" {
+		user, err := uc.Users.Profile(ctx, in.LaunchedBy)
+		if errors.Is(err, NotFound) || err == nil && !may(user, PermissionUseAuthState) {
+			return TestRun{}, Forbidden
+		}
+		if err != nil {
+			return TestRun{}, err
+		}
 		state, err := uc.AuthStates.Find(ctx, in.ProjectID, in.EnvironmentID, in.Selection.AuthStateID)
 		if err != nil {
 			return TestRun{}, err

@@ -255,7 +255,8 @@ message CreateTestRunRequest {
   // it. For ui_live only; 500 is a good choice.
   int32 slow_motion_ms = 8 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];
   // A Browser Auth State of the Target Environment. Browsers and API requests
-  // of the tests start with its cookies, and pages with its storage.
+  // of the tests start with its cookies, and pages with its storage. It needs
+  // browser_auth_states:read.
   string auth_state_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
 }
 message TestRunRefOverride {

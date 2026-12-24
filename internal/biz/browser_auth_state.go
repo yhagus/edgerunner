@@ -19,6 +19,10 @@ import (
 // than the default REQUEST_TIMEOUT, so that the user learns the outcome.
 const captureTimeout = 8 * time.Second
 
+// PermissionUseAuthState lets a user see the labels of Browser Auth States and,
+// if they may launch Test Runs, start those with one.
+const PermissionUseAuthState = "browser_auth_states:read"
+
 // BrowserAuthState is a browser session that was saved under a label, with
 // which Test Runs of its Target Environment start signed in.
 type BrowserAuthState struct {

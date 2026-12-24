@@ -31,7 +31,8 @@ type RunPresetServiceHTTPServer interface {
 	DeleteRunPreset(context.Context, *DeleteRunPresetRequest) (*DeleteRunPresetResponse, error)
 	GetRunPreset(context.Context, *GetRunPresetRequest) (*RunPresetView, error)
 	// LaunchRunPreset LaunchRunPreset queues a Test Run and returns it at once. It fails with
-	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,
+	// and with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.
 	LaunchRunPreset(context.Context, *LaunchRunPresetRequest) (*TestRunView, error)
 	// ListRunPresets ListRunPresets orders the presets by name.
 	ListRunPresets(context.Context, *ListRunPresetsRequest) (*ListRunPresetsResponse, error)
@@ -189,7 +190,8 @@ type RunPresetServiceHTTPClient interface {
 	DeleteRunPreset(ctx context.Context, req *DeleteRunPresetRequest, opts ...http.CallOption) (rsp *DeleteRunPresetResponse, err error)
 	GetRunPreset(ctx context.Context, req *GetRunPresetRequest, opts ...http.CallOption) (rsp *RunPresetView, err error)
 	// LaunchRunPreset LaunchRunPreset queues a Test Run and returns it at once. It fails with
-	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,
+	// and with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.
 	LaunchRunPreset(ctx context.Context, req *LaunchRunPresetRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// ListRunPresets ListRunPresets orders the presets by name.
 	ListRunPresets(ctx context.Context, req *ListRunPresetsRequest, opts ...http.CallOption) (rsp *ListRunPresetsResponse, err error)
@@ -258,7 +260,8 @@ func (c *RunPresetServiceHTTPClientImpl) GetRunPreset(ctx context.Context, in *G
 }
 
 // LaunchRunPreset LaunchRunPreset queues a Test Run and returns it at once. It fails with
-// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,
+// and with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.
 func (c *RunPresetServiceHTTPClientImpl) LaunchRunPreset(ctx context.Context, in *LaunchRunPresetRequest, opts ...http.CallOption) (*TestRunView, error) {
 	var out TestRunView
 	pattern := "/api/v1/projects/{project_id}/run-presets/{id}/launch"

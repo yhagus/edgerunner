@@ -2816,7 +2816,7 @@
     },
     "/api/v1/projects/{projectId}/run-presets/{id}/launch": {
       "post": {
-        "summary": "LaunchRunPreset queues a Test Run and returns it at once. It fails with\nRUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.",
+        "summary": "LaunchRunPreset queues a Test Run and returns it at once. It fails with\nRUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,\nand with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.",
         "operationId": "RunPresetService_LaunchRunPreset",
         "responses": {
           "200": {
@@ -6129,6 +6129,10 @@
         "capture": {
           "$ref": "#/definitions/v1CaptureSettings",
           "description": "Defaults to project_default for all three."
+        },
+        "authStateId": {
+          "type": "string",
+          "description": "A Browser Auth State of the Target Environment, or empty for none. It needs\nbrowser_auth_states:read."
         }
       }
     },
@@ -6183,6 +6187,10 @@
         "capture": {
           "$ref": "#/definitions/v1CaptureSettings",
           "description": "Replaces all three settings."
+        },
+        "authStateId": {
+          "type": "string",
+          "description": "An empty one makes the runs start signed out. A preset with a state needs\nanother one, or none, together with another environment_id."
         }
       }
     },
@@ -6345,7 +6353,7 @@
         },
         "authStateId": {
           "type": "string",
-          "description": "A Browser Auth State of the Target Environment. Browsers and API requests\nof the tests start with its cookies, and pages with its storage."
+          "description": "A Browser Auth State of the Target Environment. Browsers and API requests\nof the tests start with its cookies, and pages with its storage. It needs\nbrowser_auth_states:read."
         }
       }
     },
@@ -7428,7 +7436,7 @@
         },
         "code": {
           "type": "string",
-          "description": "Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,\nOWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING, or INTERNAL,\nwhich is tried again for an hour."
+          "description": "Empty when a run was launched. Otherwise PREVIOUS_RUN_ACTIVE, OWNER_DELETED,\nOWNER_DEACTIVATED, OWNER_NOT_PERMITTED, ENVIRONMENT_MISSING,\nAUTH_STATE_MISSING, or INTERNAL, which is tried again for an hour."
         },
         "message": {
           "type": "string",
@@ -9109,6 +9117,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "authState": {
+          "$ref": "#/definitions/v1TestRunAuthState",
+          "description": "The Browser Auth State that the runs start with; null without one. After it\nwas deleted, id is empty and the preset cannot be launched until another\none is chosen, or none."
         }
       }
     },

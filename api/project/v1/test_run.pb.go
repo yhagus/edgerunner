@@ -917,7 +917,8 @@ type CreateTestRunRequest struct {
 	// it. For ui_live only; 500 is a good choice.
 	SlowMotionMs int32 `protobuf:"varint,8,opt,name=slow_motion_ms,json=slowMotionMs,proto3" json:"slow_motion_ms,omitempty"`
 	// A Browser Auth State of the Target Environment. Browsers and API requests
-	// of the tests start with its cookies, and pages with its storage.
+	// of the tests start with its cookies, and pages with its storage. It needs
+	// browser_auth_states:read.
 	AuthStateId   string `protobuf:"bytes,9,opt,name=auth_state_id,json=authStateId,proto3" json:"auth_state_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

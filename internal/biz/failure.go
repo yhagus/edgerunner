@@ -197,6 +197,9 @@ const (
 	// RunPresetEnvironmentMissing stops launching a Run Preset whose Target
 	// Environment was deleted.
 	RunPresetEnvironmentMissing Failure = "RUN_PRESET_ENVIRONMENT_MISSING"
+	// RunPresetAuthStateMissing stops launching a Run Preset whose Browser Auth
+	// State was deleted: its Test Runs would be signed out.
+	RunPresetAuthStateMissing Failure = "RUN_PRESET_AUTH_STATE_MISSING"
 	// InvalidRunPreset rejects a value of a Run Preset.
 	InvalidRunPreset Failure = "INVALID_RUN_PRESET"
 	// RunPresetInUse stops deleting a Run Preset that has Scheduled Runs.

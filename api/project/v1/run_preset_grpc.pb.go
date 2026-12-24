@@ -47,7 +47,8 @@ type RunPresetServiceClient interface {
 	// Runs is a conflict, RUN_PRESET_IN_USE.
 	DeleteRunPreset(ctx context.Context, in *DeleteRunPresetRequest, opts ...grpc.CallOption) (*DeleteRunPresetResponse, error)
 	// LaunchRunPreset queues a Test Run and returns it at once. It fails with
-	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,
+	// and with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.
 	LaunchRunPreset(ctx context.Context, in *LaunchRunPresetRequest, opts ...grpc.CallOption) (*TestRunView, error)
 }
 
@@ -139,7 +140,8 @@ type RunPresetServiceServer interface {
 	// Runs is a conflict, RUN_PRESET_IN_USE.
 	DeleteRunPreset(context.Context, *DeleteRunPresetRequest) (*DeleteRunPresetResponse, error)
 	// LaunchRunPreset queues a Test Run and returns it at once. It fails with
-	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted.
+	// RUN_PRESET_ENVIRONMENT_MISSING after the Target Environment was deleted,
+	// and with RUN_PRESET_AUTH_STATE_MISSING after the Browser Auth State was.
 	LaunchRunPreset(context.Context, *LaunchRunPresetRequest) (*TestRunView, error)
 	mustEmbedUnimplementedRunPresetServiceServer()
 }
