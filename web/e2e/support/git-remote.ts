@@ -15,6 +15,8 @@ export interface GitRemote {
   commit: (branch: string, files: Record<string, string | Uint8Array | null>) => Promise<string>
   /** Tags the latest commit. */
   tag: (name: string) => Promise<void>
+  /** Deletes a branch and the commits that only it has. */
+  deleteBranch: (name: string) => Promise<void>
 }
 
 /** Keeps the settings of the person who runs the tests out of the commits. */
@@ -64,7 +66,12 @@ export async function createEmptyGitRemote(directory: string): Promise<GitRemote
     await inWork('push', '--quiet', 'origin', `refs/tags/${name}`)
   }
 
-  return { url: pathToFileURL(bare).href, commit, tag }
+  async function deleteBranch(name: string) {
+    await git('--git-dir', bare, 'branch', '--delete', '--force', name)
+    await git('--git-dir', bare, 'gc', '--quiet', '--prune=now')
+  }
+
+  return { url: pathToFileURL(bare).href, commit, tag, deleteBranch }
 }
 
 /**
