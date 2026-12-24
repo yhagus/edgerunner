@@ -72,6 +72,9 @@ func (s *lineSocket) adopt(conn net.Conn) bool {
 
 // write sends a line to the client. Without one, the line is lost.
 func (s *lineSocket) write(line []byte) {
+	if s == nil {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.client == nil {
@@ -87,6 +90,9 @@ func (s *lineSocket) write(line []byte) {
 // close ends serve after the lines that already arrived. The clients must be
 // gone, or it cuts them off.
 func (s *lineSocket) close() {
+	if s == nil {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {

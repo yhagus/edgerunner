@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	RunnerService_Describe_FullMethodName = "/runner.protocol.RunnerService/Describe"
 	RunnerService_Run_FullMethodName      = "/runner.protocol.RunnerService/Run"
+	RunnerService_Display_FullMethodName  = "/runner.protocol.RunnerService/Display"
 )
 
 // RunnerServiceClient is the client API for RunnerService service.
@@ -43,6 +44,16 @@ type RunnerServiceClient interface {
 	// stream. When the stream breaks first, the daemon kills the program with
 	// everything it started.
 	Run(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RunRequest, RunResponse], error)
+	// Display connects one more viewer to the screen of the live run that is
+	// going on. Any number of these calls can go on next to Run.
+	//
+	// The chunks carry the RFB protocol of VNC in both directions, cut anywhere.
+	// The first one from the daemon comes once the screen is there; a run that is
+	// just starting gets some time for that, after which the call fails with
+	// UNAVAILABLE. The stream ends with the screen. A viewer that asks for
+	// more than it reads is cut off with RESOURCE_EXHAUSTED: it never holds up
+	// the screen, the run or other viewers.
+	Display(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[DisplayChunk, DisplayChunk], error)
 }
 
 type runnerServiceClient struct {
@@ -76,6 +87,19 @@ func (c *runnerServiceClient) Run(ctx context.Context, opts ...grpc.CallOption) 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RunnerService_RunClient = grpc.BidiStreamingClient[RunRequest, RunResponse]
 
+func (c *runnerServiceClient) Display(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[DisplayChunk, DisplayChunk], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &RunnerService_ServiceDesc.Streams[1], RunnerService_Display_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[DisplayChunk, DisplayChunk]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type RunnerService_DisplayClient = grpc.BidiStreamingClient[DisplayChunk, DisplayChunk]
+
 // RunnerServiceServer is the server API for RunnerService service.
 // All implementations must embed UnimplementedRunnerServiceServer
 // for forward compatibility.
@@ -96,6 +120,16 @@ type RunnerServiceServer interface {
 	// stream. When the stream breaks first, the daemon kills the program with
 	// everything it started.
 	Run(grpc.BidiStreamingServer[RunRequest, RunResponse]) error
+	// Display connects one more viewer to the screen of the live run that is
+	// going on. Any number of these calls can go on next to Run.
+	//
+	// The chunks carry the RFB protocol of VNC in both directions, cut anywhere.
+	// The first one from the daemon comes once the screen is there; a run that is
+	// just starting gets some time for that, after which the call fails with
+	// UNAVAILABLE. The stream ends with the screen. A viewer that asks for
+	// more than it reads is cut off with RESOURCE_EXHAUSTED: it never holds up
+	// the screen, the run or other viewers.
+	Display(grpc.BidiStreamingServer[DisplayChunk, DisplayChunk]) error
 	mustEmbedUnimplementedRunnerServiceServer()
 }
 
@@ -111,6 +145,9 @@ func (UnimplementedRunnerServiceServer) Describe(context.Context, *DescribeReque
 }
 func (UnimplementedRunnerServiceServer) Run(grpc.BidiStreamingServer[RunRequest, RunResponse]) error {
 	return status.Error(codes.Unimplemented, "method Run not implemented")
+}
+func (UnimplementedRunnerServiceServer) Display(grpc.BidiStreamingServer[DisplayChunk, DisplayChunk]) error {
+	return status.Error(codes.Unimplemented, "method Display not implemented")
 }
 func (UnimplementedRunnerServiceServer) mustEmbedUnimplementedRunnerServiceServer() {}
 func (UnimplementedRunnerServiceServer) testEmbeddedByValue()                       {}
@@ -158,6 +195,13 @@ func _RunnerService_Run_Handler(srv interface{}, stream grpc.ServerStream) error
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RunnerService_RunServer = grpc.BidiStreamingServer[RunRequest, RunResponse]
 
+func _RunnerService_Display_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(RunnerServiceServer).Display(&grpc.GenericServerStream[DisplayChunk, DisplayChunk]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type RunnerService_DisplayServer = grpc.BidiStreamingServer[DisplayChunk, DisplayChunk]
+
 // RunnerService_ServiceDesc is the grpc.ServiceDesc for RunnerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -174,6 +218,12 @@ var RunnerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "Run",
 			Handler:       _RunnerService_Run_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
+		},
+		{
+			StreamName:    "Display",
+			Handler:       _RunnerService_Display_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
 		},

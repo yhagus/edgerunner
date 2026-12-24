@@ -133,7 +133,7 @@ func TestRunnerThatCannotBeClosedDoesNotStart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			args := slices.Concat([]string{"run", "--rm", "--cap-drop=ALL", "--cap-add=SETUID", "--cap-add=SETGID", "--cap-add=SETPCAP"}, c.args,
-				[]string{image, protocol.CommandStart, c.setup})
+				[]string{runnerImage, protocol.CommandStart, c.setup})
 			// Its input is empty, so a daemon that starts ends at once.
 			out, err := exec.Command("docker", args...).CombinedOutput()
 			if !strings.Contains(string(out), c.want) || (err == nil) != (name == "closed") {

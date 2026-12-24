@@ -37,8 +37,8 @@ type Launcher struct {
 	// Dir is the directory shared with the tests.
 	Dir    string
 	Logger *slog.Logger
-	// requests numbers the recorded requests.
-	requests atomic.Int64
+	// recorded numbers the files for the tests.
+	recorded atomic.Int64
 }
 
 // Launch implements runner.Launcher.
@@ -74,6 +74,10 @@ type daemon struct {
 	// kill ends the container.
 	kill context.CancelFunc
 	busy atomic.Bool
+
+	mu sync.Mutex
+	// screen is that of the live run that is going on, or nil.
+	screen *screen
 }
 
 // Describe implements protocol.RunnerServiceServer.
@@ -101,6 +105,13 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) error {
 	script, err := findScript(d.launcher.Dir, program, text)
 	if err != nil {
 		return err
+	}
+	if mode := start.GetEnv()[protocol.VariableMode]; program == ProgramPlaywright && (mode == protocol.ModeLive || mode == protocol.ModeExploratory) {
+		stop, err := d.startScreen(script.Playwright)
+		if err != nil {
+			return err
+		}
+		defer stop()
 	}
 	p := &process{daemon: d, stream: stream, files: files, interrupted: make(chan struct{}), answers: make(chan []byte, 1)}
 	go p.read() // It ends with the stream, right after this function.
@@ -157,9 +168,13 @@ func (d *daemon) record(program string, start *protocol.Start, files map[string]
 	for name, data := range files {
 		request.Files[name] = string(data)
 	}
-	// The time keeps the order when several servers share the directory.
-	name := fmt.Sprintf("%020d-%06d", time.Now().UnixNano(), d.launcher.requests.Add(1))
-	return writeJSON(filepath.Join(d.launcher.Dir, requestsDir), name, request)
+	return writeJSON(filepath.Join(d.launcher.Dir, requestsDir), d.launcher.nextName(), request)
+}
+
+// nextName returns a file name that comes after all earlier ones. The time
+// keeps the order when several servers share the directory.
+func (l *Launcher) nextName() string {
+	return fmt.Sprintf("%020d-%06d", time.Now().UnixNano(), l.recorded.Add(1))
 }
 
 // process plays one program.
@@ -264,6 +279,8 @@ func (p *process) playwright(steps []Step) (int, error) {
 			}
 		case step.Write != nil, step.Delete != "":
 			err = p.change(protocol.ArtifactsDir, step)
+		case step.Screen != nil:
+			err = p.paint(*step.Screen)
 		case step.Exit != 0:
 			return step.Exit, nil
 		default:

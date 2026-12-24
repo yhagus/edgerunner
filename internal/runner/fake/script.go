@@ -9,6 +9,10 @@
 //	scripts/<name>.json   a Script, see WriteScript
 //	signals/<name>        lets a script go on that waits for it, see Signal
 //	requests/<n>.json     what a runner was asked to run, see ReadRequests
+//	input/<n>.json        what a screen got from a keyboard or pointer, see ReadInput
+//
+// A Playwright run in a mode with a screen shows a small one, which Script
+// steps paint. The live preview works with it as with a real browser.
 //
 // Requests contain credentials in clear text, so that tests can look for
 // them. The configuration refuses this package outside APP_ENV=test.
@@ -31,6 +35,7 @@ const (
 	scriptsDir  = "scripts"
 	signalsDir  = "signals"
 	requestsDir = "requests"
+	inputDir    = "input"
 )
 
 // Script says what one turn or Playwright run does.
@@ -57,6 +62,9 @@ type Step struct {
 	Write *File `json:"write,omitempty"`
 	// Delete removes a QA Asset or Test Artifact.
 	Delete string `json:"delete,omitempty"`
+	// Screen paints on the screen of a live run. The screen appears with the
+	// first such step or, in a script without any, at the start, all grey.
+	Screen *Screen `json:"screen,omitempty"`
 	// Progress is an event of the Playwright reporter.
 	Progress *protocol.Progress `json:"progress,omitempty"`
 	// Stdout and Stderr are raw output. A line feed is added.
@@ -97,6 +105,43 @@ type Tool struct {
 type File struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
+}
+
+// The size of a fake screen in pixels.
+const (
+	ScreenWidth  = 640
+	ScreenHeight = 360
+)
+
+// Screen is a rectangle to paint.
+type Screen struct {
+	// Color is "#rrggbb".
+	Color string `json:"color"`
+	// The rectangle, from the top left corner. Without a size, it is the whole
+	// screen.
+	X      int `json:"x,omitempty"`
+	Y      int `json:"y,omitempty"`
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
+}
+
+// Input is an event of a keyboard or pointer that reached a screen. That of a
+// viewer who only watches never does.
+type Input struct {
+	RunnerID string `json:"runnerId"`
+	// Key is the X11 keysym of a key event and 0 for the pointer.
+	Key uint32 `json:"key,omitempty"`
+	// Down tells pressing a key from letting go of it.
+	Down bool `json:"down,omitempty"`
+	// X, Y and Buttons, a bit mask, are those of the pointer.
+	X       int `json:"x,omitempty"`
+	Y       int `json:"y,omitempty"`
+	Buttons int `json:"buttons,omitempty"`
+}
+
+// ReadInput returns what reached the screens so far, oldest first.
+func ReadInput(dir string) ([]Input, error) {
+	return readAll[Input](filepath.Join(dir, inputDir))
 }
 
 // Request is what a runner was asked to run.

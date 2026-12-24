@@ -18,9 +18,16 @@
 //
 // Over them runs gRPC: the daemon serves RunnerService with Serve, and the
 // control plane calls it through Dial. gRPC gives every call its own flow
-// control and cancellation, so a live preview can later become another RPC
-// that does not hold up a turn. A closed connection ends the runner: the
-// daemon kills what it runs and exits.
+// control and cancellation, so the viewers of a live preview do not hold up
+// the run. A closed connection ends the runner: the daemon kills what it runs
+// and exits.
+//
+// # Screens
+//
+// A live run has a virtual screen with a VNC server on the loopback interface
+// of the container. Display tunnels to it, so the container publishes no port
+// for it either. Whoever is connected can use the keyboard and the pointer: the
+// control plane decides whose input it passes on (package rfb).
 //
 // # Trust
 //
@@ -55,7 +62,7 @@ package protocol
 
 // Version is the version of the protocol. Raise it with every change that an
 // older daemon or control plane misunderstands.
-const Version = 1
+const Version = 2
 
 const (
 	// MaxChunk is the most bytes of output or file content in one message.

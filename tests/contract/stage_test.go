@@ -35,7 +35,7 @@ func newStage(t *testing.T, webURL, apiURL string, allowed []protocol.Destinatio
 	for i, rule := range allowed {
 		networks[i] = rule.String()
 	}
-	env := map[string]string{"RUNNER_EXECUTOR": "docker", "RUNNER_IMAGE": image, "RUNNER_NETWORK": dockerNetwork,
+	env := map[string]string{"RUNNER_EXECUTOR": "docker", "RUNNER_IMAGE": runnerImage, "RUNNER_NETWORK": dockerNetwork,
 		"RUNNER_ALLOWED_NETWORKS": strings.Join(networks, ","), "DOCKER_HOST": os.Getenv("DOCKER_HOST")}
 	for name, value := range settings {
 		env[name] = value

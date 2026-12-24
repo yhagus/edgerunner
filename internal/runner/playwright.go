@@ -60,6 +60,9 @@ func playwrightEnvironment(run biz.PlaywrightRun) map[string]string {
 		protocol.VariableMode:       string(run.Mode),
 		protocol.VariableWebBaseURL: run.WebBaseURL, protocol.VariableAPIBaseURL: run.APIBaseURL,
 	})
+	if run.Mode.HasScreen() {
+		env[protocol.VariableSlowMotion] = strconv.FormatInt(run.SlowMotion.Milliseconds(), 10)
+	}
 	return env
 }
 

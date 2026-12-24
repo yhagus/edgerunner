@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM base AS tools
 # nftables closes the network, the rest is for the live preview.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends nftables websockify x11vnc xvfb && \
+    apt-get install -y --no-install-recommends nftables x11vnc xvfb && \
     rm -rf /var/lib/apt/lists/*
 # Linux hides the environment and memory of a program that its user cannot
 # read from other programs of that user. Claude Code and the relay it starts

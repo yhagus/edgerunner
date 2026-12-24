@@ -79,11 +79,12 @@ module.exports = class Reporter {
 function describe(test, result) {
   // The first parts are the file's root, the project and the file.
   const [, project, , ...titles] = test.titlePath();
+  const file = path.relative(ASSETS, test.location.file);
   return {
     id: test.id,
     title: [project && `[${project}]`, ...titles].filter(Boolean).join(' › '),
-    file: path.relative(ASSETS, test.location.file),
-    line: test.location.line,
+    // The session of an exploratory run is not among the QA Assets.
+    ...(file.startsWith('..') ? { file: '', line: 0 } : { file, line: test.location.line }),
     attempt: result.retry,
   };
 }

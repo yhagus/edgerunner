@@ -254,28 +254,16 @@ test('`+name+` is fast @smoke', () => {});
 	}
 }
 
-func TestLiveRunHasAScreenWithAVNCServer(t *testing.T) {
+func TestLiveRunIsHeadedEveryTime(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	shop, rule := newShop(t)
 	write(t, filepath.Join(w.AssetsDir, "tests/browser/live.spec.ts"), `
 import { test, expect } from '@playwright/test';
-import net from 'node:net';
-import { spawn } from 'node:child_process';
-const greeting = (port: number, hello = '') => new Promise<string>((resolve, reject) => {
-  const socket = net.connect(port, '127.0.0.1', () => socket.write(hello));
-  socket.once('data', (data) => { resolve(data.toString()); socket.destroy(); });
-  socket.once('error', reject);
-});
-test('is headed', async ({ page, browser }) => {
+test('is headed', async ({ page }) => {
   await page.goto(process.env.WEB_BASE_URL!);
-  await page.getByRole('button', { name: 'Buy' }).click();
   // A headless browser would report itself as such.
   expect(await page.evaluate(() => navigator.userAgent)).not.toContain('Headless');
-  await expect(async () => expect(await greeting(5900)).toMatch(/^RFB 003\.008/)).toPass({ timeout: 10_000 });
-  spawn('websockify', ['127.0.0.1:6080', '127.0.0.1:5900'], { stdio: 'ignore' });
-  const upgrade = 'GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n';
-  await expect(async () => expect(await greeting(6080, upgrade)).toContain('101 Switching')).toPass({ timeout: 10_000 });
 });
 `)
 	r := newLab(t, []protocol.Destination{rule}).create(t, w)

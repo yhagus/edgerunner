@@ -3,7 +3,7 @@
 // reports, and whether there is a browser.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PlaywrightTestConfig } from '@playwright/test';
+import type { LaunchOptions, PlaywrightTestConfig } from '@playwright/test';
 
 const ASSETS = '/qa';
 // The control plane stores what is in here, see
@@ -13,7 +13,10 @@ const ARTIFACTS = '/artifacts';
 const API_PROJECT = 'api';
 
 const mode = process.env.RUNNER_MODE;
-const live = mode === 'ui_live';
+const exploratory = mode === 'exploratory';
+// Whether there is a screen to watch the browser on.
+const live = mode === 'ui_live' || exploratory;
+const slowMotion = Number(process.env.RUNNER_SLOW_MOTION) || 0;
 
 const own = await loadOwn();
 // Playwright resolves paths against the folder of this file, but their author
@@ -24,13 +27,22 @@ const allInAssets = (value: string | string[] | undefined) => (Array.isArray(val
 let projects = own.projects?.map(({ outputDir: _, ...project }) => ({
   ...project,
   ...definedOnly({ testDir: inAssets(project.testDir), snapshotDir: inAssets(project.snapshotDir) }),
-  use: { ...project.use, headless: !live },
+  use: { ...project.use, ...shown({ ...own.use?.launchOptions, ...project.use?.launchOptions }) },
 }));
 if (mode === 'api_only' && projects?.some((project) => project.name === API_PROJECT)) {
   projects = projects.filter((project) => project.name === API_PROJECT);
 }
 
-export default {
+const output = {
+  outputDir: `${ARTIFACTS}/test-results`,
+  reporter: [
+    ['/opt/runner/playwright/reporter.cjs'],
+    ['json', { outputFile: `${ARTIFACTS}/report.json` }],
+    ['html', { open: 'never', outputFolder: `${ARTIFACTS}/report` }],
+  ],
+} satisfies PlaywrightTestConfig;
+
+const deterministic = {
   ...own,
   ...definedOnly({
     projects,
@@ -42,14 +54,44 @@ export default {
     workers: live ? 1 : own.workers,
   }),
   testDir: path.resolve(ASSETS, own.testDir ?? '.'),
-  outputDir: `${ARTIFACTS}/test-results`,
-  reporter: [
-    ['/opt/runner/playwright/reporter.cjs'],
-    ['json', { outputFile: `${ARTIFACTS}/report.json` }],
-    ['html', { open: 'never', outputFolder: `${ARTIFACTS}/report` }],
-  ],
-  use: { trace: 'on', screenshot: 'on', video: 'on', ...own.use, headless: !live },
+  ...output,
+  use: { trace: 'on', screenshot: 'on', video: 'on', ...own.use, ...shown(own.use?.launchOptions) },
 } satisfies PlaywrightTestConfig;
+
+// An agent drives the browser through explore/session.spec.ts. Of the QA
+// Assets only the browser settings count, such as credentials for a proxy: no
+// Test Spec runs, and no setup.
+const browserProject = own.projects?.find((project) => project.name !== API_PROJECT);
+const exploration = {
+  testDir: '/opt/runner/playwright/explore',
+  timeout: 0,
+  workers: 1,
+  ...output,
+  use: {
+    ...own.use,
+    ...browserProject?.use,
+    trace: 'on',
+    screenshot: 'on',
+    video: 'on',
+    ...shown({ ...own.use?.launchOptions, ...browserProject?.use?.launchOptions }),
+  },
+} satisfies PlaywrightTestConfig;
+
+export default exploratory ? exploration : deterministic;
+
+// Says whether the browser has a window, and how fast it goes in one.
+function shown(launchOptions: LaunchOptions = {}): PlaywrightTestConfig['use'] {
+  if (!live) return { headless: true };
+  return {
+    headless: false,
+    launchOptions: {
+      ...launchOptions,
+      slowMo: Math.max(launchOptions.slowMo ?? 0, slowMotion),
+      // The screen is just large enough for a window in its corner.
+      args: ['--window-position=0,0', ...(launchOptions.args ?? [])],
+    },
+  };
+}
 
 async function loadOwn(): Promise<PlaywrightTestConfig> {
   const file = ['ts', 'js', 'mts', 'mjs', 'cts', 'cjs'].map((type) => `${ASSETS}/playwright.config.${type}`).find((name) => fs.existsSync(name));

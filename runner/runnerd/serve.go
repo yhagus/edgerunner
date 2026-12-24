@@ -146,16 +146,16 @@ func (r *execution) run() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	lines, err := listen(program.socket)
+	messages, err := r.relay(program.messages, toolMessage)
 	if err != nil {
 		return 0, err
 	}
-	defer lines.close()
-	r.readers.Go(func() {
-		lines.serve(func(line []byte) {
-			_ = r.send(program.received(line)) // Recv reports a broken stream.
-		})
-	})
+	defer messages.close()
+	progress, err := r.relay(program.progress, progressMessage)
+	if err != nil {
+		return 0, err
+	}
+	defer progress.close()
 	if program.display {
 		if err := r.startDisplay(); err != nil {
 			return 0, err
@@ -165,7 +165,7 @@ func (r *execution) run() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	go r.receive(pid, lines) // It ends with the stream, right after Run.
+	go r.receive(pid, messages) // It ends with the stream, right after Run.
 	var code int
 	select {
 	case status := <-ended:
@@ -177,9 +177,28 @@ func (r *execution) run() (int, error) {
 	if err := r.processes.killAll(); err != nil {
 		return 0, err
 	}
-	lines.close()
+	messages.close()
+	progress.close()
 	r.readers.Wait()
 	return code, nil
+}
+
+// relay passes on the lines that arrive at a socket, until its close. Without
+// an address it returns nil, which is a socket that nobody uses.
+func (r *execution) relay(address string, message func([]byte) *protocol.RunResponse) (*lineSocket, error) {
+	if address == "" {
+		return nil, nil
+	}
+	lines, err := listen(address)
+	if err != nil {
+		return nil, err
+	}
+	r.readers.Go(func() {
+		lines.serve(func(line []byte) {
+			_ = r.send(message(line)) // Recv reports a broken stream.
+		})
+	})
+	return lines, nil
 }
 
 // launch starts the program and the goroutines for its streams.
@@ -238,7 +257,7 @@ func (r *execution) forward(file *os.File, message func([]byte) *protocol.RunRes
 }
 
 // receive handles what the control plane sends while the program runs.
-func (r *execution) receive(pid int, lines *lineSocket) {
+func (r *execution) receive(pid int, messages *lineSocket) {
 	for {
 		request, err := r.stream.Recv()
 		if err != nil {
@@ -248,7 +267,7 @@ func (r *execution) receive(pid int, lines *lineSocket) {
 		case *protocol.RunRequest_Interrupt:
 			_ = unix.Kill(pid, unix.SIGINT) // It may have ended.
 		case *protocol.RunRequest_Tool:
-			lines.write(m.Tool)
+			messages.write(m.Tool)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"time"
 )
 
@@ -50,6 +51,11 @@ type Runner interface {
 	// and errors work as for Turn. Playwright leaves its files in the
 	// Workspace's artifacts directory.
 	Playwright(ctx context.Context, run PlaywrightRun, event func(PlaywrightEvent)) (PlaywrightResult, error)
+	// Display connects one more viewer to the screen of the live Playwright run
+	// that is going on, and waits until there is one. The connection speaks RFB,
+	// the protocol of VNC, and gives full control: pass on input only after
+	// deciding whose. It ends with the screen or with ctx; the caller closes it.
+	Display(ctx context.Context) (io.ReadWriteCloser, error)
 	// Done is closed when the runner is gone, for whatever reason.
 	Done() <-chan struct{}
 	// Destroy removes the runner with everything it does and waits until it is
@@ -307,7 +313,12 @@ const (
 	PlaywrightHeadless PlaywrightMode = "ui_headless"
 	PlaywrightLive     PlaywrightMode = "ui_live"
 	PlaywrightAPI      PlaywrightMode = "api_only"
+	// PlaywrightExploratory has no Test Specs: an agent drives the browser.
+	PlaywrightExploratory PlaywrightMode = "exploratory"
 )
+
+// HasScreen reports whether a browser of the mode can be watched.
+func (m PlaywrightMode) HasScreen() bool { return m == PlaywrightLive || m == PlaywrightExploratory }
 
 // PlaywrightRun selects Test Specs and the Target Environment they test.
 type PlaywrightRun struct {
@@ -316,8 +327,13 @@ type PlaywrightRun struct {
 	Files []string
 	// Grep is a regular expression that the titles or tags must match. Empty
 	// means all.
-	Grep                   string
-	Retries                int
+	Grep    string
+	Retries int
+	// SlowMotion is how long a browser with a screen waits before each action.
+	SlowMotion time.Duration
+	// Explorations are what the browser of an exploratory run does, one after
+	// the other. The run ends when the channel is closed.
+	Explorations           <-chan Exploration
 	WebBaseURL, APIBaseURL string
 	// Secrets are the Environment Secrets by variable name. Only the
 	// Playwright process gets them.

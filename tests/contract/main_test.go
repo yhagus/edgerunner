@@ -41,9 +41,9 @@ import (
 // What the tests share. Everything has a name of its own, so that suites can
 // run side by side.
 var (
-	// image is the runner image, and probeImage the same with a catalog server
+	// runnerImage is the image to test, and probeImage the same with a catalog server
 	// that tells what it sees.
-	image, probeImage string
+	runnerImage, probeImage string
 	// dockerNetwork is created by the first launcher.
 	dockerNetwork = "runner-contract-" + uuid.NewString()[:8]
 	// hostAddress is the Docker host for a container.
@@ -59,10 +59,10 @@ func TestMain(m *testing.M) {
 }
 
 func testMain(m *testing.M) (int, error) {
-	if image = os.Getenv("RUNNER_IMAGE"); image == "" {
+	if runnerImage = os.Getenv("RUNNER_IMAGE"); runnerImage == "" {
 		return 0, fmt.Errorf("RUNNER_IMAGE must name the image to test: run `make runner-contract`")
 	}
-	host, err := dockerCLI("run", "--rm", "--add-host=host.docker.internal:host-gateway", "--entrypoint=getent", image, "ahostsv4", "host.docker.internal")
+	host, err := dockerCLI("run", "--rm", "--add-host=host.docker.internal:host-gateway", "--entrypoint=getent", runnerImage, "ahostsv4", "host.docker.internal")
 	if err != nil {
 		return 0, err
 	}
@@ -88,7 +88,7 @@ func testMain(m *testing.M) (int, error) {
 
 // buildProbeImage adds testdata/probe to the MCP Catalog of the image.
 func buildProbeImage() (name string, err error) {
-	id, err := dockerCLI("create", image)
+	id, err := dockerCLI("create", runnerImage)
 	if err != nil {
 		return "", err
 	}
@@ -126,7 +126,7 @@ type lab struct {
 func newLab(t *testing.T, allowed []protocol.Destination, options ...func(*docker.Options)) lab {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(t.Output(), nil))
-	o := docker.Options{Image: image, Network: dockerNetwork, Allow: allowed, MaxAge: time.Hour, Logger: logger}
+	o := docker.Options{Image: runnerImage, Network: dockerNetwork, Allow: allowed, MaxAge: time.Hour, Logger: logger}
 	for _, option := range options {
 		option(&o)
 	}
