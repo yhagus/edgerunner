@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import { logIn, roleAccounts } from './support/accounts'
 import { createChatStage } from './support/chats'
-import { scriptRunner, signalRunner } from './support/runner'
+import { createEmptyGitRemote } from './support/git-remote'
+import { createSyncedRepository } from './support/projects'
+import { createQaAsset, updateQaAsset } from './support/qa-assets'
+import { runnerRequests, scriptRunner, signalRunner } from './support/runner'
 import { expect, test } from './support/test'
 
 /** Text that no other test's script matches. It also names signals. */
@@ -13,7 +17,10 @@ function turn(page: Page, number: number) {
   return page.getByRole('article', { name: new RegExp(`^Turn ${number} by`) })
 }
 
-/** Shared by all tests of a worker, so there can be several to choose from. */
+/** The dashboard serves the other tests of its worker too. */
+test.afterEach(({ stack }) => stack.dashboard.cutEventStreams({ refusals: 0 }))
+
+/** The Auth Profiles of other tests are there too. */
 async function chooseAuthProfile(page: Page, name: string) {
   await page.getByRole('combobox', { name: 'Auth Profile' }).click()
   await page.getByRole('option', { name }).click()
@@ -57,7 +64,7 @@ test('everyone watches the answer grow before the turn ends', async ({
   }
   await signalRunner(stack.runnerDirectory, `${prompt} 1`)
   for (const page of [engineer, viewer]) {
-    await expect(turn(page, 1).getByText('I will read the cart first.')).toBeVisible()
+    await expect(turn(page, 1).getByText('the cart first.')).toBeVisible()
     await turn(page, 1).getByRole('button', { name: 'Read src/cart.ts' }).click()
     await expect(turn(page, 1).getByText('const items = []')).toBeVisible()
     await expect(page.getByText('The agent is working for Quinn Engineer')).toBeVisible()
@@ -69,4 +76,419 @@ test('everyone watches the answer grow before the turn ends', async ({
     await expect(turn(page, 1).getByText(/tokens read/)).toBeVisible()
     await expect(page.getByText('The agent is working for Quinn Engineer')).toBeHidden()
   }
+})
+
+test('a watcher who loses the connection misses and repeats nothing', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Count')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [
+      { text: 'one' },
+      { waitFor: `${prompt} 1` },
+      { text: 'two' },
+      { waitFor: `${prompt} 2` },
+      { text: 'three' },
+      { waitFor: `${prompt} 3` },
+    ],
+  })
+  const page = await signIn('viewer', chat.path)
+  await chat.sendPrompt(prompt)
+  await expect(turn(page, 1).getByText('one')).toBeVisible()
+
+  stack.dashboard.cutEventStreams({ refusals: 1 })
+  await signalRunner(stack.runnerDirectory, `${prompt} 1`)
+  // The browser waits two seconds before it connects again.
+  await expect(turn(page, 1).getByText('two')).toBeVisible({ timeout: 10_000 })
+  await signalRunner(stack.runnerDirectory, `${prompt} 2`)
+  await expect(turn(page, 1).getByText('three')).toBeVisible()
+
+  await expect(page.getByText('The agent is working for Administrator')).toBeVisible()
+  await expect(turn(page, 1).getByText(/^(one|two|three)$/)).toHaveText(['one', 'two', 'three'])
+  await signalRunner(stack.runnerDirectory, `${prompt} 3`)
+  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
+  await expect(turn(page, 1).getByText(/^(one|two|three)$/)).toHaveText(['one', 'two', 'three'])
+})
+
+test('a teammate goes on with a thread using an Auth Profile of their own', async ({
+  adminApi,
+  playwright,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  await chat.sendPrompt(uniqueText('Look at the cart'))
+  await chat.waitUntilIdle()
+  const authToken = `sk-own-${randomUUID()}`
+  const ownProfile = uniqueText('Own gateway')
+  const engineerApi = await playwright.request.newContext({ baseURL: stack.url })
+  const { accessToken } = await logIn(engineerApi, roleAccounts.qa_engineer)
+  const created = await engineerApi.post('/api/v1/auth-profiles/personal', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: {
+      name: ownProfile,
+      baseUrl: 'https://own.example.com',
+      authToken,
+      allowedModels: ['claude-sonnet', 'claude-opus'],
+      defaultModel: 'claude-sonnet',
+    },
+  })
+  expect(created.status(), await created.text()).toBe(201)
+  await engineerApi.dispose()
+
+  const page = await signIn('qa_engineer', chat.path)
+  await expect(turn(page, 1)).toContainText('Administrator')
+  await chooseAuthProfile(page, ownProfile)
+  await page.getByRole('combobox', { name: 'Model' }).click()
+  await page.getByRole('option', { name: 'claude-opus' }).click()
+  const prompt = uniqueText('Go on')
+  await sendPrompt(page, prompt)
+
+  await expect(turn(page, 2)).toContainText('Quinn Engineer')
+  await expect(turn(page, 2)).toContainText('claude-opus')
+  await expect(turn(page, 2).getByText(`You said: ${prompt}`)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('')
+  const [request] = await runnerRequests(stack.runnerDirectory, prompt)
+  expect(request?.env.ANTHROPIC_AUTH_TOKEN).toBe(authToken)
+  expect(request?.args).toContain('--resume')
+
+  // The next prompt starts with what this user sent last.
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Auth Profile' })).toContainText(ownProfile)
+  await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('claude-opus')
+})
+
+test('keeps the prompt of a user who was too late, and names who is busy', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const busyPrompt = uniqueText('Take your time')
+  await scriptRunner(stack.runnerDirectory, {
+    match: busyPrompt,
+    turn: [{ text: 'Working on it' }, { waitFor: busyPrompt }],
+  })
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  // Two users send at the same moment: this page does not know of the other turn yet.
+  stack.dashboard.cutEventStreams({ refusals: Infinity })
+  await chat.sendPrompt(busyPrompt)
+  await sendPrompt(page, 'My own question')
+
+  const alert = page.getByRole('alert').filter({ hasText: 'The agent is working' })
+  await expect(alert).toContainText('Administrator')
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('My own question')
+
+  await expect(turn(page, 1)).toContainText(busyPrompt)
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled()
+  stack.dashboard.cutEventStreams({ refusals: 0 })
+  await signalRunner(stack.runnerDirectory, busyPrompt)
+  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(turn(page, 2).getByText('You said: My own question')).toBeVisible()
+})
+
+test('a teammate cancels a turn, and what the agent did is kept', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Never end')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ text: 'Off I go' }, { hang: 'until_cancelled' }],
+  })
+  const page = await signIn('qa_engineer', chat.path)
+  await chat.sendPrompt(prompt)
+  await expect(turn(page, 1).getByText('Off I go')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Cancel turn' }).click()
+
+  await expect(turn(page, 1).getByText('This turn was cancelled')).toBeVisible()
+  await expect(turn(page, 1).getByText('Off I go')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cancel turn' })).toBeHidden()
+})
+
+test('says why a turn failed', async ({ adminApi, signIn, stack }) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Fall over')
+  await scriptRunner(stack.runnerDirectory, { match: prompt, turn: [{ crash: true }] })
+  const page = await signIn('viewer', chat.path)
+  await chat.sendPrompt(prompt)
+
+  const alert = turn(page, 1).getByRole('alert')
+  await expect(alert).toContainText('This turn was interrupted')
+  await expect(alert).toContainText('Send the prompt again')
+})
+
+test('attributes QA Assets that the agent wrote to the user and the thread', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Write a test')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ write: { path: 'tests/api/cart.spec.ts', content: 'export {}\n' } }, { text: 'Done' }],
+  })
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  await sendPrompt(page, prompt)
+
+  await turn(page, 1).getByText('The agent changed QA Assets in commit').getByRole('link').click()
+  await expect(page).toHaveURL(/qa-assets\?view=commit/)
+  await expect(page.getByText('tests/api/cart.spec.ts').first()).toBeVisible()
+  await expect(page.getByText(/Quinn Engineer\s+in Chat Thread/)).toBeVisible()
+
+  await page.getByRole('link', { name: /Chat Thread/ }).click()
+  await expect(page.getByRole('heading', { name: 'Cart review' })).toBeVisible()
+  await expect(turn(page, 1)).toBeVisible()
+})
+
+test('shows which files of the agent clashed or were left out', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const path = 'tests/api/price.spec.ts'
+  await createQaAsset(adminApi, chat.project.id, path, 'export const price = 1\n')
+  const prompt = uniqueText('Change the price')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [
+      { write: { path, content: 'export const price = 2\n' } },
+      { write: { path: 'fixtures/huge.txt', content: 'x'.repeat(5_300_000) } },
+      { text: 'Written' },
+      { waitFor: prompt },
+    ],
+  })
+  const page = await signIn('viewer', chat.path)
+  await chat.sendPrompt(prompt)
+  await expect(turn(page, 1).getByText('Written')).toBeVisible()
+  await updateQaAsset(adminApi, chat.project.id, path, 'export const price = 3\n')
+  await signalRunner(stack.runnerDirectory, prompt)
+
+  await expect(turn(page, 1).getByRole('list', { name: 'Files left out' })).toHaveText(
+    'fixtures/huge.txt: too large',
+  )
+  const conflicts = turn(page, 1).getByRole('list', { name: 'Conflicts' })
+  await expect(conflicts.getByRole('link', { name: path, exact: true })).toBeVisible()
+  await conflicts.getByRole('link', { name: /^conflicts\// }).click()
+  await expect(page.getByText('export const price = 2')).toBeVisible()
+})
+
+test('a citation opens the lines of the commit that the agent saw', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const remote = await createEmptyGitRemote(stack.storage)
+  const lines = Array.from({ length: 300 }, (_, index) => `const line${index + 1} = 0\n`)
+  const commit = await remote.commit('main', {
+    'README.md': '# Shop\n',
+    'src/__long__.ts': lines.join(''),
+  })
+  const { name } = await createSyncedRepository(adminApi, chat.project.id, remote.url)
+  const prompt = uniqueText('Where is it?')
+  const citation = `${name}/src/__long__.ts:200-201`
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ text: `The limit is in ${citation}, see also \`${name}/README.md:1\`.` }],
+  })
+  const page = await signIn('viewer', chat.path)
+  await chat.sendPrompt(prompt)
+
+  await expect(turn(page, 1).getByRole('link', { name: `${name}/README.md:1` })).toBeVisible()
+  await turn(page, 1).getByRole('link', { name: citation }).click()
+
+  await expect(page).toHaveURL(new RegExp(`ref=${commit}&path=src/__long__.ts&line=200-201`))
+  const code = page.getByRole('textbox', { name: 'Source of src/__long__.ts' })
+  await expect(code.getByText('const line200 = 0')).toBeInViewport()
+  await expect(code.locator('[aria-current="location"]')).toHaveText([
+    'const line200 = 0',
+    'const line201 = 0',
+  ])
+})
+
+/** Creates a thread in a Project with one repository, which has a branch and an older commit. */
+async function createStageWithBranches(adminApi: APIRequestContext, storage: string) {
+  const chat = await createChatStage(adminApi)
+  const remote = await createEmptyGitRemote(storage)
+  const olderCommit = await remote.commit('main', { 'src/old.ts': 'export {}\n' })
+  await remote.commit('main', { 'src/new.ts': 'export {}\n' })
+  await remote.commit('feature/login', { 'src/login.ts': 'export {}\n' })
+  const { name } = await createSyncedRepository(adminApi, chat.project.id, remote.url)
+  return { chat, olderCommit, repositoryName: name }
+}
+
+function branchPicker(page: Page, repositoryName: string) {
+  return page.getByRole('button', { name: `Branch of ${repositoryName}` })
+}
+
+test('overrides a branch for one thread', async ({ adminApi, signIn, stack }) => {
+  const { chat, repositoryName } = await createStageWithBranches(adminApi, stack.storage)
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+
+  await page.getByRole('button', { name: 'Branches' }).click()
+  await expect(branchPicker(page, repositoryName)).toContainText('main')
+  await branchPicker(page, repositoryName).click()
+  await page.getByRole('option', { name: 'feature/login' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await sendPrompt(page, 'Read the login')
+  await expect(turn(page, 1).getByRole('link', { name: 'feature/login' })).toContainText(
+    '(override)',
+  )
+
+  // The thread keeps it, for teammates too.
+  const teammate = await signIn('admin', chat.path)
+  await teammate.getByRole('button', { name: '1 override' }).click()
+  await expect(branchPicker(teammate, repositoryName)).toContainText('feature/login')
+})
+
+test('lets the agent read an older commit', async ({ adminApi, signIn, stack }) => {
+  const { chat, olderCommit, repositoryName } = await createStageWithBranches(
+    adminApi,
+    stack.storage,
+  )
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+
+  await page.getByRole('button', { name: 'Branches' }).click()
+  await branchPicker(page, repositoryName).click()
+  await page.getByPlaceholder('Find a branch or tag, or paste a commit').fill(olderCommit)
+  await page.getByRole('option', { name: `Use commit ${olderCommit.slice(0, 8)}` }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await sendPrompt(page, 'Read the older code')
+
+  await expect(turn(page, 1).getByRole('link', { name: repositoryName })).toHaveAttribute(
+    'href',
+    new RegExp(`ref=${olderCommit}`),
+  )
+})
+
+test('names the repositories whose code the agent cannot read', async ({ adminApi, signIn }) => {
+  const chat = await createChatStage(adminApi)
+  const data = { name: 'Backend', remoteUrl: 'file:///no/such/repository.git' }
+  const created = await adminApi.post(`/api/v1/projects/${chat.project.id}/tracked-repositories`, {
+    data,
+  })
+  expect(created.status(), await created.text()).toBe(201)
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  await sendPrompt(page, 'Read the backend')
+
+  await expect(page.getByRole('alert').filter({ hasText: 'cannot read' })).toContainText(
+    'Backend: Not synced yet',
+  )
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('Read the backend')
+})
+
+test('starts, renames and deletes a thread', async ({ adminApi, signIn }) => {
+  const chat = await createChatStage(adminApi)
+  const page = await signIn('qa_engineer', `/projects/${chat.project.id}`)
+  const threads = page.getByRole('navigation', { name: 'Chat Threads' })
+  await expect(threads.getByRole('link', { name: 'Cart review' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'New Chat Thread' }).click()
+  const form = page.getByRole('dialog', { name: 'New Chat Thread' })
+  await expect(form.getByRole('combobox', { name: 'Target Environment' })).toContainText('dev')
+  await form.getByRole('button', { name: 'Create' }).click()
+  await chooseAuthProfile(page, chat.authProfile.name)
+  await sendPrompt(page, 'Which risks has the login?')
+  // The first prompt names the thread.
+  await expect(threads.getByRole('link', { name: 'Which risks has the login?' })).toBeVisible()
+  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
+
+  const viewer = await signIn('viewer', new URL(page.url()).pathname)
+  await expect(turn(viewer, 1)).toBeVisible()
+  await page.getByRole('button', { name: 'Actions for this Chat Thread' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const rename = page.getByRole('dialog', { name: 'Rename Chat Thread' })
+  await rename.getByLabel('Title').fill('Login risks')
+  await rename.getByRole('button', { name: 'Save' }).click()
+  await expect(threads.getByRole('link', { name: 'Login risks' })).toBeVisible()
+  await expect(viewer.getByRole('heading', { name: 'Login risks' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Actions for this Chat Thread' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete Chat Thread' }).click()
+  await expect(threads.getByRole('link', { name: 'Login risks' })).toHaveCount(0)
+  await expect(page.getByText('No Chat Thread is open')).toBeVisible()
+  await expect(viewer.getByText('This Chat Thread no longer exists')).toBeVisible()
+})
+
+test('a viewer reads and watches only', async ({ adminApi, signIn, stack }) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Look around')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ text: 'Looking' }, { waitFor: prompt }],
+  })
+  await chat.sendPrompt(prompt)
+  const page = await signIn('viewer', `/projects/${chat.project.id}`)
+  await page.getByRole('link', { name: /Cart review/ }).click()
+
+  await expect(turn(page, 1).getByText('Looking')).toBeVisible()
+  await expect(page.getByText('Your role does not allow sending prompts')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Cancel turn' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New Chat Thread' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Actions for this Chat Thread' })).toHaveCount(0)
+  await signalRunner(stack.runnerDirectory, prompt)
+  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
+})
+
+test('hostile text of the agent loads nothing and runs nothing', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const prompt = uniqueText('Read the web page')
+  const hostile = [
+    '![pixel](https://evil.example/pixel.png)',
+    '<img src="https://evil.example/raw.png" onerror="document.title=\'owned\'">',
+    '<script>document.title="owned"</script>',
+    '[run](javascript:document.title="owned")',
+    '[docs](https://docs.example/)',
+  ].join('\n\n')
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [
+      { text: hostile },
+      { tool: { name: 'WebFetch', input: { url: hostile }, output: hostile } },
+      { text: 'The end' },
+    ],
+  })
+  const page = await signIn('viewer', chat.path)
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  await chat.sendPrompt(prompt)
+  await expect(turn(page, 1).getByText('The end')).toBeVisible()
+  await turn(page, 1)
+    .getByRole('button', { name: /WebFetch/ })
+    .click()
+  await expect(turn(page, 1).getByText('Output')).toBeVisible()
+
+  await expect(
+    turn(page, 1).getByText('<script>document.title="owned"</script>').first(),
+  ).toBeVisible()
+  await expect(turn(page, 1).getByRole('link', { name: 'docs' })).toHaveAttribute(
+    'href',
+    'https://docs.example/',
+  )
+  await expect(turn(page, 1).getByRole('link', { name: 'run' })).toHaveCount(0)
+  await expect(turn(page, 1).getByRole('img')).toHaveCount(0)
+  await expect(page).not.toHaveTitle('owned')
+  expect(requests.filter((url) => url.includes('evil.example'))).toEqual([])
 })

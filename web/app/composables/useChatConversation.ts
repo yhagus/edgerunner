@@ -103,7 +103,13 @@ export function useChatConversation(threadId: string) {
   }
 
   async function send(body: Schemas['ChatThreadServiceCreateChatTurnBody']) {
-    history.value = mergeTurns(history.value, [await sendPrompt(threadId, body)])
+    try {
+      history.value = mergeTurns(history.value, [await sendPrompt(threadId, body)])
+    } catch (failure) {
+      // Shows the turn that somebody else was faster with.
+      if (apiErrorOf(failure)?.code === 'CHAT_THREAD_BUSY') void load()
+      throw failure
+    }
     void loadThread()
   }
 

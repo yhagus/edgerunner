@@ -65,7 +65,11 @@ export function openLiveStream(options: LiveStreamOptions): LiveStream {
 
   function retryLater() {
     options.onStatus('reconnecting')
-    const delay = Math.min(firstRetryMilliseconds * 2 ** failuresInARow, longestRetryMilliseconds)
+    // At once the first time, because most often only the URL has expired.
+    const delay =
+      failuresInARow === 0
+        ? 0
+        : Math.min(firstRetryMilliseconds * 2 ** (failuresInARow - 1), longestRetryMilliseconds)
     failuresInARow += 1
     retryTimer = setTimeout(() => void connect(), delay)
   }

@@ -58,16 +58,14 @@ function savedLink(path: string) {
           :to="qaAssetLink(projectId, { path })"
           class="font-mono text-xs text-primary hover:underline"
           >{{ path }}</NuxtLink
-        >
-        <template v-if="savedAs">
-          , saved as
+        ><template v-if="savedAs"
+          >, saved as
           <NuxtLink
             :to="savedLink(savedAs)"
             class="font-mono text-xs text-primary hover:underline"
             >{{ savedAs }}</NuxtLink
-          >
-        </template>
-        <template v-else>, which the agent had deleted</template>
+          ></template
+        ><template v-else>, which the agent had deleted</template>
       </li>
     </ul>
     <p v-if="assets.conflictsTotal > assets.conflicts.length">
