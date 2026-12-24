@@ -12,7 +12,7 @@ import (
 // chatFeature serves Chat Threads and runs their turns.
 type chatFeature struct {
 	threads *service.ChatThreadService
-	worker  *data.ChatTurnWorker
+	worker  *data.TaskWorker
 	jobs    []biz.PeriodicJob
 	// close releases the queue connection after the servers stop.
 	close func()

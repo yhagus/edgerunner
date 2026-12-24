@@ -65,7 +65,7 @@ type gitFeature struct {
 	// mirrors and assetStore are what Workspaces are made of.
 	mirrors    *gitstore.Mirrors
 	assetStore gitstore.Assets
-	worker     *data.GitSyncWorker
+	worker     *data.TaskWorker
 	// syncDue queues the syncs that worker runs.
 	syncDue biz.PeriodicJob
 	// close releases the queue connection after the servers stop.

@@ -472,3 +472,19 @@ func TestArtifactFilesHaveTheirOwnThrottle(t *testing.T) {
 	srv.Do(t, "GET", artifactPath(video.ID, video.Name), viewer.AccessToken, nil).WantError(t, 429, "RATE_LIMITED")
 	srv.Do(t, "GET", "/api/v1/projects", viewer.AccessToken, nil).Want(t, 200, nil)
 }
+
+// A run that changes at the same moment, again and again, is no fault of the
+// server: the client can try once more.
+func TestCancelGivesUpOnARunThatKeepsChanging(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	dev := newTracker(t, stack.Start(t, "api")).environment(t, "dev")
+	run := dev.launch(t, nil)
+	_, err := stack.OpenDB(t).ExecContext(t.Context(), `
+		CREATE FUNCTION too_late() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END';
+		CREATE TRIGGER too_late BEFORE UPDATE ON test_runs FOR EACH ROW EXECUTE FUNCTION too_late()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev.srv.Do(t, "POST", testRunsPath(dev.project)+"/"+run.ID+"/cancel", dev.account.AccessToken, nil).WantError(t, 503, "SERVICE_UNAVAILABLE")
+}

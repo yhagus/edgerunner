@@ -628,3 +628,28 @@ func TestGitDiffIsBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestGitContains(t *testing.T) {
+	t.Parallel()
+	remote := support.NewRemote(t)
+	longHistory(t, remote.Dir)
+	remote.Commit(t, "unrelated", "a.txt", "a")
+	repo := openRepository(t, remote.Dir)
+	sha := func(revision string) string { return support.Git(t, remote.Dir, "rev-parse", revision) }
+	for _, c := range []struct {
+		ref, commit string
+		want        bool
+	}{
+		{"main", "main", true}, {"main", "main~1", true}, {"main", "main~2599", true}, {"main", "main~2001", true}, {"main", "main~100^2", true},
+		{"side", "main", false}, {"main~1", "main", false}, {"main~100^2", "main~100^1", false}, {"unrelated", "main~2599", false}, {"main", "unrelated", false},
+	} {
+		if got, err := gitstore.Contains(t.Context(), repo, sha(c.ref), sha(c.commit)); err != nil || got != c.want {
+			t.Errorf("%s contains %s = %t, %v, want %t", c.ref, c.commit, got, err, c.want)
+		}
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := gitstore.Contains(ended, repo, "main", sha("main~2000")); !errors.Is(err, context.Canceled) {
+		t.Errorf("Contains with an ended context = %v", err)
+	}
+}

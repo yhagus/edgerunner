@@ -118,7 +118,8 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) error {
 		defer stop()
 		defer d.startBrake(script.AuthState)()
 	}
-	p := &process{daemon: d, stream: stream, files: files, interrupted: make(chan struct{}), answers: make(chan []byte, 1)}
+	p := &process{daemon: d, stream: stream, files: files, interrupted: make(chan struct{}), answers: make(chan []byte, 1),
+		exploring: program == ProgramPlaywright && start.GetEnv()[protocol.VariableMode] == protocol.ModeExploratory}
 	go p.read() // It ends with the stream, right after this function.
 	code, err := p.run(start, script)
 	if err != nil {
@@ -193,11 +194,17 @@ type process struct {
 	// answers gets the messages of the control plane: from the Platform MCP
 	// server, or the steps of an exploratory run.
 	answers chan []byte
-	// closed is set when an exploratory run was told to end.
+	// exploring is set in an exploratory run.
+	exploring bool
+	// closed is set when it was told to end.
 	closed bool
 
 	sending sync.Mutex
 	calls   int
+	// messages counts the answers of the model in a turn, and usage is what the
+	// first of them used.
+	messages int
+	usage    map[string]any
 }
 
 // read receives what the control plane sends while the program runs.
@@ -212,6 +219,14 @@ func (p *process) read() {
 		case *protocol.RunRequest_Interrupt:
 			interrupt()
 		case *protocol.RunRequest_Tool:
+			if p.exploring {
+				// Before a script that is busy answers it, so that a test can tell that
+				// a call has begun.
+				if err := writeJSON(filepath.Join(p.launcher.Dir, commandsDir), p.launcher.nextName(), json.RawMessage(m.Tool)); err != nil {
+					p.kill()
+					return
+				}
+			}
 			select {
 			case p.answers <- m.Tool:
 			case <-p.stream.Context().Done():
@@ -267,7 +282,7 @@ var (
 // the stream.
 func (p *process) run(start *protocol.Start, script Script) (int, error) {
 	if start.GetProgram() == protocol.Program_PROGRAM_PLAYWRIGHT {
-		if start.GetEnv()[protocol.VariableMode] == protocol.ModeExploratory {
+		if p.exploring {
 			return p.explore(script.Playwright)
 		}
 		code, err := p.playwright(script.Playwright)

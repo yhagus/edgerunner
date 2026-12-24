@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Reported tells whether u comes from a report by Claude Code. Without one,
+// Reported tells whether Claude Code reported anything that u counts. If not,
 // the zero tokens and cost only mean that they are unknown.
 func (u TurnUsage) Reported() bool {
 	return u.CostKnown || u.ModelCalls > 0 || u.InputTokens > 0 || u.OutputTokens > 0

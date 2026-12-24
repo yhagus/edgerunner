@@ -3,7 +3,6 @@ package fake
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 
 	"edgerunner/internal/runner/protocol"
 )
@@ -36,9 +35,6 @@ func (p *process) answerNext(answer protocol.Answer) error {
 	}
 	var command protocol.Command
 	if err := json.Unmarshal(message, &command); err != nil {
-		return err
-	}
-	if err := writeJSON(filepath.Join(p.launcher.Dir, commandsDir), p.launcher.nextName(), command); err != nil {
 		return err
 	}
 	if command.Close {

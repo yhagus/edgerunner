@@ -1,8 +1,11 @@
 package platform_test
 
 import (
+	"bytes"
 	"errors"
 	"maps"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"edgerunner/internal/biz"
@@ -36,6 +39,13 @@ func TestResolveTargetEnvironment(t *testing.T) {
 	// A tag named like a branch loses to it.
 	support.Git(t, frontend.Dir, "tag", "develop", tagged)
 	api := backend.Commit(t, "main", "main.go", "package main")
+	// Larger than what is read to find a commit.
+	message := filepath.Join(t.TempDir(), "message")
+	if err := os.WriteFile(message, bytes.Repeat([]byte("large\n"), 3<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	huge := support.Git(t, frontend.Dir, "commit-tree", "-F", message, tagged+"^{tree}")
+	support.Git(t, frontend.Dir, "update-ref", "refs/heads/huge", huge)
 	blob := support.Git(t, frontend.Dir, "rev-parse", "main:index.html")
 
 	stack := support.NewStack(t, localRemotes)
@@ -69,7 +79,7 @@ func TestResolveTargetEnvironment(t *testing.T) {
 		t.Errorf("without overrides = %v, want %v", got, want)
 	}
 	for ref, commit := range map[string]string{
-		"main": main, "v1.0": tagged, tagged: tagged, "develop": develop, "refs/tags/develop": tagged, "refs/heads/main": main,
+		"main": main, "v1.0": tagged, tagged: tagged, tagged[:10]: tagged, "develop": develop, "refs/tags/develop": tagged, "refs/heads/main": main,
 	} {
 		want := map[string]string{"API default_branch main": api, "Frontend override " + ref: commit}
 		if got := commits(map[string]string{webRepo.ID: ref}); !maps.Equal(got, want) {
@@ -78,7 +88,7 @@ func TestResolveTargetEnvironment(t *testing.T) {
 	}
 
 	// Nothing falls back to other code than was asked for.
-	for _, ref := range []string{"", "gone", "HEAD", "../../HEAD", "main~1", tagged[:10], api, blob} {
+	for _, ref := range []string{"", "gone", "HEAD", "../../HEAD", "main~1", tagged[:6], api, blob, "huge", huge} {
 		_, err := resolve(map[string]string{webRepo.ID: ref})
 		unresolved, ok := errors.AsType[*biz.UnresolvedRefsError](err)
 		if !ok || !errors.Is(err, biz.RefsUnresolved) {

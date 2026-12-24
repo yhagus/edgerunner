@@ -278,19 +278,20 @@ type TurnResult struct {
 	Text  string
 	Usage TurnUsage
 	// Transcript is what the next turn needs to continue the conversation. It
-	// is empty when none could be saved: then the previous one is still the
-	// latest. It holds everything the agent saw, so treat it as sensitive.
+	// is empty when none could be saved, or when it is too large: then the
+	// previous one is still the latest. It holds everything the agent saw, so treat it as sensitive.
 	Transcript []byte
 	// Unreadable counts the output lines that could not be understood.
 	Unreadable int
 }
 
-// TurnUsage is what a turn consumed. Claude Code reports it at the end, so
-// all but the durations are zero for a turn that did not get there.
+// TurnUsage is what a turn consumed. The cost comes with the last words of
+// Claude Code, so it is unknown when that was killed. The tokens are those of
+// the answers until then.
 type TurnUsage struct {
 	InputTokens, OutputTokens            int64
 	CacheCreationTokens, CacheReadTokens int64
-	// ModelCalls counts the requests of the main conversation.
+	// ModelCalls counts the answers of the model in the main conversation.
 	ModelCalls int64
 	// CostUSD is Claude Code's estimate for this turn, not a bill. It is a
 	// guess when CostKnown is false, because the model has no list price.

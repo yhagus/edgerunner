@@ -310,3 +310,125 @@ func TestWebhookInput(t *testing.T) {
 		}
 	}
 }
+
+// TestDueTimesWithoutARunAreReported covers a schedule that cannot launch
+// anything: each reason is reported once, until a run could be launched again.
+func TestDueTimesWithoutARunAreReported(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, localReceivers)
+	db := stack.OpenDB(t)
+	srv := stack.Start(t)
+	dev := newTracker(t, srv).environment(t, "dev")
+	admin, owner := srv.SignIn(t, biz.RoleAdmin), srv.NewAccount(t, biz.RoleQAEngineer)
+	preset := dev.preset(t, "API", nil)
+	hook := newReceiver(t)
+	var s scheduledRun
+	srv.Do(t, "POST", schedulesPath(dev.project), owner.AccessToken, map[string]any{"name": "Nightly", "runPresetId": preset.ID, "cron": "0 2 * * *", "timeZone": "UTC",
+		"webhook": map[string]any{"kind": "generic", "url": hook.URL}}).Want(t, 201, &s)
+
+	// expect makes the schedule due and waits until count messages were sent.
+	expect := func(code string, r *receiver, count int) scheduledRun {
+		t.Helper()
+		due := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
+		makeDue(t, db, s.ID, due)
+		got := dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool {
+			return s.LastDue != nil && s.LastDue.DueAt.Equal(due) && (count == 0 || deliveredOr("delivered")(s)) && (code != "" || finished(testRun{FinishedAt: s.LastRun.FinishedAt}))
+		})
+		if messages := r.received(); got.LastDue.Code != code || len(messages) != count {
+			t.Fatalf("%d messages after %+v, want %d after %q", len(messages), got.LastDue, count, code)
+		}
+		return got
+	}
+	account := func(action string) {
+		t.Helper()
+		srv.Do(t, "POST", "/api/v1/users/"+owner.ID+"/"+action, admin.AccessToken, nil).Want(t, 200, nil)
+	}
+	account("deactivate")
+	got := expect("OWNER_DEACTIVATED", hook, 1)
+	if d := got.Webhook.LastDelivery; d.TestRunID != "" || d.DueCode != "OWNER_DEACTIVATED" || d.DueMessage != got.LastDue.Message {
+		t.Errorf("delivery = %+v", d)
+	}
+	var message struct {
+		Event, DeliveryID                             string
+		Project, ScheduledRun, RunPreset, Environment struct{ ID, Name string }
+		TestRun                                       any
+		DueTime                                       struct {
+			DueAt                time.Time
+			Reason, Message, URL string
+		}
+	}
+	if err := json.Unmarshal([]byte(hook.received()[0].body), &message); err != nil {
+		t.Fatal(err)
+	}
+	if message.Event != "scheduled_run.not_launched" || message.DeliveryID == "" || message.TestRun != nil || message.ScheduledRun.ID != s.ID || message.RunPreset.Name != "API" ||
+		message.Environment.ID != dev.id || message.Environment.Name != "dev" || message.Project.Name != "Rights" || !message.DueTime.DueAt.Equal(got.LastDue.DueAt) ||
+		message.DueTime.Reason != "OWNER_DEACTIVATED" || message.DueTime.Message != got.LastDue.Message ||
+		message.DueTime.URL != "https://qa.acme.test/projects/"+dev.project.ID+"/test-runs/schedules" {
+		t.Errorf("message = %s", hook.received()[0].body)
+	}
+	expect("OWNER_DEACTIVATED", hook, 1) // Known already.
+	account("reactivate")
+	expect("", hook, 1)
+	account("deactivate")
+	expect("OWNER_DEACTIVATED", hook, 2) // Again, after it worked.
+
+	// A new receiver knows nothing yet.
+	next := newReceiver(t)
+	srv.Do(t, "PUT", schedulesPath(dev.project)+"/"+s.ID+"/webhook", dev.account.AccessToken, map[string]any{"kind": "slack", "url": next.URL}).Want(t, 200, nil)
+	expect("OWNER_DEACTIVATED", next, 1)
+	account("reactivate")
+	srv.Do(t, "DELETE", environmentsPath(dev.project)+"/"+dev.id, dev.account.AccessToken, nil).Want(t, 204, nil)
+	expect("ENVIRONMENT_MISSING", next, 2)
+	if body := next.received()[1].body; !strings.Contains(body, "The Target Environment of the Run Preset was deleted") || strings.Contains(body, "Tests: ") {
+		t.Errorf("message to Slack = %s", body)
+	}
+}
+
+// A time that is skipped because the previous run goes on is no trouble.
+func TestSkippedDueTimeIsNotReported(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, localReceivers)
+	db := stack.OpenDB(t)
+	dev := newTracker(t, stack.Start(t)).environment(t, "dev")
+	hook := newReceiver(t)
+	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{{WaitFor: "go on"}}})
+	s := dev.schedule(t, dev.preset(t, "Slow", nil), "Slow", map[string]any{"webhook": map[string]any{"kind": "generic", "url": hook.URL}})
+	makeDue(t, db, s.ID, time.Now())
+	dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool { return s.LastRun != nil })
+	makeDue(t, db, s.ID, time.Now())
+	if got := dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool { return s.LastDue.Outcome == "skipped" }); got.Webhook.LastDelivery != nil {
+		t.Errorf("delivery = %+v, want none", got.Webhook.LastDelivery)
+	}
+	stack.SignalRunner(t, "go on")
+}
+
+// TestOutageIsReportedWhenItsDueTimeIsGivenUp has a schedule that is due more
+// often than launchPatience, so the next time ends the attempts at the one before.
+func TestOutageIsReportedWhenItsDueTimeIsGivenUp(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, localReceivers)
+	dev := newTracker(t, stack.Start(t, "api")).environment(t, "dev")
+	s := dev.schedule(t, dev.preset(t, "API", nil), "Often", map[string]any{"cron": "*/10 * * * *", "webhook": map[string]any{"kind": "generic", "url": "http://127.0.0.1:1/"}})
+	now := s.NextRunAt.Add(time.Second)
+	uc, _ := newDispatcher(t, stack, noQueue{}, func() time.Time { return now })
+	uc.Users = brokenUsers{}
+	dispatch := func() scheduledRun {
+		t.Helper()
+		if err := uc.Dispatch(t.Context()); err == nil {
+			t.Error("Dispatch hides that a run could not be created")
+		}
+		return dev.scheduled(t, s.ID)
+	}
+	if got := dispatch(); got.Webhook.LastDelivery != nil {
+		t.Errorf("delivery = %+v while the time is tried again", got.Webhook.LastDelivery)
+	}
+	now = now.Add(10 * time.Minute)
+	first := dispatch().Webhook.LastDelivery
+	if first == nil || first.DueCode != "INTERNAL" || first.TestRunID != "" {
+		t.Fatalf("delivery = %+v, want one about the outage", first)
+	}
+	now = now.Add(10 * time.Minute)
+	if again := dispatch().Webhook.LastDelivery; again.Status != "pending" || !again.NextAttemptAt.Equal(*first.NextAttemptAt) {
+		t.Errorf("delivery = %+v, want still %+v", again, first)
+	}
+}

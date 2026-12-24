@@ -83,7 +83,7 @@ func (x *ChatUser) GetName() string {
 type BranchOverride struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	// A branch, a tag or a full commit SHA.
+	// A branch, a tag or a commit SHA of at least 7 digits.
 	Ref           string `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -745,8 +745,10 @@ type ChatItem struct {
 	// Set on type tool, null otherwise.
 	Tool *ChatToolUse `protobuf:"bytes,3,opt,name=tool,proto3" json:"tool,omitempty"`
 	// Set on type notice: retry (a request to the model is repeated),
-	// tool_denied (the agent asked for something it may not do) or
-	// mcp_unavailable (the text names an MCP server that did not connect).
+	// tool_denied (the agent asked for something it may not do),
+	// mcp_unavailable (the text names an MCP server that did not connect) or
+	// conversation_not_saved (the agent will not remember the turn; the text says
+	// so, and which turn the next one goes on after).
 	Notice        string `protobuf:"bytes,4,opt,name=notice,proto3" json:"notice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

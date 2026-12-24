@@ -72,14 +72,13 @@ func TestAgentWaitsWhileAPersonHasControl(t *testing.T) {
 	}
 
 	// Now somebody comes in the middle of a step.
-	for asked := 0; asked < 3; time.Sleep(20 * time.Millisecond) {
+	for asked := 0; asked < 4; time.Sleep(20 * time.Millisecond) { // The last one waits for the slow page.
 		commands, err := fake.ReadCommands(stack.Env["RUNNER_FAKE_DIR"])
 		if err != nil {
 			t.Fatal(err)
 		}
 		asked = len(commands)
 	}
-	time.Sleep(200 * time.Millisecond) // The next call has begun, and waits for the slow page.
 	held = p.claim(t, run, c.account, "")
 	awaitTakeover(t, events, "pausing", "")
 	stack.SignalRunner(t, "slow page")

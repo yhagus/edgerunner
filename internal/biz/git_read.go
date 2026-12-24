@@ -45,6 +45,9 @@ type GitReader interface {
 	// from their merge base to head, as in a pull request. Refs without a
 	// common commit are compared directly.
 	Compare(ctx context.Context, base, head, path string) (GitComparison, error)
+	// Contains reports whether commit is ref or one of its ancestors. That can
+	// take long for an old commit in a large history.
+	Contains(ctx context.Context, ref, commit string) (bool, error)
 }
 
 // GitRef is a branch or tag.

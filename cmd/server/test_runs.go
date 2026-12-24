@@ -16,7 +16,7 @@ type testRunFeature struct {
 	service    *service.TestRunService
 	takeovers  *service.InteractiveTakeoverService
 	authStates *service.BrowserAuthStateService
-	worker     *data.TestRunServer
+	worker     *data.TaskWorker
 	// tools are the Platform MCP tools that run Playwright.
 	tools biz.TurnTools
 	// recover ends the runs that a crash left.
@@ -44,7 +44,7 @@ func newTestRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store,
 		service:    &service.TestRunService{Runs: runs, Auth: auth},
 		takeovers:  &service.InteractiveTakeoverService{Runs: runs},
 		authStates: &service.BrowserAuthStateService{Runs: runs},
-		worker:     data.NewTestRunServer(cfg.RedisAddr, int(cfg.RedisDb), logger, worker.Execute),
+		worker:     data.NewTestRunWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, worker.Execute),
 		tools:      runs.ForTurn,
 		recover:    worker.RecoverJob(),
 		close:      func() { queue.Close() },

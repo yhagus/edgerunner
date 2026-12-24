@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"edgerunner/internal/redact"
 )
@@ -17,6 +18,9 @@ const (
 	// a reference keeps.
 	maxExcerptLines = 40
 	maxExcerpt      = 4000
+	// branchCheckTimeout is how long the code references of one finding may take
+	// to look for their commits on their branches.
+	branchCheckTimeout = 3 * time.Second
 )
 
 var tooManyReferences = invalidFinding("codeReferences", fmt.Sprintf("Must have at most %d code references", maxFindingReferences))
@@ -24,7 +28,8 @@ var tooManyReferences = invalidFinding("codeReferences", fmt.Sprintf("Must have 
 // CodeLocation names lines of a file in a Tracked Repository.
 type CodeLocation struct {
 	RepositoryID string
-	// Branch is where the code was found, or empty. Commit is a SHA. A
+	// Branch is where the code was found, or empty. That of a CodeReference had
+	// Commit in its history when the reference was made. Commit is a SHA. A
 	// CodeReference has the full one; asked for without one, the location is on
 	// the tip of the branch, and without both on that of the default branch.
 	Branch, Commit string
@@ -53,10 +58,12 @@ func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFindin
 	if len(locations) > maxFindingReferences {
 		return tooManyReferences
 	}
+	branchCtx, stop := context.WithTimeout(ctx, branchCheckTimeout)
+	defer stop()
+	branches := branchCheck{ctx: branchCtx, known: map[[3]string]bool{}}
 	references := make([]CodeReference, 0, len(locations))
 	var repositories []TrackedRepository
 	for i, location := range locations {
-		location.RepositoryID = strings.ToLower(location.RepositoryID)
 		location.EndLine = cmp.Or(location.EndLine, location.StartLine)
 		if kept := slices.IndexFunc(f.CodeReferences, func(r CodeReference) bool { return r.CodeLocation == location }); kept >= 0 {
 			references = append(references, f.CodeReferences[kept])
@@ -71,7 +78,7 @@ func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFindin
 				return err
 			}
 		}
-		reference, err := uc.pin(ctx, repositories, location, hide)
+		reference, err := uc.pin(ctx, repositories, location, branches, hide)
 		if invalid, ok := errors.AsType[*InvalidField](err); ok {
 			return invalidFinding("codeReferences."+strconv.Itoa(i)+"."+invalid.Field, invalid.Reason)
 		}
@@ -87,7 +94,7 @@ func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFindin
 // pin resolves a location to a commit and copies the code. It returns an
 // *InvalidField, named after a field of the location, when there is no such
 // code in repositories.
-func (uc QAFindingUsecase) pin(ctx context.Context, repositories []TrackedRepository, at CodeLocation, hide redact.Strict) (CodeReference, error) {
+func (uc QAFindingUsecase) pin(ctx context.Context, repositories []TrackedRepository, at CodeLocation, branches branchCheck, hide redact.Strict) (CodeReference, error) {
 	found := slices.IndexFunc(repositories, func(r TrackedRepository) bool { return r.ID == at.RepositoryID })
 	if found < 0 {
 		return CodeReference{}, invalidFinding("repositoryId", "Must be a Tracked Repository of the Project")
@@ -106,13 +113,13 @@ func (uc QAFindingUsecase) pin(ctx context.Context, repositories []TrackedReposi
 	if err != nil {
 		return CodeReference{}, err
 	}
-	asked := at.Commit
+	asked, tip := at.Commit, ""
 	if at.Branch == "" && at.Commit == "" {
 		at.Branch = repository.DefaultBranch
 	}
 	if at.Branch != "" {
-		tip, exists, err := branchTip(ctx, reader, at.Branch)
-		if err != nil {
+		var exists bool
+		if tip, exists, err = branchTip(ctx, reader, at.Branch); err != nil {
 			return CodeReference{}, err
 		}
 		if !exists {
@@ -130,9 +137,41 @@ func (uc QAFindingUsecase) pin(ctx context.Context, repositories []TrackedReposi
 		return CodeReference{}, err
 	}
 	at.Commit = file.Commit
+	if at.Branch != "" && at.Commit != tip {
+		// The branch may have been rewritten since the user or the agent saw the
+		// code there. The commit still says exactly what they saw.
+		if on, err := branches.contains(reader, at); err != nil {
+			return CodeReference{}, err
+		} else if !on {
+			at.Branch = ""
+		}
+	}
 	reference := CodeReference{CodeLocation: at, RepositoryName: repository.Name}
 	reference.Excerpt, reference.ExcerptTruncated, err = excerptOf(file, at, hide)
 	return reference, err
+}
+
+// branchCheck looks for commits on branches until ctx, which covers all code
+// references of one finding, ends.
+type branchCheck struct {
+	ctx context.Context
+	// known holds the answers by repository, branch and commit.
+	known map[[3]string]bool
+}
+
+// contains reports whether the branch of a location has its commit. The answer
+// is no when that takes too long to find out.
+func (c branchCheck) contains(reader GitReader, at CodeLocation) (bool, error) {
+	key := [3]string{at.RepositoryID, at.Branch, at.Commit}
+	if on, ok := c.known[key]; ok {
+		return on, nil
+	}
+	on, err := reader.Contains(c.ctx, "refs/heads/"+at.Branch, at.Commit)
+	if errors.Is(err, GitReadTimedOut) || errors.Is(err, GitRefNotFound) { // Or the branch was deleted just now.
+		on, err = false, nil
+	}
+	c.known[key] = on
+	return on, err
 }
 
 // branchTip returns the commit that a branch names.

@@ -8,11 +8,6 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
-
-	"edgerunner/internal/telemetry"
 )
 
 const (
@@ -65,72 +60,11 @@ func (q *ChatTurnQueue) revive(turnID string) error {
 	return q.inspector.RunTask(chatQueue, turnID)
 }
 
-// ChatTurnWorker executes queued turns. It runs as a Kratos server.
-type ChatTurnWorker struct {
-	server *asynq.Server
-	run    func(ctx context.Context, turnID string) error
-
-	// ctx ends when the worker stops, which interrupts running turns.
-	ctx    context.Context
-	cancel context.CancelCauseFunc
-}
-
 // NewChatTurnWorker prepares a worker that passes the IDs of queued turns to
-// run.
-func NewChatTurnWorker(addr string, db int, logger *slog.Logger, run func(context.Context, string) error) *ChatTurnWorker {
-	logger = logger.With("component", "chat")
-	w := &ChatTurnWorker{run: run}
-	w.ctx, w.cancel = context.WithCancelCause(context.Background())
-	w.server = asynq.NewServer(queueRedis(addr, db), asynq.Config{
-		Concurrency:     runnerTasks,
-		Queues:          map[string]int{chatQueue: 1},
-		BaseContext:     func() context.Context { return w.ctx },
-		ShutdownTimeout: 12 * time.Second, // Kratos waits for 15.
-		RetryDelayFunc:  func(int, error, *asynq.Task) time.Duration { return chatTurnRetryDelay },
-		Logger:          queueLogger{logger},
-		LogLevel:        asynq.WarnLevel,
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
-			logger.Warn("chat turn not finished", "error", err)
-		}),
-	})
-	return w
-}
-
-// Start blocks until Stop, as Kratos expects of a server.
-func (w *ChatTurnWorker) Start(context.Context) error {
-	if err := w.server.Start(asynq.HandlerFunc(w.process)); err != nil {
-		return err
-	}
-	<-w.ctx.Done()
-	return nil
-}
-
-// Stop interrupts running turns and waits until their ends are stored. Queued
-// turns wait for another worker.
-func (w *ChatTurnWorker) Stop(ctx context.Context) error {
-	w.cancel(errors.New("worker stopping"))
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		w.server.Shutdown()
-	}()
-	select {
-	case <-finished:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (w *ChatTurnWorker) process(ctx context.Context, t *asynq.Task) error {
-	id := string(t.Payload())
-	ctx, span := telemetry.Tracer().Start(ctx, "chat.turn", trace.WithSpanKind(trace.SpanKindConsumer),
-		trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("chat_turn.id", id)))
-	defer span.End()
-	err := w.run(ctx, id)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "turn not finished")
-	}
-	return err
+// run. When it stops, it interrupts running turns and waits until their ends are
+// stored.
+func NewChatTurnWorker(addr string, db int, logger *slog.Logger, run func(context.Context, string) error) *TaskWorker {
+	return newTaskWorker(addr, db, logger, taskOptions{queue: chatQueue, concurrency: runnerTasks, component: "chat",
+		span: "chat.turn", id: "chat_turn.id", failure: "chat turn not finished",
+		retryDelay: chatTurnRetryDelay, interrupt: true, shutdownTimeout: 12 * time.Second}, run) // Kratos waits for 15.
 }

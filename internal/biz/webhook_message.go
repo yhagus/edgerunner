@@ -25,12 +25,14 @@ const (
 type webhookEvent struct {
 	Event string `json:"event"`
 	// DeliveryID is the same when a message arrives twice.
-	DeliveryID      string            `json:"deliveryId"`
-	Project         webhookReference  `json:"project"`
-	ScheduledRun    webhookReference  `json:"scheduledRun"`
-	RunPreset       webhookReference  `json:"runPreset"`
-	Environment     webhookReference  `json:"environment"`
-	TestRun         webhookTestRun    `json:"testRun"`
+	DeliveryID   string           `json:"deliveryId"`
+	Project      webhookReference `json:"project"`
+	ScheduledRun webhookReference `json:"scheduledRun"`
+	RunPreset    webhookReference `json:"runPreset"`
+	Environment  webhookReference `json:"environment"`
+	// TestRun is set in webhookRunFailed, and DueTime in webhookNotLaunched.
+	TestRun         *webhookTestRun   `json:"testRun,omitempty"`
+	DueTime         *webhookDueTime   `json:"dueTime,omitempty"`
 	FailedTests     []webhookTestCase `json:"failedTests"`
 	FailedTestCount int               `json:"failedTestCount"`
 }
@@ -53,19 +55,39 @@ type webhookTestRun struct {
 	FinishedAt *time.Time     `json:"finishedAt"`
 }
 
+// webhookDueTime is a time at which no Test Run could be created.
+type webhookDueTime struct {
+	DueAt   time.Time `json:"dueAt"`
+	Reason  DueReason `json:"reason"`
+	Message string    `json:"message"`
+	// URL is that of the Scheduled Runs.
+	URL string `json:"url"`
+}
+
 type webhookTestCase struct {
 	Title string `json:"title"`
 	File  string `json:"file"`
 	Line  int    `json:"line"`
 }
 
-const webhookRunFailed = "scheduled_run.failed"
+// The events.
+const (
+	webhookRunFailed   = "scheduled_run.failed"
+	webhookNotLaunched = "scheduled_run.not_launched"
+)
 
-func newWebhookEvent(dashboard string, project Project, run TestRun, tests []TestResult, count int) webhookEvent {
+func newDueTimeEvent(dashboard string, project Project, schedule ScheduledRun, preset RunPreset, d WebhookDelivery) webhookEvent {
+	return webhookEvent{Event: webhookNotLaunched, DeliveryID: d.ID, Project: webhookReference{project.ID, webhookText(project.Name)},
+		ScheduledRun: webhookReference{schedule.ID, webhookText(schedule.Name)}, RunPreset: webhookReference{preset.ID, webhookText(preset.Name)},
+		Environment: webhookReference{preset.EnvironmentID, webhookText(preset.EnvironmentName)}, FailedTests: []webhookTestCase{},
+		DueTime: &webhookDueTime{DueAt: d.Due.DueAt, Reason: d.Due.Reason, Message: d.Due.Reason.Message(), URL: dashboard + "/projects/" + project.ID + "/test-runs/schedules"}}
+}
+
+func newTestRunEvent(dashboard string, project Project, run TestRun, tests []TestResult, count int) webhookEvent {
 	e := webhookEvent{Event: webhookRunFailed, DeliveryID: run.ID, Project: webhookReference{project.ID, webhookText(project.Name)},
 		ScheduledRun: webhookReference{run.Schedule.ID, webhookText(run.Schedule.Name)}, RunPreset: webhookReference{run.Preset.ID, webhookText(run.Preset.Name)},
 		Environment: webhookReference{run.Environment.ID, webhookText(run.Environment.Name)},
-		TestRun: webhookTestRun{ID: run.ID, URL: dashboard + "/projects/" + project.ID + "/test-runs/" + run.ID, Status: run.Status, Mode: run.Selection.Mode,
+		TestRun: &webhookTestRun{ID: run.ID, URL: dashboard + "/projects/" + project.ID + "/test-runs/" + run.ID, Status: run.Status, Mode: run.Selection.Mode,
 			Reason: string(run.Failure.Code), Message: run.Failure.Code.Message(), Counts: run.Counts, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt},
 		FailedTests: make([]webhookTestCase, len(tests)), FailedTestCount: count}
 	for i, t := range tests {
@@ -100,18 +122,35 @@ func (e webhookEvent) encode(kind WebhookKind) ([]byte, error) {
 // title and lines say the same as the event, with the texts of the Project
 // passed through escape.
 func (e webhookEvent) title(escape func(string) string) string {
-	return "Scheduled Run failed: " + escape(e.ScheduledRun.Name)
+	return e.headline() + ": " + escape(e.ScheduledRun.Name)
+}
+
+func (e webhookEvent) headline() string {
+	if e.DueTime != nil {
+		return "Scheduled Run not launched"
+	}
+	return "Scheduled Run failed"
+}
+
+// link returns where the dashboard shows more, and what to call it.
+func (e webhookEvent) link() (url, name string) {
+	if e.DueTime != nil {
+		return e.DueTime.URL, "Open the Scheduled Runs"
+	}
+	return e.TestRun.URL, "Open the Test Run"
 }
 
 func (e webhookEvent) lines(escape func(string) string) []string {
-	c := e.TestRun.Counts
-	lines := []string{
-		"Project: " + escape(e.Project.Name),
-		"Run Preset: " + escape(e.RunPreset.Name),
-		"Target Environment: " + escape(e.Environment.Name),
-		"Result: " + e.TestRun.Message,
-		fmt.Sprintf("Tests: %d failed, %d passed, %d flaky, %d skipped", c.Failed, c.Passed, c.Flaky, c.Skipped),
+	lines := []string{"Project: " + escape(e.Project.Name), "Run Preset: " + escape(e.RunPreset.Name)}
+	if e.Environment.Name != "" { // Else it was deleted.
+		lines = append(lines, "Target Environment: "+escape(e.Environment.Name))
 	}
+	if e.DueTime != nil {
+		return append(lines, "Due at: "+e.DueTime.DueAt.UTC().Format("2006-01-02 15:04 MST"), "Reason: "+e.DueTime.Message)
+	}
+	c := e.TestRun.Counts
+	lines = append(lines, "Result: "+e.TestRun.Message,
+		fmt.Sprintf("Tests: %d failed, %d passed, %d flaky, %d skipped", c.Failed, c.Passed, c.Flaky, c.Skipped))
 	length := utf8.RuneCountInString(strings.Join(lines, "\n"))
 	named := 0
 	for _, t := range e.FailedTests {
@@ -162,10 +201,11 @@ func (e webhookEvent) slack() slackMessage {
 	section := func(kind, text string) slackBlock {
 		return slackBlock{Type: "section", Text: slackText{Type: kind, Text: text}}
 	}
+	url, name := e.link()
 	return slackMessage{Text: e.title(escape), Blocks: []slackBlock{
 		section("plain_text", e.title(escape)),
 		section("plain_text", strings.Join(e.lines(escape), "\n")),
-		section("mrkdwn", "<"+slackEscape.Replace(e.TestRun.URL)+"|Open the Test Run>"),
+		section("mrkdwn", "<"+slackEscape.Replace(url)+"|"+name+">"),
 	}}
 }
 
@@ -190,9 +230,10 @@ const discordRed = 0xD92D20
 
 func (e webhookEvent) discord() discordMessage {
 	escape := func(text string) string { return noMention(discordEscape.Replace(text)) }
+	url, _ := e.link()
 	return discordMessage{AllowedMentions: discordMentions{Parse: []string{}}, Embeds: []discordEmbed{{
 		// Discord cuts nothing: it refuses a title over 256 characters.
-		Title: "Scheduled Run failed", URL: e.TestRun.URL, Color: discordRed,
+		Title: e.headline(), URL: url, Color: discordRed,
 		Description: "Schedule: " + escape(e.ScheduledRun.Name) + "\n" + strings.Join(e.lines(escape), "\n"),
 	}}}
 }

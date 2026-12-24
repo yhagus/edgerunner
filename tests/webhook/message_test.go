@@ -22,7 +22,7 @@ type store struct {
 
 func (s store) DueDeliveries(context.Context, time.Time, int) ([]string, error) { return nil, nil }
 func (s store) ClaimDelivery(context.Context, string, time.Time, time.Time) (biz.WebhookDelivery, bool, error) {
-	return biz.WebhookDelivery{Attempts: 1}, true, nil
+	return biz.WebhookDelivery{RunID: "r", Attempts: 1}, true, nil
 }
 func (s store) SettleDelivery(context.Context, biz.WebhookDelivery) error { return nil }
 func (s store) ScheduledRuns(context.Context, string, string) ([]biz.ScheduledRun, error) {
@@ -30,6 +30,9 @@ func (s store) ScheduledRuns(context.Context, string, string) ([]biz.ScheduledRu
 }
 func (s store) Projects(context.Context, string) ([]biz.Project, error) {
 	return []biz.Project{{Name: s.text}}, nil
+}
+func (s store) RunPresets(context.Context, string, string) ([]biz.RunPreset, error) {
+	return []biz.RunPreset{{Name: s.text, EnvironmentName: s.text}}, nil
 }
 func (s store) TestRun(context.Context, string, string) (biz.TestRun, error) {
 	source := biz.RunSource{Name: s.text}

@@ -51,6 +51,8 @@ type reply struct {
 	// hang is called instead of an answer. The request then stays open until
 	// the client gives up.
 	hang func()
+	// stall is called in the middle of the answer. The rest never comes.
+	stall func()
 }
 
 type call struct {
@@ -123,6 +125,12 @@ func (l *llm) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if next.calls == nil {
 		event("content_block_start", map[string]any{"index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
 		event("content_block_delta", map[string]any{"index": 0, "delta": map[string]any{"type": "text_delta", "text": next.text}})
+		if next.stall != nil {
+			_ = http.NewResponseController(w).Flush() // The client is there: it just asked.
+			next.stall()
+			<-r.Context().Done()
+			return
+		}
 		event("content_block_stop", map[string]any{"index": 0})
 	}
 	for i, c := range next.calls {

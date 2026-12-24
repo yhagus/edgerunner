@@ -263,7 +263,7 @@ message CreateTestRunRequest {
 }
 message TestRunRefOverride {
   string repository_id = 1 [(buf.validate.field).string.uuid = true];
-  // A branch, a tag, a full ref name or a full commit ID.
+  // A branch, a tag, a full ref name or a commit ID of at least 7 digits.
   string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
 }
 

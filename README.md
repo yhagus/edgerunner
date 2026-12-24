@@ -771,8 +771,8 @@ in `RunnerSpec.Reservation`. Without that it can block the turn.
 `GET /api/v1/usage` adds up the tokens, cost and duration of Chat Thread turns
 by Project, user or Chat Thread, for a period, and needs `usage:read`. Every
 turn that a worker started counts in the moment it ended, also when it failed or
-was cancelled. What Claude Code did not report is counted as unknown, never as
-zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
+was cancelled. The tokens include those of an answer that was cut off. What
+Claude Code did not report is counted as unknown, never as zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
 their IDs, and no prompt, title or name.
 
 ## Test Runs
@@ -1084,10 +1084,12 @@ schedules cannot be deleted, and runs survive both.
 ### Failure webhooks
 
 A schedule can report runs that end as `failed`, `timed_out` or `error` to Slack,
-Discord or any other receiver of JSON. A cancelled run is not reported, nor is a
-time without a run.
+Discord or any other receiver of JSON, but not a cancelled run. It also reports
+that a due time got no run, except for `PREVIOUS_RUN_ACTIVE`: each reason once,
+until the schedule launches a run again or gets another webhook. `INTERNAL` is
+reported when the platform stops trying, after an hour or at the next due time.
 
-- The end of a run and its message are stored together. Up to five attempts
+- The end of a run, or of a due time, and its message are stored together. Up to five attempts
   follow, after pauses of 1, 5, 30 and 120 minutes; answers such as `404` end them at
   once. A message can arrive twice, with the same `deliveryId`.
 - The URL and the headers are write-only and encrypted with
@@ -1112,7 +1114,9 @@ worker runs it in a runner of its own, within the [guardrails](#guardrails).
 - A turn uses the Agent Profile and an Auth Profile of the user who sends it,
   with the permissions they have when it starts, and continues the Claude Code
   session of the thread. The session's transcript is an artifact that the API
-  never serves. Only that user learns which Auth Profile a turn used.
+  never serves. When it is over 64 MiB or cannot be stored, the turn ends with the
+  notice `conversation_not_saved`, which says after which turn the next one goes
+  on. Only the user who sends a turn learns which Auth Profile it used.
 - Sending a turn pins a commit for every Tracked Repository, and fails with 409
   `REPOSITORY_REFS_UNRESOLVED` when one has none; the details name them.
 - The agent cites code as `<folder>/<path>:<line>` or
@@ -1166,6 +1170,9 @@ turn's runner. A tool whose work goes on between calls ends it in
   Test Artifacts were. `available` tells which links still work, except for a
   commit that is gone from the remote: the Repository Explorer then answers
   `GIT_REF_NOT_FOUND`.
+- The branch of a code reference had the commit in its history. One that did not,
+  for example after a force push, is left out, and so is one for which the search
+  takes over three seconds: the commit alone still names the code.
 - Links stay inside the Project, and need the permission to read what they lead
   to. Test Artifacts belong to the Test Run of the finding, whose Target
   Environment the finding takes over.

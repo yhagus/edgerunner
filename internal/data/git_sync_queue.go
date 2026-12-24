@@ -2,17 +2,11 @@ package data
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/hibiken/asynq"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
-
-	"edgerunner/internal/telemetry"
 )
 
 const (
@@ -54,73 +48,10 @@ func (q *GitSyncQueue) EnqueueSync(ctx context.Context, repositoryID string) err
 	return nil
 }
 
-// GitSyncWorker syncs queued Tracked Repositories. It runs as a Kratos
-// server.
-type GitSyncWorker struct {
-	server *asynq.Server
-	sync   func(ctx context.Context, repositoryID string) error
-
-	// ctx ends when the worker stops, which interrupts running syncs.
-	ctx    context.Context
-	cancel context.CancelCauseFunc
-}
-
-// NewGitSyncWorker prepares a worker that passes each queued repository ID
-// to sync.
-func NewGitSyncWorker(addr string, db int, logger *slog.Logger, sync func(context.Context, string) error) *GitSyncWorker {
-	logger = logger.With("component", "git-sync")
-	w := &GitSyncWorker{sync: sync}
-	w.ctx, w.cancel = context.WithCancelCause(context.Background())
-	w.server = asynq.NewServer(queueRedis(addr, db), asynq.Config{
-		Concurrency:     gitSyncConcurrency,
-		Queues:          map[string]int{gitQueue: 1},
-		BaseContext:     func() context.Context { return w.ctx },
-		ShutdownTimeout: 10 * time.Second,
-		RetryDelayFunc:  func(int, error, *asynq.Task) time.Duration { return gitSyncRetryDelay },
-		Logger:          queueLogger{logger},
-		LogLevel:        asynq.WarnLevel,
-		ErrorHandler: asynq.ErrorHandlerFunc(func(_ context.Context, _ *asynq.Task, err error) {
-			logger.Warn("git sync not finished", "error", err)
-		}),
-	})
-	return w
-}
-
-// Start blocks until Stop, as Kratos expects of a server.
-func (w *GitSyncWorker) Start(context.Context) error {
-	if err := w.server.Start(asynq.HandlerFunc(w.process)); err != nil {
-		return err
-	}
-	<-w.ctx.Done()
-	return nil
-}
-
-// Stop interrupts running syncs, which are queued again, and waits for them
-// to let go of their repositories.
-func (w *GitSyncWorker) Stop(ctx context.Context) error {
-	w.cancel(errors.New("worker stopping"))
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		w.server.Shutdown()
-	}()
-	select {
-	case <-finished:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (w *GitSyncWorker) process(ctx context.Context, t *asynq.Task) error {
-	id := string(t.Payload())
-	ctx, span := telemetry.Tracer().Start(ctx, "git.sync", trace.WithSpanKind(trace.SpanKindConsumer),
-		trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String("tracked_repository.id", id)))
-	defer span.End()
-	err := w.sync(ctx, id)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "sync not finished")
-	}
-	return err
+// NewGitSyncWorker prepares a worker that passes each queued repository ID to
+// sync. Syncs that it interrupts when it stops are queued again.
+func NewGitSyncWorker(addr string, db int, logger *slog.Logger, sync func(context.Context, string) error) *TaskWorker {
+	return newTaskWorker(addr, db, logger, taskOptions{queue: gitQueue, concurrency: gitSyncConcurrency, component: "git-sync",
+		span: "git.sync", id: "tracked_repository.id", failure: "git sync not finished",
+		retryDelay: gitSyncRetryDelay, interrupt: true, shutdownTimeout: 10 * time.Second}, sync)
 }

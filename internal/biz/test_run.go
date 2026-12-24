@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -484,7 +483,7 @@ const cancelAttempts = 3
 
 // Cancel ends a queued run, and asks a running one to stop. The run it
 // returns may still be running. It returns TestRunFinished for one that has
-// ended.
+// ended, and Unavailable for one that keeps changing.
 func (uc TestRunUsecase) Cancel(ctx context.Context, projectID, id string) (_ TestRun, err error) {
 	defer func() {
 		uc.Audit.Result(ctx, AuditEvent{Action: AuditTestRunCancel, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
@@ -518,5 +517,5 @@ func (uc TestRunUsecase) Cancel(ctx context.Context, projectID, id string) (_ Te
 			return uc.Find(ctx, projectID, id)
 		}
 	}
-	return TestRun{}, fmt.Errorf("test run %s keeps changing its status", id)
+	return TestRun{}, Unavailable
 }
