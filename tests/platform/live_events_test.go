@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -118,7 +119,9 @@ func startLive(t *testing.T, stack *support.Stack, events biz.LiveEvents) liveSt
 func (s liveStage) watch(t *testing.T, run, lastEventID string) *viewer {
 	t.Helper()
 	path := "/api/v1/test-runs/" + run + "/events"
-	req, err := http.NewRequestWithContext(t.Context(), "GET", s.URL+s.signed(t, s.stack, s.viewer, path, path), nil)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute) // Longer than any test waits for an event.
+	t.Cleanup(cancel)
+	req, err := http.NewRequestWithContext(ctx, "GET", s.URL+s.signed(t, s.stack, s.viewer, path, path), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,26 +204,23 @@ func TestViewersFollowASubject(t *testing.T) {
 		t.Fatal(err)
 	}
 	resumed := stage.watch(t, run, seen[steps-2].ID)
+	wantSteps(t, resumed.take(t, 2), steps)
+	var final received
 	for name, v := range map[string]*viewer{"connected": midway, "resumed": resumed} {
-		if name == "resumed" {
-			wantSteps(t, v.take(t, 2), steps)
-		}
 		last := v.take(t, 2)
 		var log struct{ Text string }
 		if err := json.Unmarshal([]byte(last[0].Data), &log); err != nil || last[0].Type != "log" || log.Text != text {
 			t.Errorf("%s viewer: log = %+v, %v, want %q", name, last[0], err, text)
 		}
-		if last[1].Type != "finished" {
-			t.Errorf("%s viewer: last event = %+v, want finished", name, last[1])
+		if final = last[1]; final.Type != "finished" {
+			t.Errorf("%s viewer: last event = %+v, want finished", name, final)
 		}
 		v.wantEnd(t)
-		if name == "resumed" {
-			// 204 is how EventSource learns to stop reconnecting.
-			again := stage.watch(t, run, last[1].ID)
-			if body, _ := io.ReadAll(again.Body); again.StatusCode != http.StatusNoContent || len(body) > 0 {
-				t.Errorf("reconnect after the final event = %d %q, want 204", again.StatusCode, body)
-			}
-		}
+	}
+	// 204 is how EventSource learns to stop reconnecting.
+	again := stage.watch(t, run, final.ID)
+	if body, _ := io.ReadAll(again.Body); again.StatusCode != http.StatusNoContent || len(body) > 0 {
+		t.Errorf("reconnect after the final event = %d %q, want 204", again.StatusCode, body)
 	}
 }
 
