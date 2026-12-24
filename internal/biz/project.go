@@ -34,8 +34,9 @@ type ProjectRepo interface {
 // AssetRepositories holds the internal Git repository of each Project's QA
 // Assets.
 type AssetRepositories interface {
-	// Create leaves nothing behind when it fails.
-	Create(projectID string) error
+	// Create also adds the files every Project starts with. It leaves nothing
+	// behind when it fails.
+	Create(projectID string, author AssetAuthor) error
 	Remove(projectID string) error
 }
 
@@ -51,7 +52,7 @@ type ProjectUsecase struct {
 
 // Create stores a new Project and its QA Asset repository. When either
 // fails, neither remains.
-func (uc ProjectUsecase) Create(ctx context.Context, p Project) (_ Project, err error) {
+func (uc ProjectUsecase) Create(ctx context.Context, p Project, creator AssetAuthor) (_ Project, err error) {
 	event := AuditEvent{Action: AuditProjectCreate, TargetType: TargetProject, Details: map[string]any{"slug": p.Slug, "name": p.Name}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
@@ -59,7 +60,7 @@ func (uc ProjectUsecase) Create(ctx context.Context, p Project) (_ Project, err 
 		return Project{}, err
 	}
 	p.ID, event.TargetID = id.String(), id.String()
-	return uc.Repo.InsertProject(ctx, p, func() error { return uc.Assets.Create(p.ID) })
+	return uc.Repo.InsertProject(ctx, p, func() error { return uc.Assets.Create(p.ID, creator) })
 }
 
 // Update applies patch to the Project with the given ID.
