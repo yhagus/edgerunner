@@ -149,6 +149,14 @@ get the cost of a turn. For others the API answers as if it was unknown, so show
 them nothing. `durationSeconds` and `editableDuration` in `app/utils/duration.ts`
 read and write a time that users type, such as "1 h 30 min".
 
+**QA Findings.** `app/utils/qa-finding-link.ts` links to them:
+`qaFindingsLink(projectId)`, `qaFindingLink(projectId, findingId)`, and
+`newQaFindingLink(projectId, { code, testRunId, artifactIds })` for the form of a new
+one, already filled in. `<QaFindingCodePicker @pick>` picks lines of a Tracked
+Repository in a dialog. Texts of a finding come from users, the agent and product
+code: show them as plain text. Its code, Test Run and Test Artifacts can be gone
+later, so check their `available` before linking to them.
+
 The components for code use CodeMirror, which renders only the lines in sight and
 downloads the language of a file when it opens. Never render file content as HTML.
 
@@ -185,8 +193,10 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
   await remote.tag('v1.0')
 ```
 
-`createQaAsset` and `commitAgentTurn` from `e2e/support/qa-assets.ts` add commits
-of a user and of a Chat Thread.
+`remote.deleteBranch` takes commits away again, and `createQaFinding` from
+`e2e/support/qa-findings.ts` records a defect. `createQaAsset` and
+`commitAgentTurn` from `e2e/support/qa-assets.ts` add commits of a user and of a
+Chat Thread.
 
 `apiAs(account)` calls the API as somebody other than the administrator. Tests
 that change or depend on the runner limits need a spec file with `serverSettings`

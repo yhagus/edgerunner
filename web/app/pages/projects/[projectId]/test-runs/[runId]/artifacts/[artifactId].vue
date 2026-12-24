@@ -3,6 +3,7 @@
 definePageMeta({ permission: 'test_runs:read' })
 
 const { params } = useRoute()
+const { can } = usePermissions()
 const { listArtifacts, projectId } = useTestRuns()
 const runId = String(params.runId)
 const artifactId = String(params.artifactId)
@@ -61,7 +62,17 @@ const runLink = { path: testRunLink(projectId, runId), query: { tab: 'artifacts'
             /></template>
           </p>
         </div>
-        <TestArtifactDownload :artifact="artifact" />
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            v-if="can('qa_findings:create')"
+            label="New QA Finding"
+            icon="i-lucide-bug"
+            color="neutral"
+            variant="outline"
+            :to="newQaFindingLink(projectId, { testRunId: runId, artifactIds: [artifactId] })"
+          />
+          <TestArtifactDownload :artifact="artifact" />
+        </div>
       </header>
       <TestArtifactSecretsNotice v-if="canShowSecrets(artifact)" />
       <section
