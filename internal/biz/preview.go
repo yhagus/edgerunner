@@ -95,9 +95,9 @@ func connectViewer(ctx context.Context, runner Runner, control *browserControl, 
 	// Closing the screen ends both directions, and the runner lets go of what
 	// the viewer still presses. The caller hangs up on the viewer, which ends the
 	// reading from it.
-	input := control.connect(screen)
+	input := control.connect(screen, hide)
 	leave := sync.OnceFunc(func() {
-		hide.Extend(control.leave(input)...)
+		control.leave(input)
 		screen.Close()
 	})
 	defer leave()

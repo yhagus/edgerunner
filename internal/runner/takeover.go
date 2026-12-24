@@ -34,6 +34,25 @@ func (r *runner) Pause(ctx context.Context, changed func(paused bool)) error {
 	return fmt.Errorf("pause the automation: %w", err)
 }
 
+// Sessions implements biz.Runner.
+func (r *runner) Sessions(ctx context.Context) ([][]byte, error) {
+	if r.alive.Err() != nil {
+		return nil, biz.ErrRunnerLost
+	}
+	stream, err := r.client.TakeSessions(ctx, &protocol.TakeSessionsRequest{})
+	var states [][]byte
+	for err == nil {
+		var session *protocol.TakeSessionsResponse
+		if session, err = stream.Recv(); err == nil {
+			states = append(states, session.GetState())
+		}
+	}
+	if errors.Is(err, io.EOF) {
+		return states, nil
+	}
+	return states, fmt.Errorf("take the sessions of a browser: %w", err)
+}
+
 // AuthState implements biz.Runner.
 func (r *runner) AuthState(ctx context.Context) ([]byte, error) {
 	if r.alive.Err() != nil {

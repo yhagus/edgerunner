@@ -49,7 +49,7 @@ type CodeReference struct {
 
 // linkCode makes the locations the code references of f. One that f already
 // has stays as it is, whatever became of the code.
-func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFinding, locations []CodeLocation, hide *redact.Redactor) error {
+func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFinding, locations []CodeLocation, hide redact.Strict) error {
 	if len(locations) > maxFindingReferences {
 		return tooManyReferences
 	}
@@ -87,7 +87,7 @@ func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFindin
 // pin resolves a location to a commit and copies the code. It returns an
 // *InvalidField, named after a field of the location, when there is no such
 // code in repositories.
-func (uc QAFindingUsecase) pin(ctx context.Context, repositories []TrackedRepository, at CodeLocation, hide *redact.Redactor) (CodeReference, error) {
+func (uc QAFindingUsecase) pin(ctx context.Context, repositories []TrackedRepository, at CodeLocation, hide redact.Strict) (CodeReference, error) {
 	found := slices.IndexFunc(repositories, func(r TrackedRepository) bool { return r.ID == at.RepositoryID })
 	if found < 0 {
 		return CodeReference{}, invalidFinding("repositoryId", "Must be a Tracked Repository of the Project")
@@ -145,7 +145,7 @@ func branchTip(ctx context.Context, reader GitReader, branch string) (commit str
 }
 
 // excerptOf copies the lines of a location from its file.
-func excerptOf(file GitFile, at CodeLocation, hide *redact.Redactor) (excerpt string, truncated bool, err error) {
+func excerptOf(file GitFile, at CodeLocation, hide redact.Strict) (excerpt string, truncated bool, err error) {
 	if file.Binary {
 		return "", false, invalidFinding("path", "Must be a text file")
 	}

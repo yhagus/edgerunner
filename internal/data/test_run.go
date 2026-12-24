@@ -269,7 +269,7 @@ func (s *Store) SaveTestRunProgress(ctx context.Context, id string, counts biz.T
 				Attempts: r.Attempts, DurationMs: r.Duration.Milliseconds(), Error: r.Error}
 		}
 		return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "run_id"}, {Name: "test_id"}},
-			DoUpdates: clause.AssignmentColumns([]string{"status", "attempts", "duration_ms", "error"})}).CreateInBatches(rows, 500).Error
+			DoUpdates: clause.AssignmentColumns([]string{"title", "file", "status", "attempts", "duration_ms", "error"})}).CreateInBatches(rows, 500).Error
 	})
 	return running, err
 }

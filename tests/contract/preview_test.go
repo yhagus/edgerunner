@@ -80,6 +80,28 @@ func refOf(request, line string) string {
 	return found[len(found)-1][1]
 }
 
+// explore sends a prompt to an agent with the given model. It returns the path
+// of the turn and the first Test Run in which the agent explores.
+func (s stage) explore(t *testing.T, model *llm, prompt string) (turnPath string, run testRun) {
+	t.Helper()
+	var profile, thread, turn struct{ ID string }
+	s.api.Do(t, "POST", "/api/v1/auth-profiles/personal", s.engineer.AccessToken, map[string]any{"name": "Fake", "baseUrl": model.url,
+		"authToken": authToken, "allowedModels": []string{"claude-sonnet-4-5"}, "defaultModel": "claude-sonnet-4-5"}).Want(t, http.StatusCreated, &profile)
+	s.stack.KeepSecret(authToken)
+	s.call(t, "POST", "/chat-threads", map[string]any{"targetEnvironmentId": s.environment}, http.StatusCreated, &thread)
+	s.call(t, "POST", "/chat-threads/"+thread.ID+"/turns", map[string]any{"prompt": prompt, "authProfileId": profile.ID}, http.StatusCreated, &turn)
+	for deadline := time.Now().Add(2 * time.Minute); ; time.Sleep(100 * time.Millisecond) {
+		var page struct{ Items []testRun }
+		s.call(t, "GET", "/test-runs?mode=exploratory&chatThreadId="+thread.ID, nil, http.StatusOK, &page)
+		if len(page.Items) == 1 {
+			return "/chat-threads/" + thread.ID + "/turns/" + turn.ID, page.Items[0]
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no exploratory Test Run\n%s", s.worker.Logs())
+		}
+	}
+}
+
 func TestAgentExploresWhileOthersWatch(t *testing.T) {
 	t.Parallel()
 	const password = "Teapots-4711-secret"
@@ -119,24 +141,7 @@ func TestAgentExploresWhileOthersWatch(t *testing.T) {
 		}
 	}
 
-	var profile, thread, turn struct{ ID string }
-	s.api.Do(t, "POST", "/api/v1/auth-profiles/personal", s.engineer.AccessToken, map[string]any{"name": "Fake", "baseUrl": model.url,
-		"authToken": authToken, "allowedModels": []string{"claude-sonnet-4-5"}, "defaultModel": "claude-sonnet-4-5"}).Want(t, http.StatusCreated, &profile)
-	s.stack.KeepSecret(authToken)
-	s.call(t, "POST", "/chat-threads", map[string]any{"targetEnvironmentId": s.environment}, http.StatusCreated, &thread)
-	s.call(t, "POST", "/chat-threads/"+thread.ID+"/turns", map[string]any{"prompt": "Try to sign in", "authProfileId": profile.ID}, http.StatusCreated, &turn)
-
-	var run testRun
-	for deadline := time.Now().Add(2 * time.Minute); run.ID == ""; time.Sleep(100 * time.Millisecond) {
-		var page struct{ Items []testRun }
-		s.call(t, "GET", "/test-runs?mode=exploratory&chatThreadId="+thread.ID, nil, http.StatusOK, &page)
-		if len(page.Items) == 1 {
-			run = page.Items[0]
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no exploratory Test Run\n%s", s.worker.Logs())
-		}
-	}
+	turnPath, run := s.explore(t, model, "Try to sign in")
 	screen := support.WatchScreen(t, s.api.OpenPreview(t, s.project+"/test-runs/"+run.ID, s.api.SignIn(t, biz.RoleViewer)))
 	keepPicture(t, "5-explored", screen.Await(t, "the shop", mostly(green)))
 	close(watched)
@@ -151,7 +156,7 @@ func TestAgentExploresWhileOthersWatch(t *testing.T) {
 		Items  []struct{ Tool *struct{ Output string } }
 	}
 	for deadline := time.Now().Add(2 * time.Minute); ended.Status != "completed"; time.Sleep(100 * time.Millisecond) {
-		s.call(t, "GET", "/chat-threads/"+thread.ID+"/turns/"+turn.ID, nil, http.StatusOK, &ended)
+		s.call(t, "GET", turnPath, nil, http.StatusOK, &ended)
 		if ended.Status == "failed" || time.Now().After(deadline) {
 			t.Fatalf("turn = %+v\n%s", ended, s.worker.Logs())
 		}

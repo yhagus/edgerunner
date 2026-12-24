@@ -41,6 +41,13 @@ service RunnerService {
   // that the live run opened last. It fails with NOT_FOUND when none is open,
   // and with RESOURCE_EXHAUSTED when the state is larger than MaxAuthState.
   rpc CaptureAuthState(CaptureAuthStateRequest) returns (CaptureAuthStateResponse);
+  // TakeSessions returns what the control plane has to hide after a Pause,
+  // because a person may have signed in: the state of every browser context
+  // that is open now, or that was closed since the first Pause of the run. It
+  // returns each state once. The daemon keeps them after the end of the run
+  // until the next one, so the last call comes between the two. Without a
+  // Pause there is nothing to return.
+  rpc TakeSessions(TakeSessionsRequest) returns (stream TakeSessionsResponse);
 }
 
 message PauseRequest {}
@@ -55,6 +62,15 @@ message CaptureAuthStateRequest {}
 message CaptureAuthStateResponse {
   // JSON as Playwright's storageState returns it. It is a credential: the
   // daemon logs none of it and writes it nowhere.
+  bytes state = 1;
+}
+
+message TakeSessionsRequest {}
+
+message TakeSessionsResponse {
+  // Like CaptureAuthStateResponse.state, but the cookies include those that
+  // were replaced meanwhile and the credentials that requests sent, and parts
+  // are missing when all would exceed MaxAuthState.
   bytes state = 1;
 }
 

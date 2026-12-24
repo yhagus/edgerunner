@@ -80,6 +80,8 @@ type daemon struct {
 	screen *screen
 	// brake is that of the same run.
 	brake *brake
+	// session is that of the latest live run after its end, or nil.
+	session []byte
 }
 
 // Describe implements protocol.RunnerServiceServer.

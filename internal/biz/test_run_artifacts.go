@@ -123,9 +123,9 @@ type artifactSaver struct {
 	omitted  OmittedArtifacts
 }
 
-// saveArtifacts stores the files that a run left, and its log, without
-// secrets. It returns what it had to leave out.
-func (w TestRunWorker) saveArtifacts(ctx context.Context, lease Lease, run TestRun, workspace Workspace, hide *redact.Redactor, progress *testRunProgress) OmittedArtifacts {
+// saveArtifacts stores the files that a run left, its log and what an agent did
+// in it, without secrets. It returns what it had to leave out.
+func (w TestRunWorker) saveArtifacts(ctx context.Context, lease Lease, run TestRun, workspace Workspace, hide *redact.Redactor, progress *testRunProgress, agent *agentLog) OmittedArtifacts {
 	saveCtx, cancel := context.WithTimeout(lease.Held(), saveTimeout)
 	defer cancel()
 	defer context.AfterFunc(ctx, cancel)()
@@ -137,6 +137,10 @@ func (w TestRunWorker) saveArtifacts(ctx context.Context, lease Lease, run TestR
 		// The output has no secrets any more.
 		_, err := w.Artifacts.Put(saveCtx, NewArtifact{Kind: ArtifactLog, Name: runLog, Owner: s.owner}, &progress.log)
 		s.result(saveCtx, err, outputFile{name: runLog})
+	}
+	if transcript := agent.text(hide); transcript != "" {
+		_, err := w.Artifacts.Put(saveCtx, NewArtifact{Kind: ArtifactAgentLog, Name: agentLogName, Owner: s.owner}, strings.NewReader(transcript))
+		s.result(saveCtx, err, outputFile{name: agentLogName})
 	}
 	root, err := os.OpenRoot(workspace.ArtifactsDir)
 	if err != nil {

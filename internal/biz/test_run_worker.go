@@ -202,6 +202,8 @@ type execution struct {
 	explorations <-chan Exploration
 	// control decides who uses the browser. Nil makes one.
 	control *browserControl
+	// agentLog is what an agent did in the run, or nil.
+	agentLog *agentLog
 }
 
 // run executes a run that is running and records its end. It holds the
@@ -295,6 +297,7 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 
 	result, err := w.playwright(ctx, lease, work, workspace, run, how, playwrightSecrets{hide, secrets, authState}, progress.handle)
 	progress.stop()
+	progress.hideAgain(ctx)
 	end, stopped := interrupted()
 	switch {
 	case err == nil && (result.Outcome != RunCancelled || !stopped):
@@ -306,7 +309,7 @@ func (w TestRunWorker) execute(ctx context.Context, lease Lease, run TestRun, ho
 		end = failed("runner of a test run lost", err, RunRunnerLost)
 	}
 	if ctx.Err() == nil && lease.Held().Err() == nil && !errors.Is(context.Cause(work), errTestRunGone) {
-		end.Omitted = w.saveArtifacts(ctx, lease, run, workspace, hide, progress)
+		end.Omitted = w.saveArtifacts(ctx, lease, run, workspace, hide, progress, how.agentLog)
 	}
 	return end
 }
@@ -326,7 +329,7 @@ func (w TestRunWorker) authState(ctx context.Context, run TestRun, hide *redact.
 		return Secret{}, NotFound
 	}
 	state, hidden, err := w.AuthStates.ForPlaywright(ctx, run.ProjectID, run.Environment.ID, run.Selection.AuthStateID)
-	hide.Extend(hidden...)
+	hide.ExtendTokens(hidden...)
 	return state, err
 }
 

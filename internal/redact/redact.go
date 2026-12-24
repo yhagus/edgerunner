@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,9 +29,10 @@ const (
 	// a word such as "test", "admin" or "true": replacing it everywhere would
 	// garble the text, and tell the reader which word it is.
 	MinWordLength = 6
-	// minBase64 is the shortest piece of Base64 to look for. Shorter ones
-	// appear by chance in every picture that is embedded in a text.
-	minBase64 = 6
+	// minEncoded is the shortest piece of Base64 or hexadecimal text to look
+	// for. Shorter ones appear by chance in every picture that is embedded in a
+	// text.
+	minEncoded = 6
 	// minCut is how much of a secret at the end of a cut text counts as its
 	// start, in characters.
 	minCut = 4
@@ -39,9 +41,10 @@ const (
 // Redactor hides a set of secrets. It is safe for concurrent use. The zero
 // value hides nothing.
 type Redactor struct {
-	// starts is nil without secrets, and replaced as a whole.
-	starts atomic.Pointer[starts]
-	// extending guards known, the forms that starts has.
+	// starts is nil without secrets, and replaced as a whole. short has those
+	// that only a Strict hides, in the same way.
+	starts, short atomic.Pointer[starts]
+	// extending guards known, the forms that starts and short have.
 	extending sync.Mutex
 	known     map[string]bool
 }
@@ -54,7 +57,7 @@ type pattern []rune
 
 // New returns a Redactor for values. It also finds each line of a value with
 // several lines, because logs are read by line. Values that are too short for
-// MinLength or MinWordLength are ignored.
+// MinLength or MinWordLength are hidden by Strict alone.
 func New(values ...string) *Redactor {
 	r := &Redactor{}
 	r.Extend(values...)
@@ -62,28 +65,46 @@ func New(values ...string) *Redactor {
 }
 
 // Extend adds values to what r hides from now on. See New for them.
-func (r *Redactor) Extend(values ...string) {
+func (r *Redactor) Extend(values ...string) { r.extend(values, true) }
+
+// ExtendTokens is Extend for values among which many are no secrets, such as
+// the cookies of a browser: "en" or "1" are settings. Strict ignores the short
+// ones as well.
+func (r *Redactor) ExtendTokens(values ...string) { r.extend(values, false) }
+
+func (r *Redactor) extend(values []string, strict bool) {
 	r.extending.Lock()
 	defer r.extending.Unlock()
 	if r.known == nil {
 		r.known = map[string]bool{}
 	}
-	b := builder{known: r.known}
-	if current := r.starts.Load(); current != nil {
-		b.starts = *current
-	}
+	long, short := builderFor(&r.starts, r.known), builderFor(&r.short, r.known)
 	for _, value := range values {
+		// A line such as "}" is no secret.
+		line := !strings.Contains(strings.TrimSpace(value), "\n")
 		for _, form := range append(strings.Split(value, "\n"), value) {
-			b.addForm(form)
-			b.addForm(strings.TrimSpace(form))
-			if name := unsafeInName.ReplaceAllString(form, "-"); longEnough(strings.Trim(name, "-")) {
-				b.addForm(name)
+			for _, form := range []string{form, strings.TrimSpace(form), nameForm(form)} {
+				switch {
+				case longEnough(form):
+					long.addForm(form)
+				case strict && line && strings.TrimSpace(form) != "":
+					short.addForm(form)
+				}
 			}
 		}
 	}
-	if b.changed {
-		r.starts.Store(&b.starts)
+	long.store(&r.starts)
+	short.store(&r.short)
+}
+
+// nameForm returns how Playwright writes text in the name of a folder, or
+// nothing when little would be left of it.
+func nameForm(text string) string {
+	name := unsafeInName.ReplaceAllString(text, "-")
+	if !longEnough(strings.Trim(name, "-")) {
+		return ""
 	}
+	return name
 }
 
 // builder makes the patterns of a Redactor. It appends to lists that others
@@ -92,6 +113,20 @@ type builder struct {
 	known   map[string]bool
 	starts  starts
 	changed bool
+}
+
+func builderFor(current *atomic.Pointer[starts], known map[string]bool) *builder {
+	b := &builder{known: known}
+	if starts := current.Load(); starts != nil {
+		b.starts = *starts
+	}
+	return b
+}
+
+func (b *builder) store(to *atomic.Pointer[starts]) {
+	if b.changed {
+		to.Store(&b.starts)
+	}
 }
 
 // unsafeInName is what Playwright replaces by a dash where it names a folder
@@ -106,21 +141,22 @@ func longEnough(secret string) bool {
 // addForm adds a text with its Base64 and hexadecimal encodings. The matcher
 // takes care of the encodings that work character by character.
 func (b *builder) addForm(form string) {
-	if !longEnough(form) || b.known[form] {
+	if b.known[form] {
 		return
 	}
 	b.known[form], b.changed = true, true
 	b.add(form)
-	encoded := hex.EncodeToString([]byte(form))
-	b.add(encoded)
-	b.add(strings.ToUpper(encoded))
+	if encoded := hex.EncodeToString([]byte(form)); len(encoded) >= minEncoded {
+		b.add(encoded)
+		b.add(strings.ToUpper(encoded))
+	}
 	for _, encoding := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
 		// What precedes the secret shifts its encoding by 0, 8 or 16 bits.
 		for shift := range 3 {
 			encoded := encoding.EncodeToString([]byte(strings.Repeat("\x00", shift) + form))
 			// The first and last character can also depend on what is around.
 			first, last := (shift*8+5)/6, (shift+len(form))*8/6
-			if last-first >= minBase64 {
+			if last-first >= minEncoded {
 				b.add(encoded[first:last])
 			}
 		}
@@ -144,6 +180,26 @@ func (r *Redactor) String(text string) string {
 	return safe
 }
 
+// Strict hides the secrets of a Redactor whatever their length, also those that
+// it learns later. It is for texts that a model reads: other words may lose a
+// part, but no secret is too short to matter.
+type Strict struct{ r *Redactor }
+
+// Strict returns the strict form of r.
+func (r *Redactor) Strict() Strict { return Strict{r} }
+
+// String returns text without the secrets.
+func (s Strict) String(text string) string { return s.redact(text, whole) }
+
+// CutString is String for a text whose end was cut off. It also hides the start
+// of a secret at the end, even a single character.
+func (s Strict) CutString(text string) string { return s.redact(text, cutAnywhere) }
+
+func (s Strict) redact(text string, at ending) string {
+	safe, _ := redact(text, at, s.r.starts.Load(), s.r.short.Load())
+	return safe
+}
+
 // CutString returns text, whose end was cut off, without the secrets. It
 // also hides the start of a secret at the end.
 func (r *Redactor) CutString(text string) string {
@@ -161,8 +217,10 @@ type ending int
 
 const (
 	whole ending = iota
-	// cut means that the rest is missing.
+	// cut means that the rest is missing. Little of a secret can be left.
 	cut
+	// cutAnywhere is cut where nothing of one may be left.
+	cutAnywhere
 	// goesOn means that the rest is yet to come.
 	goesOn
 	// inString is the whole inside of a JSON string, whose escapes must not be
@@ -173,14 +231,28 @@ const (
 // redact replaces the secrets in text. rest is what could be the beginning of
 // one when the text goes on.
 func (r *Redactor) redact(text string, at ending) (safe, rest string) {
-	starts := r.starts.Load()
-	if starts == nil {
+	return redact(text, at, r.starts.Load())
+}
+
+// redact looks for the patterns of all sets, of which some may be nil.
+func redact(text string, at ending, sets ...*starts) (safe, rest string) {
+	if !slices.ContainsFunc(sets, func(s *starts) bool { return s != nil }) {
 		return text, ""
 	}
 	var out strings.Builder
 	copied := 0
 	for i := 0; i < len(text); {
-		end, open := starts.match(text, i, at)
+		if strings.HasPrefix(text[i:], Mark) { // It was hidden before.
+			i += len(Mark)
+			continue
+		}
+		end, open := 0, false
+		for _, s := range sets {
+			if s != nil {
+				last, unfinished := s.match(text, i, at)
+				end, open = max(end, last), open || unfinished
+			}
+		}
 		if open && at == goesOn {
 			out.WriteString(text[copied:i])
 			return out.String(), text[i:]
@@ -235,7 +307,7 @@ func (p pattern) match(text string, i int, end ending) (longest int, open bool) 
 				at = skipColours(text, at)
 			}
 			if at >= len(text) {
-				open = open || end == goesOn || end == cut && n >= minCut
+				open = open || end == goesOn || end == cut && n >= minCut || end == cutAnywhere && n > 0
 				continue
 			}
 			// An encoded character may lack its end.
