@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"mime"
 	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -27,6 +28,8 @@ const (
 	ArtifactScreenshot ArtifactKind = "screenshot"
 	ArtifactLog        ArtifactKind = "log"
 	ArtifactAgentLog   ArtifactKind = "agent_log" // readable agent transcript of a Test Run
+	// ArtifactAttachment is any other file that a test left.
+	ArtifactAttachment ArtifactKind = "attachment"
 	// ArtifactThreadTranscript is the raw transcript a Chat Thread resumes
 	// from. It is platform state, not a Test Artifact.
 	ArtifactThreadTranscript ArtifactKind = "thread_transcript"
@@ -36,7 +39,7 @@ const (
 // view and download.
 var testArtifactKinds = map[ArtifactKind]bool{
 	ArtifactReport: true, ArtifactTrace: true, ArtifactVideo: true,
-	ArtifactScreenshot: true, ArtifactLog: true, ArtifactAgentLog: true,
+	ArtifactScreenshot: true, ArtifactLog: true, ArtifactAgentLog: true, ArtifactAttachment: true,
 }
 
 // TestArtifact reports whether k is a Test Artifact.
@@ -132,6 +135,12 @@ type ArtifactRepo interface {
 	// ExpiredArtifacts lists up to limit artifacts of driver that expired by
 	// now, published or not, in order of expiry after the artifact after.
 	ExpiredArtifacts(ctx context.Context, driver string, now time.Time, after Artifact, limit int) ([]Artifact, error)
+	// OwnedArtifacts lists the artifacts of owner, a report without its
+	// additional files, in the order in which they were stored.
+	OwnedArtifacts(ctx context.Context, owner ArtifactOwner, now time.Time) ([]Artifact, error)
+	// ExpireOwnedArtifacts hides every artifact of owner from now on,
+	// published or not.
+	ExpireOwnedArtifacts(ctx context.Context, owner ArtifactOwner, now time.Time) error
 	// DeleteArtifact forgets one artifact.
 	DeleteArtifact(ctx context.Context, id string) error
 }
@@ -175,44 +184,88 @@ func (s *ArtifactStore) Put(ctx context.Context, in NewArtifact, content io.Read
 // control what is in the directory. Pass an os.Root's FS when the directory
 // may still change.
 func (s *ArtifactStore) PutReport(ctx context.Context, in NewArtifact, files fs.FS) (Artifact, error) {
-	in.Name, in.ContentType = reportPage, ""
-	report, err := s.newArtifact(in)
-	if err != nil {
-		return Artifact{}, err
+	open := func(name string) ReportFile {
+		return ReportFile{Name: name, Open: func() (io.ReadCloser, error) { return files.Open(name) }}
 	}
-	stored := 0
-	put := func(a Artifact, name string) error {
-		file, err := files.Open(name)
+	list := []ReportFile{open(reportPage)}
+	err := fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() || name == reportPage || !validArtifactName(name) {
+			return err
+		}
+		list = append(list, open(name))
+		return nil
+	})
+	if err != nil {
+		return Artifact{}, fmt.Errorf("store report: %w", err)
+	}
+	return s.PutReportFiles(ctx, in, list)
+}
+
+// ReportFile is a file of an HTML report.
+type ReportFile struct {
+	// Name is the path below the folder of the report.
+	Name string
+	Open func() (io.ReadCloser, error)
+}
+
+// PutReportFiles is PutReport for files that need not be in a file system. The
+// first one is the page, index.html.
+func (s *ArtifactStore) PutReportFiles(ctx context.Context, in NewArtifact, files []ReportFile) (Artifact, error) {
+	if len(files) == 0 || files[0].Name != reportPage {
+		return Artifact{}, errors.New("a report starts with its page")
+	}
+	in.ContentType = ""
+	var report Artifact
+	put := func(file ReportFile) error {
+		in.Name = file.Name
+		a, err := s.newArtifact(in)
 		if err != nil {
 			return err
 		}
-		defer file.Close()
-		stored++
-		return s.write(ctx, &a, file)
+		a.ReportID = report.ID
+		content, err := file.Open()
+		if err != nil {
+			return err
+		}
+		defer content.Close()
+		if report.ID == "" {
+			report = a
+			err = s.write(ctx, &report, content)
+			return err
+		}
+		return s.write(ctx, &a, content)
 	}
-	err = put(report, reportPage)
-	if err == nil {
-		err = fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
-			if err != nil || !entry.Type().IsRegular() || name == reportPage || !validArtifactName(name) {
-				return err
-			}
-			in.Name = name
-			a, err := s.newArtifact(in)
-			if err != nil {
-				return err
-			}
-			a.ReportID = report.ID
-			return put(a, name)
-		})
+	var err error
+	for _, file := range files {
+		if err = put(file); err != nil {
+			break
+		}
 	}
 	if err == nil {
-		err = s.publish(ctx, &report, in.Keep, stored)
+		err = s.publish(ctx, &report, in.Keep, len(files))
 	}
 	if err != nil {
-		s.discard(ctx, report.ID)
+		if report.ID != "" {
+			s.discard(ctx, report.ID)
+		}
 		return Artifact{}, fmt.Errorf("store report: %w", err)
 	}
 	return report, nil
+}
+
+// List returns the readable artifacts of owner. A report is one artifact.
+func (s *ArtifactStore) List(ctx context.Context, owner ArtifactOwner) ([]Artifact, error) {
+	artifacts, err := s.Repo.OwnedArtifacts(ctx, owner, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(artifacts, func(a Artifact) bool { return a.Driver != s.Driver }), nil
+}
+
+// DeleteOwned stops serving every artifact of owner at once. DeleteExpired
+// removes them.
+func (s *ArtifactStore) DeleteOwned(ctx context.Context, owner ArtifactOwner) error {
+	return s.Repo.ExpireOwnedArtifacts(ctx, owner, time.Now().UTC())
 }
 
 func (s *ArtifactStore) newArtifact(in NewArtifact) (Artifact, error) {

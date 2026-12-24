@@ -117,6 +117,9 @@ message Artifacts {
   int32 retention_days = 3;
   // Set when driver is s3.
   S3 s3 = 4;
+  // The most files and megabytes that one Test Run stores.
+  int32 run_max_files = 5;
+  int32 run_max_mb = 6;
 }
 
 // S3 names a bucket of an S3-compatible service.
@@ -136,6 +139,8 @@ message Throttle {
   Limit login = 3;
   Limit mail = 4;
   Limit password_reset = 5;
+  // Files of Test Artifacts.
+  Limit artifacts = 6;
 }
 
 // Limit allows count requests per window.

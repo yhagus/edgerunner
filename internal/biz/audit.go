@@ -74,6 +74,9 @@ const (
 	AuditEnvironmentSecretRotate AuditAction = "environment_secret.rotate"
 	AuditEnvironmentSecretDelete AuditAction = "environment_secret.delete"
 
+	AuditTestRunCreate AuditAction = "test_run.create"
+	AuditTestRunCancel AuditAction = "test_run.cancel"
+
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
 	AuditChatThreadDelete AuditAction = "chat_thread.delete"
@@ -109,6 +112,8 @@ const (
 	TargetTargetEnvironment = "target_environment"
 	// TargetChatThread is also the target of operations on its turns.
 	TargetChatThread = "chat_thread"
+
+	TargetTestRun = "test_run"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.

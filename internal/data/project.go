@@ -94,6 +94,9 @@ func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) 
 		if err := tx.Model(&trackedRepository{}).Where("project_id = ?", id).Pluck("id", &repositoryIDs).Error; err != nil {
 			return err
 		}
+		if err := expireTestRunArtifacts(tx, id); err != nil {
+			return err
+		}
 		return tx.Delete(&row).Error
 	})
 	return repositoryIDs, err
