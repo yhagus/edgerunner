@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
+import type { Duplex } from 'node:stream'
 import { text } from 'node:stream/consumers'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { webDirectory } from './run'
@@ -31,6 +32,8 @@ export interface DashboardServer {
    * as after a long pause that outlived the signed URL.
    */
   cutEventStreams: (options: { refusals: number }) => void
+  /** Breaks all open WebSockets without a goodbye, as a lost network does. */
+  cutWebSockets: () => void
   close: () => Promise<void>
 }
 
@@ -43,6 +46,7 @@ export async function startDashboardServer(apiAddress: () => string): Promise<Da
   const answerDelays = new Map<string, number>()
   const bodies = new Map<string, string[]>()
   const eventStreams = new Set<ServerResponse>()
+  const webSockets = new Set<Duplex>()
   let refusalsLeft = 0
 
   /** Returns whether it answered a request for an event stream itself. */
@@ -72,6 +76,12 @@ export async function startDashboardServer(apiAddress: () => string): Promise<Da
       void recordBody(incoming, pathname)
     } else void serveFile(pathname, outgoing)
   })
+  server.on('upgrade', (incoming, socket, head) => {
+    webSockets.add(socket)
+    socket.on('close', () => webSockets.delete(socket))
+    forwardUpgrade(incoming, socket, head, apiAddress())
+  })
+  const cutWebSockets = () => webSockets.forEach((socket) => socket.destroy())
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
   if (typeof address !== 'object' || !address) throw new Error('the dashboard has no port')
@@ -83,10 +93,12 @@ export async function startDashboardServer(apiAddress: () => string): Promise<Da
       refusalsLeft = refusals
       for (const stream of eventStreams) stream.destroy()
     },
+    cutWebSockets,
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())
         server.closeAllConnections()
+        cutWebSockets() // The line above leaves them open.
       }),
   }
 }
@@ -110,6 +122,40 @@ function forward(
   // Ends streaming answers when the browser leaves.
   outgoing.on('close', () => upstream.destroy())
   incoming.pipe(upstream)
+}
+
+/** Connects a WebSocket of the browser with the API, or passes on why the API refuses it. */
+function forwardUpgrade(
+  { method, headers, url }: IncomingMessage,
+  browser: Duplex,
+  head: Buffer,
+  address: string,
+) {
+  const upstream = request(`http://${address}${url}`, { method, headers })
+  upstream.on('upgrade', (answer, api, apiHead) => {
+    browser.write(headOf(answer))
+    browser.write(apiHead)
+    api.write(head)
+    browser.pipe(api).pipe(browser)
+    browser.on('close', () => api.destroy())
+    api.on('close', () => browser.destroy())
+    api.on('error', () => browser.destroy())
+  })
+  upstream.on('response', (answer) => {
+    browser.write(headOf(answer))
+    answer.pipe(browser)
+  })
+  upstream.on('error', () => browser.destroy())
+  browser.on('error', () => upstream.destroy())
+  upstream.end()
+}
+
+/** The status line and headers of an answer, as they were. */
+function headOf({ statusCode, statusMessage, rawHeaders }: IncomingMessage): string {
+  const lines = [`HTTP/1.1 ${statusCode} ${statusMessage}`]
+  for (let i = 0; i < rawHeaders.length; i += 2)
+    lines.push(`${rawHeaders[i]}: ${rawHeaders[i + 1]}`)
+  return `${lines.join('\r\n')}\r\n\r\n`
 }
 
 async function serveFile(pathname: string, outgoing: ServerResponse) {
