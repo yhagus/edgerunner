@@ -26,6 +26,8 @@ type Services struct {
 
 	QAAssets *service.QAAssetService
 
+	ChatThreads *service.ChatThreadService
+
 	Artifacts *service.ArtifactService
 
 	// Raw lists the HTTP routes that are not Protobuf operations.

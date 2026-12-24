@@ -34,6 +34,10 @@
       "description": "PersonalAuthProfileService manages the caller's own Auth Profiles. Another\nuser's profile is NOT_FOUND for every caller, administrators included."
     },
     {
+      "name": "ChatThreadService",
+      "description": "ChatThreadService manages the Chat Threads of a Project and the turns in\nthem. Everything below another Project is NOT_FOUND.\n\nGET /api/v1/projects/{projectId}/chat-threads/{id}/events streams what\nhappens in a thread as server-sent events. CreateChatEventLink returns a URL\nfor EventSource, which cannot send an Authorization header. See \"Chat\nThreads\" in the README for the events."
+    },
+    {
       "name": "McpCatalogService",
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
@@ -1568,6 +1572,428 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads": {
+      "get": {
+        "summary": "ListChatThreads returns the threads with the latest activity first.",
+        "operationId": "ChatThreadService_ListChatThreads",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListChatThreadsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageToken",
+            "description": "next_page_token of the previous page.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      },
+      "post": {
+        "operationId": "ChatThreadService_CreateChatThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChatThreadView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatThreadServiceCreateChatThreadBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{id}": {
+      "get": {
+        "operationId": "ChatThreadService_GetChatThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChatThreadView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteChatThread deletes the thread with its turns. QA Assets that the\nagent changed stay. It fails with CHAT_THREAD_BUSY during a turn.",
+        "operationId": "ChatThreadService_DeleteChatThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteChatThreadResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateChatThread changes the title or what the next turn uses. An active\nturn goes on as it was sent.",
+        "operationId": "ChatThreadService_UpdateChatThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChatThreadView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatThreadServiceUpdateChatThreadBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{id}/cancel": {
+      "post": {
+        "summary": "CancelChatTurn ends the active turn of a thread, whoever sent it. A queued\nturn is cancelled at once. A running one is asked to stop and returned as\nit is: it ends within seconds, and keeps what the agent did until then. It\nfails with CHAT_THREAD_IDLE when there is no such turn.",
+        "operationId": "ChatThreadService_CancelChatTurn",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChatTurnView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatThreadServiceCancelChatTurnBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{id}/event-links": {
+      "post": {
+        "summary": "CreateChatEventLink returns a short-lived URL of the thread's events. Open\nstreams go on after it expires.",
+        "operationId": "ChatThreadService_CreateChatEventLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateChatEventLinkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatThreadServiceCreateChatEventLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{threadId}/turns": {
+      "get": {
+        "summary": "ListChatTurns returns the turns of a thread, newest first.",
+        "operationId": "ChatThreadService_ListChatTurns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListChatTurnsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "A page is shorter when its turns are large.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      },
+      "post": {
+        "summary": "CreateChatTurn sends a prompt. It answers with the queued turn; the events\nof the thread and GetChatTurn tell how it goes on.",
+        "description": "It fails with CHAT_THREAD_BUSY while another turn is active, whose user the\ndetails name, and with REPOSITORY_REFS_UNRESOLVED when a Tracked Repository\nhas no commit for its ref; the details name each such repository.",
+        "operationId": "ChatThreadService_CreateChatTurn",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChatTurnView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatThreadServiceCreateChatTurnBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{threadId}/turns/{id}": {
+      "get": {
+        "operationId": "ChatThreadService_GetChatTurn",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChatTurnView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChatThreadService"
         ]
       }
     },
@@ -3560,6 +3986,74 @@
     "ArtifactServiceCreateArtifactLinkBody": {
       "type": "object"
     },
+    "ChatThreadServiceCancelChatTurnBody": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string",
+          "description": "The turn the user saw, so that a click never cancels the next one. Empty\ncancels whichever is active."
+        }
+      }
+    },
+    "ChatThreadServiceCreateChatEventLinkBody": {
+      "type": "object"
+    },
+    "ChatThreadServiceCreateChatThreadBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "targetEnvironmentId": {
+          "type": "string"
+        },
+        "branchOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BranchOverride"
+          }
+        }
+      }
+    },
+    "ChatThreadServiceCreateChatTurnBody": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "authProfileId": {
+          "type": "string",
+          "description": "A shared Auth Profile or a personal one of the caller."
+        },
+        "model": {
+          "type": "string",
+          "description": "One of the profile's allowed models. Empty selects its default."
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "These two replace what the thread uses, also for later turns. Left out,\nthey stay as they are."
+        },
+        "branchOverrides": {
+          "$ref": "#/definitions/v1BranchOverrides"
+        }
+      }
+    },
+    "ChatThreadServiceUpdateChatThreadBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "targetEnvironmentId": {
+          "type": "string"
+        },
+        "branchOverrides": {
+          "$ref": "#/definitions/v1BranchOverrides",
+          "description": "Replaces all overrides of the thread."
+        }
+      }
+    },
     "EnvironmentSecretServiceCreateEnvironmentSecretBody": {
       "type": "object",
       "properties": {
@@ -3848,6 +4342,25 @@
         }
       }
     },
+    "v1ActiveChatTurn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string",
+          "description": "queued or running."
+        },
+        "user": {
+          "$ref": "#/definitions/v1ChatUser"
+        }
+      }
+    },
     "v1AgentProfileView": {
       "type": "object",
       "properties": {
@@ -3960,6 +4473,31 @@
       },
       "description": "BranchMappingView says which branch of a Tracked Repository a Target\nEnvironment stands for."
     },
+    "v1BranchOverride": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string",
+          "description": "A branch, a tag or a full commit SHA."
+        }
+      },
+      "description": "BranchOverride replaces the Branch Mapping of a Tracked Repository."
+    },
+    "v1BranchOverrides": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BranchOverride"
+          }
+        }
+      }
+    },
     "v1CatalogParameterValue": {
       "type": "object",
       "properties": {
@@ -4052,6 +4590,345 @@
     "v1ChangePasswordResponse": {
       "type": "object"
     },
+    "v1ChatAssetConflict": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "savedAs": {
+          "type": "string",
+          "description": "Where the agent's version was committed instead. Empty when the agent had\ndeleted the file."
+        }
+      }
+    },
+    "v1ChatItem": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "text (a passage of the agent's answer, in Markdown), tool or notice."
+        },
+        "text": {
+          "type": "string",
+          "description": "The passage, or the message of the notice."
+        },
+        "tool": {
+          "$ref": "#/definitions/v1ChatToolUse",
+          "description": "Set on type tool, null otherwise."
+        },
+        "notice": {
+          "type": "string",
+          "description": "Set on type notice: retry (a request to the model is repeated),\ntool_denied (the agent asked for something it may not do) or\nmcp_unavailable (the text names an MCP server that did not connect)."
+        }
+      },
+      "description": "ChatItem is something the turn showed, in order."
+    },
+    "v1ChatSkippedAsset": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "description": "not_regular, too_large, invalid_path or unreadable."
+        }
+      }
+    },
+    "v1ChatThreadView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "Empty until a user names the thread or sends its first prompt, whose\nfirst line becomes the title."
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "What the next turn uses unless its request says otherwise. The environment\nis empty after it was deleted."
+        },
+        "branchOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BranchOverride"
+          }
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1ChatUser"
+        },
+        "activeTurn": {
+          "$ref": "#/definitions/v1ActiveChatTurn",
+          "description": "The queued or running turn, which keeps others from sending one; null when\nthere is none."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The latest change of the thread or of its turns."
+        }
+      }
+    },
+    "v1ChatToolUse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The tool as Claude Code names it, such as Read or mcp__platform__git_log."
+        },
+        "input": {
+          "type": "string",
+          "description": "A JSON object as text. Empty when it was too large."
+        },
+        "inputTruncated": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "description": "running, succeeded or failed. A turn that ended early leaves it at\nrunning."
+        },
+        "output": {
+          "type": "string"
+        },
+        "outputTruncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1ChatTurnAssets": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "Empty until the turn ended, then:\nunchanged (nothing to commit), committed,\nlimit_reached (too many or too large files: nothing was committed) or\nfailed (nothing was committed because of a fault in the platform)."
+        },
+        "commitSha": {
+          "type": "string"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatAssetConflict"
+          },
+          "description": "Files that somebody else changed in the same place during the turn. The\nother change stays."
+        },
+        "conflictsTotal": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many conflicts there were; the list may be cut."
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatSkippedAsset"
+          },
+          "description": "What is not a QA Asset and was left out."
+        },
+        "skippedTotal": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Set when nothing was committed: an operator finds the files in this\nWorkspace for about a day."
+        }
+      },
+      "description": "ChatTurnAssets says what became of the QA Asset files the agent changed."
+    },
+    "v1ChatTurnFailure": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "A stable code, such as AUTHENTICATION_FAILED or RUNNER_LOST."
+        },
+        "message": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        }
+      }
+    },
+    "v1ChatTurnRepository": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryName": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string",
+          "description": "The name the agent uses in citations. Empty until the turn runs."
+        },
+        "ref": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "override, mapping or default_branch."
+        },
+        "commit": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ChatTurnUsage": {
+      "type": "object",
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "outputTokens": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "cacheCreationTokens": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "modelCalls": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "costUsd": {
+          "type": "number",
+          "format": "double",
+          "description": "An estimate for this turn alone, not a bill. It is a guess unless\ncost_known, because the model has no list price."
+        },
+        "costKnown": {
+          "type": "boolean"
+        },
+        "durationMs": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "modelDurationMs": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How much of the duration was spent waiting for the model."
+        }
+      }
+    },
+    "v1ChatTurnView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counts the turns of the thread from 1."
+        },
+        "status": {
+          "type": "string",
+          "description": "queued, running, completed, failed, cancelled or timed_out."
+        },
+        "failure": {
+          "$ref": "#/definitions/v1ChatTurnFailure",
+          "description": "Set when the status is failed or timed_out, null otherwise."
+        },
+        "user": {
+          "$ref": "#/definitions/v1ChatUser"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "targetEnvironmentId": {
+          "type": "string",
+          "description": "The environment is empty after it was deleted; its name stays."
+        },
+        "targetEnvironmentName": {
+          "type": "string"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatTurnRepository"
+          },
+          "description": "The code the agent saw. It cites code as \u003cfolder\u003e/\u003cpath\u003e:\u003cline\u003e or\n\u003cfolder\u003e/\u003cpath\u003e:\u003cfirst\u003e-\u003clast\u003e, with the folder of one of these."
+        },
+        "authProfileId": {
+          "type": "string",
+          "description": "Only the user who sent the turn gets the Auth Profile. It is empty for\nothers and after the profile was deleted."
+        },
+        "model": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatItem"
+          }
+        },
+        "itemsSeq": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The seq of the last live event that items include. Apply only events of\nthis turn with a higher one."
+        },
+        "itemsTruncated": {
+          "type": "boolean",
+          "description": "Something is missing from items because the turn showed too much. The last\nanswer of the agent is always there."
+        },
+        "usage": {
+          "$ref": "#/definitions/v1ChatTurnUsage",
+          "description": "Zero until the turn ended, and for a turn that Claude Code did not finish."
+        },
+        "assets": {
+          "$ref": "#/definitions/v1ChatTurnAssets"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Null while the turn is queued."
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Null until the turn ended."
+        }
+      },
+      "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."
+    },
+    "v1ChatUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty when the account was deleted."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "ChatUser is a user with the name they had at that time."
+    },
     "v1CheckResponse": {
       "type": "object",
       "properties": {
@@ -4111,6 +4988,19 @@
         "defaultModel": {
           "type": "string",
           "description": "One of allowed_models."
+        }
+      }
+    },
+    "v1CreateChatEventLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Path and token, relative to the origin of the API."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
@@ -4256,6 +5146,9 @@
       "type": "object"
     },
     "v1DeleteCatalogSelectionResponse": {
+      "type": "object"
+    },
+    "v1DeleteChatThreadResponse": {
       "type": "object"
     },
     "v1DeleteEnvironmentSecretResponse": {
@@ -4681,6 +5574,38 @@
         "truncated": {
           "type": "boolean",
           "description": "More branches match: narrow the search."
+        }
+      }
+    },
+    "v1ListChatThreadsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatThreadView"
+          }
+        },
+        "nextPageToken": {
+          "type": "string",
+          "description": "Empty on the last page."
+        }
+      }
+    },
+    "v1ListChatTurnsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatTurnView"
+          }
+        },
+        "nextPageToken": {
+          "type": "string",
+          "description": "Empty on the last page."
         }
       }
     },

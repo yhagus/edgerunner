@@ -591,6 +591,57 @@ Tests use fake runners that speak the real protocol and follow scripts, also
 in the compiled server: see `internal/runner/fake`, and `ScriptRunner` and
 `RunnerRequests` in `tests/support`.
 
+## Chat Threads
+
+A Chat Thread is a conversation of the users of a Project with the agent. Each
+prompt is a turn: `POST .../chat-threads/{id}/turns` stores and queues it, and a
+worker runs it in a runner of its own. `RUNNER_MAX_CONCURRENT` turns run at a
+time in one worker process, for up to `RUNNER_TURN_TIMEOUT` and
+`RUNNER_MAX_PROMPT_TURNS` calls to the model.
+
+- One turn of a thread is active at a time, enforced by the database. A second
+  one gets 409 `CHAT_THREAD_BUSY`, whose details name the user who is busy.
+- A turn uses the Agent Profile and an Auth Profile of the user who sends it,
+  with the permissions they have when it starts, and continues the Claude Code
+  session of the thread. The session's transcript is an artifact that the API
+  never serves. Only that user learns which Auth Profile a turn used.
+- Sending a turn pins a commit for every Tracked Repository, and fails with 409
+  `REPOSITORY_REFS_UNRESOLVED` when one has none; the details name them.
+- The agent cites code as `<folder>/<path>:<line>` or
+  `<folder>/<path>:<first>-<last>`. `repositories` of the turn maps each folder
+  to its Tracked Repository and commit.
+- After a turn its QA Asset changes are committed with the user and the thread.
+  `assets` reports clashes, skipped files and a commit over the limit; files
+  that were not committed stay in the named Workspace for about a day.
+- A turn never runs twice. When its worker stops or dies it ends as failed with
+  `INTERRUPTED`, within about a minute, and keeps its files and what it showed.
+
+What a turn showed is stored in `items`, bounded to 256 KiB of text, 256 KiB of
+tool inputs and outputs (8 KiB each) and 1000 items. The token of the Auth
+Profile, the values that MCP servers get and the Environment Secrets of the
+Target Environment are replaced by `[REDACTED]`, if they have at least 6
+characters.
+
+`GET .../chat-threads/{id}/events` streams a thread, across turns:
+
+| Event | Data |
+|---|---|
+| `thread` | `{threadId}`: load the thread again |
+| `turn` | `{turnId, number, status, user: {id, name}}`: the status changed; load the turn for the rest |
+| `text` | `{turnId, seq, item, text}`: append to a passage, or start it when `item` is new |
+| `tool_call` | `{turnId, seq, item, name, input, inputTruncated}`: a new item |
+| `tool_result` | `{turnId, seq, item, status, output, outputTruncated}`: completes the call |
+| `notice` | `{turnId, seq, item, notice, text}`: a new item |
+| `deleted` | `{threadId}`: the final event |
+
+`item` is an index in the `items` of the turn. A new stream starts with the
+oldest event kept: load the turns first, then apply an event with a `seq` only
+if it is higher than `itemsSeq` of its turn. The same rule holds after `reset`.
+
+To give the agent another Platform MCP tool, pass a `biz.TurnTools` to
+`newChatFeature` in `cmd/server/chat.go`. It gets a `biz.TurnScope` with the
+Project, thread, turn, user, Target Environment and Workspace.
+
 ## Mail
 
 Workers send verification, password reset and password change mail over

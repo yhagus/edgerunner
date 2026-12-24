@@ -92,7 +92,7 @@ func (w *Workspaces) Prepare(ctx context.Context, projectID string, refs []biz.R
 	}
 	id := uuid.NewString()
 	dir := filepath.Join(w.Root, executionsDir, id)
-	out := biz.Workspace{ID: id, AssetsDir: filepath.Join(dir, "qa"), ArtifactsDir: filepath.Join(dir, "artifacts")}
+	out := w.locate(id)
 	for _, path := range []string{out.AssetsDir, out.ArtifactsDir} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			return biz.Workspace{}, err
@@ -231,6 +231,27 @@ func handOver(dirs ...string) (userID, groupID int, err error) {
 		}
 	}
 	return unprivilegedID, unprivilegedID, nil
+}
+
+// Find returns the ID and the directories of a Workspace that Prepare
+// created, also in another process, or biz.NotFound.
+func (w *Workspaces) Find(id string) (biz.Workspace, error) {
+	if uuid.Validate(id) != nil {
+		return biz.Workspace{}, biz.NotFound
+	}
+	found := w.locate(id)
+	if _, err := os.Stat(found.AssetsDir); errors.Is(err, fs.ErrNotExist) {
+		return biz.Workspace{}, biz.NotFound
+	} else if err != nil {
+		return biz.Workspace{}, err
+	}
+	return found, nil
+}
+
+// locate returns where the Workspace with the given ID has its directories.
+func (w *Workspaces) locate(id string) biz.Workspace {
+	dir := filepath.Join(w.Root, executionsDir, id)
+	return biz.Workspace{ID: id, AssetsDir: filepath.Join(dir, "qa"), ArtifactsDir: filepath.Join(dir, "artifacts")}
 }
 
 // Remove deletes a Workspace after its runner is gone. Snapshots stay for
