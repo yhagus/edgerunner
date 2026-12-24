@@ -56,7 +56,8 @@ func TestEngineLearnsNoSecrets(t *testing.T) {
 	t.Parallel()
 	var r biz.Runner
 	var inspected, logs string
-	model := newLLM(t, reply{hang: func() {
+	// What the agent reads comes back over the container's output.
+	model := newLLM(t, use("Read", map[string]any{"file_path": "/repos/shop/README.md"}), reply{hang: func() {
 		inspected, _ = dockerCLI("inspect", r.ID())
 		logs, _ = dockerCLI("logs", r.ID())
 		_, _ = dockerCLI("kill", r.ID())
@@ -66,7 +67,7 @@ func TestEngineLearnsNoSecrets(t *testing.T) {
 	if !strings.Contains(inspected, r.ID()) {
 		t.Fatalf("docker inspect: %q", inspected)
 	}
-	for _, secret := range []string{authToken, "PRIVATE-PROMPT"} {
+	for _, secret := range []string{authToken, "PRIVATE-PROMPT", "teapots"} {
 		if strings.Contains(inspected+logs, secret) {
 			t.Errorf("the engine knows %q", secret)
 		}
