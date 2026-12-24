@@ -250,7 +250,7 @@ func (uc ScheduledRunUsecase) apply(ctx context.Context, by Profile, s *Schedule
 		}
 		s.Owner = TestRunUser{ID: by.ID, Name: by.Name}
 	}
-	if patch.PresetID != nil && !sameID(*patch.PresetID, s.Preset.ID) {
+	if patch.PresetID != nil && *patch.PresetID != s.Preset.ID {
 		preset, err := uc.Presets.Find(ctx, s.ProjectID, *patch.PresetID)
 		if errors.Is(err, NotFound) {
 			return &InvalidField{Code: InvalidScheduledRun, Field: "runPresetId", Reason: "Must be a Run Preset of the Project"}

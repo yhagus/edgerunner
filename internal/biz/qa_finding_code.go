@@ -56,7 +56,6 @@ func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFindin
 	references := make([]CodeReference, 0, len(locations))
 	var repositories []TrackedRepository
 	for i, location := range locations {
-		location.RepositoryID = strings.ToLower(location.RepositoryID)
 		location.EndLine = cmp.Or(location.EndLine, location.StartLine)
 		if kept := slices.IndexFunc(f.CodeReferences, func(r CodeReference) bool { return r.CodeLocation == location }); kept >= 0 {
 			references = append(references, f.CodeReferences[kept])

@@ -104,6 +104,7 @@ func (uc QAFindingUsecase) draft(ctx context.Context, scope TurnScope, in findin
 	} else if err != nil {
 		return f, err
 	}
+	in.TestRunID = CanonicalID(in.TestRunID)
 	locations, err := uc.scannedCode(ctx, scope, in)
 	if err != nil {
 		return f, err

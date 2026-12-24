@@ -2,7 +2,6 @@ package biz
 
 import (
 	"context"
-	"strings"
 )
 
 type UserUsecase struct {
@@ -40,7 +39,7 @@ func (uc UserUsecase) Update(ctx context.Context, id string, patch UserPatch, pa
 func (uc UserUsecase) Deactivate(ctx context.Context, actor, id string) (_ Profile, err error) {
 	event := AuditEvent{Action: AuditUserDeactivate, TargetType: TargetUser, TargetID: id}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if strings.EqualFold(actor, id) {
+	if actor == id {
 		return Profile{}, CannotDeactivateSelf
 	}
 	p, ids, err := uc.Repo.SetUserActive(ctx, id, false)
@@ -62,7 +61,7 @@ func (uc UserUsecase) Reactivate(ctx context.Context, id string) (_ Profile, err
 func (uc UserUsecase) Delete(ctx context.Context, actor, id string) (err error) {
 	event := AuditEvent{Action: AuditUserDelete, TargetType: TargetUser, TargetID: id}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if strings.EqualFold(actor, id) {
+	if actor == id {
 		return CannotDeleteSelf
 	}
 	ids, err := uc.Repo.DeleteUser(ctx, id)
