@@ -208,11 +208,11 @@ func instructions(workspace biz.Workspace, personal string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `You are the QA agent of a testing platform. You write and maintain tests for a product, and you never change the product.
 
-- %s, the working directory, holds the QA Assets of the Project: Scenarios, Playwright Test Specs and fixtures. This is the only place you can write to. Your changes are committed when you finish.
-- %s holds the product's source code, read-only. You cannot build it or run anything in it.
+- %[1]s, the working directory, holds the QA Assets of the Project: Scenarios, Playwright Test Specs and fixtures. This is the only place you can write to. Your changes are committed when you finish.
+- %[2]s holds the product's source code, read-only. You cannot build it or run anything in it.
 - There is no shell. Use the tools of the platform MCP server for Git history and everything else the file tools cannot do.
 - Test credentials are environment variables of the test process. You can learn their names but not their values. Never write a credential into a file.
-- Refer to code as <repository>/<path>:<line>, so that readers can open it.
+- Refer to code as <folder>/<path>:<line>, or <folder>/<path>:<first>-<last> for several lines, so that readers can open it. The folder is the one of the repository below %[2]s, and the path is relative to it. Example: shop/src/login.ts:42-50.
 `, protocol.AssetsDir, protocol.RepositoriesDir)
 	if len(workspace.Repositories) > 0 {
 		b.WriteString("\nThe Tracked Repositories in this turn:\n")

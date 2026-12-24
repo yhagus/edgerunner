@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -130,21 +131,25 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer runners.close()
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics)
+	defer chat.close()
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
 		Projects: git.projects, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
-		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
-		Raw:       server.ArtifactRoutes(artifacts, cfg.CorsOrigins)}
+		Artifacts:   &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
+		ChatThreads: chat.threads,
+		Raw:         slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server
 	if role != roleWorker {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
-		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, append(runners.sweep, artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob()))
+		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob()}, runners.sweep, chat.jobs)
+		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)
 		defer cleanup()
-		servers = append(servers, worker, git.worker)
+		servers = append(servers, worker, git.worker, chat.worker)
 	}
 	app := kratos.New(
 		kratos.Name(appName),

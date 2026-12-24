@@ -73,6 +73,12 @@ const (
 	AuditEnvironmentSecretCreate AuditAction = "environment_secret.create"
 	AuditEnvironmentSecretRotate AuditAction = "environment_secret.rotate"
 	AuditEnvironmentSecretDelete AuditAction = "environment_secret.delete"
+
+	AuditChatThreadCreate AuditAction = "chat_thread.create"
+	AuditChatThreadUpdate AuditAction = "chat_thread.update"
+	AuditChatThreadDelete AuditAction = "chat_thread.delete"
+	AuditChatTurnSend     AuditAction = "chat_turn.send"
+	AuditChatTurnCancel   AuditAction = "chat_turn.cancel"
 )
 
 // AuditOutcome says whether an audited operation succeeded.
@@ -101,6 +107,8 @@ const (
 	// TargetTargetEnvironment is also the target of changes to the Branch
 	// Mappings and Environment Secrets of the environment.
 	TargetTargetEnvironment = "target_environment"
+	// TargetChatThread is also the target of operations on its turns.
+	TargetChatThread = "chat_thread"
 )
 
 // AuditContext is who made a request and how to find it in other telemetry.
