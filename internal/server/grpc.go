@@ -15,6 +15,7 @@ import (
 	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
+	chatv1 "edgerunner/api/chat/v1"
 	healthv1 "edgerunner/api/health/v1"
 	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	projectv1 "edgerunner/api/project/v1"
@@ -46,6 +47,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterRepositoryExplorerServiceServer(srv, services.RepositoryExplorer)
 	projectv1.RegisterTargetEnvironmentServiceServer(srv, services.TargetEnvironments)
 	projectv1.RegisterEnvironmentSecretServiceServer(srv, services.EnvironmentSecrets)
+	chatv1.RegisterChatThreadServiceServer(srv, services.ChatThreads)
 	return srv
 }
 

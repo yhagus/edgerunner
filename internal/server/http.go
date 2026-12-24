@@ -15,6 +15,7 @@ import (
 	artifactv1 "edgerunner/api/artifact/v1"
 	authv1 "edgerunner/api/auth/v1"
 	authprofilev1 "edgerunner/api/authprofile/v1"
+	chatv1 "edgerunner/api/chat/v1"
 	healthv1 "edgerunner/api/health/v1"
 	mcpcatalogv1 "edgerunner/api/mcpcatalog/v1"
 	policy "edgerunner/api/policy/v1"
@@ -53,6 +54,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	projectv1.RegisterRepositoryExplorerServiceHTTPServer(srv, services.RepositoryExplorer)
 	projectv1.RegisterTargetEnvironmentServiceHTTPServer(srv, services.TargetEnvironments)
 	projectv1.RegisterEnvironmentSecretServiceHTTPServer(srv, services.EnvironmentSecrets)
+	chatv1.RegisterChatThreadServiceHTTPServer(srv, services.ChatThreads)
 	if docsEnabled {
 		registerDocs(srv)
 	}
