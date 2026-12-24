@@ -119,6 +119,43 @@ test('is flaky', ({}, info) => { expect(info.retry).toBe(1); });
 	}
 }
 
+// The capture settings of a Run Preset win over the Playwright configuration,
+// here that of a new Project, which keeps nothing of a test that passes.
+func TestCaptureSettingsReachPlaywright(t *testing.T) {
+	t.Parallel()
+	shop, rule := newShop(t)
+	for name, tt := range map[string]struct {
+		capture             biz.CaptureSettings
+		trace, video, shots int
+	}{
+		"left to the Project": {biz.CaptureSettings{Trace: biz.CaptureDefault}, 0, 0, 0},
+		"everything":          {biz.CaptureSettings{Trace: biz.CaptureOn, Video: biz.CaptureOn, Screenshots: biz.CaptureOn}, 2, 2, 2},
+		"failures and videos": {biz.CaptureSettings{Trace: biz.CaptureOnFailure, Video: biz.CaptureOn, Screenshots: biz.CaptureOnFailure}, 1, 2, 1},
+		"nothing":             {biz.CaptureSettings{Trace: biz.CaptureOff, Video: biz.CaptureOff, Screenshots: biz.CaptureOff}, 0, 0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorkspace(t)
+			useStarterConfig(t, w)
+			spec := `
+import { test, expect } from '@playwright/test';
+test('passes', async ({ page }) => { await page.goto(''); });
+`
+			if name != "left to the Project" && name != "nothing" {
+				spec += `test('fails', async ({ page }) => { await page.goto(''); expect(1).toBe(2); });`
+			}
+			write(t, filepath.Join(w.AssetsDir, "tests/browser/buy.spec.ts"), spec)
+			r := newLab(t, []protocol.Destination{rule}).create(t, w)
+			play(t, r, biz.PlaywrightRun{Mode: biz.PlaywrightHeadless, WebBaseURL: shop, Capture: tt.capture})
+			for pattern, want := range map[string]int{"trace.zip": tt.trace, "*.webm": tt.video, "*.png": tt.shots} {
+				if found, err := filepath.Glob(filepath.Join(w.ArtifactsDir, "test-results", "*", pattern)); err != nil || len(found) != want {
+					t.Errorf("%s: found %v, %v; want %d", pattern, found, err, want)
+				}
+			}
+		})
+	}
+}
+
 // useStarterConfig writes the configuration that every Project starts with.
 func useStarterConfig(t *testing.T, w biz.Workspace) {
 	t.Helper()
