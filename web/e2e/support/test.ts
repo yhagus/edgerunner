@@ -81,6 +81,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         ARTIFACT_ROOT: join(storage, 'artifacts'),
         RUNNER_EXECUTOR: 'fake',
         RUNNER_FAKE_DIR: runnerDirectory,
+        // A run keeps its runner for some seconds after a test that ended with control of it.
+        RUNNER_MAX_CONCURRENT: '8',
         GIT_ALLOW_LOCAL_REMOTES: 'true',
         WEBHOOK_ALLOW_LOCAL_RECEIVERS: 'true',
         WEB_APP_URL: dashboard.url,
