@@ -42,6 +42,7 @@ export function applyChatEvent(history: TurnHistory, event: ChatEvent): TurnHist
   switch (event.type) {
     case 'thread':
     case 'preview':
+    case 'takeover':
     case 'deleted':
       return history
     case 'turn':

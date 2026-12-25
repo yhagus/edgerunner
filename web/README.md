@@ -179,11 +179,11 @@ preview: whoever has it can watch.
 **Interactive Takeover.** `<TakeoverPreview :run :takeover>` is that preview with who
 has control, taking it and handing it back. `takeover` comes from `useTakeover(runId,
 latest)`, where `latest` returns what the events of the run told last:
-`progress.takeover` of `useTestRun`, or `useTakeoverEvents(runId)` on a page that does
-not follow the run. `useTakeover` keeps the `takeoverId` in the tab, moves control to
-each new connection, and releases it when its component or the page is gone; the user is
-asked before leaving. Control needs the connection, so hide the preview with `v-show`
-while `isHolder`. The screen gets every key of the holder, also
+`progress.takeover` of `useTestRun`, or `takeover` of `useAgentBrowser` in a Chat
+Thread, whose events tell it as well. `useTakeover` keeps the `takeoverId` in the tab,
+moves control to each new connection, and releases it when its component or the page is
+gone; the user is asked before leaving. Control needs the connection, so hide the
+preview with `v-show` while `isHolder`. The screen gets every key of the holder, also
 Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
 
 **Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,

@@ -6,7 +6,7 @@ const emit = defineEmits<{ changed: [thread: ChatThread]; deleted: [threadId: st
 // Another thread renders this page anew, so its ID is fixed.
 const threadId = String(useRoute().params.threadId)
 
-const { browser, refresh: refreshBrowser } = useAgentBrowser(threadId)
+const { browser, takeover, refresh: refreshBrowser, handleTakeover } = useAgentBrowser(threadId)
 const isBrowserShown = ref(true)
 const browserView = computed((): AgentBrowserView => {
   if (!browser.value) return 'none'
@@ -27,6 +27,7 @@ const browserView = computed((): AgentBrowserView => {
         :class="{ 'min-h-96 @2xl:min-h-0': browserView === 'shown' }"
         @changed="(thread) => emit('changed', thread)"
         @browser-changed="refreshBrowser()"
+        @takeover="handleTakeover"
         @deleted="emit('deleted', threadId)"
       />
       <!-- Above the conversation, where it is narrow, so that the prompt stays in its place. -->
@@ -35,6 +36,7 @@ const browserView = computed((): AgentBrowserView => {
         :key="browser.id"
         v-model:shown="isBrowserShown"
         :run="browser"
+        :latest-takeover="takeover"
         class="order-first mx-auto w-full max-w-3xl shrink-0 [--live-preview-max-height:20dvh]"
         :class="{
           '@2xl:order-none @2xl:mx-0 @2xl:w-2/5 @5xl:w-9/20 @2xl:[--live-preview-max-height:70dvh]':

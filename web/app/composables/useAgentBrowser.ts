@@ -1,4 +1,5 @@
 import { isTemporary } from '~/api/api-error'
+import type { ChatTakeoverEvent } from '~/utils/chat-event'
 
 /** Whether the page shows the agent's browser, a line that offers to, or nothing. */
 export type AgentBrowserView = 'none' | 'hidden' | 'shown'
@@ -7,7 +8,8 @@ const retryMilliseconds = 3_000
 
 /**
  * The browser that the agent of a Chat Thread explores with, while it is open.
- * It is a Test Run of its own. Call `refresh` whenever it may have changed.
+ * It is a Test Run of its own. Call `refresh` whenever it may have changed, and
+ * `handleTakeover` with what the events of the thread tell about control of it.
  */
 export function useAgentBrowser(chatThreadId: string) {
   const { can } = usePermissions()
@@ -40,5 +42,15 @@ export function useAgentBrowser(chatThreadId: string) {
     const run = latest.value
     return run && isActiveTestRun(run) && run.preview !== 'ended' ? run : undefined
   })
-  return { browser, refresh }
+
+  const latestTakeover = shallowRef<ChatTakeoverEvent>()
+  /** Undefined while no event has told who has control of this browser. */
+  const takeover = computed((): Takeover | undefined =>
+    latestTakeover.value?.testRunId === browser.value?.id ? latestTakeover.value : undefined,
+  )
+  function handleTakeover(event: ChatTakeoverEvent | undefined) {
+    latestTakeover.value = event
+  }
+
+  return { browser, takeover, refresh, handleTakeover }
 }

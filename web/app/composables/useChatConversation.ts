@@ -1,14 +1,24 @@
 import type { Schemas } from '~/api/api-client'
 import { apiErrorOf, isTemporary } from '~/api/api-error'
+import type { ChatTakeoverEvent } from '~/utils/chat-event'
 
 const retryMilliseconds = 3_000
+
+interface AgentBrowserListeners {
+  /** The agent may have opened or closed its browser. */
+  onBrowserChange: () => void
+  /** Control of its browser changed. Undefined when events that tell so may be missing. */
+  onTakeover: (event: ChatTakeoverEvent | undefined) => void
+}
 
 /**
  * A Chat Thread with its turns, kept up to date by its live events. Whoever
  * watches the thread sees the same, whether they sent the turn or not.
- * `onBrowserChange` tells that the agent may have opened or closed its browser.
  */
-export function useChatConversation(threadId: string, onBrowserChange: () => void) {
+export function useChatConversation(
+  threadId: string,
+  { onBrowserChange, onTakeover }: AgentBrowserListeners,
+) {
   const { cancelTurn, createEventLink, listTurns, readThread, readTurn, renameThread, sendPrompt } =
     useChatThreads()
 
@@ -29,7 +39,10 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
     eventTypes: chatEventTypes,
     finalEventTypes: finalChatEventTypes,
     onEvent: handleEvent,
-    onReset: () => void load(),
+    onReset() {
+      onTakeover(undefined)
+      void load()
+    },
   })
 
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -100,6 +113,7 @@ export function useChatConversation(threadId: string, onBrowserChange: () => voi
     if (event.type === 'deleted') isDeleted.value = true
     else if (event.type === 'thread') void loadThread()
     else if (event.type === 'preview') onBrowserChange()
+    else if (event.type === 'takeover') onTakeover(event)
     else {
       history.value = applyChatEvent(history.value, event)
       if (!history.value.awaited.has(event.turnId)) return

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /** The browser that the agent explores with, live. The user can put it away to read. */
-const props = defineProps<{ run: TestRun }>()
+const props = defineProps<{
+  run: TestRun
+  /** What the events of the thread told last about control of this browser. */
+  latestTakeover: Takeover | undefined
+}>()
 const isShown = defineModel<boolean>('shown', { required: true })
 // Another browser renders this component anew.
-const latestTakeover = useTakeoverEvents(props.run.id)
-const takeover = useTakeover(props.run.id, () => latestTakeover.value)
+const takeover = useTakeover(props.run.id, () => props.latestTakeover)
 const { isHolder } = takeover
 </script>
 

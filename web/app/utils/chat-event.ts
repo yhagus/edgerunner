@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { takeoverEventEntries } from './takeover'
 
 const activity = { turnId: v.string(), seq: v.number(), item: v.number() }
 
@@ -33,6 +34,8 @@ const eventSchemas = [
   v.object({ type: v.literal('notice'), ...activity, notice: v.string(), text: v.string() }),
   /** The browser that the agent explores with opened, can be watched, or closed. */
   v.object({ type: v.literal('preview'), testRunId: v.string(), state: v.string() }),
+  /** Who has control of that browser changed, or whether the agent waits for them. */
+  v.object({ type: v.literal('takeover'), testRunId: v.string(), ...takeoverEventEntries }),
   /** The thread is gone. Nothing follows. */
   v.object({ type: v.literal('deleted'), threadId: v.string() }),
 ] as const
@@ -43,6 +46,7 @@ export type ChatEvent = v.InferOutput<typeof eventSchema>
 /** Something that a turn showed. `seq` counts these events of one turn from 1. */
 export type ChatActivityEvent = Extract<ChatEvent, { seq: number }>
 export type ChatTurnEvent = Extract<ChatEvent, { type: 'turn' }>
+export type ChatTakeoverEvent = Extract<ChatEvent, { type: 'takeover' }>
 
 export const chatEventTypes = eventSchemas.map(({ entries }) => entries.type.literal)
 export const finalChatEventTypes: ChatEvent['type'][] = ['deleted']
