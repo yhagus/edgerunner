@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -24,7 +25,7 @@ type scheduledRun struct {
 	RunPresetID, RunPresetName string
 	Cron, TimeZone             string
 	Enabled                    bool
-	Owner                      *struct{ UserID, Name string }
+	Owner                      *userRef
 	NextRunAt                  *time.Time
 	LastRun                    *struct {
 		ID, Status string
@@ -73,15 +74,10 @@ func (e environment) scheduled(t *testing.T, id string) scheduledRun {
 // awaitSchedule polls the schedule until done accepts it.
 func (e environment) awaitSchedule(t *testing.T, id string, done func(scheduledRun) bool) scheduledRun {
 	t.Helper()
-	for deadline := time.Now().Add(testRunTimeout); ; time.Sleep(50 * time.Millisecond) {
-		s := e.scheduled(t, id)
-		if done(s) {
-			return s
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("schedule stays %+v %+v\n%s", s, s.LastDue, e.srv.Logs())
-		}
-	}
+	return support.Await(t, testRunTimeout, func() scheduledRun { return e.scheduled(t, id) }, done,
+		func(s scheduledRun) string {
+			return fmt.Sprintf("schedule stays %+v %+v\n%s", s, s.LastDue, e.srv.Logs())
+		})
 }
 
 // makeDue moves the next time of the schedule to at.
@@ -102,7 +98,7 @@ func TestScheduledRunLifecycle(t *testing.T) {
 	path := schedulesPath(tr.project)
 
 	s := dev.schedule(t, nightly, " Every night ", nil)
-	if s.Name != "Every night" || s.RunPresetID != nightly.ID || s.RunPresetName != "Nightly" || !s.Enabled || s.Owner == nil || s.Owner.UserID != tr.account.ID ||
+	if s.Name != "Every night" || s.RunPresetID != nightly.ID || s.RunPresetName != "Nightly" || !s.Enabled || s.Owner == nil || s.Owner.ID != tr.account.ID ||
 		s.LastRun != nil || s.LastDue != nil || s.HasWebhook || s.Webhook != nil {
 		t.Errorf("new schedule = %+v", s)
 	}
@@ -182,7 +178,7 @@ func TestDueScheduleLaunchesOneRun(t *testing.T) {
 	}
 	run := dev.awaitRun(t, got.LastRun.ID, func(r testRun) bool { return r.Status == "running" })
 	if run.Mode != "ui_headless" || run.SlowMotionMs != 0 || run.Capture != (capture{"on", "on", "on"}) || run.ScheduledRunID != s.ID || run.ScheduledRunName != "Every hour" ||
-		run.RunPresetID != preset.ID || run.LaunchedBy.UserID != dev.account.ID || !slices.Equal(run.Files, []string{file}) {
+		run.RunPresetID != preset.ID || run.LaunchedBy.ID != dev.account.ID || !slices.Equal(run.Files, []string{file}) {
 		t.Errorf("scheduled run = %+v", run)
 	}
 
@@ -374,11 +370,11 @@ func TestScheduleActsForItsOwner(t *testing.T) {
 		t.Errorf("owner after disabling = %+v", changed.Owner)
 	}
 	srv.Do(t, "PATCH", path+"/"+s.ID, dev.account.AccessToken, map[string]any{"enabled": true}).Want(t, 200, &changed)
-	if changed.Owner == nil || changed.Owner.UserID != dev.account.ID {
+	if changed.Owner == nil || changed.Owner.ID != dev.account.ID {
 		t.Errorf("owner after enabling = %+v", changed.Owner)
 	}
 	got := expect("launched", "")
-	if run := dev.awaitRun(t, got.LastRun.ID, finished); run.LaunchedBy.UserID != dev.account.ID {
+	if run := dev.awaitRun(t, got.LastRun.ID, finished); run.LaunchedBy.ID != dev.account.ID {
 		t.Errorf("launched by %+v", run.LaunchedBy)
 	}
 	srv.Do(t, "DELETE", environmentsPath(dev.project)+"/"+dev.id, dev.account.AccessToken, nil).Want(t, 204, nil)
@@ -390,7 +386,7 @@ func TestScheduleActsForItsOwner(t *testing.T) {
 	srv.Do(t, "POST", path, limited.AccessToken, map[string]any{"name": "Mine", "runPresetId": preset.ID, "cron": "0 2 * * *", "timeZone": "UTC"}).WantError(t, 403, "AUTH_FORBIDDEN")
 	srv.Do(t, "PATCH", path+"/"+s.ID, limited.AccessToken, map[string]any{"cron": "* * * * *"}).WantError(t, 403, "AUTH_FORBIDDEN")
 	srv.Do(t, "PATCH", path+"/"+s.ID, limited.AccessToken, map[string]any{"enabled": false}).Want(t, 200, &changed)
-	if changed.Enabled || changed.Owner.UserID != dev.account.ID {
+	if changed.Enabled || changed.Owner.ID != dev.account.ID {
 		t.Errorf("schedule = %+v", changed)
 	}
 	if !slices.ContainsFunc(stack.State.AuditEvents(t, time.Now().Add(-time.Hour)), func(e support.AuditEvent) bool {

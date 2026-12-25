@@ -94,7 +94,7 @@ type RunPresetUsecase struct {
 
 // Create adds a preset with the values of in to the Project, for the user by.
 func (uc RunPresetUsecase) Create(ctx context.Context, by Profile, projectID string, in RunPresetPatch) (_ RunPreset, err error) {
-	event := runPresetEvent(AuditRunPresetCreate, projectID, "")
+	event := projectEvent(AuditRunPresetCreate, TargetRunPreset, projectID, "")
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if err := uc.check(ctx, by, projectID, in); err != nil {
 		return RunPreset{}, err
@@ -118,7 +118,7 @@ func (uc RunPresetUsecase) Create(ctx context.Context, by Profile, projectID str
 
 // Update applies patch to a preset, for the user by.
 func (uc RunPresetUsecase) Update(ctx context.Context, by Profile, projectID, id string, patch RunPresetPatch) (_ RunPreset, err error) {
-	event := runPresetEvent(AuditRunPresetUpdate, projectID, id)
+	event := projectEvent(AuditRunPresetUpdate, TargetRunPreset, projectID, id)
 	event.Details["changed"] = setFields(patchField{"name", patch.Name != nil}, patchField{"description", patch.Description != nil},
 		patchField{"environment", patch.EnvironmentID != nil}, patchField{"mode", patch.Mode != nil}, patchField{"files", patch.Files != nil},
 		patchField{"tags", patch.Tags != nil}, patchField{"retries", patch.Retries != nil}, patchField{"slow_motion", patch.SlowMotion != nil},
@@ -141,7 +141,7 @@ func (uc RunPresetUsecase) Update(ctx context.Context, by Profile, projectID, id
 // check returns an *InvalidField for a value that no preset of the Project can
 // have, and Forbidden for a Browser Auth State that by may not use.
 func (uc RunPresetUsecase) check(ctx context.Context, by Profile, projectID string, patch RunPresetPatch) error {
-	if patch.AuthStateID != nil && *patch.AuthStateID != "" && !may(by, PermissionUseAuthState) {
+	if patch.AuthStateID != nil && *patch.AuthStateID != "" && !by.May(PermissionUseAuthState) {
 		return Forbidden
 	}
 	if patch.Files != nil {
@@ -154,7 +154,7 @@ func (uc RunPresetUsecase) check(ctx context.Context, by Profile, projectID stri
 	}
 	_, err := uc.Repo.TargetEnvironments(ctx, projectID, *patch.EnvironmentID)
 	if errors.Is(err, NotFound) {
-		return &InvalidField{Code: InvalidRunPreset, Field: "environmentId", Reason: "Must be a Target Environment of the Project"}
+		return &InvalidField{Code: InvalidRunPreset, Field: "targetEnvironmentId", Reason: "Must be a Target Environment of the Project"}
 	}
 	return err
 }
@@ -173,7 +173,7 @@ func (uc RunPresetUsecase) checkAuthState(ctx context.Context, p *RunPreset, pat
 
 // Delete removes a preset. Its Test Runs stay.
 func (uc RunPresetUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
-	defer func() { uc.Audit.Result(ctx, runPresetEvent(AuditRunPresetDelete, projectID, id), err) }()
+	defer func() { uc.Audit.Result(ctx, projectEvent(AuditRunPresetDelete, TargetRunPreset, projectID, id), err) }()
 	return uc.Repo.DeleteRunPreset(ctx, projectID, id)
 }
 
@@ -190,9 +190,9 @@ func (uc RunPresetUsecase) Find(ctx context.Context, projectID, id string) (RunP
 type RunPresetLaunch struct {
 	// Mode replaces that of the preset unless it is empty.
 	Mode PlaywrightMode
-	// RefOverrides are those of NewTestRun.
-	RefOverrides map[string]string
-	LaunchedBy   string
+	// BranchOverrides are those of NewTestRun.
+	BranchOverrides map[string]string
+	LaunchedBy      string
 }
 
 // Launch queues a Test Run of a preset. Besides the failures of
@@ -207,7 +207,7 @@ func (uc RunPresetUsecase) Launch(ctx context.Context, projectID, id string, lau
 	if err != nil {
 		return TestRun{}, err
 	}
-	run.RefOverrides, run.LaunchedBy = launch.RefOverrides, launch.LaunchedBy
+	run.BranchOverrides, run.LaunchedBy = launch.BranchOverrides, launch.LaunchedBy
 	return uc.Runs.Create(ctx, run)
 }
 
@@ -228,8 +228,4 @@ func (p RunPreset) newRun(mode PlaywrightMode) (NewTestRun, error) {
 		run.Selection.SlowMotion = 0
 	}
 	return run, nil
-}
-
-func runPresetEvent(action AuditAction, projectID, id string) AuditEvent {
-	return AuditEvent{Action: action, TargetType: TargetRunPreset, TargetID: id, Details: map[string]any{"project_id": projectID}}
 }

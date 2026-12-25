@@ -88,7 +88,7 @@ func TestEnvironmentSecretsAreWriteOnly(t *testing.T) {
 	duplicate := dev.createSecret(t, "QA_PASSWORD", rotated)
 	duplicate.WantError(t, 409, "ENVIRONMENT_SECRET_KEY_TAKEN")
 	_, err := projectv1.NewEnvironmentSecretServiceClient(tr.srv.GRPC).CreateEnvironmentSecret(support.Bearer(t.Context(), tr.account.AccessToken),
-		&projectv1.CreateEnvironmentSecretRequest{ProjectId: tr.project.ID, EnvironmentId: dev.id, Key: "QA_PASSWORD", Value: rotated})
+		&projectv1.CreateEnvironmentSecretRequest{ProjectId: tr.project.ID, TargetEnvironmentId: dev.id, Key: "QA_PASSWORD", Value: rotated})
 	if status.Code(err) != codes.AlreadyExists || strings.Contains(err.Error(), rotated) {
 		t.Errorf("duplicate key over gRPC = %v, want AlreadyExists without the value", err)
 	}

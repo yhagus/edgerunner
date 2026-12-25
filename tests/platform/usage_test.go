@@ -173,7 +173,7 @@ func TestLateUsageReportCountsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn := biz.ChatTurn{ID: unknownID, ThreadID: unknownID, ProjectID: unknownID, User: biz.ChatUser{ID: unknownID}, Model: "claude-sonnet"}
+	turn := biz.ChatTurn{ID: unknownID, ThreadID: unknownID, ProjectID: unknownID, User: biz.UserRef{ID: unknownID}, Model: "claude-sonnet"}
 	for _, used := range []biz.TurnUsage{{Duration: time.Second}, {InputTokens: 7, ModelCalls: 1, Duration: 2 * time.Second}, {Duration: time.Minute}} {
 		if _, err := store.FinishChatTurn(t.Context(), turn, biz.ChatTurnEnd{Status: biz.ChatTurnFailed, Usage: used, At: time.Now().UTC()}); err != nil {
 			t.Fatal(err)

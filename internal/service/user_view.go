@@ -3,6 +3,8 @@ package service
 import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonv1 "edgerunner/api/common/v1"
+
 	v1 "edgerunner/api/auth/v1"
 	"edgerunner/internal/biz"
 )
@@ -14,3 +16,6 @@ func UserView(p biz.Profile) *v1.UserView {
 	}
 	return out
 }
+
+// userRef returns a user where something else mentions them.
+func userRef(u biz.UserRef) *commonv1.UserRef { return &commonv1.UserRef{Id: u.ID, Name: u.Name} }

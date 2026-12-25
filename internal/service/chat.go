@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "edgerunner/api/chat/v1"
+	commonv1 "edgerunner/api/common/v1"
 	"edgerunner/internal/biz"
 )
 
@@ -81,12 +82,12 @@ func (s *ChatThreadService) GetChatThread(ctx context.Context, in *v1.GetChatThr
 }
 
 func (s *ChatThreadService) CreateChatThread(ctx context.Context, in *v1.CreateChatThreadRequest) (*v1.ChatThreadView, error) {
-	overrides, err := overrideMap(in.BranchOverrides)
+	overrides, err := branchOverrides(in.BranchOverrides)
 	if err != nil {
 		return nil, err
 	}
 	thread, err := s.Chats.Create(ctx, biz.ChatThread{ProjectID: in.ProjectId, Title: in.Title, EnvironmentID: in.TargetEnvironmentId,
-		Overrides: overrides, Creator: currentChatUser(ctx)})
+		Overrides: overrides, Creator: Current(ctx).Profile.Ref()})
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +118,7 @@ func (s *ChatThreadService) CreateChatTurn(ctx context.Context, in *v1.CreateCha
 	if err != nil {
 		return nil, err
 	}
-	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, currentChatUser(ctx), biz.ChatPrompt{Text: in.Prompt,
+	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, Current(ctx).Profile.Ref(), biz.ChatPrompt{Text: in.Prompt,
 		AuthProfileID: in.AuthProfileId, Model: in.Model, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides,
 		SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond})
 	if err != nil {
@@ -182,48 +183,30 @@ func (s *ChatThreadService) CreateChatEventLink(ctx context.Context, in *v1.Crea
 	return &v1.CreateChatEventLinkResponse{Url: url, ExpiresAt: timestamppb.New(expiresAt)}, nil
 }
 
-func currentChatUser(ctx context.Context) biz.ChatUser {
-	user := Current(ctx).Profile
-	return biz.ChatUser{ID: user.ID, Name: user.Name}
-}
-
 // optionalOverrides returns nil when the request leaves the overrides out.
-func optionalOverrides(in *v1.BranchOverrides) (*map[string]string, error) {
+func optionalOverrides(in *commonv1.BranchOverrides) (*map[string]string, error) {
 	if in == nil {
 		return nil, nil
 	}
-	overrides, err := overrideMap(in.Values)
+	overrides, err := branchOverrides(in.Values)
 	return &overrides, err
 }
 
-func overrideMap(in []*v1.BranchOverride) (map[string]string, error) {
-	overrides := make(map[string]string, len(in))
-	for _, override := range in {
-		if _, twice := overrides[override.RepositoryId]; twice {
-			return nil, &biz.InvalidField{Code: biz.InvalidChatRequest, Field: "branchOverrides", Reason: "Names a Tracked Repository twice"}
-		}
-		overrides[override.RepositoryId] = override.Ref
-	}
-	return overrides, nil
-}
-
-func chatUserView(user biz.ChatUser) *v1.ChatUser { return &v1.ChatUser{Id: user.ID, Name: user.Name} }
-
 func chatThreadView(t biz.ChatThread) *v1.ChatThreadView {
 	out := &v1.ChatThreadView{Id: t.ID, ProjectId: t.ProjectID, Title: t.Title, TargetEnvironmentId: t.EnvironmentID,
-		CreatedBy: chatUserView(t.Creator), CreatedAt: timestamppb.New(t.CreatedAt), UpdatedAt: timestamppb.New(t.UpdatedAt)}
+		CreatedBy: userRef(t.Creator), CreatedAt: timestamppb.New(t.CreatedAt), UpdatedAt: timestamppb.New(t.UpdatedAt)}
 	for _, id := range slices.Sorted(maps.Keys(t.Overrides)) {
-		out.BranchOverrides = append(out.BranchOverrides, &v1.BranchOverride{RepositoryId: id, Ref: t.Overrides[id]})
+		out.BranchOverrides = append(out.BranchOverrides, &commonv1.BranchOverride{RepositoryId: id, Ref: t.Overrides[id]})
 	}
 	if active := t.Active; active != nil {
-		out.ActiveTurn = &v1.ActiveChatTurn{Id: active.ID, Number: int32(active.Number), Status: string(active.Status), User: chatUserView(active.User)}
+		out.ActiveTurn = &v1.ActiveChatTurn{Id: active.ID, Number: int32(active.Number), Status: string(active.Status), User: userRef(active.User)}
 	}
 	return out
 }
 
 // chatTurnView returns a turn as the current user may see it.
 func chatTurnView(ctx context.Context, t biz.ChatTurn) *v1.ChatTurnView {
-	out := &v1.ChatTurnView{Id: t.ID, ThreadId: t.ThreadID, Number: int32(t.Number), Status: string(t.Status), User: chatUserView(t.User),
+	out := &v1.ChatTurnView{Id: t.ID, ThreadId: t.ThreadID, Number: int32(t.Number), Status: string(t.Status), User: userRef(t.User),
 		Prompt: t.Prompt, TargetEnvironmentId: t.EnvironmentID, TargetEnvironmentName: t.EnvironmentName, Model: t.Model,
 		SlowMotionMs: int32(t.SlowMotion.Milliseconds()),
 		ItemsSeq:     int32(t.Activity.Seq), ItemsTruncated: t.Activity.Truncated,

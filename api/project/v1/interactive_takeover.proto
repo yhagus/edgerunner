@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -68,9 +69,8 @@ message TakeoverView {
 }
 
 message TakeoverHolder {
-  string user_id = 1;
-  string name = 2;
-  google.protobuf.Timestamp claimed_at = 3;
+  api.common.v1.UserRef user = 1;
+  google.protobuf.Timestamp claimed_at = 2;
 }
 
 message TakeoverEnd {
@@ -79,8 +79,7 @@ message TakeoverEnd {
   // permission); or run_ended.
   string reason = 1;
   // Who had control.
-  string user_id = 2;
-  string name = 3;
+  api.common.v1.UserRef user = 2;
 }
 
 // HeldTakeoverView is a takeover as its holder sees it.

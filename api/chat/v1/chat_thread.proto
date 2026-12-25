@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.chat.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -79,23 +80,6 @@ service ChatThreadService {
   }
 }
 
-// ChatUser is a user with the name they had at that time.
-message ChatUser {
-  // Empty when the account was deleted.
-  string id = 1;
-  string name = 2;
-}
-
-// BranchOverride replaces the Branch Mapping of a Tracked Repository.
-message BranchOverride {
-  string repository_id = 1 [(buf.validate.field).string.uuid = true];
-  // A branch, a tag or a commit SHA of at least 7 digits.
-  string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^[^\\x00-\\x20\\x7f]+$"}];
-}
-message BranchOverrides {
-  repeated BranchOverride values = 1 [(buf.validate.field).repeated.max_items = 200];
-}
-
 message ChatThreadView {
   string id = 1;
   string project_id = 2;
@@ -105,8 +89,9 @@ message ChatThreadView {
   // What the next turn uses unless its request says otherwise. The environment
   // is empty after it was deleted.
   string target_environment_id = 4;
-  repeated BranchOverride branch_overrides = 5;
-  ChatUser created_by = 6;
+  repeated api.common.v1.BranchOverride branch_overrides = 5;
+  // With the name at that time, as all users of a thread.
+  api.common.v1.UserRef created_by = 6;
   // The queued or running turn, which keeps others from sending one; null when
   // there is none.
   ActiveChatTurn active_turn = 7;
@@ -120,7 +105,7 @@ message ActiveChatTurn {
   int32 number = 2;
   // queued or running.
   string status = 3;
-  ChatUser user = 4;
+  api.common.v1.UserRef user = 4;
 }
 
 // ChatTurnView is one prompt with everything the agent did about it. All its
@@ -134,7 +119,7 @@ message ChatTurnView {
   string status = 4;
   // Set when the status is failed or timed_out, null otherwise.
   ChatTurnFailure failure = 5;
-  ChatUser user = 6;
+  api.common.v1.UserRef user = 6;
   string prompt = 7;
   // The environment is empty after it was deleted; its name stays.
   string target_environment_id = 8;
@@ -284,7 +269,7 @@ message CreateChatThreadRequest {
   string project_id = 1;
   string title = 2 [(buf.validate.field).string = {max_len: 200 pattern: "^[^\\x00-\\x1f]*$"}];
   string target_environment_id = 3 [(buf.validate.field).string.uuid = true];
-  repeated BranchOverride branch_overrides = 4 [(buf.validate.field).repeated.max_items = 200];
+  repeated api.common.v1.BranchOverride branch_overrides = 4 [(buf.validate.field).repeated.max_items = 200];
 }
 message UpdateChatThreadRequest {
   string project_id = 1;
@@ -292,7 +277,7 @@ message UpdateChatThreadRequest {
   optional string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200 pattern: "^[^\\x00-\\x1f]*$"}];
   optional string target_environment_id = 4 [(buf.validate.field).string.uuid = true];
   // Replaces all overrides of the thread.
-  BranchOverrides branch_overrides = 5;
+  api.common.v1.BranchOverrides branch_overrides = 5;
 }
 message DeleteChatThreadRequest {
   string project_id = 1;
@@ -311,7 +296,7 @@ message CreateChatTurnRequest {
   // These two replace what the thread uses, also for later turns. Left out,
   // they stay as they are.
   optional string target_environment_id = 6 [(buf.validate.field).string.uuid = true];
-  BranchOverrides branch_overrides = 7;
+  api.common.v1.BranchOverrides branch_overrides = 7;
   // How long the browser waits before each action when the agent explores the
   // Target Environment, so that people can follow it. 500 is a good choice.
   int32 slow_motion_ms = 8 [(buf.validate.field).int32 = {gte: 0 lte: 2000}];

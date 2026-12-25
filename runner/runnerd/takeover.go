@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,8 @@ type takeover struct {
 	// closed is done when the run ends.
 	closed context.Context
 	end    context.CancelFunc
+	// visible is closed once viewers may see the screen.
+	visible chan struct{}
 
 	mu sync.Mutex
 	// clients are in the order in which they connected.
@@ -50,6 +53,8 @@ type takeover struct {
 type browserProcess struct {
 	conn   net.Conn
 	paused bool
+	// open says whether it has a browser context.
+	open bool
 	// gone is closed when it disconnected.
 	gone chan struct{}
 }
@@ -61,6 +66,7 @@ func newTakeover(sessions *sessions) (*takeover, error) {
 	}
 	t := &takeover{listener: listener, sessions: sessions, changed: make(chan struct{}), captures: map[int]chan protocol.TakeoverReport{}}
 	t.closed, t.end = context.WithCancel(context.Background())
+	t.visible = make(chan struct{})
 	t.serving.Go(t.serve)
 	return t, nil
 }
@@ -127,8 +133,12 @@ func (t *takeover) receive(client *browserProcess, line []byte) {
 	if len(report.Session) > 0 && len(report.Session) <= protocol.MaxAuthState {
 		t.sessions.add(report.Session)
 	}
+	if report.Missing {
+		t.sessions.miss()
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	client.open = report.Open
 	t.setPaused(client, report.Paused)
 	if answer := t.captures[report.Capture]; answer != nil {
 		delete(t.captures, report.Capture)
@@ -151,6 +161,9 @@ func (t *takeover) remove(client *browserProcess) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.setPaused(client, false)
+	if t.used && client.open { // It was killed, and nobody knows its session.
+		t.sessions.miss()
+	}
 	for i, other := range t.clients {
 		if other == client {
 			t.clients = append(t.clients[:i:i], t.clients[i+1:]...)
@@ -263,6 +276,8 @@ const maxSessions = 200
 type sessions struct {
 	mu     sync.Mutex
 	states [][]byte
+	// incomplete is set when there were others.
+	incomplete bool
 }
 
 func (s *sessions) add(state []byte) {
@@ -272,17 +287,29 @@ func (s *sessions) add(state []byte) {
 		return
 	}
 	if len(s.states) == maxSessions {
-		s.states = slices.Delete(s.states, 0, 1)
+		s.states, s.incomplete = slices.Delete(s.states, 0, 1), true
 	}
 	s.states = append(s.states, bytes.Clone(state))
 }
 
-func (s *sessions) take() [][]byte {
+// miss notes that a state could not be read.
+func (s *sessions) miss() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	states := s.states
-	s.states = nil
-	return states
+	s.incomplete = true
+}
+
+// take returns the states and forgets them. An error says that there were
+// others.
+func (s *sessions) take() ([][]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	states, incomplete := s.states, s.incomplete
+	s.states, s.incomplete = nil, false
+	if incomplete {
+		return states, status.Error(codes.DataLoss, "the session of a browser context could not be read")
+	}
+	return states, nil
 }
 
 // Pause implements protocol.RunnerServiceServer.
@@ -335,10 +362,11 @@ func (d *daemon) TakeSessions(_ *protocol.TakeSessionsRequest, stream protocol.R
 	if t := d.takeover.Load(); t != nil {
 		missing = t.remember(stream.Context()) // The others still count.
 	}
-	for _, state := range d.sessions.take() {
+	states, incomplete := d.sessions.take()
+	for _, state := range states {
 		if err := stream.Send(&protocol.TakeSessionsResponse{State: state}); err != nil {
 			return err
 		}
 	}
-	return missing
+	return cmp.Or(missing, incomplete)
 }

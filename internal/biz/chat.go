@@ -8,10 +8,6 @@ import (
 	"time"
 )
 
-// ChatUser is a user with the name they had when they did something. ID is
-// empty after the account was deleted.
-type ChatUser struct{ ID, Name string }
-
 // ChatThread is a conversation of the users of a Project with the agent.
 type ChatThread struct {
 	CreatedAt time.Time
@@ -26,7 +22,7 @@ type ChatThread struct {
 	// repositories that were deleted.
 	EnvironmentID string
 	Overrides     map[string]string
-	Creator       ChatUser
+	Creator       UserRef
 	// Conversation is the state of the Claude Code session.
 	Conversation ChatConversation
 	// Active is the queued or running turn, without its activity, or nil.
@@ -89,7 +85,7 @@ type ChatTurn struct {
 	Status ChatTurnStatus
 	// Failure is set when the turn failed or timed out.
 	Failure *ChatTurnFailure
-	User    ChatUser
+	User    UserRef
 	Prompt  string
 	// EnvironmentID is empty after the environment was deleted.
 	EnvironmentID, EnvironmentName string
@@ -310,10 +306,10 @@ type chatThreadEvent struct {
 }
 
 type chatTurnEvent struct {
-	TurnID string             `json:"turnId"`
-	Number int                `json:"number"`
-	Status ChatTurnStatus     `json:"status"`
-	User   chatTurnEventActor `json:"user"`
+	TurnID string         `json:"turnId"`
+	Number int            `json:"number"`
+	Status ChatTurnStatus `json:"status"`
+	User   UserRef        `json:"user"`
 	// WaitingSince is null unless the turn had to wait for a runner.
 	WaitingSince *time.Time `json:"waitingForRunnerSince"`
 }
@@ -324,13 +320,16 @@ type chatPreviewEvent struct {
 	State     PreviewState `json:"state"`
 }
 
-type chatTurnEventActor struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+// chatTakeoverEvent repeats the eventTakeover of a Test Run that the agent
+// started, for viewers who follow only the thread.
+type chatTakeoverEvent struct {
+	TurnID    string `json:"turnId"`
+	TestRunID string `json:"testRunId"`
+	takeoverEvent
 }
 
 func newChatTurnEvent(turn ChatTurn) chatTurnEvent {
-	return chatTurnEvent{TurnID: turn.ID, Number: turn.Number, Status: turn.Status, User: chatTurnEventActor{turn.User.ID, turn.User.Name},
+	return chatTurnEvent{TurnID: turn.ID, Number: turn.Number, Status: turn.Status, User: turn.User,
 		WaitingSince: turn.WaitingSince}
 }
 

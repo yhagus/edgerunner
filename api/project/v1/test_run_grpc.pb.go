@@ -52,8 +52,8 @@ const (
 //	  became known later, such as what a person typed, is hidden there but not
 //	  in the events before
 //	preview {state}, where state is that of TestRunView.preview
-//	takeover {holder: {userId, name, claimedAt} or null, automation, ended:
-//	  {reason, userId, name} or null}, as in TakeoverView
+//	takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:
+//	  {reason, user: {id, name}} or null}, as in TakeoverView
 //	artifacts_saving {}
 //	run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //	reset {}: events are missing, load the run again
@@ -197,8 +197,8 @@ func (c *testRunServiceClient) CreateTestRunPreviewLink(ctx context.Context, in 
 //	  became known later, such as what a person typed, is hidden there but not
 //	  in the events before
 //	preview {state}, where state is that of TestRunView.preview
-//	takeover {holder: {userId, name, claimedAt} or null, automation, ended:
-//	  {reason, userId, name} or null}, as in TakeoverView
+//	takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:
+//	  {reason, user: {id, name}} or null}, as in TakeoverView
 //	artifacts_saving {}
 //	run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //	reset {}: events are missing, load the run again

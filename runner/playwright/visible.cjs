@@ -39,7 +39,7 @@ for (const type of [playwright.chromium, playwright.firefox, playwright.webkit])
     browser.on('context', watch);
     const { close } = browser;
     browser.close = async (...options) => {
-      await rememberAll(browser.contexts());
+      await rememberAll(browser.contexts(), true);
       return close.apply(browser, options);
     };
     return browser;

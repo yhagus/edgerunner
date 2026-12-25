@@ -12,13 +12,13 @@ import (
 
 // runPreset is a Run Preset as the API returns it.
 type runPreset struct {
-	ID, ProjectID, Name, Description string
-	EnvironmentID, EnvironmentName   string
-	Mode                             string
-	Files, Tags                      []string
-	Retries, SlowMotionMs            int
-	Capture                          capture
-	AuthState                        *struct{ ID, Label string }
+	ID, ProjectID, Name, Description           string
+	TargetEnvironmentID, TargetEnvironmentName string
+	Mode                                       string
+	Files, Tags                                []string
+	Retries, SlowMotionMs                      int
+	Capture                                    capture
+	AuthState                                  *struct{ ID, Label string }
 }
 
 type capture struct{ Trace, Video, Screenshots string }
@@ -28,7 +28,7 @@ func presetsPath(p project) string { return "/api/v1/projects/" + p.ID + "/run-p
 // preset creates a Run Preset on the environment. fields adds to its body.
 func (e environment) preset(t *testing.T, name string, fields map[string]any) runPreset {
 	t.Helper()
-	body := map[string]any{"name": name, "environmentId": e.id, "mode": "api_only"}
+	body := map[string]any{"name": name, "targetEnvironmentId": e.id, "mode": "api_only"}
 	for key, value := range fields {
 		body[key] = value
 	}
@@ -59,14 +59,14 @@ func TestRunPresetLifecycle(t *testing.T) {
 
 	created := dev.preset(t, " Nightly ", map[string]any{"description": "All of it", "mode": "ui_headless", "tags": []string{"@regression"},
 		"files": []string{"tests/browser/a.spec.ts"}, "retries": 2, "slowMotionMs": 300, "capture": map[string]string{"trace": "on", "video": "on_failure"}})
-	want := runPreset{ID: created.ID, ProjectID: tr.project.ID, Name: "Nightly", Description: "All of it", EnvironmentID: dev.id, EnvironmentName: "dev", Mode: "ui_headless",
+	want := runPreset{ID: created.ID, ProjectID: tr.project.ID, Name: "Nightly", Description: "All of it", TargetEnvironmentID: dev.id, TargetEnvironmentName: "dev", Mode: "ui_headless",
 		Files: []string{"tests/browser/a.spec.ts"}, Tags: []string{"@regression"}, Retries: 2, SlowMotionMs: 300, Capture: capture{"on", "on_failure", "project_default"}}
 	wantPreset(t, created, want)
 
 	var changed runPreset
-	tr.srv.Do(t, "PATCH", path+"/"+created.ID, tr.account.AccessToken, map[string]any{"environmentId": stg.id, "files": []string{}, "retries": 0,
+	tr.srv.Do(t, "PATCH", path+"/"+created.ID, tr.account.AccessToken, map[string]any{"targetEnvironmentId": stg.id, "files": []string{}, "retries": 0,
 		"capture": map[string]string{"screenshots": "off"}}).Want(t, 200, &changed)
-	want.EnvironmentID, want.EnvironmentName, want.Files, want.Retries, want.Capture = stg.id, "stg", []string{}, 0, capture{"project_default", "project_default", "off"}
+	want.TargetEnvironmentID, want.TargetEnvironmentName, want.Files, want.Retries, want.Capture = stg.id, "stg", []string{}, 0, capture{"project_default", "project_default", "off"}
 	wantPreset(t, changed, want)
 
 	other := dev.preset(t, "API", nil)
@@ -82,9 +82,9 @@ func TestRunPresetLifecycle(t *testing.T) {
 	tr.srv.Do(t, "PATCH", path+"/"+other.ID, tr.account.AccessToken, map[string]string{"name": "Nightly"}).WantError(t, 409, "RUN_PRESET_NAME_TAKEN")
 	elsewhere := createProject(t, tr.srv, tr.account, "elsewhere")
 	foreign := createEnvironment(t, tr.srv, tr.account, elsewhere, environmentInput("dev")).ID
-	for field, value := range map[string]any{"name": "", "environmentId": foreign, "mode": "exploratory", "files": []string{"../x"}, "tags": []string{"smoke"},
+	for field, value := range map[string]any{"name": "", "targetEnvironmentId": foreign, "mode": "exploratory", "files": []string{"../x"}, "tags": []string{"smoke"},
 		"retries": 9, "slowMotionMs": 9000, "capture": map[string]string{"video": "sometimes"}} {
-		body := map[string]any{"name": "New", "environmentId": dev.id, "mode": "ui_live"}
+		body := map[string]any{"name": "New", "targetEnvironmentId": dev.id, "mode": "ui_live"}
 		body[field] = value
 		tr.srv.Do(t, "POST", path, tr.account.AccessToken, body).WantError(t, 400, "VALIDATION_FAILED")
 		tr.srv.Do(t, "PATCH", path+"/"+other.ID, tr.account.AccessToken, map[string]any{field: value}).WantError(t, 400, "VALIDATION_FAILED")
@@ -97,7 +97,7 @@ func TestRunPresetLifecycle(t *testing.T) {
 			tr.srv.Do(t, method, path+"/"+created.ID+suffix, viewer.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
 		}
 	}
-	tr.srv.Do(t, "POST", path, viewer.AccessToken, map[string]any{"name": "x", "environmentId": dev.id, "mode": "api_only"}).WantError(t, 403, "AUTH_FORBIDDEN")
+	tr.srv.Do(t, "POST", path, viewer.AccessToken, map[string]any{"name": "x", "targetEnvironmentId": dev.id, "mode": "api_only"}).WantError(t, 403, "AUTH_FORBIDDEN")
 
 	since := support.AuditClock()
 	tr.srv.Do(t, "DELETE", path+"/"+created.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
@@ -132,7 +132,7 @@ func TestRunPresetLaunch(t *testing.T) {
 
 	run := launch(nil)
 	if run.Mode != "ui_headless" || run.SlowMotionMs != 0 || run.Retries != 1 || !slices.Equal(run.Files, preset.Files) || !slices.Equal(run.Tags, preset.Tags) ||
-		run.Environment.ID != dev.id || run.RunPresetID != preset.ID || run.RunPresetName != "UAT" || run.ScheduledRunID != "" || run.LaunchedBy.UserID != dev.account.ID || run.Capture != preset.Capture {
+		run.Environment.ID != dev.id || run.RunPresetID != preset.ID || run.RunPresetName != "UAT" || run.ScheduledRunID != "" || run.LaunchedBy.ID != dev.account.ID || run.Capture != preset.Capture {
 		t.Errorf("launched run = %+v", run)
 	}
 	// "Run & Watch Live"
@@ -184,11 +184,11 @@ func TestRunPresetWithoutEnvironment(t *testing.T) {
 	tr.srv.Do(t, "DELETE", environmentsPath(tr.project)+"/"+dev.id, tr.account.AccessToken, nil).Want(t, 204, nil)
 	var got runPreset
 	tr.srv.Do(t, "GET", path, tr.account.AccessToken, nil).Want(t, 200, &got)
-	if got.EnvironmentID != "" || got.EnvironmentName != "" {
-		t.Errorf("environment = %q %q, want none", got.EnvironmentID, got.EnvironmentName)
+	if got.TargetEnvironmentID != "" || got.TargetEnvironmentName != "" {
+		t.Errorf("environment = %q %q, want none", got.TargetEnvironmentID, got.TargetEnvironmentName)
 	}
 	tr.srv.Do(t, "POST", path+"/launch", tr.account.AccessToken, nil).WantError(t, 409, "RUN_PRESET_ENVIRONMENT_MISSING")
-	tr.srv.Do(t, "PATCH", path, tr.account.AccessToken, map[string]string{"environmentId": stg.id}).Want(t, 200, nil)
+	tr.srv.Do(t, "PATCH", path, tr.account.AccessToken, map[string]string{"targetEnvironmentId": stg.id}).Want(t, 200, nil)
 	tr.srv.Do(t, "POST", path+"/launch", tr.account.AccessToken, nil).Want(t, 201, nil)
 }
 
@@ -199,6 +199,6 @@ func TestRunPresetLimit(t *testing.T) {
 	for i := range 100 {
 		dev.preset(t, "Preset "+strconv.Itoa(i), nil)
 	}
-	dev.srv.Do(t, "POST", presetsPath(dev.project), dev.account.AccessToken, map[string]string{"name": "One more", "environmentId": dev.id, "mode": "api_only"}).
+	dev.srv.Do(t, "POST", presetsPath(dev.project), dev.account.AccessToken, map[string]string{"name": "One more", "targetEnvironmentId": dev.id, "mode": "api_only"}).
 		WantError(t, 409, "RUN_PRESET_LIMIT_REACHED")
 }

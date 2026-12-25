@@ -66,7 +66,7 @@ func (d *daemon) Run(stream protocol.RunnerService_RunServer) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, d.processes.killAll(), emptyMemory()) }()
-	d.sessions.take()
+	_, _ = d.sessions.take() // Those of an earlier run.
 	start, err := receiveStart(stream)
 	if err != nil {
 		return err
@@ -174,6 +174,10 @@ func (r *execution) run() (int, error) {
 		if err := r.startDisplay(); err != nil {
 			return 0, err
 		}
+		go func() { // It ends with the run at the latest.
+			defer close(takeover.visible)
+			awaitWindow(takeover.closed)
+		}()
 	}
 	pid, ended, err := r.launch(program)
 	if err != nil {

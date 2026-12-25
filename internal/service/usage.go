@@ -3,7 +3,6 @@ package service
 import (
 	"cmp"
 	"context"
-	"slices"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -54,7 +53,7 @@ func (s *UsageService) ListUsage(ctx context.Context, in *v1.ListUsageRequest) (
 
 // allowed reports whether the current user has the permission.
 func allowed(ctx context.Context, permission string) bool {
-	return slices.Contains(Current(ctx).Profile.Permissions, permission)
+	return Current(ctx).Profile.May(permission)
 }
 
 func usageTime(field string, at *timestamppb.Timestamp) (*time.Time, error) {

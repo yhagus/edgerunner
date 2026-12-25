@@ -27,7 +27,7 @@ type ChatUsecase struct {
 // Create adds a Chat Thread to its Project. It sets the ID, the times and the
 // conversation of t.
 func (uc ChatUsecase) Create(ctx context.Context, t ChatThread) (_ ChatThread, err error) {
-	event := chatEvent(AuditChatThreadCreate, t.ProjectID, "")
+	event := projectEvent(AuditChatThreadCreate, TargetChatThread, t.ProjectID, "")
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if err := uc.checkTargets(ctx, t.ProjectID, &t.EnvironmentID, &t.Overrides); err != nil {
 		return ChatThread{}, err
@@ -38,7 +38,7 @@ func (uc ChatUsecase) Create(ctx context.Context, t ChatThread) (_ ChatThread, e
 	}
 	t.ID, event.TargetID, t.Title = id.String(), id.String(), strings.TrimSpace(t.Title)
 	t.Conversation = ChatConversation{SessionID: uuid.NewString()}
-	t.CreatedAt = chatNow()
+	t.CreatedAt = databaseNow()
 	t.UpdatedAt = t.CreatedAt
 	if err := uc.Repo.InsertChatThread(ctx, t); err != nil {
 		return ChatThread{}, err
@@ -49,7 +49,7 @@ func (uc ChatUsecase) Create(ctx context.Context, t ChatThread) (_ ChatThread, e
 // Update applies patch to a Chat Thread. An active turn goes on as it was
 // sent.
 func (uc ChatUsecase) Update(ctx context.Context, projectID, id string, patch ChatThreadPatch) (_ ChatThread, err error) {
-	event := chatEvent(AuditChatThreadUpdate, projectID, id)
+	event := projectEvent(AuditChatThreadUpdate, TargetChatThread, projectID, id)
 	event.Details["changed"] = setFields(patchField{"title", patch.Title != nil}, patchField{"target_environment_id", patch.EnvironmentID != nil},
 		patchField{"branch_overrides", patch.Overrides != nil})
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -61,7 +61,7 @@ func (uc ChatUsecase) Update(ctx context.Context, projectID, id string, patch Ch
 	if err := uc.checkTargets(ctx, projectID, patch.EnvironmentID, patch.Overrides); err != nil {
 		return ChatThread{}, err
 	}
-	if err := uc.Repo.UpdateChatThread(ctx, projectID, id, patch, chatNow()); err != nil {
+	if err := uc.Repo.UpdateChatThread(ctx, projectID, id, patch, databaseNow()); err != nil {
 		return ChatThread{}, err
 	}
 	uc.publish(ctx, id, chatEventThread, chatThreadEvent{ThreadID: id})
@@ -70,7 +70,7 @@ func (uc ChatUsecase) Update(ctx context.Context, projectID, id string, patch Ch
 
 // Delete removes a Chat Thread with its turns.
 func (uc ChatUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
-	event := chatEvent(AuditChatThreadDelete, projectID, id)
+	event := projectEvent(AuditChatThreadDelete, TargetChatThread, projectID, id)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	thread, err := uc.Repo.ChatThread(ctx, projectID, id)
 	if err != nil {
@@ -107,8 +107,8 @@ type ChatPrompt struct {
 //
 // It returns a *ChatThreadBusyError, an *UnresolvedRefsError, an
 // *InvalidField, or Unavailable when the queue is down.
-func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user ChatUser, prompt ChatPrompt) (_ ChatTurn, err error) {
-	event := chatEvent(AuditChatTurnSend, projectID, threadID)
+func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user UserRef, prompt ChatPrompt) (_ ChatTurn, err error) {
+	event := projectEvent(AuditChatTurnSend, TargetChatThread, projectID, threadID)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	thread, err := uc.Repo.ChatThread(ctx, projectID, threadID)
 	if err != nil {
@@ -139,7 +139,7 @@ func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user
 	}
 	turn := ChatTurn{ID: id.String(), ThreadID: threadID, ProjectID: projectID, Status: ChatTurnQueued, User: user, Prompt: prompt.Text,
 		EnvironmentID: target.Environment.ID, EnvironmentName: target.Environment.Name,
-		AuthProfileID: auth.ProfileID, Model: auth.Model, SlowMotion: prompt.SlowMotion, CreatedAt: chatNow()}
+		AuthProfileID: auth.ProfileID, Model: auth.Model, SlowMotion: prompt.SlowMotion, CreatedAt: databaseNow()}
 	for _, ref := range target.Repositories {
 		turn.Repositories = append(turn.Repositories, ChatRepository{RepositoryRef: ref})
 	}
@@ -209,7 +209,7 @@ func (uc ChatUsecase) checkTargets(ctx context.Context, projectID string, enviro
 // that is empty. It returns the turn, which goes on for a moment when it was
 // running, or ChatThreadIdle.
 func (uc ChatUsecase) Cancel(ctx context.Context, projectID, threadID, turnID string) (_ ChatTurn, err error) {
-	event := chatEvent(AuditChatTurnCancel, projectID, threadID)
+	event := projectEvent(AuditChatTurnCancel, TargetChatThread, projectID, threadID)
 	event.Details["turn_id"] = turnID
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	thread, err := uc.Repo.ChatThread(ctx, projectID, threadID)
@@ -221,7 +221,7 @@ func (uc ChatUsecase) Cancel(ctx context.Context, projectID, threadID, turnID st
 	}
 	turnID = thread.Active.ID
 	event.Details["turn_id"] = turnID
-	cancelled, err := uc.Repo.CancelQueuedChatTurn(ctx, turnID, chatNow())
+	cancelled, err := uc.Repo.CancelQueuedChatTurn(ctx, turnID, databaseNow())
 	if err != nil {
 		return ChatTurn{}, err
 	}
@@ -249,13 +249,3 @@ func (uc ChatUsecase) publish(ctx context.Context, threadID, eventType string, d
 		uc.Logger.WarnContext(ctx, "live event of a chat thread lost", "thread_id", threadID, "event", eventType, "error", err)
 	}
 }
-
-// chatEvent starts the audit event of an operation on a Chat Thread. Prompts
-// and titles stay out of it.
-func chatEvent(action AuditAction, projectID, threadID string) AuditEvent {
-	return AuditEvent{Action: action, TargetType: TargetChatThread, TargetID: threadID, Details: map[string]any{"project_id": projectID}}
-}
-
-// chatNow returns the time in the precision of the database, so that a value
-// compares equal after a round trip.
-func chatNow() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }

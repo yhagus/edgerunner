@@ -23,6 +23,8 @@ const (
 	// reportViewer is the trace viewer that comes with a report. It cannot
 	// work in the sandbox that reports are shown in.
 	reportViewer = reportDir + "/trace/"
+	// lastRun is what Playwright notes for its option --last-failed.
+	lastRun = "test-results/.last-run.json"
 	// jsonReport is the output file of the JSON reporter.
 	jsonReport = "report.json"
 	// runLog is the name under which the output of the run is stored.
@@ -67,6 +69,9 @@ const (
 	OmittedOverLimit OmissionReason = "limit_reached"
 	// OmittedNotRedactable means that secrets could not be removed from it.
 	OmittedNotRedactable OmissionReason = "not_redactable"
+	// OmittedSessionUnknown means that it may have the session of a person who
+	// had control of the browser, which could not be read to hide it.
+	OmittedSessionUnknown OmissionReason = "session_unknown"
 	// OmittedUnsupported is a link, a device or a name that no URL can carry.
 	OmittedUnsupported    OmissionReason = "unsupported"
 	OmittedStorageFailed  OmissionReason = "storage_failed"
@@ -118,30 +123,27 @@ type artifactSaver struct {
 	// root is the directory that tests wrote to. Its content is untrusted.
 	root *os.Root
 
-	left     ArtifactLimits
+	left ArtifactLimits
+	// picturesOnly is set when the other files may have an unknown session.
+	picturesOnly bool
+
 	failures int
 	omitted  OmittedArtifacts
 }
 
 // saveArtifacts stores the files that a run left, its log and what an agent did
-// in it, without secrets. It returns what it had to leave out.
-func (w TestRunWorker) saveArtifacts(ctx context.Context, lease Lease, run TestRun, workspace Workspace, hide *redact.Redactor, progress *testRunProgress, agent *agentLog) OmittedArtifacts {
+// in it, without secrets. It returns what it had to leave out. When the session
+// of a person is unknown, that is all but screenshots and videos.
+func (w TestRunWorker) saveArtifacts(ctx context.Context, lease Lease, run TestRun, workspace Workspace, hide *redact.Redactor, progress *testRunProgress, how execution) OmittedArtifacts {
 	saveCtx, cancel := context.WithTimeout(lease.Held(), saveTimeout)
 	defer cancel()
 	defer context.AfterFunc(ctx, cancel)()
 	if err := w.Events.Publish(saveCtx, testRunKey(run.ID), eventArtifactsSaving, struct{}{}); err != nil {
 		progress.logger.WarnContext(ctx, "progress of a test run not published", "error", err)
 	}
-	s := artifactSaver{store: w.Artifacts, owner: testRunOwner(run.ID), hide: hide, logger: progress.logger, left: w.Limits}
-	if progress.log.Len() > 0 {
-		// The output has no secrets any more.
-		_, err := w.Artifacts.Put(saveCtx, NewArtifact{Kind: ArtifactLog, Name: runLog, Owner: s.owner}, &progress.log)
-		s.result(saveCtx, err, outputFile{name: runLog})
-	}
-	if transcript := agent.text(hide); transcript != "" {
-		_, err := w.Artifacts.Put(saveCtx, NewArtifact{Kind: ArtifactAgentLog, Name: agentLogName, Owner: s.owner}, strings.NewReader(transcript))
-		s.result(saveCtx, err, outputFile{name: agentLogName})
-	}
+	s := artifactSaver{store: w.Artifacts, owner: testRunOwner(run.ID), hide: hide, logger: progress.logger, left: w.Limits, picturesOnly: how.control.forgot()}
+	s.text(saveCtx, ArtifactLog, runLog, progress.log.String()) // It has no secrets any more.
+	s.text(saveCtx, ArtifactAgentLog, agentLogName, how.agentLog.text(hide))
 	root, err := os.OpenRoot(workspace.ArtifactsDir)
 	if err != nil {
 		progress.logger.ErrorContext(ctx, "output of a test run not readable", "error", err)
@@ -155,6 +157,19 @@ func (w TestRunWorker) saveArtifacts(ctx context.Context, lease Lease, run TestR
 	}
 	s.save(saveCtx, files)
 	return s.omitted
+}
+
+// text stores a text that the platform wrote, unless it is empty.
+func (s *artifactSaver) text(ctx context.Context, kind ArtifactKind, name, content string) {
+	file := outputFile{name: name, size: int64(len(content)), kind: kind}
+	switch {
+	case content == "":
+	case s.picturesOnly:
+		s.omit(OmittedSessionUnknown, file)
+	default:
+		_, err := s.store.Put(ctx, NewArtifact{Kind: kind, Name: name, Owner: s.owner}, strings.NewReader(content))
+		s.result(ctx, err, file)
+	}
 }
 
 // list returns the files to store, and notes the other ones as omitted.
@@ -173,7 +188,7 @@ func (s *artifactSaver) list(ctx context.Context) ([]outputFile, error) {
 			s.omit(OmittedUnsupported, outputFile{name: name}) // For example a folder without permission to list it.
 			return nil
 		}
-		if entry.IsDir() || strings.HasPrefix(name, reportViewer) {
+		if entry.IsDir() || strings.HasPrefix(name, reportViewer) || name == lastRun {
 			return nil
 		}
 		file := outputFile{name: name, kind: outputKind(name)}
@@ -183,6 +198,11 @@ func (s *artifactSaver) list(ctx context.Context) ([]outputFile, error) {
 			return nil
 		}
 		file.size = info.Size()
+		picture := (file.kind == ArtifactScreenshot || file.kind == ArtifactVideo) && !strings.HasPrefix(name, reportDir+"/")
+		if s.picturesOnly && !picture {
+			s.omit(OmittedSessionUnknown, file)
+			return nil
+		}
 		files = append(files, file)
 		return nil
 	})

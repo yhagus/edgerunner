@@ -47,7 +47,7 @@ func newScheduledRun(s biz.ScheduledRun) scheduledRun {
 
 func (row scheduledRun) entity() biz.ScheduledRun {
 	s := biz.ScheduledRun{ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Preset: biz.RunSource{ID: row.RunPresetID, Name: row.RunPresetName},
-		Cron: row.Cron, TimeZone: row.TimeZone, Enabled: row.Enabled, Owner: biz.TestRunUser{ID: value(row.OwnerID), Name: value(row.OwnerName)},
+		Cron: row.Cron, TimeZone: row.TimeZone, Enabled: row.Enabled, Owner: biz.UserRef{ID: value(row.OwnerID), Name: value(row.OwnerName)},
 		NextRunAt: row.NextRunAt, Webhook: biz.Webhook{Kind: row.WebhookKind, SealedURL: row.WebhookURL, SealedHeaders: row.WebhookHeaders, HeaderNames: row.WebhookHeaderNames},
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
 	if row.PendingRunID != nil {
@@ -167,11 +167,7 @@ func (s *Store) UpdateScheduledRun(ctx context.Context, r biz.ScheduledRun) (boo
 
 // DeleteScheduledRun implements biz.ScheduledRunRepo.
 func (s *Store) DeleteScheduledRun(ctx context.Context, projectID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&scheduledRun{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&scheduledRun{}))
 }
 
 // DueScheduledRuns implements biz.ScheduledRunRepo.

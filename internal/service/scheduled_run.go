@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"slices"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -88,7 +87,7 @@ func scheduledRunView(ctx context.Context, s biz.ScheduledRun) *v1.ScheduledRunV
 		Cron: s.Cron, TimeZone: s.TimeZone, Enabled: s.Enabled, NextRunAt: optionalTime(s.NextRunAt), HasWebhook: s.Webhook.Kind != "",
 		CreatedAt: timestamppb.New(s.CreatedAt), UpdatedAt: timestamppb.New(s.UpdatedAt)}
 	if s.Owner.ID != "" {
-		view.Owner = &v1.ScheduledRunOwner{UserId: s.Owner.ID, Name: s.Owner.Name}
+		view.Owner = userRef(s.Owner)
 	}
 	if s.LastRun != nil {
 		view.LastRun = &v1.ScheduledTestRun{Id: s.LastRun.ID, Status: string(s.LastRun.Status), CreatedAt: timestamppb.New(s.LastRun.CreatedAt),
@@ -98,7 +97,7 @@ func scheduledRunView(ctx context.Context, s biz.ScheduledRun) *v1.ScheduledRunV
 		view.LastDue = &v1.DueTimeResult{DueAt: timestamppb.New(s.Latest.DueAt), Outcome: string(s.Latest.Outcome), Code: string(s.Latest.Reason),
 			Message: s.Latest.Reason.Message()}
 	}
-	if s.Webhook.Kind != "" && slices.Contains(Current(ctx).Profile.Permissions, "scheduled_runs:update") {
+	if s.Webhook.Kind != "" && Current(ctx).Profile.May("scheduled_runs:update") {
 		view.Webhook = &v1.WebhookView{Kind: string(s.Webhook.Kind), HeaderNames: s.Webhook.HeaderNames, LastDelivery: webhookDeliveryView(s.LastDelivery)}
 	}
 	return view

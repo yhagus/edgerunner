@@ -75,7 +75,7 @@ func (row testRun) entity() biz.TestRun {
 	return biz.TestRun{ID: row.ID, ProjectID: row.ProjectID,
 		Environment: biz.TargetEnvironment{ID: value(row.EnvironmentID), ProjectID: row.ProjectID, Name: row.EnvironmentName,
 			WebBaseURL: row.WebBaseURL, APIBaseURL: row.APIBaseURL},
-		LaunchedBy: biz.TestRunUser{ID: value(row.LaunchedBy), Name: value(row.LaunchedByName)}, ChatThreadID: value(row.ChatThreadID),
+		LaunchedBy: biz.UserRef{ID: value(row.LaunchedBy), Name: value(row.LaunchedByName)}, ChatThreadID: value(row.ChatThreadID),
 		Preset: biz.RunSource{ID: value(row.RunPresetID), Name: row.RunPresetName}, Schedule: biz.RunSource{ID: value(row.ScheduledRunID), Name: row.ScheduledRunName},
 		Selection: biz.TestSelection{Mode: row.Mode, Files: row.Files, Tags: row.Tags, Retries: row.Retries,
 			SlowMotion: time.Duration(row.SlowMotionMs) * time.Millisecond, AuthStateID: value(row.AuthStateID),
@@ -86,14 +86,6 @@ func (row testRun) entity() biz.TestRun {
 		Counts:           biz.TestCounts{Total: row.Total, Passed: row.Passed, Failed: row.Failed, Skipped: row.Skipped, Flaky: row.Flaky},
 		ResultsTruncated: row.ResultsTruncated, Omitted: biz.OmittedArtifacts{Count: row.OmittedCount, Named: row.Omitted},
 		CreatedAt: row.CreatedAt, WaitingSince: row.WaitingSince, StartedAt: row.StartedAt, CancelRequestedAt: row.CancelRequestedAt, FinishedAt: row.FinishedAt}
-}
-
-// value returns the text behind s, or "" for NULL.
-func value(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // notNil keeps an empty list from being stored as null.

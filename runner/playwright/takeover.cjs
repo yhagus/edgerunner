@@ -17,12 +17,17 @@ const contexts = new Map();
 // cost the test its time.
 const stopped = new Set();
 let wanted = false;
-let reported = false;
+// What the daemon knows: see TakeoverReport.
+let reported = { paused: false, open: false };
 let socket;
 // Whether a person had control at any time in this run. From then on the
 // platform learns the session of every context, to hide it in what the run
 // leaves: see remember.
 let used = false;
+// Set for good once the session of a context could not be read.
+let missing = false;
+// Contexts whose session was read right before they close.
+const closing = new WeakSet();
 let limit = 0;
 
 exports.attend = (context) => {
@@ -31,7 +36,7 @@ exports.attend = (context) => {
   if (used) listen(context);
   const { close } = context;
   context.close = async (...args) => {
-    await remember(context);
+    await rememberAll([context], true);
     return close.apply(context, args);
   };
   context.debugger.on('pausedstatechanged', () => {
@@ -40,6 +45,7 @@ exports.attend = (context) => {
     report();
   });
   context.once('close', () => {
+    if (used && !closing.has(context)) missing = true; // The browser crashed.
     contexts.delete(context);
     seen.delete(context);
     // Otherwise the action that was held never learns that its page is gone.
@@ -48,6 +54,7 @@ exports.attend = (context) => {
   });
   steer(context);
   stopClock();
+  report();
 };
 
 const isPaused = (context) => context.debugger.pausedDetails() !== null;
@@ -88,13 +95,13 @@ function connect() {
   readline.createInterface({ input: socket }).on('line', (line) => obey(JSON.parse(line)));
 }
 
-const send = (message) => socket.write(`${JSON.stringify(message)}\n`);
+const send = (message = {}) => socket.write(`${JSON.stringify({ ...reported, missing, ...message })}\n`);
 
 function report() {
-  const paused = [...contexts.keys()].some(isPaused);
-  if (paused === reported) return;
-  reported = paused;
-  send({ paused });
+  const now = { paused: [...contexts.keys()].some(isPaused), open: contexts.size > 0 };
+  if (now.paused === reported.paused && now.open === reported.open) return;
+  reported = now;
+  send();
 }
 
 function obey(order) {
@@ -107,7 +114,7 @@ function obey(order) {
   }
   if (paused && !wanted) goOn();
   else follow();
-  if (order.capture && order.all) rememberAll().then(() => send({ paused: reported, capture: order.capture }));
+  if (order.capture && order.all) rememberAll().then(() => send({ capture: order.capture }));
   else if (order.capture) capture(order.capture);
 }
 
@@ -153,16 +160,29 @@ function listen(context) {
 const REMEMBER_TIMEOUT = 5_000;
 const READ_TIMEOUT = 1_000;
 
-// Reports the session of a context that a person may have signed in to.
-async function remember(context) {
+// Reports the session of a context that a person may have signed in to. The last
+// time, right before the context closes, is the one that must succeed: an
+// earlier one that is still under way then fails.
+async function remember(context, last) {
   if (!used || !contexts.has(context)) return;
   let timer;
-  const late = new Promise((resolve) => (timer = setTimeout(resolve, REMEMBER_TIMEOUT)));
-  await Promise.race([late, session(context).then((state) => state && send({ paused: reported, session: state }), () => {})]);
+  const late = new Promise((_, reject) => (timer = setTimeout(reject, REMEMBER_TIMEOUT)));
+  try {
+    const state = await Promise.race([late, session(context)]);
+    if (state) send({ session: state });
+  } catch {
+    if (last || !closing.has(context)) {
+      missing = true;
+      send();
+    }
+  }
   clearTimeout(timer);
 }
 
-const rememberAll = (which = [...contexts.keys()]) => Promise.all(which.map(remember));
+const rememberAll = (which = [...contexts.keys()], last = false) => {
+  if (last) which.forEach((context) => closing.add(context));
+  return Promise.all(which.map((context) => remember(context, last)));
+};
 exports.rememberAll = rememberAll;
 
 async function session(context) {
@@ -173,8 +193,10 @@ async function session(context) {
   const cookies = [...state.cookies, ...[...values].map((value) => ({ name: '', value }))];
   const origins = state.origins.map(({ indexedDB, ...origin }) => origin);
   if (!cookies.length && !origins.length) return undefined;
-  // Rather a part than nothing.
-  return [{ cookies, origins: state.origins }, { cookies, origins }, { cookies, origins: [] }].find(fits);
+  // Rather a part than nothing. Playwright does not record databases.
+  const part = [{ cookies, origins: state.origins }, { cookies, origins }, { cookies, origins: [] }].find(fits);
+  if (!part || (origins.length && !part.origins.length)) missing = true;
+  return part;
 }
 
 const fits = (state) => Buffer.byteLength(JSON.stringify(state)) <= limit;
@@ -184,7 +206,7 @@ const stateOf = (context) => context.storageState({ indexedDB: true }).catch(() 
 
 async function capture(number) {
   const context = [...contexts.keys()].at(-1);
-  const answer = { paused: reported, capture: number };
+  const answer = { capture: number };
   try {
     if (context) answer.state = await stateOf(context);
     if (!fits(answer.state ?? null)) {
@@ -194,6 +216,5 @@ async function capture(number) {
   } catch (error) {
     answer.error = String(error.message ?? error).split('\n')[0];
   }
-  answer.paused = reported;
   send(answer);
 }

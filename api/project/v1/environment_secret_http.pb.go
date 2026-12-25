@@ -33,10 +33,10 @@ type EnvironmentSecretServiceHTTPServer interface {
 
 func RegisterEnvironmentSecretServiceHTTPServer(s *http.Server, srv EnvironmentSecretServiceHTTPServer) {
 	r := s.Route("/")
-	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets", _EnvironmentSecretService_ListEnvironmentSecrets0_HTTP_Handler(srv))
-	r.Handle("POST", "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets", _EnvironmentSecretService_CreateEnvironmentSecret0_HTTP_Handler(srv))
-	r.Handle("PATCH", "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets/{key}", _EnvironmentSecretService_RotateEnvironmentSecret0_HTTP_Handler(srv))
-	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets/{key}", _EnvironmentSecretService_DeleteEnvironmentSecret0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets", _EnvironmentSecretService_ListEnvironmentSecrets0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets", _EnvironmentSecretService_CreateEnvironmentSecret0_HTTP_Handler(srv))
+	r.Handle("PATCH", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets/{key}", _EnvironmentSecretService_RotateEnvironmentSecret0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets/{key}", _EnvironmentSecretService_DeleteEnvironmentSecret0_HTTP_Handler(srv))
 }
 
 func _EnvironmentSecretService_ListEnvironmentSecrets0_HTTP_Handler(srv EnvironmentSecretServiceHTTPServer) func(ctx http.Context) error {
@@ -146,7 +146,7 @@ func NewEnvironmentSecretServiceHTTPClient(client *http.Client) EnvironmentSecre
 
 func (c *EnvironmentSecretServiceHTTPClientImpl) CreateEnvironmentSecret(ctx context.Context, in *CreateEnvironmentSecretRequest, opts ...http.CallOption) (*EnvironmentSecretView, error) {
 	var out EnvironmentSecretView
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -163,7 +163,7 @@ func (c *EnvironmentSecretServiceHTTPClientImpl) CreateEnvironmentSecret(ctx con
 
 func (c *EnvironmentSecretServiceHTTPClientImpl) DeleteEnvironmentSecret(ctx context.Context, in *DeleteEnvironmentSecretRequest, opts ...http.CallOption) (*DeleteEnvironmentSecretResponse, error) {
 	var out DeleteEnvironmentSecretResponse
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets/{key}"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets/{key}"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -180,7 +180,7 @@ func (c *EnvironmentSecretServiceHTTPClientImpl) DeleteEnvironmentSecret(ctx con
 // ListEnvironmentSecrets ListEnvironmentSecrets returns the secrets ordered by key.
 func (c *EnvironmentSecretServiceHTTPClientImpl) ListEnvironmentSecrets(ctx context.Context, in *ListEnvironmentSecretsRequest, opts ...http.CallOption) (*ListEnvironmentSecretsResponse, error) {
 	var out ListEnvironmentSecretsResponse
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets"
 	path := http.BuildPath(pattern, in, http.WithQueryParams())
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
@@ -197,7 +197,7 @@ func (c *EnvironmentSecretServiceHTTPClientImpl) ListEnvironmentSecrets(ctx cont
 // RotateEnvironmentSecret RotateEnvironmentSecret replaces the value. Keys are permanent.
 func (c *EnvironmentSecretServiceHTTPClientImpl) RotateEnvironmentSecret(ctx context.Context, in *RotateEnvironmentSecretRequest, opts ...http.CallOption) (*EnvironmentSecretView, error) {
 	var out EnvironmentSecretView
-	pattern := "/api/v1/projects/{project_id}/target-environments/{environment_id}/secrets/{key}"
+	pattern := "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/secrets/{key}"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),

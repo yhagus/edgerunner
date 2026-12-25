@@ -69,7 +69,7 @@ func (uc QAFindingUsecase) linkCode(ctx context.Context, by Profile, f *QAFindin
 			references = append(references, f.CodeReferences[kept])
 			continue
 		}
-		if !may(by, "tracked_repositories:read") {
+		if !by.May("tracked_repositories:read") {
 			return Forbidden
 		}
 		if repositories == nil {

@@ -73,7 +73,7 @@ type AssetTurnCommitter interface {
 type TurnScope struct {
 	ProjectID, ThreadID, TurnID string
 	// User sent the prompt.
-	User        ChatUser
+	User        UserRef
 	Environment TargetEnvironment
 	// SlowMotion is how slowly the user wants to see a browser act.
 	SlowMotion time.Duration
@@ -84,6 +84,8 @@ type TurnScope struct {
 	// Preview tells the viewers of the Chat Thread about the live preview of a
 	// Test Run that the turn started.
 	Preview func(testRunID string, state PreviewState)
+	// Takeover tells them who has control of the browser of that Test Run.
+	Takeover func(testRunID string, event takeoverEvent)
 	// Reservation is the slot of the turn's runner. A tool that needs a runner
 	// of its own reserves it within this one, see LimitedRunners.
 	Reservation *RunnerReservation
@@ -200,7 +202,7 @@ func (uc *ChatTurnRunner) Run(ctx context.Context, id string) error {
 		return err
 	}
 	defer uc.release(ctx, lease, turn)
-	conversation, ok, err := uc.Repo.StartChatTurn(lease.Work(), id, chatNow())
+	conversation, ok, err := uc.Repo.StartChatTurn(lease.Work(), id, databaseNow())
 	if err != nil {
 		return fmt.Errorf("start chat turn: %w", err)
 	}
@@ -237,7 +239,7 @@ func (uc *ChatTurnRunner) waiting(ctx context.Context, turn *ChatTurn) error {
 	if turn.WaitingSince = stored.WaitingSince; turn.WaitingSince != nil {
 		return nil
 	}
-	since := chatNow()
+	since := databaseNow()
 	if err := uc.Repo.SetChatTurnWaiting(ctx, turn.ID, since); err != nil {
 		return fmt.Errorf("record waiting chat turn: %w", err)
 	}
@@ -390,6 +392,9 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 	scope.Preview = func(testRunID string, state PreviewState) {
 		uc.publish(context.WithoutCancel(ctx), turn.ThreadID, chatEventPreview, chatPreviewEvent{TurnID: turn.ID, TestRunID: testRunID, State: state})
 	}
+	scope.Takeover = func(testRunID string, event takeoverEvent) {
+		uc.publish(context.WithoutCancel(ctx), turn.ThreadID, eventTakeover, chatTakeoverEvent{TurnID: turn.ID, TestRunID: testRunID, takeoverEvent: event})
+	}
 	for _, tools := range uc.Tools {
 		prepared.turn.Tools = append(prepared.turn.Tools, tools(scope)...)
 	}
@@ -420,7 +425,7 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 		return preparation{}, Forbidden
 	}
 	user, err := uc.Repo.Profile(ctx, turn.User.ID)
-	if errors.Is(err, NotFound) || err == nil && !slices.Contains(user.Permissions, "chat_threads:prompt") {
+	if errors.Is(err, NotFound) || err == nil && !user.May("chat_threads:prompt") {
 		return preparation{}, Forbidden
 	}
 	if err != nil {
@@ -618,7 +623,7 @@ func (uc *ChatTurnRunner) removeWorkspace(ctx context.Context, turn ChatTurn, wo
 // when the turn had ended or was deleted: CleanUpJob then deletes the
 // transcript of end.
 func (uc *ChatTurnRunner) finish(ctx context.Context, turn ChatTurn, end ChatTurnEnd) (finished bool, err error) {
-	end.At = chatNow()
+	end.At = databaseNow()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chatRecordTimeout)
 	defer cancel()
 	if finished, err = uc.Repo.FinishChatTurn(ctx, turn, end); err != nil {
@@ -674,7 +679,7 @@ func (uc *ChatTurnRunner) RecoverJob() PeriodicJob {
 }
 
 func (uc *ChatTurnRunner) recover(ctx context.Context) error {
-	turns, err := uc.Repo.UnfinishedChatTurns(ctx, chatNow().Add(-chatRecoverAge))
+	turns, err := uc.Repo.UnfinishedChatTurns(ctx, databaseNow().Add(-chatRecoverAge))
 	if err != nil {
 		return fmt.Errorf("list unfinished chat turns: %w", err)
 	}

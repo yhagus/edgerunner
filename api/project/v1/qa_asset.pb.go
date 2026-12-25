@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -95,9 +96,12 @@ type QaAssetCommit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Sha   string                 `protobuf:"bytes,1,opt,name=sha,proto3" json:"sha,omitempty"`
 	// Empty for the first commit.
-	ParentSha string                `protobuf:"bytes,2,opt,name=parent_sha,json=parentSha,proto3" json:"parent_sha,omitempty"`
-	Message   string                `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	Author    *QaAssetCommit_Author `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
+	ParentSha string `protobuf:"bytes,2,opt,name=parent_sha,json=parentSha,proto3" json:"parent_sha,omitempty"`
+	Message   string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// The user who made the change, or whose prompt made the agent do it, with
+	// the name at that time. The ID is empty when the platform did not make the
+	// commit.
+	Author *v1.UserRef `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
 	// The Chat Thread whose turn made the change. Empty for an edit in the
 	// dashboard.
 	ChatThreadId string `protobuf:"bytes,5,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
@@ -159,7 +163,7 @@ func (x *QaAssetCommit) GetMessage() string {
 	return ""
 }
 
-func (x *QaAssetCommit) GetAuthor() *QaAssetCommit_Author {
+func (x *QaAssetCommit) GetAuthor() *v1.UserRef {
 	if x != nil {
 		return x.Author
 	}
@@ -812,83 +816,25 @@ func (x *RevertQaAssetCommitRequest) GetCommitSha() string {
 	return ""
 }
 
-type QaAssetCommit_Author struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The user who made the change, or whose prompt made the agent do it.
-	// Empty when the platform did not make the commit.
-	UserId string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// The user's name at that time.
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QaAssetCommit_Author) Reset() {
-	*x = QaAssetCommit_Author{}
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QaAssetCommit_Author) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QaAssetCommit_Author) ProtoMessage() {}
-
-func (x *QaAssetCommit_Author) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_asset_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QaAssetCommit_Author.ProtoReflect.Descriptor instead.
-func (*QaAssetCommit_Author) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_asset_proto_rawDescGZIP(), []int{1, 0}
-}
-
-func (x *QaAssetCommit_Author) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *QaAssetCommit_Author) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
 var File_api_project_v1_qa_asset_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_qa_asset_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/project/v1/qa_asset.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a(api/project/v1/repository_explorer.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\\\n" +
+	"\x1dapi/project/v1/qa_asset.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a(api/project/v1/repository_explorer.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\\\n" +
 	"\rQaAssetChange\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x03 \x01(\tR\tcommitSha\"\xd7\x02\n" +
+	"commit_sha\x18\x03 \x01(\tR\tcommitSha\"\x92\x02\n" +
 	"\rQaAssetCommit\x12\x10\n" +
 	"\x03sha\x18\x01 \x01(\tR\x03sha\x12\x1d\n" +
 	"\n" +
 	"parent_sha\x18\x02 \x01(\tR\tparentSha\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\x12<\n" +
-	"\x06author\x18\x04 \x01(\v2$.api.project.v1.QaAssetCommit.AuthorR\x06author\x12$\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12.\n" +
+	"\x06author\x18\x04 \x01(\v2\x16.api.common.v1.UserRefR\x06author\x12$\n" +
 	"\x0echat_thread_id\x18\x05 \x01(\tR\fchatThreadId\x12!\n" +
 	"\freverted_sha\x18\x06 \x01(\tR\vrevertedSha\x12=\n" +
-	"\fcommitted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vcommittedAt\x1a5\n" +
-	"\x06Author\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\\\n" +
+	"\fcommitted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vcommittedAt\"\\\n" +
 	"\x15GetQaAssetTreeRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x10\n" +
@@ -971,7 +917,7 @@ func file_api_project_v1_qa_asset_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_qa_asset_proto_rawDescData
 }
 
-var file_api_project_v1_qa_asset_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_api_project_v1_qa_asset_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_api_project_v1_qa_asset_proto_goTypes = []any{
 	(*QaAssetChange)(nil),                // 0: api.project.v1.QaAssetChange
 	(*QaAssetCommit)(nil),                // 1: api.project.v1.QaAssetCommit
@@ -985,14 +931,14 @@ var file_api_project_v1_qa_asset_proto_goTypes = []any{
 	(*UpdateQaAssetRequest)(nil),         // 9: api.project.v1.UpdateQaAssetRequest
 	(*DeleteQaAssetRequest)(nil),         // 10: api.project.v1.DeleteQaAssetRequest
 	(*RevertQaAssetCommitRequest)(nil),   // 11: api.project.v1.RevertQaAssetCommitRequest
-	(*QaAssetCommit_Author)(nil),         // 12: api.project.v1.QaAssetCommit.Author
+	(*v1.UserRef)(nil),                   // 12: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),        // 13: google.protobuf.Timestamp
 	(*GitDiff)(nil),                      // 14: api.project.v1.GitDiff
 	(*GetTreeResponse)(nil),              // 15: api.project.v1.GetTreeResponse
 	(*GetFileResponse)(nil),              // 16: api.project.v1.GetFileResponse
 }
 var file_api_project_v1_qa_asset_proto_depIdxs = []int32{
-	12, // 0: api.project.v1.QaAssetCommit.author:type_name -> api.project.v1.QaAssetCommit.Author
+	12, // 0: api.project.v1.QaAssetCommit.author:type_name -> api.common.v1.UserRef
 	13, // 1: api.project.v1.QaAssetCommit.committed_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: api.project.v1.ListQaAssetCommitsResponse.items:type_name -> api.project.v1.QaAssetCommit
 	1,  // 3: api.project.v1.GetQaAssetCommitDiffResponse.commit:type_name -> api.project.v1.QaAssetCommit
@@ -1033,7 +979,7 @@ func file_api_project_v1_qa_asset_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_qa_asset_proto_rawDesc), len(file_api_project_v1_qa_asset_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

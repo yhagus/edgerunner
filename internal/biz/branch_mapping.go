@@ -108,7 +108,7 @@ func (uc BranchMappingUsecase) List(ctx context.Context, projectID, environmentI
 // Set maps the Tracked Repository to branch and returns the result. The
 // branch need not exist in the mirror, because it may be synced later.
 func (uc BranchMappingUsecase) Set(ctx context.Context, projectID, environmentID, repositoryID, branch string) (_ RepositoryRef, err error) {
-	event := targetEnvironmentEvent(AuditBranchMappingSet, projectID, environmentID)
+	event := projectEvent(AuditBranchMappingSet, TargetTargetEnvironment, projectID, environmentID)
 	event.Details["repository_id"] = repositoryID
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if plumbing.NewBranchReferenceName(branch).Validate() != nil {
@@ -128,7 +128,7 @@ func (uc BranchMappingUsecase) Set(ctx context.Context, projectID, environmentID
 // Delete returns the Tracked Repository to its default branch. It returns
 // NotFound when it has no mapping.
 func (uc BranchMappingUsecase) Delete(ctx context.Context, projectID, environmentID, repositoryID string) (err error) {
-	event := targetEnvironmentEvent(AuditBranchMappingDelete, projectID, environmentID)
+	event := projectEvent(AuditBranchMappingDelete, TargetTargetEnvironment, projectID, environmentID)
 	event.Details["repository_id"] = repositoryID
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.DeleteBranchMapping(ctx, projectID, environmentID, repositoryID)

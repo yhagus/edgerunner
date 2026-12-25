@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 )
@@ -63,7 +62,7 @@ type WebhookHeader struct {
 // SetWebhook replaces the webhook of a Scheduled Run. Messages that wait go to
 // the new one.
 func (uc ScheduledRunUsecase) SetWebhook(ctx context.Context, projectID, id string, webhook NewWebhook) (_ ScheduledRun, err error) {
-	event := scheduledRunEvent(AuditWebhookSet, projectID, id)
+	event := projectEvent(AuditWebhookSet, TargetScheduledRun, projectID, id)
 	event.Details["kind"] = string(webhook.Kind)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.change(ctx, projectID, id, func(s *ScheduledRun) (err error) {
@@ -75,7 +74,7 @@ func (uc ScheduledRunUsecase) SetWebhook(ctx context.Context, projectID, id stri
 // DeleteWebhook removes the webhook of a Scheduled Run with the messages that
 // wait.
 func (uc ScheduledRunUsecase) DeleteWebhook(ctx context.Context, projectID, id string) (_ ScheduledRun, err error) {
-	defer func() { uc.Audit.Result(ctx, scheduledRunEvent(AuditWebhookDelete, projectID, id), err) }()
+	defer func() { uc.Audit.Result(ctx, projectEvent(AuditWebhookDelete, TargetScheduledRun, projectID, id), err) }()
 	return uc.change(ctx, projectID, id, func(s *ScheduledRun) error {
 		s.Webhook = Webhook{}
 		return nil
@@ -128,18 +127,11 @@ func allowedWebhookURL(raw string, allowLocal bool) bool {
 
 // checkWebhookHeaders returns why the headers are not acceptable, or empty.
 func checkWebhookHeaders(headers []WebhookHeader) string {
-	var seen []string
-	for _, h := range headers {
-		name := strings.ToLower(h.Name)
-		switch {
-		case slices.Contains(clientHeaders, name) || strings.HasPrefix(name, "proxy-"):
-			return "Header " + h.Name + " is set by the platform itself"
-		case slices.Contains(seen, name):
-			return "Header " + h.Name + " is listed twice"
-		}
-		seen = append(seen, name)
+	names := make([]string, len(headers))
+	for i, h := range headers {
+		names[i] = h.Name
 	}
-	return ""
+	return checkHeaderNames(names, "the platform")
 }
 
 // WebhookDelivery is the message about one failed Test Run, or about a due time

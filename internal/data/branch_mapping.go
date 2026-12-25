@@ -49,13 +49,6 @@ func (s *Store) SetBranchMapping(ctx context.Context, projectID, environmentID, 
 }
 
 func (s *Store) DeleteBranchMapping(ctx context.Context, projectID, environmentID, repositoryID string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND repository_id = ?", projectID, environmentID, repositoryID).
-		Delete(&branchMapping{})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return nil
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND repository_id = ?", projectID, environmentID, repositoryID).
+		Delete(&branchMapping{}))
 }

@@ -38,19 +38,19 @@ service TargetEnvironmentService {
   // ListBranchMappings returns one item per Tracked Repository of the
   // Project, ordered by its name, with or without a stored mapping.
   rpc ListBranchMappings(ListBranchMappingsRequest) returns (ListBranchMappingsResponse) {
-    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings"};
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings"};
     option (api.policy.v1.access) = {permission: "target_environments:read"};
   }
   // SetBranchMapping creates or replaces the mapping of one Tracked
   // Repository. It accepts a branch the mirror does not have, because it may
   // be synced later: check the status of the response.
   rpc SetBranchMapping(SetBranchMappingRequest) returns (BranchMappingView) {
-    option (google.api.http) = {put: "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}" body: "*"};
+    option (google.api.http) = {put: "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}" body: "*"};
     option (api.policy.v1.access) = {permission: "target_environments:update"};
   }
   // DeleteBranchMapping returns the Tracked Repository to its default branch.
   rpc DeleteBranchMapping(DeleteBranchMappingRequest) returns (DeleteBranchMappingResponse) {
-    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/target-environments/{environment_id}/branch-mappings/{repository_id}"};
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/branch-mappings/{repository_id}"};
     option (api.policy.v1.access) = {permission: "target_environments:update"};
   }
 }
@@ -122,19 +122,19 @@ message BranchMappingView {
 
 message ListBranchMappingsRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
 }
 message ListBranchMappingsResponse { repeated BranchMappingView items = 1; }
 message SetBranchMappingRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
   string repository_id = 3;
   // A branch name such as release/2, without refs/heads/.
   string branch = 4 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
 }
 message DeleteBranchMappingRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
   string repository_id = 3;
 }
 message DeleteBranchMappingResponse {}

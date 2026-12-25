@@ -63,24 +63,22 @@ type takeoverEvent struct {
 }
 
 type takeoverHolderEvent struct {
-	UserID    string    `json:"userId"`
-	Name      string    `json:"name"`
+	User      UserRef   `json:"user"`
 	ClaimedAt time.Time `json:"claimedAt"`
 }
 
 type takeoverEndEvent struct {
 	Reason TakeoverEndReason `json:"reason"`
-	UserID string            `json:"userId"`
-	Name   string            `json:"name"`
+	User   UserRef           `json:"user"`
 }
 
 func newTakeoverEvent(t Takeover, automation Automation) takeoverEvent {
 	event := takeoverEvent{Automation: automation}
 	if h := t.Holder; h != nil {
-		event.Holder = &takeoverHolderEvent{UserID: h.User.ID, Name: h.User.Name, ClaimedAt: h.ClaimedAt}
+		event.Holder = &takeoverHolderEvent{User: h.User, ClaimedAt: h.ClaimedAt}
 	}
 	if t.Ended != nil {
-		event.Ended = &takeoverEndEvent{Reason: t.Ended.Reason, UserID: t.Ended.User.ID, Name: t.Ended.User.Name}
+		event.Ended = &takeoverEndEvent{Reason: t.Ended.Reason, User: t.Ended.User}
 	}
 	return event
 }
@@ -111,6 +109,9 @@ type browserControl struct {
 	// settling is set after somebody lost control, until the platform knows what
 	// they typed and what their session is: see settle.
 	settling bool
+	// sessionUnknown is set for good once the session that somebody left in the
+	// browser could not be read.
+	sessionUnknown bool
 	// exploring is set while an agent uses the browser.
 	exploring bool
 	// changed is closed and replaced when any of these changes.
@@ -142,6 +143,14 @@ func (c *browserControl) count() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.takeovers
+}
+
+// forgot returns whether what the run leaves may have a session that nobody
+// could hide.
+func (c *browserControl) forgot() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sessionUnknown
 }
 
 // give passes control to the takeover with the ID, or to nobody. It lets go of
@@ -277,8 +286,10 @@ type steering struct {
 	run     TestRun
 	runner  Runner
 	control *browserControl
-	hide    *redact.Redactor
-	logger  *slog.Logger
+	// controlled is that of the execution.
+	controlled func(takeoverEvent)
+	hide       *redact.Redactor
+	logger     *slog.Logger
 
 	// takeover is the latest state, and holder the ID that has control here.
 	takeover Takeover
@@ -305,8 +316,8 @@ type pause struct {
 
 // steer lets people take over the browser of a live run until work ends or
 // the returned function is called. Then nobody has control any more.
-func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runner, control *browserControl, hide *redact.Redactor) (stop func()) {
-	s := &steering{worker: w, run: run, runner: runner, control: control, hide: hide, logger: w.Logger.With("test_run_id", run.ID)}
+func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runner, how execution, hide *redact.Redactor) (stop func()) {
+	s := &steering{worker: w, run: run, runner: runner, control: how.control, controlled: how.controlled, hide: hide, logger: w.Logger.With("test_run_id", run.ID)}
 	work, cancel := context.WithCancel(work)
 	var steering sync.WaitGroup
 	states := make(chan Takeover)
@@ -327,25 +338,30 @@ func (w TestRunWorker) steer(ctx, work context.Context, run TestRun, runner Runn
 	return func() {
 		cancel()
 		steering.Wait()
-		if control.count() > 0 { // The session may have changed since then.
+		if how.control.count() > 0 { // The session may have changed since then.
 			s.learnSessions(context.WithoutCancel(ctx))
 		}
 	}
 }
 
 // learnSessions hides the sessions of the browser: a person may have signed in,
-// and Playwright records every cookie. Nothing of them is stored.
+// and Playwright records every cookie. Nothing of them is stored. When they are
+// not all known, neither are the files of the run that may have them.
 func (s *steering) learnSessions(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, learnTimeout)
 	defer cancel()
 	states, err := s.runner.Sessions(ctx)
-	if err != nil && !errors.Is(err, ErrRunnerLost) {
-		s.logger.WarnContext(ctx, "sessions of a controlled browser not known", "error", s.hide.String(err.Error()))
-	}
 	for _, state := range states {
-		if session, err := parseBrowserSession(state); err == nil {
-			s.hide.ExtendTokens(session.secrets()...)
+		session, invalid := parseBrowserSession(state)
+		if invalid != nil {
+			err = errors.Join(err, invalid)
+			continue
 		}
+		s.hide.ExtendTokens(session.secrets()...)
+	}
+	if err != nil {
+		s.logger.WarnContext(ctx, "sessions of a controlled browser not known", "error", s.hide.String(err.Error()))
+		s.control.update(func() { s.control.sessionUnknown = true })
 	}
 }
 
@@ -446,6 +462,9 @@ func (s *steering) publish(ctx context.Context, automation Automation) {
 	s.published = event
 	if err := s.worker.Events.Publish(ctx, testRunKey(s.run.ID), eventTakeover, event); err != nil {
 		s.logger.WarnContext(ctx, "progress of a test run not published", "error", err)
+	}
+	if s.controlled != nil {
+		s.controlled(event)
 	}
 }
 

@@ -34,7 +34,7 @@ type Takeover struct {
 type TakeoverHolder struct {
 	// ID names this takeover. Only its holder knows it.
 	ID        string
-	User      TestRunUser
+	User      UserRef
 	SessionID string // The Login Session.
 	ViewerID  string // The preview whose keyboard and pointer count, or empty.
 	ClaimedAt time.Time
@@ -43,7 +43,7 @@ type TakeoverHolder struct {
 // TakeoverEnd is how somebody lost control.
 type TakeoverEnd struct {
 	Reason TakeoverEndReason
-	User   TestRunUser
+	User   UserRef
 }
 
 // TakeoverEndReason says why control ended.
@@ -129,7 +129,7 @@ func (uc TestRunUsecase) ClaimTakeover(ctx context.Context, by Identity, project
 	if run, err = uc.controllable(ctx, projectID, id); err != nil {
 		return TestRun{}, Takeover{}, err
 	}
-	takeover, err = uc.Takeovers.Claim(ctx, id, TakeoverHolder{ID: uuid.NewString(), User: TestRunUser{ID: by.Profile.ID, Name: by.Profile.Name},
+	takeover, err = uc.Takeovers.Claim(ctx, id, TakeoverHolder{ID: uuid.NewString(), User: by.Profile.Ref(),
 		SessionID: by.SessionID, ViewerID: viewerID, ClaimedAt: time.Now().UTC()})
 	if errors.Is(err, ErrTakeoverClosed) {
 		err = TestRunNotLive
@@ -208,5 +208,5 @@ func (uc TestRunUsecase) Takeover(ctx context.Context, projectID, id string) (Te
 }
 
 func (uc TestRunUsecase) auditTakeover(ctx context.Context, action AuditAction, projectID, id string, err error) {
-	uc.Audit.Result(ctx, AuditEvent{Action: action, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
+	uc.Audit.Result(ctx, projectEvent(action, TargetTestRun, projectID, id), err)
 }

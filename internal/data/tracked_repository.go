@@ -52,14 +52,6 @@ func trackedRepositoryError(err error) error {
 	}
 }
 
-// nullable stores an empty reference as NULL.
-func nullable(id string) *string {
-	if id == "" {
-		return nil
-	}
-	return &id
-}
-
 func (s *Store) TrackedRepositories(ctx context.Context, projectID, id string) ([]biz.TrackedRepository, error) {
 	q := s.db.WithContext(ctx).Where("project_id = ?", projectID).Order("name, id")
 	if id != "" {
@@ -86,7 +78,7 @@ func (s *Store) TrackedRepositories(ctx context.Context, projectID, id string) (
 
 func (s *Store) InsertTrackedRepository(ctx context.Context, r biz.TrackedRepository) (biz.TrackedRepository, error) {
 	row := trackedRepository{ID: r.ID, ProjectID: r.ProjectID, Name: r.Name, RemoteURL: r.RemoteURL,
-		GitCredentialID: nullable(r.GitCredentialID), SyncStatus: string(biz.SyncPending)}
+		GitCredentialID: optional(r.GitCredentialID), SyncStatus: string(biz.SyncPending)}
 	if err := s.db.WithContext(ctx).Create(&row).Error; err != nil {
 		return biz.TrackedRepository{}, trackedRepositoryError(err)
 	}
@@ -99,7 +91,7 @@ func (s *Store) UpdateTrackedRepository(ctx context.Context, projectID, id strin
 		changes["name"] = *patch.Name
 	}
 	if patch.GitCredentialID != nil {
-		changes["git_credential_id"] = nullable(*patch.GitCredentialID)
+		changes["git_credential_id"] = optional(*patch.GitCredentialID)
 	}
 	if patch.RemoteURL != nil {
 		changes["remote_url"] = *patch.RemoteURL
@@ -119,14 +111,7 @@ func (s *Store) UpdateTrackedRepository(ctx context.Context, projectID, id strin
 }
 
 func (s *Store) DeleteTrackedRepository(ctx context.Context, projectID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&trackedRepository{})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return nil
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&trackedRepository{}))
 }
 
 func (s *Store) RequestSync(ctx context.Context, id string, now, staleBefore time.Time) (bool, error) {

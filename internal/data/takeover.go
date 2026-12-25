@@ -125,12 +125,12 @@ func (t *Takeovers) do(ctx context.Context, run, operation, id, value string, ho
 		if err != nil {
 			return false, biz.Takeover{}, fmt.Errorf("read takeover: %w", err)
 		}
-		takeover.Holder = &biz.TakeoverHolder{ID: fields["id"], User: biz.TestRunUser{ID: fields["user"], Name: fields["name"]},
+		takeover.Holder = &biz.TakeoverHolder{ID: fields["id"], User: biz.UserRef{ID: fields["user"], Name: fields["name"]},
 			SessionID: fields["session"], ViewerID: fields["viewer"], ClaimedAt: time.UnixMilli(claimed).UTC()}
 		takeover.ExpiresAt = asked.Add(time.Duration(reply[1].(int64)) * time.Millisecond)
 		takeover.Paused = fields["paused"] == "1"
 	case fields["endReason"] != "":
-		takeover.Ended = &biz.TakeoverEnd{Reason: biz.TakeoverEndReason(fields["endReason"]), User: biz.TestRunUser{ID: fields["endUser"], Name: fields["endName"]}}
+		takeover.Ended = &biz.TakeoverEnd{Reason: biz.TakeoverEndReason(fields["endReason"]), User: biz.UserRef{ID: fields["endUser"], Name: fields["endName"]}}
 	}
 	return reply[0].(int64) == 1, takeover, nil
 }

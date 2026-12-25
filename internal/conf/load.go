@@ -76,11 +76,9 @@ func Load() (*Config, error) {
 		SeedAdminEmail:       lookup("SEED_ADMIN_EMAIL"),
 		SeedAdminPassword:    lookup("SEED_ADMIN_PASSWORD"),
 	}
-	for key, target := range map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds} {
-		*target, err = parseSeconds(lookup(key))
-		if err != nil {
-			return nil, fmt.Errorf("%s must be a positive whole-second duration", key)
-		}
+	err = loadSeconds(lookup, map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds})
+	if err != nil {
+		return nil, err
 	}
 	redisDB, err := strconv.ParseInt(lookup("REDIS_DB"), 10, 32)
 	if err != nil || redisDB < 0 {
@@ -173,6 +171,17 @@ func parseSeconds(value string) (int32, error) {
 		return 0, errors.New("invalid duration")
 	}
 	return int32(d / time.Second), nil
+}
+
+// loadSeconds reads the durations with these names.
+func loadSeconds(lookup func(string) string, targets map[string]*int32) error {
+	for key, target := range targets {
+		var err error
+		if *target, err = parseSeconds(lookup(key)); err != nil {
+			return fmt.Errorf("%s must be a positive whole-second duration", key)
+		}
+	}
+	return nil
 }
 
 func placeholder(value string) bool {

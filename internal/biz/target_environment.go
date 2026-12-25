@@ -50,7 +50,7 @@ type TargetEnvironmentUsecase struct {
 
 // Create adds e to its Project. It sets the ID and times of e.
 func (uc TargetEnvironmentUsecase) Create(ctx context.Context, e TargetEnvironment) (_ TargetEnvironment, err error) {
-	event := targetEnvironmentEvent(AuditTargetEnvironmentCreate, e.ProjectID, "")
+	event := projectEvent(AuditTargetEnvironmentCreate, TargetTargetEnvironment, e.ProjectID, "")
 	event.Details["name"], event.Details["is_default"] = e.Name, e.IsDefault
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if e.WebBaseURL, err = normalizeTestTarget("webBaseUrl", e.WebBaseURL); err != nil {
@@ -70,7 +70,7 @@ func (uc TargetEnvironmentUsecase) Create(ctx context.Context, e TargetEnvironme
 
 // Update applies patch to a Target Environment.
 func (uc TargetEnvironmentUsecase) Update(ctx context.Context, projectID, id string, patch TargetEnvironmentPatch) (_ TargetEnvironment, err error) {
-	event := targetEnvironmentEvent(AuditTargetEnvironmentUpdate, projectID, id)
+	event := projectEvent(AuditTargetEnvironmentUpdate, TargetTargetEnvironment, projectID, id)
 	event.Details["changed"] = setFields(patchField{"name", patch.Name != nil}, patchField{"web_base_url", patch.WebBaseURL != nil},
 		patchField{"api_base_url", patch.APIBaseURL != nil}, patchField{"is_default", patch.IsDefault != nil})
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -92,14 +92,7 @@ func (uc TargetEnvironmentUsecase) Update(ctx context.Context, projectID, id str
 
 // Delete removes a Target Environment with everything stored for it.
 func (uc TargetEnvironmentUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
-	event := targetEnvironmentEvent(AuditTargetEnvironmentDelete, projectID, id)
+	event := projectEvent(AuditTargetEnvironmentDelete, TargetTargetEnvironment, projectID, id)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.DeleteTargetEnvironment(ctx, projectID, id)
-}
-
-// targetEnvironmentEvent starts the audit event of an operation on a Target
-// Environment or on something stored for it. Add a URL to its details only
-// once validated: before that it may contain credentials.
-func targetEnvironmentEvent(action AuditAction, projectID, id string) AuditEvent {
-	return AuditEvent{Action: action, TargetType: TargetTargetEnvironment, TargetID: id, Details: map[string]any{"project_id": projectID}}
 }

@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -26,15 +27,15 @@ const (
 )
 
 type BrowserAuthStateView struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Label               string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
 	// How many cookies are in it, and how many origins with storage.
 	Cookies int32 `protobuf:"varint,4,opt,name=cookies,proto3" json:"cookies,omitempty"`
 	Origins int32 `protobuf:"varint,5,opt,name=origins,proto3" json:"origins,omitempty"`
 	// null after the user was deleted.
-	CapturedBy *BrowserAuthStateUser `protobuf:"bytes,6,opt,name=captured_by,json=capturedBy,proto3" json:"captured_by,omitempty"`
+	CapturedBy *v1.UserRef `protobuf:"bytes,6,opt,name=captured_by,json=capturedBy,proto3" json:"captured_by,omitempty"`
 	// When it was saved, or replaced.
 	CapturedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -78,9 +79,9 @@ func (x *BrowserAuthStateView) GetId() string {
 	return ""
 }
 
-func (x *BrowserAuthStateView) GetEnvironmentId() string {
+func (x *BrowserAuthStateView) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -106,7 +107,7 @@ func (x *BrowserAuthStateView) GetOrigins() int32 {
 	return 0
 }
 
-func (x *BrowserAuthStateView) GetCapturedBy() *BrowserAuthStateUser {
+func (x *BrowserAuthStateView) GetCapturedBy() *v1.UserRef {
 	if x != nil {
 		return x.CapturedBy
 	}
@@ -120,69 +121,17 @@ func (x *BrowserAuthStateView) GetCapturedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type BrowserAuthStateUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BrowserAuthStateUser) Reset() {
-	*x = BrowserAuthStateUser{}
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BrowserAuthStateUser) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BrowserAuthStateUser) ProtoMessage() {}
-
-func (x *BrowserAuthStateUser) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BrowserAuthStateUser.ProtoReflect.Descriptor instead.
-func (*BrowserAuthStateUser) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *BrowserAuthStateUser) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *BrowserAuthStateUser) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
 type ListBrowserAuthStatesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListBrowserAuthStatesRequest) Reset() {
 	*x = ListBrowserAuthStatesRequest{}
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[2]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -194,7 +143,7 @@ func (x *ListBrowserAuthStatesRequest) String() string {
 func (*ListBrowserAuthStatesRequest) ProtoMessage() {}
 
 func (x *ListBrowserAuthStatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[2]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -207,7 +156,7 @@ func (x *ListBrowserAuthStatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBrowserAuthStatesRequest.ProtoReflect.Descriptor instead.
 func (*ListBrowserAuthStatesRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListBrowserAuthStatesRequest) GetProjectId() string {
@@ -217,9 +166,9 @@ func (x *ListBrowserAuthStatesRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *ListBrowserAuthStatesRequest) GetEnvironmentId() string {
+func (x *ListBrowserAuthStatesRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -233,7 +182,7 @@ type ListBrowserAuthStatesResponse struct {
 
 func (x *ListBrowserAuthStatesResponse) Reset() {
 	*x = ListBrowserAuthStatesResponse{}
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[3]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -245,7 +194,7 @@ func (x *ListBrowserAuthStatesResponse) String() string {
 func (*ListBrowserAuthStatesResponse) ProtoMessage() {}
 
 func (x *ListBrowserAuthStatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[3]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -258,7 +207,7 @@ func (x *ListBrowserAuthStatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBrowserAuthStatesResponse.ProtoReflect.Descriptor instead.
 func (*ListBrowserAuthStatesResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListBrowserAuthStatesResponse) GetItems() []*BrowserAuthStateView {
@@ -269,17 +218,17 @@ func (x *ListBrowserAuthStatesResponse) GetItems() []*BrowserAuthStateView {
 }
 
 type DeleteBrowserAuthStateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
-	Id            string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId           string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TargetEnvironmentId string                 `protobuf:"bytes,2,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
+	Id                  string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DeleteBrowserAuthStateRequest) Reset() {
 	*x = DeleteBrowserAuthStateRequest{}
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[4]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -291,7 +240,7 @@ func (x *DeleteBrowserAuthStateRequest) String() string {
 func (*DeleteBrowserAuthStateRequest) ProtoMessage() {}
 
 func (x *DeleteBrowserAuthStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[4]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -304,7 +253,7 @@ func (x *DeleteBrowserAuthStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBrowserAuthStateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteBrowserAuthStateRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *DeleteBrowserAuthStateRequest) GetProjectId() string {
@@ -314,9 +263,9 @@ func (x *DeleteBrowserAuthStateRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *DeleteBrowserAuthStateRequest) GetEnvironmentId() string {
+func (x *DeleteBrowserAuthStateRequest) GetTargetEnvironmentId() string {
 	if x != nil {
-		return x.EnvironmentId
+		return x.TargetEnvironmentId
 	}
 	return ""
 }
@@ -336,7 +285,7 @@ type DeleteBrowserAuthStateResponse struct {
 
 func (x *DeleteBrowserAuthStateResponse) Reset() {
 	*x = DeleteBrowserAuthStateResponse{}
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[5]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -348,7 +297,7 @@ func (x *DeleteBrowserAuthStateResponse) String() string {
 func (*DeleteBrowserAuthStateResponse) ProtoMessage() {}
 
 func (x *DeleteBrowserAuthStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[5]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -361,7 +310,7 @@ func (x *DeleteBrowserAuthStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBrowserAuthStateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteBrowserAuthStateResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{4}
 }
 
 type CreateBrowserAuthStateRequest struct {
@@ -381,7 +330,7 @@ type CreateBrowserAuthStateRequest struct {
 
 func (x *CreateBrowserAuthStateRequest) Reset() {
 	*x = CreateBrowserAuthStateRequest{}
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[6]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -393,7 +342,7 @@ func (x *CreateBrowserAuthStateRequest) String() string {
 func (*CreateBrowserAuthStateRequest) ProtoMessage() {}
 
 func (x *CreateBrowserAuthStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[6]
+	mi := &file_api_project_v1_browser_auth_state_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -406,7 +355,7 @@ func (x *CreateBrowserAuthStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBrowserAuthStateRequest.ProtoReflect.Descriptor instead.
 func (*CreateBrowserAuthStateRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_browser_auth_state_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateBrowserAuthStateRequest) GetProjectId() string {
@@ -448,30 +397,27 @@ var File_api_project_v1_browser_auth_state_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_browser_auth_state_proto_rawDesc = "" +
 	"\n" +
-	"'api/project/v1/browser_auth_state.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x02\n" +
+	"'api/project/v1/browser_auth_state.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x02\n" +
 	"\x14BrowserAuthStateView\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x18\n" +
 	"\acookies\x18\x04 \x01(\x05R\acookies\x12\x18\n" +
-	"\aorigins\x18\x05 \x01(\x05R\aorigins\x12E\n" +
-	"\vcaptured_by\x18\x06 \x01(\v2$.api.project.v1.BrowserAuthStateUserR\n" +
+	"\aorigins\x18\x05 \x01(\x05R\aorigins\x127\n" +
+	"\vcaptured_by\x18\x06 \x01(\v2\x16.api.common.v1.UserRefR\n" +
 	"capturedBy\x12;\n" +
 	"\vcaptured_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"capturedAt\"C\n" +
-	"\x14BrowserAuthStateUser\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"d\n" +
+	"capturedAt\"q\n" +
 	"\x1cListBrowserAuthStatesRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\"[\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\"[\n" +
 	"\x1dListBrowserAuthStatesResponse\x12:\n" +
-	"\x05items\x18\x01 \x03(\v2$.api.project.v1.BrowserAuthStateViewR\x05items\"u\n" +
+	"\x05items\x18\x01 \x03(\v2$.api.project.v1.BrowserAuthStateViewR\x05items\"\x82\x01\n" +
 	"\x1dDeleteBrowserAuthStateRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x0e\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\" \n" +
 	"\x1eDeleteBrowserAuthStateResponse\"\xf7\x01\n" +
 	"\x1dCreateBrowserAuthStateRequest\x12\x1d\n" +
@@ -481,10 +427,10 @@ const file_api_project_v1_browser_auth_state_proto_rawDesc = "" +
 	"\x05label\x18\x03 \x01(\tB9\xbaH6r4\x10\x01\x18d2.^[^\\s\\x00-\\x1f]([^\\x00-\\x1f]*[^\\s\\x00-\\x1f])?$R\x05label\x12\x18\n" +
 	"\areplace\x18\x04 \x01(\bR\areplace\x12,\n" +
 	"\vtakeover_id\x18\x05 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\n" +
-	"takeoverId2\xdb\x05\n" +
-	"\x17BrowserAuthStateService\x12\xea\x01\n" +
-	"\x15ListBrowserAuthStates\x12,.api.project.v1.ListBrowserAuthStatesRequest\x1a-.api.project.v1.ListBrowserAuthStatesResponse\"t\xca\xf3\x18\x1a\x1a\x18browser_auth_states:read\x82\xd3\xe4\x93\x02P\x12N/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states\x12\xf4\x01\n" +
-	"\x16DeleteBrowserAuthState\x12-.api.project.v1.DeleteBrowserAuthStateRequest\x1a..api.project.v1.DeleteBrowserAuthStateResponse\"{\xca\xf3\x18\x1c\x1a\x1abrowser_auth_states:delete\x82\xd3\xe4\x93\x02U*S/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states/{id}\x12\xdb\x01\n" +
+	"takeoverId2\xea\x05\n" +
+	"\x17BrowserAuthStateService\x12\xf1\x01\n" +
+	"\x15ListBrowserAuthStates\x12,.api.project.v1.ListBrowserAuthStatesRequest\x1a-.api.project.v1.ListBrowserAuthStatesResponse\"{\xca\xf3\x18\x1a\x1a\x18browser_auth_states:read\x82\xd3\xe4\x93\x02W\x12U/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states\x12\xfc\x01\n" +
+	"\x16DeleteBrowserAuthState\x12-.api.project.v1.DeleteBrowserAuthStateRequest\x1a..api.project.v1.DeleteBrowserAuthStateResponse\"\x82\x01\xca\xf3\x18\x1c\x1a\x1abrowser_auth_states:delete\x82\xd3\xe4\x93\x02\\*Z/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states/{id}\x12\xdb\x01\n" +
 	"\x16CreateBrowserAuthState\x12-.api.project.v1.CreateBrowserAuthStateRequest\x1a$.api.project.v1.BrowserAuthStateView\"l\xca\xf3\x18\x1c\x1a\x1abrowser_auth_states:create\x82\xd3\xe4\x93\x02F:\x01*\"A/api/v1/projects/{project_id}/test-runs/{test_run_id}/auth-statesB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
@@ -499,26 +445,26 @@ func file_api_project_v1_browser_auth_state_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_browser_auth_state_proto_rawDescData
 }
 
-var file_api_project_v1_browser_auth_state_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_api_project_v1_browser_auth_state_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_api_project_v1_browser_auth_state_proto_goTypes = []any{
 	(*BrowserAuthStateView)(nil),           // 0: api.project.v1.BrowserAuthStateView
-	(*BrowserAuthStateUser)(nil),           // 1: api.project.v1.BrowserAuthStateUser
-	(*ListBrowserAuthStatesRequest)(nil),   // 2: api.project.v1.ListBrowserAuthStatesRequest
-	(*ListBrowserAuthStatesResponse)(nil),  // 3: api.project.v1.ListBrowserAuthStatesResponse
-	(*DeleteBrowserAuthStateRequest)(nil),  // 4: api.project.v1.DeleteBrowserAuthStateRequest
-	(*DeleteBrowserAuthStateResponse)(nil), // 5: api.project.v1.DeleteBrowserAuthStateResponse
-	(*CreateBrowserAuthStateRequest)(nil),  // 6: api.project.v1.CreateBrowserAuthStateRequest
+	(*ListBrowserAuthStatesRequest)(nil),   // 1: api.project.v1.ListBrowserAuthStatesRequest
+	(*ListBrowserAuthStatesResponse)(nil),  // 2: api.project.v1.ListBrowserAuthStatesResponse
+	(*DeleteBrowserAuthStateRequest)(nil),  // 3: api.project.v1.DeleteBrowserAuthStateRequest
+	(*DeleteBrowserAuthStateResponse)(nil), // 4: api.project.v1.DeleteBrowserAuthStateResponse
+	(*CreateBrowserAuthStateRequest)(nil),  // 5: api.project.v1.CreateBrowserAuthStateRequest
+	(*v1.UserRef)(nil),                     // 6: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),          // 7: google.protobuf.Timestamp
 }
 var file_api_project_v1_browser_auth_state_proto_depIdxs = []int32{
-	1, // 0: api.project.v1.BrowserAuthStateView.captured_by:type_name -> api.project.v1.BrowserAuthStateUser
+	6, // 0: api.project.v1.BrowserAuthStateView.captured_by:type_name -> api.common.v1.UserRef
 	7, // 1: api.project.v1.BrowserAuthStateView.captured_at:type_name -> google.protobuf.Timestamp
 	0, // 2: api.project.v1.ListBrowserAuthStatesResponse.items:type_name -> api.project.v1.BrowserAuthStateView
-	2, // 3: api.project.v1.BrowserAuthStateService.ListBrowserAuthStates:input_type -> api.project.v1.ListBrowserAuthStatesRequest
-	4, // 4: api.project.v1.BrowserAuthStateService.DeleteBrowserAuthState:input_type -> api.project.v1.DeleteBrowserAuthStateRequest
-	6, // 5: api.project.v1.BrowserAuthStateService.CreateBrowserAuthState:input_type -> api.project.v1.CreateBrowserAuthStateRequest
-	3, // 6: api.project.v1.BrowserAuthStateService.ListBrowserAuthStates:output_type -> api.project.v1.ListBrowserAuthStatesResponse
-	5, // 7: api.project.v1.BrowserAuthStateService.DeleteBrowserAuthState:output_type -> api.project.v1.DeleteBrowserAuthStateResponse
+	1, // 3: api.project.v1.BrowserAuthStateService.ListBrowserAuthStates:input_type -> api.project.v1.ListBrowserAuthStatesRequest
+	3, // 4: api.project.v1.BrowserAuthStateService.DeleteBrowserAuthState:input_type -> api.project.v1.DeleteBrowserAuthStateRequest
+	5, // 5: api.project.v1.BrowserAuthStateService.CreateBrowserAuthState:input_type -> api.project.v1.CreateBrowserAuthStateRequest
+	2, // 6: api.project.v1.BrowserAuthStateService.ListBrowserAuthStates:output_type -> api.project.v1.ListBrowserAuthStatesResponse
+	4, // 7: api.project.v1.BrowserAuthStateService.DeleteBrowserAuthState:output_type -> api.project.v1.DeleteBrowserAuthStateResponse
 	0, // 8: api.project.v1.BrowserAuthStateService.CreateBrowserAuthState:output_type -> api.project.v1.BrowserAuthStateView
 	6, // [6:9] is the sub-list for method output_type
 	3, // [3:6] is the sub-list for method input_type
@@ -538,7 +484,7 @@ func file_api_project_v1_browser_auth_state_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_browser_auth_state_proto_rawDesc), len(file_api_project_v1_browser_auth_state_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

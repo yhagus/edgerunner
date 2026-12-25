@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -81,7 +82,7 @@ message QaFindingView {
   string chat_thread_id = 13;
   string chat_turn_id = 14;
   // The author, or the user whose prompt made the agent draft it.
-  QaFindingUser created_by = 15;
+  api.common.v1.UserRef created_by = 15;
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
 }
@@ -95,20 +96,14 @@ message QaFindingSummary {
   string status = 5;
   string origin = 6;
   // Empty when it is not known.
-  string environment_name = 7;
+  string target_environment_name = 7;
   // Empty without a Test Run.
   string test_run_id = 8;
   int32 artifact_count = 9;
   int32 code_reference_count = 10;
-  QaFindingUser created_by = 11;
+  api.common.v1.UserRef created_by = 11;
   google.protobuf.Timestamp created_at = 12;
   google.protobuf.Timestamp updated_at = 13;
-}
-
-message QaFindingUser {
-  // Empty after the user was deleted; the name stays.
-  string id = 1;
-  string name = 2;
 }
 
 // QaFindingEnvironment is the Target Environment as it was when the finding

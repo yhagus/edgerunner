@@ -69,13 +69,9 @@ func loadPlatform(cfg *Config, lookup func(string) string) error {
 
 // loadGit reads how Tracked Repositories are fetched.
 func loadGit(cfg *Config, lookup func(string) string) error {
-	var err error
-	for key, target := range map[string]*int32{
-		"GIT_SYNC_INTERVAL": &cfg.GitSyncIntervalSeconds, "GIT_SYNC_TIMEOUT": &cfg.GitSyncTimeoutSeconds,
-	} {
-		if *target, err = parseSeconds(lookup(key)); err != nil {
-			return fmt.Errorf("%s must be a positive whole-second duration", key)
-		}
+	err := loadSeconds(lookup, map[string]*int32{"GIT_SYNC_INTERVAL": &cfg.GitSyncIntervalSeconds, "GIT_SYNC_TIMEOUT": &cfg.GitSyncTimeoutSeconds})
+	if err != nil {
+		return err
 	}
 	cfg.GitCaFile, cfg.GitSshKnownHosts = lookup("GIT_CA_FILE"), lookup("GIT_SSH_KNOWN_HOSTS")
 	if cfg.GitAllowLocalRemotes, err = strconv.ParseBool(lookup("GIT_ALLOW_LOCAL_REMOTES")); err != nil {
@@ -95,15 +91,15 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 			return fmt.Errorf("%s must be a Docker name without spaces", key)
 		}
 	}
-	for key, target := range map[string]*int32{
+	timeouts := map[string]*int32{
 		"RUNNER_TURN_TIMEOUT": &cfg.Runner.TurnTimeoutSeconds,
 		"RUNNER_RUN_TIMEOUT":  &cfg.Runner.RunTimeoutSeconds,
 		"RUNNER_IDLE_TIMEOUT": &cfg.Runner.IdleTimeoutSeconds,
-	} {
-		var err error
-		if *target, err = parseSeconds(lookup(key)); err != nil {
-			return fmt.Errorf("%s must be a positive whole-second duration", key)
-		}
+	}
+	if err := loadSeconds(lookup, timeouts); err != nil {
+		return err
+	}
+	for key, target := range timeouts {
 		if *target > int32(biz.MaxRunnerTimeout/time.Second) {
 			return fmt.Errorf("%s must be at most %s", key, biz.MaxRunnerTimeout)
 		}
@@ -150,13 +146,11 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 
 // loadTakeover reads how long somebody keeps control of a live browser.
 func loadTakeover(cfg *Config, lookup func(string) string) error {
-	for key, target := range map[string]*int32{
-		"TAKEOVER_LOCK_TTL": &cfg.TakeoverLockTtlSeconds, "TAKEOVER_RECONNECT_GRACE": &cfg.TakeoverReconnectGraceSeconds,
-	} {
-		var err error
-		if *target, err = parseSeconds(lookup(key)); err != nil {
-			return fmt.Errorf("%s must be a positive whole-second duration", key)
-		}
+	times := map[string]*int32{"TAKEOVER_LOCK_TTL": &cfg.TakeoverLockTtlSeconds, "TAKEOVER_RECONNECT_GRACE": &cfg.TakeoverReconnectGraceSeconds}
+	if err := loadSeconds(lookup, times); err != nil {
+		return err
+	}
+	for key, target := range times {
 		if time.Duration(*target)*time.Second > maxTakeoverTime {
 			return fmt.Errorf("%s must be at most %s: the automation waits for as long", key, maxTakeoverTime)
 		}

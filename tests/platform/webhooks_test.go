@@ -305,7 +305,7 @@ func TestWebhookInput(t *testing.T) {
 	for _, url := range []string{good, "http://10.1.2.3:9000/hook", "http://mattermost.internal/hooks/1"} {
 		var changed scheduledRun
 		dev.srv.Do(t, "PUT", path+"/"+s.ID+"/webhook", dev.account.AccessToken, map[string]any{"kind": "slack", "url": url, "headers": header("X-Key", "header-value-1")}).Want(t, 200, &changed)
-		if !changed.HasWebhook || changed.Webhook.Kind != "slack" || changed.NextRunAt == nil || changed.Owner.UserID != dev.account.ID {
+		if !changed.HasWebhook || changed.Webhook.Kind != "slack" || changed.NextRunAt == nil || changed.Owner.ID != dev.account.ID {
 			t.Errorf("schedule = %+v", changed)
 		}
 	}

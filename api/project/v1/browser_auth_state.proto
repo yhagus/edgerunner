@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -16,13 +17,13 @@ option go_package = "api/project/v1;projectv1";
 service BrowserAuthStateService {
   // ListBrowserAuthStates returns the states ordered by label.
   rpc ListBrowserAuthStates(ListBrowserAuthStatesRequest) returns (ListBrowserAuthStatesResponse) {
-    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states"};
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states"};
     option (api.policy.v1.access) = {permission: "browser_auth_states:read"};
   }
   // DeleteBrowserAuthState deletes a state. Test Runs that are queued with it
   // end with BROWSER_AUTH_STATE_DELETED.
   rpc DeleteBrowserAuthState(DeleteBrowserAuthStateRequest) returns (DeleteBrowserAuthStateResponse) {
-    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/target-environments/{environment_id}/auth-states/{id}"};
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/target-environments/{target_environment_id}/auth-states/{id}"};
     option (api.policy.v1.access) = {permission: "browser_auth_states:delete"};
   }
   // CreateBrowserAuthState saves the session of the browser of a live Test Run
@@ -41,30 +42,25 @@ service BrowserAuthStateService {
 
 message BrowserAuthStateView {
   string id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
   string label = 3;
   // How many cookies are in it, and how many origins with storage.
   int32 cookies = 4;
   int32 origins = 5;
   // null after the user was deleted.
-  BrowserAuthStateUser captured_by = 6;
+  api.common.v1.UserRef captured_by = 6;
   // When it was saved, or replaced.
   google.protobuf.Timestamp captured_at = 7;
 }
 
-message BrowserAuthStateUser {
-  string user_id = 1;
-  string name = 2;
-}
-
 message ListBrowserAuthStatesRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
 }
 message ListBrowserAuthStatesResponse { repeated BrowserAuthStateView items = 1; }
 message DeleteBrowserAuthStateRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
   string id = 3;
 }
 message DeleteBrowserAuthStateResponse {}

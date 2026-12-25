@@ -298,7 +298,7 @@ func TestTestRunRecordsRefsItCannotResolve(t *testing.T) {
 	dev.mapBranch(t, synced.ID, "not-pushed")
 
 	override := func(id, ref string) map[string]any {
-		return map[string]any{"refOverrides": []map[string]string{{"repositoryId": id, "ref": ref}}}
+		return map[string]any{"branchOverrides": []map[string]string{{"repositoryId": id, "ref": ref}}}
 	}
 	for _, tc := range []struct {
 		selection                   map[string]any
@@ -319,8 +319,19 @@ func TestTestRunRecordsRefsItCannotResolve(t *testing.T) {
 		}
 	}
 	body := override("01930000-0000-7000-8000-000000000009", "main")
-	body["environmentId"], body["mode"] = dev.id, "api_only"
+	body["targetEnvironmentId"], body["mode"] = dev.id, "api_only"
 	dev.srv.Do(t, "POST", testRunsPath(dev.project), dev.account.AccessToken, body).WantError(t, 404, "NOT_FOUND")
+	// The same rules as in a Chat Thread.
+	thread := map[string]any{"targetEnvironmentId": dev.id}
+	for field, refs := range map[string][]string{"branchOverrides.0.ref": {"no spaces"}, "branchOverrides.1.repositoryId": {"main", "feature"}} {
+		var overrides []map[string]string
+		for _, ref := range refs {
+			overrides = append(overrides, map[string]string{"repositoryId": synced.ID, "ref": ref})
+		}
+		body["branchOverrides"], thread["branchOverrides"] = overrides, overrides
+		wantFieldError(t, dev.srv.Do(t, "POST", testRunsPath(dev.project), dev.account.AccessToken, body), field)
+		wantFieldError(t, dev.srv.Do(t, "POST", "/api/v1/projects/"+dev.project.ID+"/chat-threads", dev.account.AccessToken, thread), field)
+	}
 }
 
 func TestTestRunAccess(t *testing.T) {
@@ -331,7 +342,7 @@ func TestTestRunAccess(t *testing.T) {
 	viewer := tr.srv.SignIn(t, biz.RoleViewer)
 	run := dev.awaitRun(t, dev.launch(t, nil).ID, finished)
 	path := testRunsPath(tr.project)
-	launch := map[string]any{"environmentId": dev.id, "mode": "api_only"}
+	launch := map[string]any{"targetEnvironmentId": dev.id, "mode": "api_only"}
 
 	tr.srv.Do(t, "POST", path, viewer.AccessToken, launch).WantError(t, 403, "AUTH_FORBIDDEN")
 	tr.srv.Do(t, "POST", path+"/"+run.ID+"/cancel", viewer.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
@@ -357,7 +368,7 @@ func TestTestRunAccess(t *testing.T) {
 	tr.srv.Do(t, "POST", elsewhere, tr.account.AccessToken, launch).WantError(t, 404, "NOT_FOUND")
 
 	for field, value := range map[string]any{"mode": "exploratory", "tags": []string{"smoke"}, "retries": 9, "files": []string{"../../etc/passwd"}} {
-		body := map[string]any{"environmentId": dev.id, "mode": "api_only"}
+		body := map[string]any{"targetEnvironmentId": dev.id, "mode": "api_only"}
 		body[field] = value
 		tr.srv.Do(t, "POST", path, tr.account.AccessToken, body).WantError(t, 400, "VALIDATION_FAILED")
 	}
@@ -387,6 +398,7 @@ func TestTestRunReportsOmittedArtifacts(t *testing.T) {
 	stack.KeepSecret("omitted-secret")
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{
 		reported(protocol.Progress{Kind: "test_end", ID: "a", Status: "passed", Final: true}), {Stdout: "hello"},
+		writeStep("test-results/.last-run.json", "{}"), // Playwright's own.
 		writeStep("report.json", "{}"), writeStep("report/index.html", "page"), writeStep("report/data/large.md", strings.Repeat("x", 1<<20)),
 		writeStep("a/one.png", "1"), writeStep("a/trace.zip", "PK\x03\x04 not really"), writeStep("b/omitted-secret.webm", "2"), writeStep("c/three.webm", "3"),
 	}})

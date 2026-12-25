@@ -74,7 +74,7 @@
     },
     {
       "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {userId, name, claimedAt} or null, automation, ended:\n    {reason, userId, name} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:\n    {reason, user: {id, name}} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "RunPresetService",
@@ -3257,385 +3257,6 @@
         ]
       }
     },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states": {
-      "get": {
-        "summary": "ListBrowserAuthStates returns the states ordered by label.",
-        "operationId": "BrowserAuthStateService_ListBrowserAuthStates",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListBrowserAuthStatesResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "BrowserAuthStateService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states/{id}": {
-      "delete": {
-        "summary": "DeleteBrowserAuthState deletes a state. Test Runs that are queued with it\nend with BROWSER_AUTH_STATE_DELETED.",
-        "operationId": "BrowserAuthStateService_DeleteBrowserAuthState",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1DeleteBrowserAuthStateResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "BrowserAuthStateService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings": {
-      "get": {
-        "summary": "ListBranchMappings returns one item per Tracked Repository of the\nProject, ordered by its name, with or without a stored mapping.",
-        "operationId": "TargetEnvironmentService_ListBranchMappings",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListBranchMappingsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "TargetEnvironmentService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings/{repositoryId}": {
-      "delete": {
-        "summary": "DeleteBranchMapping returns the Tracked Repository to its default branch.",
-        "operationId": "TargetEnvironmentService_DeleteBranchMapping",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1DeleteBranchMappingResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "repositoryId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "TargetEnvironmentService"
-        ]
-      },
-      "put": {
-        "summary": "SetBranchMapping creates or replaces the mapping of one Tracked\nRepository. It accepts a branch the mirror does not have, because it may\nbe synced later: check the status of the response.",
-        "operationId": "TargetEnvironmentService_SetBranchMapping",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1BranchMappingView"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "repositoryId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/TargetEnvironmentServiceSetBranchMappingBody"
-            }
-          }
-        ],
-        "tags": [
-          "TargetEnvironmentService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets": {
-      "get": {
-        "summary": "ListEnvironmentSecrets returns the secrets ordered by key.",
-        "operationId": "EnvironmentSecretService_ListEnvironmentSecrets",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListEnvironmentSecretsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      },
-      "post": {
-        "operationId": "EnvironmentSecretService_CreateEnvironmentSecret",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1EnvironmentSecretView"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/EnvironmentSecretServiceCreateEnvironmentSecretBody"
-            }
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets/{key}": {
-      "delete": {
-        "operationId": "EnvironmentSecretService_DeleteEnvironmentSecret",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1DeleteEnvironmentSecretResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      },
-      "patch": {
-        "summary": "RotateEnvironmentSecret replaces the value. Keys are permanent.",
-        "operationId": "EnvironmentSecretService_RotateEnvironmentSecret",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1EnvironmentSecretView"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "environmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/EnvironmentSecretServiceRotateEnvironmentSecretBody"
-            }
-          }
-        ],
-        "tags": [
-          "EnvironmentSecretService"
-        ]
-      }
-    },
     "/api/v1/projects/{projectId}/target-environments/{id}": {
       "get": {
         "operationId": "TargetEnvironmentService_GetTargetEnvironment",
@@ -3746,6 +3367,385 @@
         ],
         "tags": [
           "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/auth-states": {
+      "get": {
+        "summary": "ListBrowserAuthStates returns the states ordered by label.",
+        "operationId": "BrowserAuthStateService_ListBrowserAuthStates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBrowserAuthStatesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/auth-states/{id}": {
+      "delete": {
+        "summary": "DeleteBrowserAuthState deletes a state. Test Runs that are queued with it\nend with BROWSER_AUTH_STATE_DELETED.",
+        "operationId": "BrowserAuthStateService_DeleteBrowserAuthState",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteBrowserAuthStateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "BrowserAuthStateService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/branch-mappings": {
+      "get": {
+        "summary": "ListBranchMappings returns one item per Tracked Repository of the\nProject, ordered by its name, with or without a stored mapping.",
+        "operationId": "TargetEnvironmentService_ListBranchMappings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBranchMappingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/branch-mappings/{repositoryId}": {
+      "delete": {
+        "summary": "DeleteBranchMapping returns the Tracked Repository to its default branch.",
+        "operationId": "TargetEnvironmentService_DeleteBranchMapping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteBranchMappingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      },
+      "put": {
+        "summary": "SetBranchMapping creates or replaces the mapping of one Tracked\nRepository. It accepts a branch the mirror does not have, because it may\nbe synced later: check the status of the response.",
+        "operationId": "TargetEnvironmentService_SetBranchMapping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BranchMappingView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TargetEnvironmentServiceSetBranchMappingBody"
+            }
+          }
+        ],
+        "tags": [
+          "TargetEnvironmentService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets": {
+      "get": {
+        "summary": "ListEnvironmentSecrets returns the secrets ordered by key.",
+        "operationId": "EnvironmentSecretService_ListEnvironmentSecrets",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListEnvironmentSecretsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "post": {
+        "operationId": "EnvironmentSecretService_CreateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceCreateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets/{key}": {
+      "delete": {
+        "operationId": "EnvironmentSecretService_DeleteEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteEnvironmentSecretResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
+        ]
+      },
+      "patch": {
+        "summary": "RotateEnvironmentSecret replaces the value. Keys are permanent.",
+        "operationId": "EnvironmentSecretService_RotateEnvironmentSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1EnvironmentSecretView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "targetEnvironmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EnvironmentSecretServiceRotateEnvironmentSecretBody"
+            }
+          }
+        ],
+        "tags": [
+          "EnvironmentSecretService"
         ]
       }
     },
@@ -5940,19 +5940,6 @@
         }
       }
     },
-    "QaAssetCommitAuthor": {
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string",
-          "description": "The user who made the change, or whose prompt made the agent do it.\nEmpty when the platform did not make the commit."
-        },
-        "name": {
-          "type": "string",
-          "description": "The user's name at that time."
-        }
-      }
-    },
     "QaAssetServiceCreateQaAssetBody": {
       "type": "object",
       "properties": {
@@ -6096,7 +6083,7 @@
         "description": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "mode": {
@@ -6143,11 +6130,11 @@
           "type": "string",
           "description": "Replaces the mode of the preset for this run, for example by ui_live to\nwatch it. Empty keeps it."
         },
-        "refOverrides": {
+        "branchOverrides": {
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1TestRunRefOverride"
+            "$ref": "#/definitions/v1BranchOverride"
           },
           "description": "Refs to record instead of the Branch Mappings, for this run only."
         }
@@ -6162,7 +6149,7 @@
         "description": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "mode": {
@@ -6190,7 +6177,7 @@
         },
         "authStateId": {
           "type": "string",
-          "description": "An empty one makes the runs start signed out. A preset with a state needs\nanother one, or none, together with another environment_id."
+          "description": "An empty one makes the runs start signed out. A preset with a state needs\nanother one, or none, together with another target_environment_id."
         }
       }
     },
@@ -6313,7 +6300,7 @@
     "TestRunServiceCreateTestRunBody": {
       "type": "object",
       "properties": {
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "mode": {
@@ -6333,11 +6320,11 @@
           },
           "description": "Tags with their @, such as @smoke. A test needs one of them."
         },
-        "refOverrides": {
+        "branchOverrides": {
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1TestRunRefOverride"
+            "$ref": "#/definitions/v1BranchOverride"
           },
           "description": "Refs to record instead of the Branch Mappings, for this run only."
         },
@@ -6489,7 +6476,7 @@
           "description": "queued or running."
         },
         "user": {
-          "$ref": "#/definitions/v1ChatUser"
+          "$ref": "#/definitions/v1UserRef"
         }
       }
     },
@@ -6613,10 +6600,10 @@
         },
         "ref": {
           "type": "string",
-          "description": "A branch, a tag or a commit SHA of at least 7 digits."
+          "description": "A branch, a tag, a full ref name or a commit SHA of at least 7 digits."
         }
       },
-      "description": "BranchOverride replaces the Branch Mapping of a Tracked Repository."
+      "description": "BranchOverride replaces the Branch Mapping of a Tracked Repository for one\nTest Run, or in a Chat Thread."
     },
     "v1BranchOverrides": {
       "type": "object",
@@ -6630,24 +6617,13 @@
         }
       }
     },
-    "v1BrowserAuthStateUser": {
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      }
-    },
     "v1BrowserAuthStateView": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string"
         },
         "label": {
@@ -6663,7 +6639,7 @@
           "format": "int32"
         },
         "capturedBy": {
-          "$ref": "#/definitions/v1BrowserAuthStateUser",
+          "$ref": "#/definitions/v1UserRef",
           "description": "null after the user was deleted."
         },
         "capturedAt": {
@@ -6851,7 +6827,8 @@
           }
         },
         "createdBy": {
-          "$ref": "#/definitions/v1ChatUser"
+          "$ref": "#/definitions/v1UserRef",
+          "description": "With the name at that time, as all users of a thread."
         },
         "activeTurn": {
           "$ref": "#/definitions/v1ActiveChatTurn",
@@ -7039,7 +7016,7 @@
           "description": "Set when the status is failed or timed_out, null otherwise."
         },
         "user": {
-          "$ref": "#/definitions/v1ChatUser"
+          "$ref": "#/definitions/v1UserRef"
         },
         "prompt": {
           "type": "string"
@@ -7115,19 +7092,6 @@
         }
       },
       "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."
-    },
-    "v1ChatUser": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Empty when the account was deleted."
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "description": "ChatUser is a user with the name they had at that time."
     },
     "v1CheckResponse": {
       "type": "object",
@@ -8455,7 +8419,7 @@
         },
         "reason": {
           "type": "string",
-          "description": "limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),\nnot_redactable (Environment Secrets could not be removed from it: too\nlarge or damaged), unsupported (not a regular file, or a name that cannot\nbe served), storage_failed or interrupted (the worker was stopped)."
+          "description": "limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),\nnot_redactable (Environment Secrets could not be removed from it: too\nlarge or damaged), session_unknown (it may have the session of a person\nwho had control of the browser, which could not be read: only screenshots\nand videos of such a run are stored), unsupported (not a regular file, or a\nname that cannot be served), storage_failed or interrupted (the worker was\nstopped)."
         }
       }
     },
@@ -8570,7 +8534,8 @@
           "type": "string"
         },
         "author": {
-          "$ref": "#/definitions/QaAssetCommitAuthor"
+          "$ref": "#/definitions/v1UserRef",
+          "description": "The user who made the change, or whose prompt made the agent do it, with\nthe name at that time. The ID is empty when the platform did not make the\ncommit."
         },
         "chatThreadId": {
           "type": "string",
@@ -8755,7 +8720,7 @@
         "origin": {
           "type": "string"
         },
-        "environmentName": {
+        "targetEnvironmentName": {
           "type": "string",
           "description": "Empty when it is not known."
         },
@@ -8772,7 +8737,7 @@
           "format": "int32"
         },
         "createdBy": {
-          "$ref": "#/definitions/v1QaFindingUser"
+          "$ref": "#/definitions/v1UserRef"
         },
         "createdAt": {
           "type": "string",
@@ -8804,18 +8769,6 @@
         },
         "available": {
           "type": "boolean"
-        }
-      }
-    },
-    "v1QaFindingUser": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Empty after the user was deleted; the name stays."
-        },
-        "name": {
-          "type": "string"
         }
       }
     },
@@ -8885,7 +8838,7 @@
           "type": "string"
         },
         "createdBy": {
-          "$ref": "#/definitions/v1QaFindingUser",
+          "$ref": "#/definitions/v1UserRef",
           "description": "The author, or the user whose prompt made the agent draft it."
         },
         "createdAt": {
@@ -9074,11 +9027,11 @@
         "description": {
           "type": "string"
         },
-        "environmentId": {
+        "targetEnvironmentId": {
           "type": "string",
           "description": "Both empty after the Target Environment was deleted."
         },
-        "environmentName": {
+        "targetEnvironmentName": {
           "type": "string"
         },
         "mode": {
@@ -9220,17 +9173,6 @@
         }
       }
     },
-    "v1ScheduledRunOwner": {
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      }
-    },
     "v1ScheduledRunView": {
       "type": "object",
       "properties": {
@@ -9259,7 +9201,7 @@
           "type": "boolean"
         },
         "owner": {
-          "$ref": "#/definitions/v1ScheduledRunOwner",
+          "$ref": "#/definitions/v1UserRef",
           "description": "The user the runs act for; null after the account was deleted."
         },
         "nextRunAt": {
@@ -9421,23 +9363,17 @@
           "type": "string",
           "description": "released; expired (no sign of life); disconnected (the preview closed and\ndid not come back); access_lost (signed out, deactivated or without the\npermission); or run_ended."
         },
-        "userId": {
-          "type": "string",
+        "user": {
+          "$ref": "#/definitions/v1UserRef",
           "description": "Who had control."
-        },
-        "name": {
-          "type": "string"
         }
       }
     },
     "v1TakeoverHolder": {
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
+        "user": {
+          "$ref": "#/definitions/v1UserRef"
         },
         "claimedAt": {
           "type": "string",
@@ -9665,18 +9601,6 @@
         }
       }
     },
-    "v1TestRunRefOverride": {
-      "type": "object",
-      "properties": {
-        "repositoryId": {
-          "type": "string"
-        },
-        "ref": {
-          "type": "string",
-          "description": "A branch, a tag, a full ref name or a commit ID of at least 7 digits."
-        }
-      }
-    },
     "v1TestRunResultView": {
       "type": "object",
       "properties": {
@@ -9711,17 +9635,6 @@
         "error": {
           "type": "string",
           "description": "The first failure of the latest attempt that failed, or empty."
-        }
-      }
-    },
-    "v1TestRunUser": {
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
         }
       }
     },
@@ -9783,7 +9696,7 @@
           "description": "The Chat Thread whose agent launched the run. Empty for any other run, and\nafter the thread was deleted, which the run survives."
         },
         "launchedBy": {
-          "$ref": "#/definitions/v1TestRunUser",
+          "$ref": "#/definitions/v1UserRef",
           "description": "null after the user was deleted."
         },
         "counts": {
@@ -9836,7 +9749,7 @@
         },
         "preview": {
           "type": "string",
-          "description": "Whether the browser can be watched: none (this mode has no screen),\nstarting, live or ended."
+          "description": "Whether the browser can be watched: none (this mode has no screen),\nstarting (its window is not there yet, for up to 20 seconds), live or\nended."
         },
         "slowMotionMs": {
           "type": "integer",
@@ -10157,6 +10070,19 @@
         }
       },
       "description": "UsageTotals adds up turns. The numbers are whole, except for the cost."
+    },
+    "v1UserRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty when the account was deleted but the name is still known."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "UserRef is a user where the API mentions one."
     },
     "v1UserView": {
       "type": "object",

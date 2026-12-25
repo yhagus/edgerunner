@@ -271,3 +271,32 @@ func TestTypedTextsAreRemembered(t *testing.T) {
 		t.Errorf("Typed without control = %q", got)
 	}
 }
+
+// noVNC sends the characters that X11 numbered before Unicode under those old
+// numbers. These are the codes of noVNC 1.7.0 for each text.
+func TestTypedTextsOfKeyboardsInOtherScripts(t *testing.T) {
+	t.Parallel()
+	for want, symbols := range map[string][]uint32{
+		"Zażółć":                         {'Z', 'a', 0x1bf, 0xf3, 0x1b3, 0x1e6},
+		"Příliš":                         {'P', 0x1f8, 0xed, 'l', 'i', 0x1b9},
+		"ığŞ":                            {0x2b9, 0x2bb, 0x1aa},
+		"Đặt":                            {0x1d0, 0x1001eb7, 't'},
+		"œuf€":                           {0x13bd, 'u', 'f', 0x20ac},
+		"Пароль-7":                       {0x6f0, 0x6c1, 0x6d2, 0x6cf, 0x6cc, 0x6d8, '-', '7'},
+		"κωδικός":                        {0x7ea, 0x7f9, 0x7e4, 0x7e9, 0x7ea, 0x7b7, 0x7f3},
+		"\u05e1\u05d9\u05e1\u05de\u05d4": {0xcf1, 0xce9, 0xcf1, 0xcee, 0xce4}, // Hebrew.
+		"\u0643\u0644\u0645\u0629":       {0x5e3, 0x5e4, 0x5e5, 0x5c9},        // Arabic.
+		"\u0e23\u0e2b\u0e31\u0e2a":       {0xdc3, 0xdcb, 0xdd1, 0xdca},        // Thai.
+		"パスワード":                          {0x10030d1, 0x4bd, 0x4dc, 0x4b0, 0x10030c9},
+	} {
+		f := &rfb.Filter{Control: func() bool { return true }, RecordTyping: true}
+		sent := handshake
+		for _, symbol := range symbols {
+			sent = join(sent, key(symbol, true), key(symbol, false))
+		}
+		pass(t, f, sent, 100)
+		if got := f.Typed(); !slices.Equal(got, []string{want}) {
+			t.Errorf("Typed = %q, want %q", got, want)
+		}
+	}
+}

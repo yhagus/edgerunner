@@ -287,15 +287,10 @@ func (p *testRunProgress) clean(text string) string {
 // text is clean, cut to limit bytes.
 func (p *testRunProgress) text(text string, limit int) string { return shorten(p.clean(text), limit) }
 
-// shorten cuts a text to limit bytes, between characters.
+// shorten is cutText for whoever need not know whether something is missing.
 func shorten(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	for limit > 0 && !utf8.RuneStart(text[limit]) {
-		limit--
-	}
-	return text[:limit]
+	text, _ = cutText(text, limit)
+	return text
 }
 
 // handle takes an event of the run.

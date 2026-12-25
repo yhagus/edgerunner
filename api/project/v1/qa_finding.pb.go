@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -53,7 +54,7 @@ type QaFindingView struct {
 	ChatThreadId string `protobuf:"bytes,13,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
 	ChatTurnId   string `protobuf:"bytes,14,opt,name=chat_turn_id,json=chatTurnId,proto3" json:"chat_turn_id,omitempty"`
 	// The author, or the user whose prompt made the agent draft it.
-	CreatedBy     *QaFindingUser         `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedBy     *v1.UserRef            `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -188,7 +189,7 @@ func (x *QaFindingView) GetChatTurnId() string {
 	return ""
 }
 
-func (x *QaFindingView) GetCreatedBy() *QaFindingUser {
+func (x *QaFindingView) GetCreatedBy() *v1.UserRef {
 	if x != nil {
 		return x.CreatedBy
 	}
@@ -219,12 +220,12 @@ type QaFindingSummary struct {
 	Status    string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
 	Origin    string                 `protobuf:"bytes,6,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Empty when it is not known.
-	EnvironmentName string `protobuf:"bytes,7,opt,name=environment_name,json=environmentName,proto3" json:"environment_name,omitempty"`
+	TargetEnvironmentName string `protobuf:"bytes,7,opt,name=target_environment_name,json=targetEnvironmentName,proto3" json:"target_environment_name,omitempty"`
 	// Empty without a Test Run.
 	TestRunId          string                 `protobuf:"bytes,8,opt,name=test_run_id,json=testRunId,proto3" json:"test_run_id,omitempty"`
 	ArtifactCount      int32                  `protobuf:"varint,9,opt,name=artifact_count,json=artifactCount,proto3" json:"artifact_count,omitempty"`
 	CodeReferenceCount int32                  `protobuf:"varint,10,opt,name=code_reference_count,json=codeReferenceCount,proto3" json:"code_reference_count,omitempty"`
-	CreatedBy          *QaFindingUser         `protobuf:"bytes,11,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedBy          *v1.UserRef            `protobuf:"bytes,11,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields      protoimpl.UnknownFields
@@ -303,9 +304,9 @@ func (x *QaFindingSummary) GetOrigin() string {
 	return ""
 }
 
-func (x *QaFindingSummary) GetEnvironmentName() string {
+func (x *QaFindingSummary) GetTargetEnvironmentName() string {
 	if x != nil {
-		return x.EnvironmentName
+		return x.TargetEnvironmentName
 	}
 	return ""
 }
@@ -331,7 +332,7 @@ func (x *QaFindingSummary) GetCodeReferenceCount() int32 {
 	return 0
 }
 
-func (x *QaFindingSummary) GetCreatedBy() *QaFindingUser {
+func (x *QaFindingSummary) GetCreatedBy() *v1.UserRef {
 	if x != nil {
 		return x.CreatedBy
 	}
@@ -352,59 +353,6 @@ func (x *QaFindingSummary) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type QaFindingUser struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty after the user was deleted; the name stays.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QaFindingUser) Reset() {
-	*x = QaFindingUser{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QaFindingUser) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QaFindingUser) ProtoMessage() {}
-
-func (x *QaFindingUser) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QaFindingUser.ProtoReflect.Descriptor instead.
-func (*QaFindingUser) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *QaFindingUser) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *QaFindingUser) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
 // QaFindingEnvironment is the Target Environment as it was when the finding
 // was linked to it.
 type QaFindingEnvironment struct {
@@ -420,7 +368,7 @@ type QaFindingEnvironment struct {
 
 func (x *QaFindingEnvironment) Reset() {
 	*x = QaFindingEnvironment{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[3]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -432,7 +380,7 @@ func (x *QaFindingEnvironment) String() string {
 func (*QaFindingEnvironment) ProtoMessage() {}
 
 func (x *QaFindingEnvironment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[3]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -445,7 +393,7 @@ func (x *QaFindingEnvironment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingEnvironment.ProtoReflect.Descriptor instead.
 func (*QaFindingEnvironment) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *QaFindingEnvironment) GetId() string {
@@ -491,7 +439,7 @@ type QaFindingTestRun struct {
 
 func (x *QaFindingTestRun) Reset() {
 	*x = QaFindingTestRun{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[4]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +451,7 @@ func (x *QaFindingTestRun) String() string {
 func (*QaFindingTestRun) ProtoMessage() {}
 
 func (x *QaFindingTestRun) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[4]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +464,7 @@ func (x *QaFindingTestRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingTestRun.ProtoReflect.Descriptor instead.
 func (*QaFindingTestRun) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *QaFindingTestRun) GetId() string {
@@ -568,7 +516,7 @@ type QaFindingArtifact struct {
 
 func (x *QaFindingArtifact) Reset() {
 	*x = QaFindingArtifact{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[5]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -580,7 +528,7 @@ func (x *QaFindingArtifact) String() string {
 func (*QaFindingArtifact) ProtoMessage() {}
 
 func (x *QaFindingArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[5]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -593,7 +541,7 @@ func (x *QaFindingArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingArtifact.ProtoReflect.Descriptor instead.
 func (*QaFindingArtifact) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *QaFindingArtifact) GetId() string {
@@ -653,7 +601,7 @@ type QaFindingCodeReference struct {
 
 func (x *QaFindingCodeReference) Reset() {
 	*x = QaFindingCodeReference{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[6]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -665,7 +613,7 @@ func (x *QaFindingCodeReference) String() string {
 func (*QaFindingCodeReference) ProtoMessage() {}
 
 func (x *QaFindingCodeReference) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[6]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -678,7 +626,7 @@ func (x *QaFindingCodeReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingCodeReference.ProtoReflect.Descriptor instead.
 func (*QaFindingCodeReference) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *QaFindingCodeReference) GetRepositoryId() string {
@@ -773,7 +721,7 @@ type QaFindingCodeReferenceInput struct {
 
 func (x *QaFindingCodeReferenceInput) Reset() {
 	*x = QaFindingCodeReferenceInput{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[7]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -785,7 +733,7 @@ func (x *QaFindingCodeReferenceInput) String() string {
 func (*QaFindingCodeReferenceInput) ProtoMessage() {}
 
 func (x *QaFindingCodeReferenceInput) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[7]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -798,7 +746,7 @@ func (x *QaFindingCodeReferenceInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingCodeReferenceInput.ProtoReflect.Descriptor instead.
 func (*QaFindingCodeReferenceInput) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *QaFindingCodeReferenceInput) GetRepositoryId() string {
@@ -859,7 +807,7 @@ type ListQaFindingsRequest struct {
 
 func (x *ListQaFindingsRequest) Reset() {
 	*x = ListQaFindingsRequest{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[8]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +819,7 @@ func (x *ListQaFindingsRequest) String() string {
 func (*ListQaFindingsRequest) ProtoMessage() {}
 
 func (x *ListQaFindingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[8]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +832,7 @@ func (x *ListQaFindingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQaFindingsRequest.ProtoReflect.Descriptor instead.
 func (*ListQaFindingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListQaFindingsRequest) GetProjectId() string {
@@ -941,7 +889,7 @@ type ListQaFindingsResponse struct {
 
 func (x *ListQaFindingsResponse) Reset() {
 	*x = ListQaFindingsResponse{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[9]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +901,7 @@ func (x *ListQaFindingsResponse) String() string {
 func (*ListQaFindingsResponse) ProtoMessage() {}
 
 func (x *ListQaFindingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[9]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +914,7 @@ func (x *ListQaFindingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQaFindingsResponse.ProtoReflect.Descriptor instead.
 func (*ListQaFindingsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListQaFindingsResponse) GetItems() []*QaFindingSummary {
@@ -1007,7 +955,7 @@ type GetQaFindingRequest struct {
 
 func (x *GetQaFindingRequest) Reset() {
 	*x = GetQaFindingRequest{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[10]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1019,7 +967,7 @@ func (x *GetQaFindingRequest) String() string {
 func (*GetQaFindingRequest) ProtoMessage() {}
 
 func (x *GetQaFindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[10]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1032,7 +980,7 @@ func (x *GetQaFindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQaFindingRequest.ProtoReflect.Descriptor instead.
 func (*GetQaFindingRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{10}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetQaFindingRequest) GetProjectId() string {
@@ -1071,7 +1019,7 @@ type CreateQaFindingRequest struct {
 
 func (x *CreateQaFindingRequest) Reset() {
 	*x = CreateQaFindingRequest{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[11]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1031,7 @@ func (x *CreateQaFindingRequest) String() string {
 func (*CreateQaFindingRequest) ProtoMessage() {}
 
 func (x *CreateQaFindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[11]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1044,7 @@ func (x *CreateQaFindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateQaFindingRequest.ProtoReflect.Descriptor instead.
 func (*CreateQaFindingRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{11}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateQaFindingRequest) GetProjectId() string {
@@ -1194,7 +1142,7 @@ type UpdateQaFindingRequest struct {
 
 func (x *UpdateQaFindingRequest) Reset() {
 	*x = UpdateQaFindingRequest{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[12]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1154,7 @@ func (x *UpdateQaFindingRequest) String() string {
 func (*UpdateQaFindingRequest) ProtoMessage() {}
 
 func (x *UpdateQaFindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[12]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1167,7 @@ func (x *UpdateQaFindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateQaFindingRequest.ProtoReflect.Descriptor instead.
 func (*UpdateQaFindingRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{12}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateQaFindingRequest) GetProjectId() string {
@@ -1308,7 +1256,7 @@ type QaFindingSteps struct {
 
 func (x *QaFindingSteps) Reset() {
 	*x = QaFindingSteps{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[13]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1320,7 +1268,7 @@ func (x *QaFindingSteps) String() string {
 func (*QaFindingSteps) ProtoMessage() {}
 
 func (x *QaFindingSteps) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[13]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1333,7 +1281,7 @@ func (x *QaFindingSteps) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingSteps.ProtoReflect.Descriptor instead.
 func (*QaFindingSteps) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{13}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *QaFindingSteps) GetValues() []string {
@@ -1352,7 +1300,7 @@ type QaFindingArtifactIds struct {
 
 func (x *QaFindingArtifactIds) Reset() {
 	*x = QaFindingArtifactIds{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[14]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1364,7 +1312,7 @@ func (x *QaFindingArtifactIds) String() string {
 func (*QaFindingArtifactIds) ProtoMessage() {}
 
 func (x *QaFindingArtifactIds) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[14]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1377,7 +1325,7 @@ func (x *QaFindingArtifactIds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingArtifactIds.ProtoReflect.Descriptor instead.
 func (*QaFindingArtifactIds) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{14}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *QaFindingArtifactIds) GetValues() []string {
@@ -1396,7 +1344,7 @@ type QaFindingCodeReferences struct {
 
 func (x *QaFindingCodeReferences) Reset() {
 	*x = QaFindingCodeReferences{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[15]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1408,7 +1356,7 @@ func (x *QaFindingCodeReferences) String() string {
 func (*QaFindingCodeReferences) ProtoMessage() {}
 
 func (x *QaFindingCodeReferences) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[15]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1421,7 +1369,7 @@ func (x *QaFindingCodeReferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QaFindingCodeReferences.ProtoReflect.Descriptor instead.
 func (*QaFindingCodeReferences) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *QaFindingCodeReferences) GetValues() []*QaFindingCodeReferenceInput {
@@ -1441,7 +1389,7 @@ type DeleteQaFindingRequest struct {
 
 func (x *DeleteQaFindingRequest) Reset() {
 	*x = DeleteQaFindingRequest{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[16]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1401,7 @@ func (x *DeleteQaFindingRequest) String() string {
 func (*DeleteQaFindingRequest) ProtoMessage() {}
 
 func (x *DeleteQaFindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[16]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1414,7 @@ func (x *DeleteQaFindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteQaFindingRequest.ProtoReflect.Descriptor instead.
 func (*DeleteQaFindingRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeleteQaFindingRequest) GetProjectId() string {
@@ -1491,7 +1439,7 @@ type DeleteQaFindingResponse struct {
 
 func (x *DeleteQaFindingResponse) Reset() {
 	*x = DeleteQaFindingResponse{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[17]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1503,7 +1451,7 @@ func (x *DeleteQaFindingResponse) String() string {
 func (*DeleteQaFindingResponse) ProtoMessage() {}
 
 func (x *DeleteQaFindingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[17]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1516,7 +1464,7 @@ func (x *DeleteQaFindingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteQaFindingResponse.ProtoReflect.Descriptor instead.
 func (*DeleteQaFindingResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{17}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{16}
 }
 
 type ExportQaFindingRequest struct {
@@ -1529,7 +1477,7 @@ type ExportQaFindingRequest struct {
 
 func (x *ExportQaFindingRequest) Reset() {
 	*x = ExportQaFindingRequest{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[18]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1541,7 +1489,7 @@ func (x *ExportQaFindingRequest) String() string {
 func (*ExportQaFindingRequest) ProtoMessage() {}
 
 func (x *ExportQaFindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[18]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1554,7 +1502,7 @@ func (x *ExportQaFindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportQaFindingRequest.ProtoReflect.Descriptor instead.
 func (*ExportQaFindingRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{18}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ExportQaFindingRequest) GetProjectId() string {
@@ -1582,7 +1530,7 @@ type ExportQaFindingResponse struct {
 
 func (x *ExportQaFindingResponse) Reset() {
 	*x = ExportQaFindingResponse{}
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[19]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1594,7 +1542,7 @@ func (x *ExportQaFindingResponse) String() string {
 func (*ExportQaFindingResponse) ProtoMessage() {}
 
 func (x *ExportQaFindingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_qa_finding_proto_msgTypes[19]
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1607,7 +1555,7 @@ func (x *ExportQaFindingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportQaFindingResponse.ProtoReflect.Descriptor instead.
 func (*ExportQaFindingResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{19}
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ExportQaFindingResponse) GetFilename() string {
@@ -1628,7 +1576,7 @@ var File_api_project_v1_qa_finding_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/project/v1/qa_finding.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xeb\x05\n" +
+	"\x1fapi/project/v1/qa_finding.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x05\n" +
 	"\rQaFindingView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1646,13 +1594,13 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x06origin\x18\f \x01(\tR\x06origin\x12$\n" +
 	"\x0echat_thread_id\x18\r \x01(\tR\fchatThreadId\x12 \n" +
 	"\fchat_turn_id\x18\x0e \x01(\tR\n" +
-	"chatTurnId\x12<\n" +
+	"chatTurnId\x125\n" +
 	"\n" +
-	"created_by\x18\x0f \x01(\v2\x1d.api.project.v1.QaFindingUserR\tcreatedBy\x129\n" +
+	"created_by\x18\x0f \x01(\v2\x16.api.common.v1.UserRefR\tcreatedBy\x129\n" +
 	"\n" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xfb\x03\n" +
+	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x81\x04\n" +
 	"\x10QaFindingSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1660,21 +1608,18 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
 	"\bseverity\x18\x04 \x01(\tR\bseverity\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
-	"\x06origin\x18\x06 \x01(\tR\x06origin\x12)\n" +
-	"\x10environment_name\x18\a \x01(\tR\x0fenvironmentName\x12\x1e\n" +
+	"\x06origin\x18\x06 \x01(\tR\x06origin\x126\n" +
+	"\x17target_environment_name\x18\a \x01(\tR\x15targetEnvironmentName\x12\x1e\n" +
 	"\vtest_run_id\x18\b \x01(\tR\ttestRunId\x12%\n" +
 	"\x0eartifact_count\x18\t \x01(\x05R\rartifactCount\x120\n" +
 	"\x14code_reference_count\x18\n" +
-	" \x01(\x05R\x12codeReferenceCount\x12<\n" +
+	" \x01(\x05R\x12codeReferenceCount\x125\n" +
 	"\n" +
-	"created_by\x18\v \x01(\v2\x1d.api.project.v1.QaFindingUserR\tcreatedBy\x129\n" +
+	"created_by\x18\v \x01(\v2\x16.api.common.v1.UserRefR\tcreatedBy\x129\n" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"3\n" +
-	"\rQaFindingUser\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"~\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"~\n" +
 	"\x14QaFindingEnvironment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1808,60 +1753,60 @@ func file_api_project_v1_qa_finding_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_qa_finding_proto_rawDescData
 }
 
-var file_api_project_v1_qa_finding_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_api_project_v1_qa_finding_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_api_project_v1_qa_finding_proto_goTypes = []any{
 	(*QaFindingView)(nil),               // 0: api.project.v1.QaFindingView
 	(*QaFindingSummary)(nil),            // 1: api.project.v1.QaFindingSummary
-	(*QaFindingUser)(nil),               // 2: api.project.v1.QaFindingUser
-	(*QaFindingEnvironment)(nil),        // 3: api.project.v1.QaFindingEnvironment
-	(*QaFindingTestRun)(nil),            // 4: api.project.v1.QaFindingTestRun
-	(*QaFindingArtifact)(nil),           // 5: api.project.v1.QaFindingArtifact
-	(*QaFindingCodeReference)(nil),      // 6: api.project.v1.QaFindingCodeReference
-	(*QaFindingCodeReferenceInput)(nil), // 7: api.project.v1.QaFindingCodeReferenceInput
-	(*ListQaFindingsRequest)(nil),       // 8: api.project.v1.ListQaFindingsRequest
-	(*ListQaFindingsResponse)(nil),      // 9: api.project.v1.ListQaFindingsResponse
-	(*GetQaFindingRequest)(nil),         // 10: api.project.v1.GetQaFindingRequest
-	(*CreateQaFindingRequest)(nil),      // 11: api.project.v1.CreateQaFindingRequest
-	(*UpdateQaFindingRequest)(nil),      // 12: api.project.v1.UpdateQaFindingRequest
-	(*QaFindingSteps)(nil),              // 13: api.project.v1.QaFindingSteps
-	(*QaFindingArtifactIds)(nil),        // 14: api.project.v1.QaFindingArtifactIds
-	(*QaFindingCodeReferences)(nil),     // 15: api.project.v1.QaFindingCodeReferences
-	(*DeleteQaFindingRequest)(nil),      // 16: api.project.v1.DeleteQaFindingRequest
-	(*DeleteQaFindingResponse)(nil),     // 17: api.project.v1.DeleteQaFindingResponse
-	(*ExportQaFindingRequest)(nil),      // 18: api.project.v1.ExportQaFindingRequest
-	(*ExportQaFindingResponse)(nil),     // 19: api.project.v1.ExportQaFindingResponse
+	(*QaFindingEnvironment)(nil),        // 2: api.project.v1.QaFindingEnvironment
+	(*QaFindingTestRun)(nil),            // 3: api.project.v1.QaFindingTestRun
+	(*QaFindingArtifact)(nil),           // 4: api.project.v1.QaFindingArtifact
+	(*QaFindingCodeReference)(nil),      // 5: api.project.v1.QaFindingCodeReference
+	(*QaFindingCodeReferenceInput)(nil), // 6: api.project.v1.QaFindingCodeReferenceInput
+	(*ListQaFindingsRequest)(nil),       // 7: api.project.v1.ListQaFindingsRequest
+	(*ListQaFindingsResponse)(nil),      // 8: api.project.v1.ListQaFindingsResponse
+	(*GetQaFindingRequest)(nil),         // 9: api.project.v1.GetQaFindingRequest
+	(*CreateQaFindingRequest)(nil),      // 10: api.project.v1.CreateQaFindingRequest
+	(*UpdateQaFindingRequest)(nil),      // 11: api.project.v1.UpdateQaFindingRequest
+	(*QaFindingSteps)(nil),              // 12: api.project.v1.QaFindingSteps
+	(*QaFindingArtifactIds)(nil),        // 13: api.project.v1.QaFindingArtifactIds
+	(*QaFindingCodeReferences)(nil),     // 14: api.project.v1.QaFindingCodeReferences
+	(*DeleteQaFindingRequest)(nil),      // 15: api.project.v1.DeleteQaFindingRequest
+	(*DeleteQaFindingResponse)(nil),     // 16: api.project.v1.DeleteQaFindingResponse
+	(*ExportQaFindingRequest)(nil),      // 17: api.project.v1.ExportQaFindingRequest
+	(*ExportQaFindingResponse)(nil),     // 18: api.project.v1.ExportQaFindingResponse
+	(*v1.UserRef)(nil),                  // 19: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
 }
 var file_api_project_v1_qa_finding_proto_depIdxs = []int32{
-	3,  // 0: api.project.v1.QaFindingView.environment:type_name -> api.project.v1.QaFindingEnvironment
-	4,  // 1: api.project.v1.QaFindingView.test_run:type_name -> api.project.v1.QaFindingTestRun
-	5,  // 2: api.project.v1.QaFindingView.artifacts:type_name -> api.project.v1.QaFindingArtifact
-	6,  // 3: api.project.v1.QaFindingView.code_references:type_name -> api.project.v1.QaFindingCodeReference
-	2,  // 4: api.project.v1.QaFindingView.created_by:type_name -> api.project.v1.QaFindingUser
+	2,  // 0: api.project.v1.QaFindingView.environment:type_name -> api.project.v1.QaFindingEnvironment
+	3,  // 1: api.project.v1.QaFindingView.test_run:type_name -> api.project.v1.QaFindingTestRun
+	4,  // 2: api.project.v1.QaFindingView.artifacts:type_name -> api.project.v1.QaFindingArtifact
+	5,  // 3: api.project.v1.QaFindingView.code_references:type_name -> api.project.v1.QaFindingCodeReference
+	19, // 4: api.project.v1.QaFindingView.created_by:type_name -> api.common.v1.UserRef
 	20, // 5: api.project.v1.QaFindingView.created_at:type_name -> google.protobuf.Timestamp
 	20, // 6: api.project.v1.QaFindingView.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: api.project.v1.QaFindingSummary.created_by:type_name -> api.project.v1.QaFindingUser
+	19, // 7: api.project.v1.QaFindingSummary.created_by:type_name -> api.common.v1.UserRef
 	20, // 8: api.project.v1.QaFindingSummary.created_at:type_name -> google.protobuf.Timestamp
 	20, // 9: api.project.v1.QaFindingSummary.updated_at:type_name -> google.protobuf.Timestamp
 	20, // 10: api.project.v1.QaFindingTestRun.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 11: api.project.v1.ListQaFindingsResponse.items:type_name -> api.project.v1.QaFindingSummary
-	7,  // 12: api.project.v1.CreateQaFindingRequest.code_references:type_name -> api.project.v1.QaFindingCodeReferenceInput
-	13, // 13: api.project.v1.UpdateQaFindingRequest.steps:type_name -> api.project.v1.QaFindingSteps
-	14, // 14: api.project.v1.UpdateQaFindingRequest.artifact_ids:type_name -> api.project.v1.QaFindingArtifactIds
-	15, // 15: api.project.v1.UpdateQaFindingRequest.code_references:type_name -> api.project.v1.QaFindingCodeReferences
-	7,  // 16: api.project.v1.QaFindingCodeReferences.values:type_name -> api.project.v1.QaFindingCodeReferenceInput
-	8,  // 17: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
-	10, // 18: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
-	11, // 19: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
-	12, // 20: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
-	16, // 21: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
-	18, // 22: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
-	9,  // 23: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
+	6,  // 12: api.project.v1.CreateQaFindingRequest.code_references:type_name -> api.project.v1.QaFindingCodeReferenceInput
+	12, // 13: api.project.v1.UpdateQaFindingRequest.steps:type_name -> api.project.v1.QaFindingSteps
+	13, // 14: api.project.v1.UpdateQaFindingRequest.artifact_ids:type_name -> api.project.v1.QaFindingArtifactIds
+	14, // 15: api.project.v1.UpdateQaFindingRequest.code_references:type_name -> api.project.v1.QaFindingCodeReferences
+	6,  // 16: api.project.v1.QaFindingCodeReferences.values:type_name -> api.project.v1.QaFindingCodeReferenceInput
+	7,  // 17: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
+	9,  // 18: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
+	10, // 19: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
+	11, // 20: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
+	15, // 21: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
+	17, // 22: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
+	8,  // 23: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
 	0,  // 24: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
 	0,  // 25: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
 	0,  // 26: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
-	17, // 27: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
-	19, // 28: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
+	16, // 27: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
+	18, // 28: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
 	23, // [23:29] is the sub-list for method output_type
 	17, // [17:23] is the sub-list for method input_type
 	17, // [17:17] is the sub-list for extension type_name
@@ -1874,15 +1819,15 @@ func file_api_project_v1_qa_finding_proto_init() {
 	if File_api_project_v1_qa_finding_proto != nil {
 		return
 	}
-	file_api_project_v1_qa_finding_proto_msgTypes[8].OneofWrappers = []any{}
-	file_api_project_v1_qa_finding_proto_msgTypes[12].OneofWrappers = []any{}
+	file_api_project_v1_qa_finding_proto_msgTypes[7].OneofWrappers = []any{}
+	file_api_project_v1_qa_finding_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_qa_finding_proto_rawDesc), len(file_api_project_v1_qa_finding_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -28,8 +29,8 @@ option go_package = "api/project/v1;projectv1";
 //     became known later, such as what a person typed, is hidden there but not
 //     in the events before
 //   preview {state}, where state is that of TestRunView.preview
-//   takeover {holder: {userId, name, claimedAt} or null, automation, ended:
-//     {reason, userId, name} or null}, as in TakeoverView
+//   takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:
+//     {reason, user: {id, name}} or null}, as in TakeoverView
 //   artifacts_saving {}
 //   run_finished {status, failure, counts, durationMs, finishedAt}, the last
 //   reset {}: events are missing, load the run again
@@ -113,7 +114,7 @@ message TestRunView {
   // after the thread was deleted, which the run survives.
   string chat_thread_id = 12;
   // null after the user was deleted.
-  TestRunUser launched_by = 13;
+  api.common.v1.UserRef launched_by = 13;
   TestRunCounts counts = 14;
   // From the start to the end, 0 before that.
   double duration_ms = 15;
@@ -136,7 +137,8 @@ message TestRunView {
   // queued. It can be cancelled, and its timeout has not begun.
   google.protobuf.Timestamp waiting_for_runner_since = 23;
   // Whether the browser can be watched: none (this mode has no screen),
-  // starting, live or ended.
+  // starting (its window is not there yet, for up to 20 seconds), live or
+  // ended.
   string preview = 24;
   // How long the browser waits before each action.
   int32 slow_motion_ms = 25;
@@ -210,11 +212,6 @@ message TestRunRef {
   string commit = 6;
 }
 
-message TestRunUser {
-  string user_id = 1;
-  string name = 2;
-}
-
 // TestRunCounts counts tests, not attempts at them.
 message TestRunCounts {
   // What Playwright found. The others add up to less until the run ended, or
@@ -232,14 +229,17 @@ message OmittedArtifact {
   double size = 2;
   // limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),
   // not_redactable (Environment Secrets could not be removed from it: too
-  // large or damaged), unsupported (not a regular file, or a name that cannot
-  // be served), storage_failed or interrupted (the worker was stopped).
+  // large or damaged), session_unknown (it may have the session of a person
+  // who had control of the browser, which could not be read: only screenshots
+  // and videos of such a run are stored), unsupported (not a regular file, or a
+  // name that cannot be served), storage_failed or interrupted (the worker was
+  // stopped).
   string reason = 3;
 }
 
 message CreateTestRunRequest {
   string project_id = 1;
-  string environment_id = 2;
+  string target_environment_id = 2;
   string mode = 3 [(buf.validate.field).string = {in: ["ui_headless", "ui_live", "api_only"]}];
   // Paths of Test Specs in the QA Assets. None means all of the mode.
   repeated string files = 4 [(buf.validate.field).repeated = {max_items: 200 unique: true}];
@@ -250,7 +250,7 @@ message CreateTestRunRequest {
     items: {string: {pattern: "^@[A-Za-z0-9_:./-]{1,60}$"}}
   }];
   // Refs to record instead of the Branch Mappings, for this run only.
-  repeated TestRunRefOverride ref_overrides = 6 [(buf.validate.field).repeated.max_items = 100];
+  repeated api.common.v1.BranchOverride branch_overrides = 6 [(buf.validate.field).repeated.max_items = 200];
   // How often a failed test is tried again.
   int32 retries = 7 [(buf.validate.field).int32 = {gte: 0 lte: 5}];
   // How long the browser waits before each action, so that people can follow
@@ -260,11 +260,6 @@ message CreateTestRunRequest {
   // of the tests start with its cookies, and pages with its storage. It needs
   // browser_auth_states:read.
   string auth_state_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
-}
-message TestRunRefOverride {
-  string repository_id = 1 [(buf.validate.field).string.uuid = true];
-  // A branch, a tag, a full ref name or a commit ID of at least 7 digits.
-  string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
 }
 
 message ListTestRunsRequest {

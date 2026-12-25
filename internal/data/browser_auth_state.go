@@ -25,7 +25,7 @@ type browserAuthState struct {
 
 func (s browserAuthState) entity() biz.BrowserAuthState {
 	return biz.BrowserAuthState{ID: s.ID, ProjectID: s.ProjectID, EnvironmentID: s.EnvironmentID, Label: s.Label, SealedState: s.StateCiphertext,
-		Cookies: s.Cookies, Origins: s.Origins, CapturedBy: biz.TestRunUser{ID: value(s.CapturedBy), Name: value(s.CapturedByName)}, CapturedAt: s.CapturedAt}
+		Cookies: s.Cookies, Origins: s.Origins, CapturedBy: biz.UserRef{ID: value(s.CapturedBy), Name: value(s.CapturedByName)}, CapturedAt: s.CapturedAt}
 }
 
 // browserAuthStates selects the states of an environment with the names of the
@@ -101,9 +101,5 @@ func (s *Store) SaveBrowserAuthState(ctx context.Context, state biz.BrowserAuthS
 
 // DeleteBrowserAuthState implements biz.BrowserAuthStateRepo.
 func (s *Store) DeleteBrowserAuthState(ctx context.Context, projectID, environmentID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND id = ?", projectID, environmentID, id).Delete(&browserAuthState{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND environment_id = ? AND id = ?", projectID, environmentID, id).Delete(&browserAuthState{}))
 }

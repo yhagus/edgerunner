@@ -37,6 +37,9 @@ func newShop(t *testing.T) (baseURL string, rule protocol.Destination) {
 
 // serveOnHost serves handler at an address that a runner with the rule can
 // reach.
+//
+// It ends with the test, whether or not a handler still waits for a step that
+// a failed test never got to. Waiting for that one would hang the suite.
 func serveOnHost(t *testing.T, handler http.Handler) (baseURL string, rule protocol.Destination) {
 	t.Helper()
 	listener, err := net.Listen("tcp4", "0.0.0.0:0")
@@ -47,7 +50,18 @@ func serveOnHost(t *testing.T, handler http.Handler) (baseURL string, rule proto
 	server.Listener.Close()
 	server.Listener = listener
 	server.Start()
-	t.Cleanup(server.Close)
+	t.Cleanup(func() {
+		closed := make(chan struct{})
+		go func() {
+			defer close(closed)
+			server.Close()
+		}()
+		select {
+		case <-closed:
+		case <-time.After(20 * time.Second):
+			t.Error("a request to the server of the test never got its answer")
+		}
+	})
 	hostPort, rule := onHost(t, listener.Addr())
 	return "http://" + hostPort + "/", rule
 }

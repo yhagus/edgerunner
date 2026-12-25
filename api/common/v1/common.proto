@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+// Messages that several services share.
+package api.common.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "edgerunner/api/common/v1;commonv1";
+
+// BranchOverride replaces the Branch Mapping of a Tracked Repository for one
+// Test Run, or in a Chat Thread.
+message BranchOverride {
+  string repository_id = 1 [(buf.validate.field).string.uuid = true];
+  // A branch, a tag, a full ref name or a commit SHA of at least 7 digits.
+  string ref = 2 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^[^\\x00-\\x20\\x7f]+$"}];
+}
+message BranchOverrides {
+  repeated BranchOverride values = 1 [(buf.validate.field).repeated.max_items = 200];
+}
+
+// UserRef is a user where the API mentions one.
+message UserRef {
+  // Empty when the account was deleted but the name is still known.
+  string id = 1;
+  string name = 2;
+}

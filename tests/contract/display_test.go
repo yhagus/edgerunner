@@ -173,3 +173,52 @@ func TestLiveRunCanBeWatched(t *testing.T) {
 		t.Errorf("result = %+v", result)
 	}
 }
+
+// The preview of a run is live once Display returns, so there must be more to
+// see than an empty screen.
+func TestScreenOpensWithTheBrowser(t *testing.T) {
+	t.Parallel()
+	wantWindow := func(t *testing.T, screen *support.Screen) {
+		t.Helper()
+		first := screen.Await(t, "a whole picture", func(p *image.RGBA) bool {
+			return count(p, p.Bounds(), func(c color.RGBA) bool { return c.A == 0 }) == 0
+		})
+		// The bars of the window alone have 100,000 pixels, and the pointer a few.
+		if got := count(first, first.Bounds(), func(c color.RGBA) bool { return c != color.RGBA{A: 255} }); got < 50_000 {
+			t.Errorf("the first picture is black but for %d pixels", got)
+		}
+	}
+	t.Run("Test Run", func(t *testing.T) {
+		t.Parallel()
+		l, let := playLive(t, "test('shops', async ({ page }) => { await hold('end'); void page; });\n")
+		wantWindow(t, l.screen)
+		let("end")
+		l.wantEnd(t, biz.RunCompleted, 1)
+	})
+	t.Run("exploration", func(t *testing.T) {
+		t.Parallel()
+		r := newLab(t, nil).create(t, newWorkspace(t))
+		l := live{Runner: r, ended: make(chan biz.PlaywrightResult, 1)}
+		explorations := make(chan biz.Exploration)
+		go func() {
+			result, err := r.Playwright(t.Context(), biz.PlaywrightRun{Mode: biz.PlaywrightExploratory, Explorations: explorations, Timeout: time.Minute}, func(biz.PlaywrightEvent) {})
+			if err != nil {
+				t.Error(err)
+			}
+			l.ended <- result
+		}()
+		conn, err := r.Display(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantWindow(t, support.WatchScreen(t, conn))
+		close(explorations)
+		l.wantEnd(t, biz.RunCompleted, 1)
+	})
+	t.Run("without a page", func(t *testing.T) {
+		t.Parallel()
+		l, let := playLive(t, "test('waits', async () => { await hold('end'); });\n")
+		let("end") // The screen came although the test still runs.
+		l.wantEnd(t, biz.RunCompleted, 1)
+	})
+}

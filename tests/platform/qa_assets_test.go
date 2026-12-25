@@ -218,12 +218,12 @@ func TestQAAssetRevert(t *testing.T) {
 
 	var reverted struct {
 		SHA, ParentSHA, Message, ChatThreadID, RevertedSHA string
-		Author                                             struct{ UserID, Name string }
+		Author                                             userRef
 	}
 	before := support.Git(t, p.repository, "rev-parse", "main")
 	p.revert(t, changed).Want(t, 200, &reverted)
 	if head := support.Git(t, p.repository, "rev-parse", "main"); reverted.SHA != head || reverted.ParentSHA != before ||
-		reverted.RevertedSHA != changed || reverted.Message != `Revert "Update notes/a.md"` || reverted.Author.UserID != p.by.ID || reverted.Author.Name != "qa_engineer" {
+		reverted.RevertedSHA != changed || reverted.Message != `Revert "Update notes/a.md"` || reverted.Author.ID != p.by.ID || reverted.Author.Name != "qa_engineer" {
 		t.Errorf("revert = %+v", reverted)
 	}
 	if got := support.Git(t, p.repository, "show", "main:notes/a.md"); got != "1\n2\n3\n4\nfive" {
@@ -308,13 +308,13 @@ func TestQAAssetBrowsing(t *testing.T) {
 	var history struct {
 		Items []struct {
 			SHA, ParentSHA, Message string
-			Author                  struct{ UserID, Name string }
+			Author                  userRef
 		}
 		NextPageToken string
 	}
 	read("/commits?path=notes").Want(t, 200, &history)
 	if len(history.Items) != 2 || history.Items[0].SHA != changed || history.Items[0].ParentSHA != added ||
-		history.Items[0].Author.UserID != engineer.ID || history.Items[0].Message != "Update notes/a.md" {
+		history.Items[0].Author.ID != engineer.ID || history.Items[0].Message != "Update notes/a.md" {
 		t.Errorf("history of notes = %+v", history)
 	}
 	read("/commits?limit=2").Want(t, 200, &history)

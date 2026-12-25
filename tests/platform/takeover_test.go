@@ -20,9 +20,12 @@ import (
 
 // takeoverView is who controls a browser, as the API and the events tell it.
 type takeoverView struct {
-	Holder     *struct{ UserID, Name string }
+	Holder     *struct{ User userRef }
 	Automation string
-	Ended      *struct{ Reason, UserID, Name string }
+	Ended      *struct {
+		Reason string
+		User   userRef
+	}
 
 	TimeLimitAt *time.Time
 	PausedMs    float64
@@ -181,11 +184,11 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 	}
 
 	held := p.claim(t, run, engineer, tab.ViewerID)
-	if held.TakeoverID == "" || held.Takeover.Holder == nil || held.Takeover.Holder.UserID != engineer.ID || time.Until(held.ExpiresAt) <= 0 {
+	if held.TakeoverID == "" || held.Takeover.Holder == nil || held.Takeover.Holder.User.ID != engineer.ID || time.Until(held.ExpiresAt) <= 0 {
 		t.Errorf("claim = %+v", held)
 	}
 	view := awaitTakeover(t, events, "pausing", "")
-	if view.Holder.UserID != engineer.ID || view.Holder.Name == "" {
+	if view.Holder.User.ID != engineer.ID || view.Holder.User.Name == "" {
 		t.Errorf("event = %+v", view)
 	}
 	for _, account := range []support.Account{engineer, admin} { // Also from another tab.
@@ -198,7 +201,7 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 			}
 		}
 		res.Want(t, 409, &problem)
-		if len(problem.Details) != 1 || problem.Details[0].Field != "holder" || problem.Details[0].Errors[0] != view.Holder.Name+" has control of the browser" {
+		if len(problem.Details) != 1 || problem.Details[0].Field != "holder" || problem.Details[0].Errors[0] != view.Holder.User.Name+" has control of the browser" {
 			t.Errorf("problem = %+v", problem)
 		}
 	}
@@ -207,7 +210,7 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 		p.api.Do(t, "PUT", p.path(run)+"/takeover", account.AccessToken, map[string]string{"takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
 		p.release(t, run, account, held.TakeoverID)
 	}
-	if got := p.takeover(t, run, onlooker); got.Holder == nil || got.Holder.UserID != engineer.ID || got.Automation != "pausing" {
+	if got := p.takeover(t, run, onlooker); got.Holder == nil || got.Holder.User.ID != engineer.ID || got.Automation != "pausing" {
 		t.Errorf("during the takeover = %+v", got)
 	}
 
@@ -234,7 +237,7 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 	p.awaitInput(t, "x", contains(fake.Input{Key: 'x', Down: true}))
 	p.release(t, run, engineer, held.TakeoverID)
 	view = awaitTakeover(t, events, "running", "released")
-	if view.Ended.UserID != engineer.ID || view.Ended.Name == "" {
+	if view.Ended.User.ID != engineer.ID || view.Ended.User.Name == "" {
 		t.Errorf("event = %+v", view)
 	}
 	p.awaitInput(t, "the release of all that was pressed", contains(fake.Input{Key: 'x'}, fake.Input{X: 30, Y: 40}))
@@ -313,7 +316,7 @@ func TestTakeoverEndsByItself(t *testing.T) {
 			}
 			c.end(t, p, run, by, tab)
 			view := awaitTakeover(t, events, c.automation, c.reason)
-			if view.Ended.UserID != by.ID {
+			if view.Ended.User.ID != by.ID {
 				t.Errorf("event = %+v", view)
 			}
 			if c.automation == "running" { // Else the browser may be gone before the release.

@@ -55,10 +55,10 @@ func takeoverView(run biz.TestRun, takeover biz.Takeover) *v1.TakeoverView {
 	view := &v1.TakeoverView{Automation: string(takeover.Automation(run)), TimeLimitAt: optionalTime(run.TimeLimitAt), PausedMs: float64(run.Paused.Milliseconds())}
 	// The holder of a browser that is gone controls nothing.
 	if h := takeover.Holder; h != nil && takeover.Automation(run) != biz.AutomationNone {
-		view.Holder = &v1.TakeoverHolder{UserId: h.User.ID, Name: h.User.Name, ClaimedAt: timestamppb.New(h.ClaimedAt)}
+		view.Holder = &v1.TakeoverHolder{User: userRef(h.User), ClaimedAt: timestamppb.New(h.ClaimedAt)}
 	}
 	if end := takeover.Ended; end != nil {
-		view.Ended = &v1.TakeoverEnd{Reason: string(end.Reason), UserId: end.User.ID, Name: end.User.Name}
+		view.Ended = &v1.TakeoverEnd{Reason: string(end.Reason), User: userRef(end.User)}
 	}
 	return view
 }

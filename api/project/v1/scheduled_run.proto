@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -75,7 +76,7 @@ message ScheduledRunView {
   string time_zone = 7;
   bool enabled = 8;
   // The user the runs act for; null after the account was deleted.
-  ScheduledRunOwner owner = 9;
+  api.common.v1.UserRef owner = 9;
   // null while the schedule is disabled.
   google.protobuf.Timestamp next_run_at = 10;
   // The latest Test Run of the schedule; null before the first one.
@@ -89,11 +90,6 @@ message ScheduledRunView {
   WebhookView webhook = 14;
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
-}
-
-message ScheduledRunOwner {
-  string user_id = 1;
-  string name = 2;
 }
 
 message ScheduledTestRun {

@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -92,16 +93,14 @@ func (tr tracker) sync(t *testing.T, id string) {
 // await polls the repository until done accepts it.
 func (tr tracker) await(t *testing.T, id string, done func(trackedRepository) bool) trackedRepository {
 	t.Helper()
-	for deadline := time.Now().Add(syncTimeout); ; time.Sleep(50 * time.Millisecond) {
-		var r trackedRepository
+	read := func() (r trackedRepository) {
 		tr.do(t, "GET", "/"+id, nil).Want(t, 200, &r)
-		if done(r) {
-			return r
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("repository stays %+v with error %+v", r, r.SyncError)
-		}
+		return r
 	}
+	return support.Await(t, syncTimeout, read, done,
+		func(r trackedRepository) string {
+			return fmt.Sprintf("repository stays %+v with error %+v", r, r.SyncError)
+		})
 }
 
 func syncedAt(commit string) func(trackedRepository) bool {

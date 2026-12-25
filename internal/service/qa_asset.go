@@ -81,7 +81,7 @@ func (s *QAAssetService) RevertQaAssetCommit(ctx context.Context, in *v1.RevertQ
 
 func assetCommitView(c biz.AssetCommit) *v1.QaAssetCommit {
 	return &v1.QaAssetCommit{Sha: c.ID, ParentSha: c.ParentID, Message: c.Message,
-		Author:       &v1.QaAssetCommit_Author{UserId: c.Author.UserID, Name: c.Author.Name},
+		Author:       userRef(biz.UserRef{ID: c.Author.UserID, Name: c.Author.Name}),
 		ChatThreadId: c.Author.ThreadID, RevertedSha: c.RevertedID, CommittedAt: timestamppb.New(c.Time)}
 }
 

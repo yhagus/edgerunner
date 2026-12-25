@@ -31,18 +31,10 @@ type chatThread struct {
 }
 
 func (t chatThread) entity() biz.ChatThread {
-	return biz.ChatThread{ID: t.ID, ProjectID: t.ProjectID, Title: t.Title, EnvironmentID: text(t.EnvironmentID), Overrides: t.BranchOverrides,
-		Creator:      biz.ChatUser{ID: text(t.CreatedBy), Name: t.CreatedByName},
-		Conversation: biz.ChatConversation{SessionID: t.SessionID, TranscriptID: text(t.TranscriptID), SavedTurn: t.SavedTurn, CostUSD: t.SessionCostUSD},
+	return biz.ChatThread{ID: t.ID, ProjectID: t.ProjectID, Title: t.Title, EnvironmentID: value(t.EnvironmentID), Overrides: t.BranchOverrides,
+		Creator:      biz.UserRef{ID: value(t.CreatedBy), Name: t.CreatedByName},
+		Conversation: biz.ChatConversation{SessionID: t.SessionID, TranscriptID: value(t.TranscriptID), SavedTurn: t.SavedTurn, CostUSD: t.SessionCostUSD},
 		CreatedAt:    t.CreatedAt, UpdatedAt: t.UpdatedAt}
-}
-
-// text returns a nullable value, empty for NULL.
-func text(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }
 
 type chatTurn struct {
@@ -143,14 +135,14 @@ func (a chatAssets) entity() biz.ChatAssets {
 
 func (t chatTurn) entity() biz.ChatTurn {
 	out := biz.ChatTurn{ID: t.ID, ThreadID: t.ThreadID, ProjectID: t.ProjectID, Number: t.Number, Status: t.Status,
-		User: biz.ChatUser{ID: text(t.UserID), Name: t.UserName}, Prompt: t.Prompt,
-		EnvironmentID: text(t.EnvironmentID), EnvironmentName: t.EnvironmentName,
-		AuthProfileID: text(t.AuthProfileID), Model: t.Model, SlowMotion: time.Duration(t.SlowMotionMs) * time.Millisecond,
+		User: biz.UserRef{ID: value(t.UserID), Name: t.UserName}, Prompt: t.Prompt,
+		EnvironmentID: value(t.EnvironmentID), EnvironmentName: t.EnvironmentName,
+		AuthProfileID: value(t.AuthProfileID), Model: t.Model, SlowMotion: time.Duration(t.SlowMotionMs) * time.Millisecond,
 		Activity: biz.ChatActivity{Items: t.Activity, Seq: t.ActivitySeq, Truncated: t.ActivityTruncated},
 		Usage: biz.TurnUsage{InputTokens: t.InputTokens, OutputTokens: t.OutputTokens, CacheCreationTokens: t.CacheCreationTokens,
 			CacheReadTokens: t.CacheReadTokens, ModelCalls: t.ModelCalls, CostUSD: t.CostUSD, CostKnown: t.CostKnown,
 			Duration: time.Duration(t.DurationMS) * time.Millisecond, ModelDuration: time.Duration(t.ModelDurationMS) * time.Millisecond},
-		Assets: t.Assets.entity(), WorkspaceID: text(t.WorkspaceID), AssetsCommit: t.WorkspaceAssetsCommit,
+		Assets: t.Assets.entity(), WorkspaceID: value(t.WorkspaceID), AssetsCommit: t.WorkspaceAssetsCommit,
 		CreatedAt: t.CreatedAt, WaitingSince: t.WaitingSince, StartedAt: t.StartedAt, EndedAt: t.EndedAt}
 	if t.FailureCode != "" {
 		out.Failure = &biz.ChatTurnFailure{Code: biz.ChatFailureCode(t.FailureCode), Message: t.FailureMessage}
@@ -231,8 +223,8 @@ func (s *Store) ChatThread(ctx context.Context, projectID, id string) (biz.ChatT
 
 // InsertChatThread implements biz.ChatRepo.
 func (s *Store) InsertChatThread(ctx context.Context, t biz.ChatThread) error {
-	row := chatThread{ID: t.ID, ProjectID: t.ProjectID, Title: t.Title, EnvironmentID: nullable(t.EnvironmentID), BranchOverrides: overridesRow(t.Overrides),
-		SessionID: t.Conversation.SessionID, CreatedBy: nullable(t.Creator.ID), CreatedByName: t.Creator.Name, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
+	row := chatThread{ID: t.ID, ProjectID: t.ProjectID, Title: t.Title, EnvironmentID: optional(t.EnvironmentID), BranchOverrides: overridesRow(t.Overrides),
+		SessionID: t.Conversation.SessionID, CreatedBy: optional(t.Creator.ID), CreatedByName: t.Creator.Name, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
 	return chatError(s.db.WithContext(ctx).Create(&row).Error)
 }
 
@@ -248,7 +240,7 @@ func overridesRow(overrides map[string]string) map[string]string {
 func threadChanges(patch biz.ChatThreadPatch, now time.Time) (map[string]any, error) {
 	changes := map[string]any{"updated_at": now}
 	if patch.EnvironmentID != nil {
-		changes["environment_id"] = nullable(*patch.EnvironmentID)
+		changes["environment_id"] = optional(*patch.EnvironmentID)
 	}
 	if patch.Overrides != nil {
 		encoded, err := json.Marshal(overridesRow(*patch.Overrides))
@@ -327,9 +319,9 @@ func (s *Store) InsertChatTurn(ctx context.Context, t biz.ChatTurn, patch biz.Ch
 		if err := tx.Model(&chatTurn{}).Where("thread_id = ?", t.ThreadID).Select("COALESCE(MAX(number), 0) + 1").Scan(&number).Error; err != nil {
 			return err
 		}
-		row := chatTurn{ID: t.ID, ThreadID: t.ThreadID, Number: number, Status: t.Status, UserID: nullable(t.User.ID), UserName: t.User.Name,
-			Prompt: t.Prompt, EnvironmentID: nullable(t.EnvironmentID), EnvironmentName: t.EnvironmentName, Repositories: chatRepositoryRows(t.Repositories),
-			AuthProfileID: nullable(t.AuthProfileID), Model: t.Model, SlowMotionMs: t.SlowMotion.Milliseconds(), Activity: []biz.ChatItem{}, CreatedAt: t.CreatedAt}
+		row := chatTurn{ID: t.ID, ThreadID: t.ThreadID, Number: number, Status: t.Status, UserID: optional(t.User.ID), UserName: t.User.Name,
+			Prompt: t.Prompt, EnvironmentID: optional(t.EnvironmentID), EnvironmentName: t.EnvironmentName, Repositories: chatRepositoryRows(t.Repositories),
+			AuthProfileID: optional(t.AuthProfileID), Model: t.Model, SlowMotionMs: t.SlowMotion.Milliseconds(), Activity: []biz.ChatItem{}, CreatedAt: t.CreatedAt}
 		return tx.Omit("project_id").Create(&row).Error
 	})
 	return number, chatError(err)
@@ -484,7 +476,7 @@ func (s *Store) FinishChatTurn(ctx context.Context, turn biz.ChatTurn, end biz.C
 
 	thread := map[string]any{"updated_at": end.At}
 	if c := end.Conversation; c != nil {
-		thread["transcript_id"], thread["saved_turn"], thread["session_cost_usd"] = nullable(c.TranscriptID), c.SavedTurn, c.CostUSD
+		thread["transcript_id"], thread["saved_turn"], thread["session_cost_usd"] = optional(c.TranscriptID), c.SavedTurn, c.CostUSD
 	}
 	finished := false
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

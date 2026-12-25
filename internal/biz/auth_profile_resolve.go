@@ -60,7 +60,7 @@ func (uc AuthProfileUsecase) Resolve(ctx context.Context, userID, profileID, mod
 // a shared one, or a personal one they own, given the permission to read it.
 func (s AuthProfileScope) usableBy(user Profile) bool {
 	if s.Shared {
-		return slices.Contains(user.Permissions, "shared_auth_profiles:read")
+		return user.May("shared_auth_profiles:read")
 	}
-	return s.OwnerID == user.ID && slices.Contains(user.Permissions, "personal_auth_profiles:read")
+	return s.OwnerID == user.ID && user.May("personal_auth_profiles:read")
 }

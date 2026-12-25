@@ -20,7 +20,7 @@ type TestRun struct {
 	Environment TargetEnvironment
 	// LaunchedBy is the user behind the run, zero after the account was
 	// deleted.
-	LaunchedBy TestRunUser
+	LaunchedBy UserRef
 	// ChatThreadID is the Chat Thread whose agent launched the run, or empty.
 	ChatThreadID string
 	// Preset and Schedule are zero for a run that was launched without them.
@@ -63,9 +63,6 @@ func (r TestRun) Duration() time.Duration {
 	}
 	return max(r.FinishedAt.Sub(*r.StartedAt), 0)
 }
-
-// TestRunUser names the user who launched a run.
-type TestRunUser struct{ ID, Name string }
 
 // TestSelection says which tests run and how.
 type TestSelection struct {
@@ -317,11 +314,11 @@ type NewTestRun struct {
 	ID                       string
 	ProjectID, EnvironmentID string
 	Selection                TestSelection
-	// RefOverrides are refs to record by Tracked Repository ID. See
+	// BranchOverrides are refs to record by Tracked Repository ID. See
 	// BranchMappingUsecase.Resolve.
-	RefOverrides map[string]string
-	LaunchedBy   string
-	ChatThreadID string
+	BranchOverrides map[string]string
+	LaunchedBy      string
+	ChatThreadID    string
 	// Preset and Schedule say where the run comes from.
 	Preset, Schedule RunSource
 }
@@ -334,7 +331,7 @@ type NewTestRun struct {
 func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
 	run := TestRun{Status: TestRunQueued}
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
-	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.RefOverrides)
+	resolved, err := uc.Branches.Record(ctx, in.ProjectID, in.EnvironmentID, in.BranchOverrides)
 	if err != nil {
 		return TestRun{}, err
 	}
@@ -343,7 +340,7 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 	}
 	if in.Selection.AuthStateID != "" {
 		user, err := uc.Users.Profile(ctx, in.LaunchedBy)
-		if errors.Is(err, NotFound) || err == nil && !may(user, PermissionUseAuthState) {
+		if errors.Is(err, NotFound) || err == nil && !user.May(PermissionUseAuthState) {
 			return TestRun{}, Forbidden
 		}
 		if err != nil {
@@ -393,7 +390,7 @@ func newTestRun(in NewTestRun, environment TargetEnvironment, refs []RepositoryR
 		}
 		in.ID = id.String()
 	}
-	run := TestRun{ID: in.ID, ProjectID: in.ProjectID, Environment: environment, LaunchedBy: TestRunUser{ID: in.LaunchedBy},
+	run := TestRun{ID: in.ID, ProjectID: in.ProjectID, Environment: environment, LaunchedBy: UserRef{ID: in.LaunchedBy},
 		ChatThreadID: in.ChatThreadID, Preset: in.Preset, Schedule: in.Schedule, Selection: in.Selection, Refs: refs, Status: status, Preview: PreviewNone, CreatedAt: time.Now().UTC()}
 	if in.Selection.Mode.HasScreen() {
 		run.Preview = PreviewStarting
@@ -486,7 +483,7 @@ const cancelAttempts = 3
 // ended, and Unavailable for one that keeps changing.
 func (uc TestRunUsecase) Cancel(ctx context.Context, projectID, id string) (_ TestRun, err error) {
 	defer func() {
-		uc.Audit.Result(ctx, AuditEvent{Action: AuditTestRunCancel, TargetType: TargetTestRun, TargetID: id, Details: map[string]any{"project_id": projectID}}, err)
+		uc.Audit.Result(ctx, projectEvent(AuditTestRunCancel, TargetTestRun, projectID, id), err)
 	}()
 	for range cancelAttempts {
 		run, err := uc.Find(ctx, projectID, id)
