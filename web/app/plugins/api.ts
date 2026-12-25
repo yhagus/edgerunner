@@ -2,7 +2,7 @@ import { createAccessTokens } from '~/api/access-tokens'
 import { createApiClient, unwrap } from '~/api/api-client'
 import { ApiError } from '~/api/api-error'
 
-const channelName = 'qa-web-agent'
+const channelName = 'edgerunner'
 /** Longer than a refresh takes to answer, short enough to wait for. */
 const refreshSettleMilliseconds = 2000
 

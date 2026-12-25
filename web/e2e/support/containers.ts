@@ -25,7 +25,7 @@ interface ContainerOptions {
 /** Starts a container on a free port. The docker CLI follows the active context. */
 export async function startContainer(options: ContainerOptions): Promise<Container> {
   const { image, port, flags = [], command = [], readyCheck } = options
-  const ownFlags = ['--detach', '--rm', '--label', 'qa-web-agent.e2e']
+  const ownFlags = ['--detach', '--rm', '--label', 'edgerunner.e2e']
   const publish = ['--publish', `127.0.0.1::${port}`]
   const id = await run('docker', ['run', ...ownFlags, ...publish, ...flags, image, ...command])
   started.push(id)

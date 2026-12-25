@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const productName = 'QA Web Agent'
+const productName = 'Edgerunner'
 
 useHead({
   titleTemplate: (title) => (title ? `${title} · ${productName}` : productName),

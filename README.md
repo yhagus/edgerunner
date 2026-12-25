@@ -1,4 +1,4 @@
-# qa-web-agent
+# Edgerunner
 
 Use an AI agent to write Playwright tests, run them against deployed websites and APIs, and trace failures back to source code.
 

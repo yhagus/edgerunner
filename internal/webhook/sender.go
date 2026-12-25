@@ -19,7 +19,7 @@ const (
 	timeout = 10 * time.Second
 	// maxHeaderBytes bounds the headers of an answer. Its body is not read.
 	maxHeaderBytes = 16 << 10
-	userAgent      = "qa-web-agent"
+	userAgent      = "edgerunner"
 )
 
 // Sender implements biz.WebhookSender over HTTP. Errors of the HTTP client

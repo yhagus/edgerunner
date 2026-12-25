@@ -1,6 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
-IMAGE ?= qa-web-agent:latest
-RUNNER_IMAGE ?= qa-web-agent-runner:latest
+IMAGE ?= edgerunner:latest
+RUNNER_IMAGE ?= edgerunner-runner:latest
 AGAINST ?= .git\#branch=main
 
 GOIMPORTS := go run golang.org/x/tools/cmd/goimports@v0.54.0

@@ -168,7 +168,7 @@ func TestLaunchFailuresSayWhatToDo(t *testing.T) {
 		option    func(*docker.Options)
 		want      string
 	}{
-		{"image", w, func(o *docker.Options) { o.Image = "qa-web-agent-runner:does-not-exist" }, "make runner-image"},
+		{"image", w, func(o *docker.Options) { o.Image = "edgerunner-runner:does-not-exist" }, "make runner-image"},
 		{"Workspace", missing, func(*docker.Options) {}, "WORKSPACE_ROOT"},
 		{"Workspace outside its root", w, func(o *docker.Options) { o.WorkspaceRoot, o.HostWorkspaceRoot = "/data/workspaces", "/srv/workspaces" }, "outside the Workspaces"},
 	} {

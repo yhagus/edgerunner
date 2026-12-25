@@ -134,7 +134,7 @@ func TestPlatformSettings(t *testing.T) {
 		WorkspaceRoot: filepath.Join(root, ".data/workspaces"), GitMirrorRoot: filepath.Join(root, ".data/mirrors"),
 		QaAssetRoot: filepath.Join(root, ".data/qa-assets"), GitSyncIntervalSeconds: 300, GitSyncTimeoutSeconds: 600,
 		TakeoverLockTtlSeconds: 30, TakeoverReconnectGraceSeconds: 10,
-		Runner: &conf.Runner{Executor: "docker", Image: "qa-web-agent-runner:latest", Network: "qa-web-agent-runner", MaxConcurrent: 2,
+		Runner: &conf.Runner{Executor: "docker", Image: "edgerunner-runner:latest", Network: "edgerunner-runner", MaxConcurrent: 2,
 			TurnTimeoutSeconds: 900, RunTimeoutSeconds: 1800, IdleTimeoutSeconds: 600, MaxPromptTurns: 50},
 		Artifacts: &conf.Artifacts{Driver: "local", Root: filepath.Join(root, ".data/artifacts"), RetentionDays: 30, RunMaxFiles: 1000, RunMaxMb: 500},
 	}

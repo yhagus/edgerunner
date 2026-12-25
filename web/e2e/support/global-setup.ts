@@ -16,7 +16,7 @@ const unlimited = '1000000/1m'
 
 /** Builds everything at once, then prepares the database that workers clone. */
 export default async function globalSetup() {
-  const binaryDirectory = mkdtempSync(join(tmpdir(), 'qa-web-agent-e2e-'))
+  const binaryDirectory = mkdtempSync(join(tmpdir(), 'edgerunner-e2e-'))
   const cleanUp = () => {
     removeStartedContainers()
     rmSync(binaryDirectory, { recursive: true, force: true })

@@ -1,5 +1,5 @@
 {
-  "name": "qa-web-agent-runner",
+  "name": "edgerunner-runner",
   "description": "Packages baked into the runner image. Test Specs import them; nothing is installed at run time.",
   "private": true,
   "type": "module",

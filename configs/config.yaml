@@ -60,8 +60,8 @@ ARTIFACT_RUN_MAX_FILES: 1000
 ARTIFACT_RUN_MAX_MB: 500
 ARTIFACT_S3_REGION: us-east-1
 RUNNER_EXECUTOR: docker
-RUNNER_IMAGE: "qa-web-agent-runner:latest"
-RUNNER_NETWORK: qa-web-agent-runner
+RUNNER_IMAGE: "edgerunner-runner:latest"
+RUNNER_NETWORK: edgerunner-runner
 # Runners reach the public internet and what this lists: addresses or CIDR
 # networks with an optional port, such as 10.1.0.0/16,10.2.3.4:8443.
 RUNNER_ALLOWED_NETWORKS: ""

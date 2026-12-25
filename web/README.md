@@ -1,4 +1,4 @@
-# QA Web Agent dashboard
+# Edgerunner dashboard
 
 Nuxt single-page app (`ssr: false`) for the API in the parent directory. Needs
 [Bun](https://bun.sh) and Node.js 22 (22.22.3+), 24 (24.15+) or 26+.

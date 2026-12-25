@@ -1,4 +1,4 @@
-# QA Web Agent
+# Edgerunner
 
 A web-based QA automation platform where teams inspect read-only product codebases, converse with an AI QA agent, and run live browser and API tests against published environments.
 

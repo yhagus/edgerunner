@@ -66,7 +66,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       const inPostgres = (command: string, ...args: string[]) =>
         run('docker', ['exec', postgresId, command, '-U', settings.DB_USER ?? '', ...args])
       await inPostgres('createdb', '--template', templateDatabase, database)
-      const storage = await mkdtemp(join(tmpdir(), 'qa-web-agent-e2e-storage-'))
+      const storage = await mkdtemp(join(tmpdir(), 'edgerunner-e2e-storage-'))
       const runnerDirectory = join(storage, 'runner')
 
       let apiAddress = ''
@@ -113,7 +113,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       await page.goto(path)
       // Leaving while the page still refreshes its token makes the next load
       // wait, see app/api/access-tokens.ts.
-      await page.getByText('Loading QA Web Agent').waitFor({ state: 'hidden' })
+      await page.getByText('Loading Edgerunner').waitFor({ state: 'hidden' })
       return page
     })
     await Promise.all(contexts.map((context) => context.close()))

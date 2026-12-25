@@ -14,7 +14,7 @@ export interface Platform {
   settings: Settings
 }
 
-const environmentVariable = 'QA_WEB_AGENT_E2E_PLATFORM'
+const environmentVariable = 'EDGERUNNER_E2E_PLATFORM'
 
 /** Hands the platform to the workers, which inherit the environment. */
 export function publishPlatform(platform: Platform) {

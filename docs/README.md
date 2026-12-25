@@ -1,4 +1,4 @@
-# QA Web Agent guide
+# Edgerunner guide
 
 Start with the [dashboard quick start](../README.md#quick-start) or
 [run the sample tests](#run-the-sample-tests). Run commands from the
@@ -512,8 +512,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `WEBHOOK_ALLOW_LOCAL_RECEIVERS` | `false` | Accept failure webhooks on `http://127.0.0.1`; accepted under `APP_ENV=test` only |
 | `RUNNER_EXECUTOR` | `docker` | What runs agent turns and Test Runs. `fake` follows test scripts instead and is accepted under `APP_ENV=test` only |
 | `RUNNER_FAKE_DIR` | empty | Directory that tests share with the fake runners |
-| `RUNNER_IMAGE` | `qa-web-agent-runner:latest` | Docker image of the runner |
-| `RUNNER_NETWORK` | `qa-web-agent-runner` | Private Docker network that runners join; created when it is missing |
+| `RUNNER_IMAGE` | `edgerunner-runner:latest` | Docker image of the runner |
+| `RUNNER_NETWORK` | `edgerunner-runner` | Private Docker network that runners join; created when it is missing |
 | `RUNNER_ALLOWED_NETWORKS` | empty | What runners may reach besides the public internet: comma-separated addresses or CIDR networks, each with an optional port, such as `10.1.0.0/16,10.2.3.4:8443` |
 | `RUNNER_HOST_WORKSPACE_ROOT` | empty | `WORKSPACE_ROOT` as the Docker host sees it, when the server runs in a container and the path differs |
 | `DOCKER_HOST` | the local socket | Docker Engine that runs the runners; the other variables of the Docker CLI work too, its contexts do not |
@@ -659,7 +659,7 @@ control plane. `internal/runner/protocol` documents the protocol,
 
 ### Runner image
 
-`make runner-image` builds it as `qa-web-agent-runner:latest` (override the
+`make runner-image` builds it as `edgerunner-runner:latest` (override the
 tag with `RUNNER_IMAGE=`) on the Docker host, for amd64 or arm64. The server
 does not pull images: build or pull `RUNNER_IMAGE` on the host before you
 start it, and again with each release, because the server and the image must
@@ -712,7 +712,7 @@ as `host.docker.internal`; this prints its address:
 
 ```sh
 docker run --rm --add-host host.docker.internal:host-gateway --entrypoint getent \
-  qa-web-agent-runner:latest ahostsv4 host.docker.internal
+  edgerunner-runner:latest ahostsv4 host.docker.internal
 ```
 
 Some addresses stay closed whatever you allow: cloud metadata services, and

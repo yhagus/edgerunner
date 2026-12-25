@@ -25,7 +25,7 @@ import (
 )
 
 // appName names the application in logs and traces.
-const appName = "qa-web-agent"
+const appName = "edgerunner"
 
 // Roles selected by the first argument: none runs both, "api" serves requests
 // only and "worker" runs background processing only.

@@ -29,7 +29,7 @@ const (
 	// reverts and turns could make it grow without end.
 	maxAssetMessage = 2000
 
-	platformName  = "QA Web Agent"
+	platformName  = "Edgerunner"
 	platformEmail = "platform@users.invalid"
 	// authorDomain follows the user ID in an author's address. Names change
 	// and email addresses are personal data, so only the ID identifies.

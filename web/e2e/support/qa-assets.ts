@@ -69,7 +69,7 @@ export async function commitAgentTurn(storage: string, projectId: string, turn: 
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_AUTHOR_NAME: user.name,
     GIT_AUTHOR_EMAIL: `${user.id}@users.invalid`,
-    GIT_COMMITTER_NAME: 'QA Web Agent',
+    GIT_COMMITTER_NAME: 'Edgerunner',
     GIT_COMMITTER_EMAIL: 'platform@users.invalid',
   }
   const git = (...args: string[]) => run('git', ['-C', work, ...args], { env })
