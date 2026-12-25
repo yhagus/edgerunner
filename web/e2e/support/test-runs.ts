@@ -62,7 +62,7 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
     tag,
     path: `/projects/${project.id}/test-runs`,
     /** Says what the runs with the tag do. */
-    script: (playwright: Step[], more: Pick<RunnerScript, 'authState'> = {}) =>
+    script: (playwright: Step[], more: Pick<RunnerScript, 'authState' | 'sessionUnknown'> = {}) =>
       scriptRunner(runnerDirectory, { match: tag, playwright, ...more }),
     signal: (name: string) => signalRunner(runnerDirectory, `${tag.slice(1)}-${name}`),
     /** A step that waits for `signal(name)`. */

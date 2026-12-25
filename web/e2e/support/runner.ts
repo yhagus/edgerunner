@@ -13,6 +13,8 @@ export interface RunnerScript {
   playwright?: Record<string, unknown>[]
   /** The browser session that saving a Browser Auth State captures, as `storageState` has it. */
   authState?: Record<string, unknown>
+  /** Makes the session that a person left in the browser impossible to read. */
+  sessionUnknown?: boolean
 }
 
 let scripts = 0

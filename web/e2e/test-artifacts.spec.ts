@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { createChatStage } from './support/chats'
+import { livePreview } from './support/live-preview'
 import { forgetAgentBrowser, scriptAgentBrowser, scriptRunner } from './support/runner'
+import { takeControl } from './support/takeovers'
 import { createSecret } from './support/target-environments'
 import { expect, test } from './support/test'
 import { createSampleTestRun, createTestRunStage } from './support/test-runs'
@@ -242,4 +244,31 @@ test('names the files that were not stored', async ({ adminApi, signIn, stack })
   await expect(omitted).toContainText('1 file was not stored')
   await expect(omitted).toContainText('test-results/cart/trace.zip')
   await expect(omitted).toContainText('secrets could not be removed')
+})
+
+test('says when a file may contain the session of a person who had control', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  const steps = [
+    { screen: { color: '#ff0000' } },
+    stage.waitFor('acted'),
+    { write: { path: 'test-results/cart/notes.txt', content: 'signed in' } },
+  ]
+  await stage.script(steps, { sessionUnknown: true })
+  const run = await stage.launch({ mode: 'ui_live' })
+  const page = await signIn('qa_engineer', run.path)
+  await takeControl(page)
+  await stage.signal('acted')
+  await livePreview(page).getByRole('button', { name: 'Hand back' }).click()
+  await stage.waitUntilOver(run.id)
+
+  await page.goto(`${run.path}?tab=artifacts`)
+  const notes = page
+    .getByRole('region', { name: 'Files that were not stored' })
+    .getByRole('listitem')
+    .filter({ hasText: 'test-results/cart/notes.txt' })
+  await expect(notes).toContainText('may contain the session of a person who had control')
 })
