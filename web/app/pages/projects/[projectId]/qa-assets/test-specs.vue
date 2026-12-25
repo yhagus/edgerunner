@@ -5,7 +5,7 @@ definePageMeta({ permission: 'qa_assets:read' })
 const pageSize = 20
 
 const route = useRoute()
-const router = useRouter()
+const { change } = useQueryChanges()
 const { can } = usePermissions()
 const { listTestSpecs, projectId } = useScenarios()
 
@@ -13,8 +13,7 @@ const { listTestSpecs, projectId } = useScenarios()
 const page = computed(() => queryPage(route.query))
 const filter = computed({
   get: () => testSpecFilterOf(route.query),
-  /** Starts at the first page again. */
-  set: (changed) => void router.replace({ query: testSpecQuery(changed) }),
+  set: (wanted) => void change(testSpecChanges(filter.value, wanted)),
 })
 const isFiltered = computed(() => hasTestSpecFilter(filter.value))
 

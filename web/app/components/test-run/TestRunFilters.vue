@@ -2,8 +2,7 @@
 /** Narrows down the history of Test Runs. The query of the page holds the choices. */
 const props = defineProps<{ filter: TestRunFilter }>()
 
-const route = useRoute()
-const router = useRouter()
+const { change } = useQueryChanges()
 const { environments } = useTargetEnvironments()
 const { projectId } = useTestRuns()
 
@@ -54,8 +53,7 @@ function originItems(kind: string, records: { id: string; name: string }[], chos
 type FilterName = 'status' | 'mode' | 'environment' | 'preset' | 'schedule'
 
 function choose(name: FilterName, value: string) {
-  const { page: _firstPageAgain, ...query } = route.query
-  void router.replace({ query: { ...query, [name]: value === anyValue ? undefined : value } })
+  void change({ [name]: value === anyValue ? undefined : value })
 }
 
 const threadId = computed(() => props.filter.chatThreadId)

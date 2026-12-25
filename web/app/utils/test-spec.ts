@@ -44,6 +44,14 @@ export function testSpecQuery({ kind, tags = [], search }: TestSpecFilter) {
   }
 }
 
+/** The parameters of the address that differ between two filters. */
+export function testSpecChanges(shown: TestSpecFilter, wanted: TestSpecFilter) {
+  const [before, after] = [testSpecQuery(shown), testSpecQuery(wanted)]
+  const names = ['kind', 'tag', 'search'] as const
+  const changed = names.filter((name) => String(before[name] ?? '') !== String(after[name] ?? ''))
+  return Object.fromEntries(changed.map((name) => [name, after[name]]))
+}
+
 /** Reads what `testSpecQuery` wrote. Ignores what makes no sense. */
 export function testSpecFilterOf(query: LocationQuery): TestSpecFilter {
   const kind = queryText(query.kind)

@@ -117,7 +117,7 @@ async function deleteChosenSchedule() {
       title="No Scheduled Runs yet"
       :description="
         presets?.length === 0
-          ? 'A Scheduled Run launches a Run Preset, and this Project has none yet. Create one first.'
+          ? 'A Scheduled Run launches a Run Preset, and this Project has none yet.'
           : 'Let a Run Preset run every night or every Monday, and get a message when it fails.'
       "
       :actions="

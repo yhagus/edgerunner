@@ -2,7 +2,7 @@
 /** Narrows down the Scenarios. The query of the page holds the choices. */
 const props = defineProps<{ filter: ScenarioFilter }>()
 
-const router = useRouter()
+const { change } = useQueryChanges()
 
 /** USelect takes no empty value. */
 const anyValue = 'any'
@@ -12,22 +12,17 @@ const classificationItems = [
   ...Object.entries(caseClassifications).map(([value, { label }]) => ({ label, value })),
 ]
 
-/** Starts at the first page again. */
-function change(changed: ScenarioFilter) {
-  void router.replace({ query: scenarioQuery({ ...props.filter, ...changed }) })
-}
-
 const tags = computed({
   get: () => props.filter.tags ?? [],
-  set: (chosen) => change({ tags: chosen }),
+  set: (chosen) => void change({ tag: chosen.length > 0 ? chosen : undefined }),
 })
 const search = useSearchText(
   () => props.filter.search,
-  (text) => change({ search: text }),
+  (text) => void change({ search: text }),
 )
 
 function chooseClassification(value: string) {
-  change({ classification: isCaseClassification(value) ? value : undefined })
+  void change({ classification: isCaseClassification(value) ? value : undefined })
 }
 </script>
 

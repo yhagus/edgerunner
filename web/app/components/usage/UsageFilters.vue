@@ -2,8 +2,7 @@
 /** Chooses the period, the grouping and whose usage counts. The query of the page holds the choices. */
 const props = defineProps<{ view: UsageView; projects: UsageGroup[]; users: UsageGroup[] }>()
 
-const route = useRoute()
-const router = useRouter()
+const { change, latest } = useQueryChanges()
 
 /** USelect takes no empty value. */
 const anyValue = 'any'
@@ -45,27 +44,27 @@ function chosenLabel(items: { value: string; label: string }[], id = anyValue): 
   return items.find(({ value }) => value === id)?.label ?? ''
 }
 
-function change(changes: Record<string, string | undefined>) {
-  const { page: _firstPageAgain, ...query } = route.query
-  void router.replace({ query: { ...query, ...changes } })
-}
-
 function handlePeriod(period: string) {
-  if (period !== customPeriod) return change({ period, from: undefined, to: undefined })
-  const { firstDay, lastDay } = usageDays(props.view.period, new Date())
-  change({ period: undefined, from: firstDay, to: lastDay })
+  if (period !== customPeriod) {
+    void change({ period, from: undefined, to: undefined })
+    return
+  }
+  const { firstDay, lastDay } = usageDays(usagePeriodOf(latest()), new Date())
+  void change({ period: undefined, from: firstDay, to: lastDay })
 }
 
 function handleFirstDay(from: string) {
-  if (props.view.period.preset !== undefined || from < earliestDay) return
-  const { lastDay } = props.view.period
-  change({ from, to: from > lastDay ? from : lastDay })
+  const period = usagePeriodOf(latest())
+  if (period.preset !== undefined || from < earliestDay) return
+  const { lastDay } = period
+  void change({ from, to: from > lastDay ? from : lastDay })
 }
 
 function handleLastDay(to: string) {
-  if (props.view.period.preset !== undefined || to < earliestDay) return
-  const { firstDay } = props.view.period
-  change({ from: to < firstDay ? to : firstDay, to })
+  const period = usagePeriodOf(latest())
+  if (period.preset !== undefined || to < earliestDay) return
+  const { firstDay } = period
+  void change({ from: to < firstDay ? to : firstDay, to })
 }
 </script>
 
@@ -104,7 +103,7 @@ function handleLastDay(to: string) {
       :aria-label="`Project: ${chosenLabel(projectItems, view.projectId)}`"
       :search-input="{ placeholder: 'Find a Project' }"
       class="w-48"
-      @update:model-value="(id) => change({ project: id === anyValue ? undefined : id })"
+      @update:model-value="(id) => void change({ project: id === anyValue ? undefined : id })"
     />
     <USelectMenu
       :model-value="view.userId ?? anyValue"
@@ -113,7 +112,7 @@ function handleLastDay(to: string) {
       :aria-label="`User: ${chosenLabel(userItems, view.userId)}`"
       :search-input="{ placeholder: 'Find a user' }"
       class="w-48"
-      @update:model-value="(id) => change({ user: id === anyValue ? undefined : id })"
+      @update:model-value="(id) => void change({ user: id === anyValue ? undefined : id })"
     />
     <div class="flex flex-wrap items-center gap-x-3 lg:ms-auto">
       <span id="usage-grouping" class="text-sm text-muted">Add up by</span>
@@ -123,7 +122,7 @@ function handleLastDay(to: string) {
         orientation="horizontal"
         aria-labelledby="usage-grouping"
         :ui="{ fieldset: 'gap-x-4' }"
-        @update:model-value="(group) => change({ group })"
+        @update:model-value="(group) => void change({ group })"
       />
     </div>
   </div>

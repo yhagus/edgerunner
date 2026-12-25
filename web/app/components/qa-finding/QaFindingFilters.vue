@@ -2,8 +2,7 @@
 /** Narrows down the list of QA Findings. The query of the page holds the choices. */
 const props = defineProps<{ filter: QaFindingFilter }>()
 
-const route = useRoute()
-const router = useRouter()
+const { change } = useQueryChanges()
 
 /** USelect takes no empty value. */
 const anyValue = 'any'
@@ -24,8 +23,7 @@ const statusItems = [
 ]
 
 function choose(name: 'severity' | 'status' | 'search', value: string | undefined) {
-  const { page: _firstPageAgain, ...query } = route.query
-  void router.replace({ query: { ...query, [name]: value } })
+  void change({ [name]: value })
 }
 
 function chooseItem(name: 'severity' | 'status', value: string) {
