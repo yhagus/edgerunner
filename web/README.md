@@ -1,16 +1,16 @@
 # QA Web Agent dashboard
 
 Nuxt single-page app (`ssr: false`) for the API in the parent directory. Needs
-[Bun](https://bun.sh) and Node 22.22, 24.15 or 26.
+[Bun](https://bun.sh) and Node.js 22 (22.22.3+), 24 (24.15+) or 26+.
 
 ```sh
 bun install
 bun run dev     # http://localhost:3000, with the API at http://localhost:8000
 ```
 
-Start the API first, see "Development in Docker" in the parent README. Open the
-dashboard as `localhost`, not `127.0.0.1`: the API only trusts `CORS_ORIGINS`,
-and browsers keep its refresh cookie within one site.
+Start the API first using [Development in Docker](../docs/README.md#development-in-docker).
+Open the dashboard at `localhost` so the origin matches `CORS_ORIGINS` and
+the browser keeps the refresh cookie on the same site as the API.
 
 | Command                | Does                                                            |
 | ---------------------- | --------------------------------------------------------------- |
@@ -211,7 +211,7 @@ downloads the language of a file when it opens. Never render file content as HTM
 
 **Live events.** `useLiveStream({ createLink, eventTypes, finalEventTypes, onEvent,
 onReset })` from `app/composables/useLiveStream.ts` follows a server-sent event
-stream of the API ("Live events and leases" in the parent README). `createLink`
+stream of the API (see [Live events and leases](../docs/README.md#live-events-and-leases)). `createLink`
 calls the `event-links` route. Load what the user watches first, then call its
 `start()`. It reconnects after the last event, with a new signed URL when the
 old one expired, and stops after a final event or when the component is gone.
