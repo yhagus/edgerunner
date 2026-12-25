@@ -10,12 +10,14 @@ const { launchRun, projectId } = useTestRuns()
 
 const input = ref(testRunSettingsOf(props.draft, props.environments))
 /** They belong to one Target Environment. */
-const refOverrides = ref<RefOverrides>(
-  input.value.environmentId === props.draft.environmentId ? { ...props.draft.refOverrides } : {},
+const branchOverrides = ref<BranchOverrides>(
+  input.value.targetEnvironmentId === props.draft.targetEnvironmentId
+    ? { ...props.draft.branchOverrides }
+    : {},
 )
 watch(
-  () => input.value.environmentId,
-  () => (refOverrides.value = {}),
+  () => input.value.targetEnvironmentId,
+  () => (branchOverrides.value = {}),
 )
 
 const {
@@ -39,7 +41,7 @@ async function handleSubmit({
       authStateId: authState?.id ?? '',
       // Only this mode has a browser that people can watch.
       ...(isSlowMotion && data.mode === 'ui_live' && { slowMotionMs: slowMotionMilliseconds }),
-      refOverrides: Object.entries(refOverrides.value).map(([repositoryId, name]) => ({
+      branchOverrides: Object.entries(branchOverrides.value).map(([repositoryId, name]) => ({
         repositoryId,
         ref: name,
       })),
@@ -61,11 +63,11 @@ async function handleSubmit({
 
     <TestRunSettingsFields v-model="input" :environments="environments" />
 
-    <TestRunRefOverrides
-      v-if="input.environmentId"
-      :key="input.environmentId"
-      v-model="refOverrides"
-      :environment-id="input.environmentId"
+    <TestRunBranchOverrides
+      v-if="input.targetEnvironmentId"
+      :key="input.targetEnvironmentId"
+      v-model="branchOverrides"
+      :environment-id="input.targetEnvironmentId"
     />
 
     <div class="flex flex-wrap gap-2">

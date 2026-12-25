@@ -48,16 +48,19 @@ async function handleSubmit({ data }: FormSubmitEvent<EnvironmentSecretInput>) {
 }
 
 function save({ key, value }: EnvironmentSecretInput) {
-  const { projectId, id: environmentId } = props.environment
+  const { projectId, id: targetEnvironmentId } = props.environment
   if (!props.secret) {
-    return api.POST('/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets', {
-      params: { path: { projectId, environmentId } },
-      body: { key, value },
-    })
+    return api.POST(
+      '/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets',
+      {
+        params: { path: { projectId, targetEnvironmentId } },
+        body: { key, value },
+      },
+    )
   }
   return api.PATCH(
-    '/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets/{key}',
-    { params: { path: { projectId, environmentId, key } }, body: { value } },
+    '/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets/{key}',
+    { params: { path: { projectId, targetEnvironmentId, key } }, body: { value } },
   )
 }
 </script>

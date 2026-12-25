@@ -42,12 +42,13 @@ function newInput(): PresetInput {
 }
 
 function inputOf(preset: RunPreset): PresetInput {
-  const { name, description, environmentId, authState, files, tags, retries, capture } = preset
+  const { name, description, targetEnvironmentId, authState, files, tags, retries, capture } =
+    preset
   return {
     name,
     description,
     // Stays empty after the Target Environment was deleted, so that the user chooses the next one.
-    environmentId,
+    targetEnvironmentId,
     authState,
     mode: isLaunchMode(preset.mode) ? preset.mode : 'ui_headless',
     isSlowMotion: preset.slowMotionMs > 0,

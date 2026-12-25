@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { plainText } from './plain-text'
+import { takeoverEventEntries } from './takeover'
 import type { Takeover } from './takeover'
 import type { TestRunCounts } from './test-run'
 
@@ -30,12 +31,7 @@ const eventSchemas = [
   /** The browser of the run can be watched from now on, or no longer. */
   v.object({ type: v.literal('preview'), state: v.string() }),
   /** Somebody took or lost control of the browser, or its automation stopped or went on. */
-  v.object({
-    type: v.literal('takeover'),
-    holder: v.nullable(v.object({ userId: v.string(), name: v.string(), claimedAt: v.string() })),
-    automation: v.string(),
-    ended: v.nullable(v.object({ reason: v.string(), userId: v.string(), name: v.string() })),
-  }),
+  v.object({ type: v.literal('takeover'), ...takeoverEventEntries }),
   v.object({ type: v.literal('artifacts_saving') }),
   v.object({ type: v.literal('run_finished') }),
 ] as const

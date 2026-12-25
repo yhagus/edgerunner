@@ -15,7 +15,7 @@ const { can } = usePermissions()
 const { launchPreset } = useRunPresets()
 const headingId = useId()
 
-const isEnvironmentMissing = computed(() => !props.preset.environmentId)
+const isEnvironmentMissing = computed(() => !props.preset.targetEnvironmentId)
 const isAuthStateMissing = computed(() => props.preset.authState?.id === '')
 /** Says what was deleted without which it cannot run. */
 const obstacle = computed(() => {
@@ -110,7 +110,7 @@ async function handleLaunch(way: 'as_saved' | 'live') {
 
     <p class="wrap-anywhere">
       {{ testRunSelection(preset) }}
-      <template v-if="!isEnvironmentMissing">on {{ preset.environmentName }}</template>
+      <template v-if="!isEnvironmentMissing">on {{ preset.targetEnvironmentName }}</template>
     </p>
     <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
       <template v-for="{ term, text } in facts" :key="term">

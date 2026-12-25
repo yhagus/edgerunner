@@ -10,16 +10,16 @@ const toast = useToast()
 const { can } = usePermissions()
 const headingId = useId()
 // Opening another Target Environment creates this component anew.
-const { projectId, id: environmentId } = props.environment
+const { projectId, id: targetEnvironmentId } = props.environment
 
 const {
   data: secrets,
   error,
   refresh,
-} = useAsyncData(`environment-secrets-${environmentId}`, () =>
+} = useAsyncData(`environment-secrets-${targetEnvironmentId}`, () =>
   unwrap(
-    api.GET('/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets', {
-      params: { path: { projectId, environmentId } },
+    api.GET('/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets', {
+      params: { path: { projectId, targetEnvironmentId } },
     }),
   ),
 )
@@ -51,8 +51,8 @@ async function deleteSecret() {
   if (!deletedSecret.value) return
   const { key } = deletedSecret.value
   await api.DELETE(
-    '/api/v1/projects/{projectId}/target-environments/{environmentId}/secrets/{key}',
-    { params: { path: { projectId, environmentId, key } } },
+    '/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/secrets/{key}',
+    { params: { path: { projectId, targetEnvironmentId, key } } },
   )
   await refresh()
   toast.add({ title: `Deleted ${key}`, color: 'success' })

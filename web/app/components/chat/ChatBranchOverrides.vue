@@ -5,7 +5,7 @@
  */
 const props = defineProps<{ environmentId: string }>()
 /** Refs by the ID of their Tracked Repository. */
-const overrides = defineModel<RefOverrides>({ required: true })
+const overrides = defineModel<BranchOverrides>({ required: true })
 
 const open = ref(false)
 

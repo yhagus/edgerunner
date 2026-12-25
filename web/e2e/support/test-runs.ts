@@ -70,7 +70,12 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
 
     /** Launches a run with the tag as the administrator. */
     async launch(body: Schemas['TestRunServiceCreateTestRunBody'] = {}) {
-      const data = { environmentId: environment.id, mode: 'ui_headless', tags: [tag], ...body }
+      const data = {
+        targetEnvironmentId: environment.id,
+        mode: 'ui_headless',
+        tags: [tag],
+        ...body,
+      }
       const created = await adminApi.post(apiPath, { data })
       expect(created.status(), await created.text()).toBe(201)
       const run: Schemas['TestRunView'] = await created.json()

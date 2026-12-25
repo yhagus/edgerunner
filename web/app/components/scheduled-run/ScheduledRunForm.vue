@@ -53,8 +53,7 @@ const timeZones = computed(() => [
 const ownership = computed(() => {
   const { schedule } = props
   if (!schedule) return 'Its Test Runs use your permission.'
-  if (schedule.owner?.userId === profile.value?.id)
-    return 'Its Test Runs keep using your permission.'
+  if (schedule.owner?.id === profile.value?.id) return 'Its Test Runs keep using your permission.'
   const now = schedule.owner?.name ?? deletedUserName
   return `Its Test Runs use the permission of ${now}. After saving, they use yours.`
 })

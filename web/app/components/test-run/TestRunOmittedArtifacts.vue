@@ -6,6 +6,8 @@ const reasons: Record<string, string> = {
   limit_reached: 'The run left more than one Test Run may store',
   not_redactable: 'Too large or damaged, so secrets could not be removed from it',
   unsupported: 'Not a regular file, or its name cannot be served',
+  session_unknown:
+    'It may contain the session of a person who had control, which could not be read',
   storage_failed: 'The storage of the platform failed',
   interrupted: 'The platform was stopped before it was stored',
 }

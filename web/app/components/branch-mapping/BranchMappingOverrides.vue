@@ -9,7 +9,7 @@ const props = defineProps<{
   emptyText: string
 }>()
 /** Refs by the ID of their Tracked Repository. */
-const overrides = defineModel<RefOverrides>({ required: true })
+const overrides = defineModel<BranchOverrides>({ required: true })
 defineSlots<{
   /** Says where the ref of a Tracked Repository comes from. */
   note(props: { mapping: BranchMapping }): unknown

@@ -113,8 +113,8 @@ function linksOf(finding: QaFindingSummary): string {
           >
             {{ finding.title }}
           </ULink>
-          <p v-if="finding.environmentName" class="wrap-anywhere text-muted">
-            on {{ finding.environmentName }}
+          <p v-if="finding.targetEnvironmentName" class="wrap-anywhere text-muted">
+            on {{ finding.targetEnvironmentName }}
           </p>
           <p v-if="isAgentDraft(finding)" class="flex items-center gap-1 text-muted">
             <UIcon name="i-lucide-bot" class="size-4 shrink-0" />
