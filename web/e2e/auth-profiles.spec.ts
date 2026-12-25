@@ -132,11 +132,11 @@ test('deletes an Auth Profile after asking', async ({ signIn }) => {
 
   await page.getByRole('button', { name: `Actions for ${authProfile.name}` }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
-  await page
-    .getByRole('dialog', { name: `Delete ${authProfile.name}?` })
-    .getByRole('button', { name: 'Delete' })
-    .click()
+  const question = page.getByRole('dialog', { name: `Delete ${authProfile.name}?` })
+  await question.getByRole('button', { name: 'Delete' }).click()
 
+  // The open dialog hides the rows. A reload before it closes would stop the deletion.
+  await expect(question).toBeHidden()
   await expect(authProfileRow(page, authProfile.name)).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('row', { name: 'Name' })).toBeVisible()
