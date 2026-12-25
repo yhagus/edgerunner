@@ -35,7 +35,7 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
   )
   const isHeldInOtherTab = computed(
     () =>
-      !isHolder.value && holder.value !== undefined && holder.value.userId === profile.value?.id,
+      !isHolder.value && holder.value !== undefined && holder.value.user.id === profile.value?.id,
   )
   const endText = computed(
     () => takeover.value?.ended && takeoverEndText(takeover.value.ended, profile.value?.id),

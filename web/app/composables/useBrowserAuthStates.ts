@@ -5,11 +5,11 @@ import { unwrap } from '~/api/api-client'
 export function useBrowserAuthStates() {
   const api = useApi()
   const projectId = useProject().value.id
-  const base = '/api/v1/projects/{projectId}/target-environments/{environmentId}/auth-states'
+  const base = '/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/auth-states'
 
   return {
-    listAuthStates: (environmentId: string) =>
-      unwrap(api.GET(base, { params: { path: { projectId, environmentId } } })),
+    listAuthStates: (targetEnvironmentId: string) =>
+      unwrap(api.GET(base, { params: { path: { projectId, targetEnvironmentId } } })),
     /** Saves the browser session of a live Test Run, for its Target Environment. */
     saveAuthState: (
       testRunId: string,
@@ -21,8 +21,8 @@ export function useBrowserAuthStates() {
           body,
         }),
       ),
-    async deleteAuthState({ environmentId, id }: BrowserAuthState) {
-      await api.DELETE(`${base}/{id}`, { params: { path: { projectId, environmentId, id } } })
+    async deleteAuthState({ targetEnvironmentId, id }: BrowserAuthState) {
+      await api.DELETE(`${base}/{id}`, { params: { path: { projectId, targetEnvironmentId, id } } })
     },
   }
 }

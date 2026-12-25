@@ -62,7 +62,7 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
     tag,
     path: `/projects/${project.id}/test-runs`,
     /** Says what the runs with the tag do. */
-    script: (playwright: Step[], more: Pick<RunnerScript, 'authState'> = {}) =>
+    script: (playwright: Step[], more: Pick<RunnerScript, 'authState' | 'sessionUnknown'> = {}) =>
       scriptRunner(runnerDirectory, { match: tag, playwright, ...more }),
     signal: (name: string) => signalRunner(runnerDirectory, `${tag.slice(1)}-${name}`),
     /** A step that waits for `signal(name)`. */
@@ -70,7 +70,12 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
 
     /** Launches a run with the tag as the administrator. */
     async launch(body: Schemas['TestRunServiceCreateTestRunBody'] = {}) {
-      const data = { environmentId: environment.id, mode: 'ui_headless', tags: [tag], ...body }
+      const data = {
+        targetEnvironmentId: environment.id,
+        mode: 'ui_headless',
+        tags: [tag],
+        ...body,
+      }
       const created = await adminApi.post(apiPath, { data })
       expect(created.status(), await created.text()).toBe(201)
       const run: Schemas['TestRunView'] = await created.json()

@@ -41,7 +41,7 @@ const automatedNext = computed(() =>
 const who = computed(() => {
   if (isHolder.value) return 'You have control.'
   if (isHeldInOtherTab.value) return 'You have control in another tab. This one only watches.'
-  if (holder.value) return `${holder.value.name} has control.`
+  if (holder.value) return `${holder.value.user.name} has control.`
   return endText.value ?? 'Nobody has control of the browser.'
 })
 const what = computed(() => {

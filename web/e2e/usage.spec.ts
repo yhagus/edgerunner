@@ -121,6 +121,8 @@ test('narrows the period down, also after a reload', async ({ adminApi, signIn }
   await expect(row(page, chat.project.name)).toBeVisible()
   await page.getByLabel('First day').fill('2024-03-01')
   await expect(row(page, chat.project.name)).toBeVisible()
+  // The last day is added to what the address holds.
+  await expect(page).toHaveURL(/from=2024-03-01/)
   await page.getByLabel('Last day').fill('2024-03-31')
   await expect(page.getByText('No turn ended in this period with these filters.')).toBeVisible()
 

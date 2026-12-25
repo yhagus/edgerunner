@@ -10,7 +10,7 @@ describe('link to the launch form', () => {
 
   it('fills in the form', () => {
     const { query } = newTestRunLink('p1', {
-      environmentId: 'e1',
+      targetEnvironmentId: 'e1',
       mode: 'ui_live',
       files: ['tests/api/cart.spec.ts'],
       tags: ['@smoke', '@cart'],
@@ -19,7 +19,7 @@ describe('link to the launch form', () => {
     })
 
     expect(testRunDraftOf(query ?? {})).toEqual({
-      environmentId: 'e1',
+      targetEnvironmentId: 'e1',
       mode: 'ui_live',
       files: ['tests/api/cart.spec.ts'],
       tags: ['@smoke', '@cart'],
@@ -29,12 +29,12 @@ describe('link to the launch form', () => {
   })
 
   it('keeps the refs of the code for a Test Run only', () => {
-    const refOverrides = { r1: 'feature/login', r2: 'refs/tags/v1:2' }
+    const branchOverrides = { r1: 'feature/login', r2: 'refs/tags/v1:2' }
 
-    expect(testRunDraftOf(newTestRunLink('p1', { refOverrides }).query ?? {})).toMatchObject({
-      refOverrides,
+    expect(testRunDraftOf(newTestRunLink('p1', { branchOverrides }).query ?? {})).toMatchObject({
+      branchOverrides,
     })
-    expect(newRunPresetLink('p1', { refOverrides }).query).toEqual({})
+    expect(newRunPresetLink('p1', { branchOverrides }).query).toEqual({})
   })
 
   it('ignores what makes no sense', () => {

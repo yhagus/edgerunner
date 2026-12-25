@@ -167,7 +167,7 @@ test('keeps the chosen refs when a Test Run is launched again, and says which ar
   )
   if (!kept || !changed || !removed) throw new Error('a Tracked Repository is missing')
   const run = await stage.launch({
-    refOverrides: [kept, changed, removed].map(({ id }) => ({
+    branchOverrides: [kept, changed, removed].map(({ id }) => ({
       repositoryId: id,
       ref: 'feature/login',
     })),
@@ -272,7 +272,7 @@ test('starts from a Test Spec in the QA Assets', async ({ adminApi, signIn, stac
 test('names a Target Environment that was deleted since', async ({ adminApi, signIn, stack }) => {
   const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
   const old = await createTargetEnvironment(adminApi, stage.project.id, { name: 'old' })
-  const run = await stage.launch({ environmentId: old.id })
+  const run = await stage.launch({ targetEnvironmentId: old.id })
   await stage.waitUntilOver(run.id)
   const deleted = await adminApi.delete(
     `/api/v1/projects/${stage.project.id}/target-environments/${old.id}`,

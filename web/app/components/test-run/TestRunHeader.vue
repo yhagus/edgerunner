@@ -30,13 +30,13 @@ const relaunchDraft = computed((): TestRunDraft | undefined => {
   const { mode, environment, authState, files, tags, retries, slowMotionMs, refs } = props.run
   if (!can('test_runs:create') || !isLaunchMode(mode)) return undefined
   const isSlowMotion = slowMotionMs > 0
-  const refOverrides = Object.fromEntries(
+  const branchOverrides = Object.fromEntries(
     refs
       .filter(({ source }) => source === 'override')
       .map(({ repositoryId, ref: name }) => [repositoryId, name]),
   )
-  const settings = { authState, files, tags, retries, isSlowMotion, refOverrides }
-  return { mode, environmentId: environment.id, ...settings }
+  const settings = { authState, files, tags, retries, isSlowMotion, branchOverrides }
+  return { mode, targetEnvironmentId: environment.id, ...settings }
 })
 </script>
 

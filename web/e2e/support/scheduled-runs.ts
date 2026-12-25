@@ -15,7 +15,7 @@ export async function createRunPreset(
 ): Promise<Schemas['RunPresetView']> {
   const data = {
     name: `Preset ${randomUUID().slice(0, 8)}`,
-    environmentId: environment.id,
+    targetEnvironmentId: environment.id,
     mode: 'ui_headless',
     ...preset,
   }

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { createChatStage } from './support/chats'
 import { expectScreen, livePreview } from './support/live-preview'
 import {
@@ -11,6 +11,7 @@ import {
 import { launchControllableRun, takeControl } from './support/takeovers'
 import { expect, test } from './support/test'
 
+const agentBrowser = "Agent's browser"
 const red = '#ff0000'
 const blue = '#0000ff'
 const keysyms = { tab: 0xff09, escape: 0xff1b, enter: 0xff0d, control: 0xffe3 }
@@ -211,20 +212,21 @@ test('sends a text and single keys, for what cannot be pasted', async ({
   await live.signal('over')
 })
 
-test("takes control of the agent's browser while the agent waits", async ({
-  adminApi,
-  signIn,
-  stack,
-}) => {
+/**
+ * Creates a Chat Thread whose agent opens a red browser. It is busy with that until the
+ * signal `opened`. It turns blue at `acted` and closes at `close`.
+ */
+async function createControllableChat(adminApi: APIRequestContext, runnerDirectory: string) {
   const chat = await createChatStage(adminApi)
   const prompt = `Explore ${chat.thread.id}`
-  await scriptAgentBrowser(stack.runnerDirectory, [
+  await scriptAgentBrowser(runnerDirectory, [
     { screen: { color: red } },
+    { waitFor: `${prompt} opened` },
     { answer: { url: 'https://dev.acme.test/', title: 'Shop', snapshot: '- button "Buy"' } },
     { waitFor: `${prompt} acted` },
     { screen: { color: blue } },
   ])
-  await scriptRunner(stack.runnerDirectory, {
+  await scriptRunner(runnerDirectory, {
     match: prompt,
     turn: [
       { tool: { name: 'browser_explore', input: {} } },
@@ -232,15 +234,29 @@ test("takes control of the agent's browser while the agent waits", async ({
       { tool: { name: 'browser_explore', input: { close: true } } },
     ],
   })
+  return {
+    ...chat,
+    prompt,
+    signal: (name: string) => signalRunner(runnerDirectory, `${prompt} ${name}`),
+  }
+}
+
+test("takes control of the agent's browser while the agent waits", async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createControllableChat(adminApi, stack.runnerDirectory)
   const page = await signIn('qa_engineer', chat.path)
   const viewer = await signIn('viewer', chat.path)
-  await chat.sendPrompt(prompt)
+  await chat.sendPrompt(chat.prompt)
+  await chat.signal('opened')
 
-  const preview = livePreview(page, "Agent's browser")
+  const preview = livePreview(page, agentBrowser)
   await expectScreen(preview, red)
   await preview.getByRole('button', { name: 'Take control' }).click()
   await expect(preview).toContainText('You have control. The agent waits')
-  await expect(livePreview(viewer, "Agent's browser")).toContainText('Quinn Engineer has control.')
+  await expect(livePreview(viewer, agentBrowser)).toContainText('Quinn Engineer has control.')
   const input = await followScreenInput(stack.runnerDirectory)
   await preview.locator('canvas').click()
   await page.keyboard.type('ok')
@@ -258,13 +274,53 @@ test("takes control of the agent's browser while the agent waits", async ({
   await preview.getByRole('link', { name: 'Open its Test Run' }).click()
   const question = page.getByRole('dialog', { name: 'Hand control back?' })
   await question.getByRole('button', { name: 'Cancel' }).click()
-  await expect(livePreview(viewer, "Agent's browser")).toContainText('Quinn Engineer has control.')
+  await expect(livePreview(viewer, agentBrowser)).toContainText('Quinn Engineer has control.')
 
-  await signalRunner(stack.runnerDirectory, `${prompt} acted`)
+  await chat.signal('acted')
   await preview.getByRole('button', { name: 'Hand back' }).click()
-  await expectScreen(livePreview(viewer, "Agent's browser"), blue)
-  await signalRunner(stack.runnerDirectory, `${prompt} close`)
+  await expectScreen(livePreview(viewer, agentBrowser), blue)
+  await chat.signal('close')
   await expect(preview).toBeHidden()
+  await forgetAgentBrowser(stack.runnerDirectory)
+})
+
+test("follows control of the agent's browser with the events of the chat alone", async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createControllableChat(adminApi, stack.runnerDirectory)
+  const holder = await signIn('qa_engineer', chat.path)
+  const viewer = await signIn('viewer')
+  const followed: string[] = []
+  viewer.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.endsWith('/event-links')) followed.push(pathname)
+  })
+  await viewer.goto(chat.path)
+  await chat.sendPrompt(chat.prompt)
+  const holderPreview = livePreview(holder, agentBrowser)
+  const viewerPreview = livePreview(viewer, agentBrowser)
+  await expectScreen(holderPreview, red)
+  await expectScreen(viewerPreview, red)
+
+  const pausing = 'Quinn Engineer has control. The agent waits after the step that is under way.'
+  await holderPreview.getByRole('button', { name: 'Take control' }).click()
+  await expect(viewerPreview).toContainText(pausing)
+  await viewer.reload()
+  await expect(viewerPreview).toContainText(pausing)
+  await chat.signal('opened')
+  await expect(viewerPreview).toContainText('Quinn Engineer has control. The agent waits.')
+
+  await holderPreview.getByRole('button', { name: 'Hand back' }).click()
+  await expect(viewerPreview).toContainText('Quinn Engineer handed control back.')
+  await viewer.reload()
+  await expect(viewerPreview).toContainText('Quinn Engineer handed control back.')
+  expect(new Set(followed)).toEqual(new Set([`${chat.apiPath}/event-links`]))
+
+  await chat.signal('acted')
+  await chat.signal('close')
+  await expect(viewerPreview).toBeHidden()
   await forgetAgentBrowser(stack.runnerDirectory)
 })
 

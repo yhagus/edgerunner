@@ -1,5 +1,5 @@
 import type { LocationQuery } from 'vue-router'
-import type { RefOverrides } from './branch-mapping'
+import type { BranchOverrides } from './branch-mapping'
 import { queryText, queryTexts } from './route-query'
 import { isLaunchMode } from './test-run'
 import type { LaunchMode } from './test-run'
@@ -11,7 +11,7 @@ export interface ChosenAuthState {
 
 /** What the launch form starts with. */
 export interface TestRunDraft {
-  environmentId?: string
+  targetEnvironmentId?: string
   /** A Browser Auth State of the Target Environment. Its ID is empty after it was deleted. */
   authState?: ChosenAuthState | null
   mode?: LaunchMode
@@ -22,7 +22,7 @@ export interface TestRunDraft {
   retries?: number
   isSlowMotion?: boolean
   /** Of the Target Environment. A Run Preset has none. */
-  refOverrides?: RefOverrides
+  branchOverrides?: BranchOverrides
 }
 
 interface Link {
@@ -80,15 +80,23 @@ export function newTestRunLink(projectId: string, draft: TestRunDraft = {}): Lin
 
 /** Links to the form of a new Run Preset, already filled in. */
 export function newRunPresetLink(projectId: string, draft: TestRunDraft = {}): Link {
-  const { refOverrides: _ofOneRun, ...settings } = draft
+  const { branchOverrides: _ofOneRun, ...settings } = draft
   return { path: `${runPresetsLink(projectId)}/new`, query: draftQuery(settings) }
 }
 
 function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
-  const { environmentId, authState, mode, files = [], tags = [], retries, isSlowMotion } = draft
-  const refs = Object.entries(draft.refOverrides ?? {}).map(([id, name]) => `${id}:${name}`)
+  const {
+    targetEnvironmentId,
+    authState,
+    mode,
+    files = [],
+    tags = [],
+    retries,
+    isSlowMotion,
+  } = draft
+  const refs = Object.entries(draft.branchOverrides ?? {}).map(([id, name]) => `${id}:${name}`)
   return {
-    ...(environmentId && { environment: environmentId }),
+    ...(targetEnvironmentId && { environment: targetEnvironmentId }),
     ...(authState && { authState: authState.id, authStateLabel: authState.label }),
     ...(mode && { mode }),
     ...(files.length > 0 && { file: files }),
@@ -101,26 +109,26 @@ function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
 
 /** Reads the draft from the query of a link. Ignores what makes no sense. */
 export function testRunDraftOf(query: LocationQuery): TestRunDraft {
-  const environmentId = queryText(query.environment)
+  const targetEnvironmentId = queryText(query.environment)
   const authStateId = queryText(query.authState) ?? ''
   const authStateLabel = queryText(query.authStateLabel)
   const mode = queryText(query.mode)
   const retries = Number(queryText(query.retries))
-  const refOverrides = refOverridesOf(queryTexts(query.ref))
+  const branchOverrides = branchOverridesOf(queryTexts(query.ref))
   return {
-    ...(environmentId && { environmentId }),
+    ...(targetEnvironmentId && { targetEnvironmentId }),
     ...(authStateLabel && { authState: { id: authStateId, label: authStateLabel } }),
     ...(isLaunchMode(mode) && { mode }),
     files: queryTexts(query.file),
     tags: queryTexts(query.tag),
     ...(Number.isInteger(retries) && retries > 0 && { retries }),
     ...(queryText(query.slow) === 'true' && { isSlowMotion: true }),
-    ...(Object.keys(refOverrides).length > 0 && { refOverrides }),
+    ...(Object.keys(branchOverrides).length > 0 && { branchOverrides }),
   }
 }
 
 /** Reads texts such as "<ID of a Tracked Repository>:feature/login". */
-function refOverridesOf(texts: string[]): RefOverrides {
+function branchOverridesOf(texts: string[]): BranchOverrides {
   const pairs = texts.map((text) => {
     const separator = text.indexOf(':')
     return [text.slice(0, Math.max(0, separator)), text.slice(separator + 1)] as const

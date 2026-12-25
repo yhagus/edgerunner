@@ -6,7 +6,7 @@ import { testTagSchema } from './test-tag'
 
 /** What a Test Run and a Run Preset have in common, for `<TestRunSettingsFields>`. */
 export const testRunSettingsSchema = v.object({
-  environmentId: v.pipe(v.string(), v.nonEmpty('Choose a Target Environment')),
+  targetEnvironmentId: v.pipe(v.string(), v.nonEmpty('Choose a Target Environment')),
   authState: v.nullable(
     v.pipe(
       v.object({ id: v.string(), label: v.string() }),
@@ -33,12 +33,12 @@ export function testRunSettingsOf(
   environments: { id: string; isDefault: boolean }[],
 ): TestRunSettings {
   const environment =
-    environments.find(({ id }) => id === draft.environmentId) ??
+    environments.find(({ id }) => id === draft.targetEnvironmentId) ??
     environments.find(({ isDefault }) => isDefault) ??
     environments[0]
   return {
-    environmentId: environment?.id ?? '',
-    authState: (environment?.id === draft.environmentId && draft.authState) || null,
+    targetEnvironmentId: environment?.id ?? '',
+    authState: (environment?.id === draft.targetEnvironmentId && draft.authState) || null,
     mode: draft.mode ?? 'ui_headless',
     isSlowMotion: draft.isSlowMotion ?? false,
     files: draft.files ?? [],

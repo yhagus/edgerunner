@@ -5,7 +5,7 @@
  */
 const props = defineProps<{ environmentId: string }>()
 /** Can start with the overrides of an earlier Test Run. */
-const overrides = defineModel<RefOverrides>({ required: true })
+const overrides = defineModel<BranchOverrides>({ required: true })
 
 const headingId = useId()
 const branches = useBranchMappings(props.environmentId)

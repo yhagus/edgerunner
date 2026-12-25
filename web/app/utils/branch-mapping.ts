@@ -8,13 +8,13 @@ export function isMapped({ source }: Pick<BranchMapping, 'source'>): boolean {
 }
 
 /** Refs to use instead of the mapped branches, by the ID of their Tracked Repository. */
-export type RefOverrides = Record<string, string>
+export type BranchOverrides = Record<string, string>
 
 /** Leaves out overrides of Tracked Repositories that are no longer in the Project. */
 export function overridesOf(
   mappings: Pick<BranchMapping, 'repositoryId'>[],
-  overrides: RefOverrides,
-): RefOverrides {
+  overrides: BranchOverrides,
+): BranchOverrides {
   const known = new Set(mappings.map(({ repositoryId }) => repositoryId))
   return Object.fromEntries(Object.entries(overrides).filter(([id]) => known.has(id)))
 }

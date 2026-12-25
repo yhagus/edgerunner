@@ -1,8 +1,17 @@
+import * as v from 'valibot'
 import type { Schemas } from '~/api/api-client'
 import { apiErrorOf, describeError } from '~/api/api-error'
 
 /** Who has control of a live browser. The events of its Test Run have these fields. */
 export type Takeover = Pick<Schemas['TakeoverView'], 'holder' | 'automation' | 'ended'>
+
+const userSchema = v.object({ id: v.string(), name: v.string() })
+/** The fields of the event `takeover`, which the streams of a Test Run and of a Chat Thread have. */
+export const takeoverEventEntries = {
+  holder: v.nullable(v.object({ user: userSchema, claimedAt: v.string() })),
+  automation: v.string(),
+  ended: v.nullable(v.object({ reason: v.string(), user: userSchema })),
+}
 
 /** Wording for the codes that taking control can answer with. */
 const takeoverErrors = {
@@ -20,22 +29,22 @@ export function describeTakeoverError(error: unknown): string {
 
 /** Says why the latest takeover ended, to the user with the ID. */
 export function takeoverEndText(
-  { reason, userId, name }: NonNullable<Takeover['ended']>,
+  { reason, user }: NonNullable<Takeover['ended']>,
   ownUserId: string | undefined,
 ): string {
-  const isOwn = userId === ownUserId
+  const isOwn = user.id === ownUserId
   switch (reason) {
     case 'released':
-      return isOwn ? 'You handed control back.' : `${name} handed control back.`
+      return isOwn ? 'You handed control back.' : `${user.name} handed control back.`
     case 'disconnected':
     case 'expired':
       return isOwn
         ? 'You lost control because your connection was gone for too long.'
-        : `${name} lost the connection, and with it control.`
+        : `${user.name} lost the connection, and with it control.`
     case 'access_lost':
       return isOwn
         ? 'You lost control because your access changed or your Login Session ended.'
-        : `${name} may no longer control the browser.`
+        : `${user.name} may no longer control the browser.`
     default:
       return `Control ended with the Test Run.`
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { apiErrorOf } from '~/api/api-error'
+import type { ChatTakeoverEvent } from '~/utils/chat-event'
 
 /** An open Chat Thread: its turns, live, and for those who may the next prompt. */
 const props = defineProps<{ threadId: string; browserView: AgentBrowserView }>()
@@ -8,6 +9,8 @@ const emit = defineEmits<{
   changed: [thread: ChatThread]
   /** The agent may have opened or closed its browser. */
   browserChanged: []
+  /** Control of its browser changed. Undefined when events that tell so may be missing. */
+  takeover: [event: ChatTakeoverEvent | undefined]
   deleted: []
 }>()
 
@@ -27,7 +30,10 @@ const {
   send,
   cancel,
   rename,
-} = useChatConversation(props.threadId, () => emit('browserChanged'))
+} = useChatConversation(props.threadId, {
+  onBrowserChange: () => emit('browserChanged'),
+  onTakeover: (event) => emit('takeover', event),
+})
 
 watch(thread, (changed) => changed && emit('changed', changed))
 watch(isDeleted, () => emit('deleted'))

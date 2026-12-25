@@ -13,7 +13,7 @@ const environmentItems = computed(() =>
   props.environments.map(({ id, name }) => ({ value: id, label: name })),
 )
 const baseUrl = computed(() => {
-  const environment = props.environments.find(({ id }) => id === settings.value.environmentId)
+  const environment = props.environments.find(({ id }) => id === settings.value.targetEnvironmentId)
   return settings.value.mode === 'api_only' ? environment?.apiBaseUrl : environment?.webBaseUrl
 })
 const modeItems = Object.entries(launchModes).map(([value, { label, description }]) => ({
@@ -41,15 +41,15 @@ const filesHelp = computed(() => {
 
 // A Browser Auth State belongs to one Target Environment.
 watch(
-  () => settings.value.environmentId,
+  () => settings.value.targetEnvironmentId,
   () => (settings.value.authState = null),
 )
 </script>
 
 <template>
-  <UFormField label="Target Environment" name="environmentId">
+  <UFormField label="Target Environment" name="targetEnvironmentId">
     <USelect
-      v-model="settings.environmentId"
+      v-model="settings.targetEnvironmentId"
       :items="environmentItems"
       icon="i-lucide-server"
       placeholder="Choose one"
@@ -61,10 +61,10 @@ watch(
   </UFormField>
 
   <BrowserAuthStateSelect
-    v-if="settings.environmentId"
-    :key="settings.environmentId"
+    v-if="settings.targetEnvironmentId"
+    :key="settings.targetEnvironmentId"
     v-model="settings.authState"
-    :environment-id="settings.environmentId"
+    :environment-id="settings.targetEnvironmentId"
   />
 
   <UFormField name="mode">

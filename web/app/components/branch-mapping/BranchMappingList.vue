@@ -8,17 +8,17 @@ const api = useApi()
 const toast = useToast()
 const headingId = useId()
 // Opening another Target Environment creates this component anew.
-const { projectId, id: environmentId } = props.environment
+const { projectId, id: targetEnvironmentId } = props.environment
 
-const { mappings, error, refresh } = useBranchMappings(environmentId)
+const { mappings, error, refresh } = useBranchMappings(targetEnvironmentId)
 
 const savingRepositoryId = ref<string>()
 
 /** Maps the branch, or follows the default branch when there is none. */
 async function saveMapping({ repositoryId, repositoryName }: BranchMapping, branch?: string) {
   const path =
-    '/api/v1/projects/{projectId}/target-environments/{environmentId}/branch-mappings/{repositoryId}'
-  const params = { path: { projectId, environmentId, repositoryId } }
+    '/api/v1/projects/{projectId}/target-environments/{targetEnvironmentId}/branch-mappings/{repositoryId}'
+  const params = { path: { projectId, targetEnvironmentId, repositoryId } }
   savingRepositoryId.value = repositoryId
   try {
     if (branch === undefined) await api.DELETE(path, { params })
