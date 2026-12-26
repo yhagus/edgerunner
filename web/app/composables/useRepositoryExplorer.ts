@@ -1,3 +1,4 @@
+import { useExplorerNavigation } from '~/composables/useExplorerNavigation'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
 import { apiErrorOf } from '~/api/api-error'
@@ -20,6 +21,7 @@ const commitsPerPage = 50
  */
 export function useRepositoryExplorer(repositoryId: string) {
   const api = useApi()
+  const { link } = useExplorerNavigation()
   const projectId = useProject().value.id
   const path = { projectId, id: repositoryId }
   const base = '/api/v1/projects/{projectId}/tracked-repositories/{id}'
@@ -75,7 +77,8 @@ export function useRepositoryExplorer(repositoryId: string) {
     readPath,
     hasRef,
     branchOf,
-    linkTo: (view: ExplorerView) => explorerLink(projectId, repositoryId, view),
+    linkTo: (view: ExplorerView) => link(projectId, repositoryId, view),
+    permalink: (view: ExplorerView) => explorerLink(projectId, repositoryId, view),
     listBranches,
     listTags: (search?: string) =>
       unwrap(api.GET(`${base}/tags`, { params: { path, query: { search } } })),

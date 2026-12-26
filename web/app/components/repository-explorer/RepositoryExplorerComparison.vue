@@ -5,7 +5,7 @@ const props = defineProps<{
   view: Extract<ExplorerView, { view: 'compare' }>
 }>()
 
-const { compareRefs, linkTo } = useRepositoryExplorer(props.repositoryId)
+const { compareRefs, linkTo, permalink } = useRepositoryExplorer(props.repositoryId)
 const { base, ref: head, path } = props.view
 
 const { data, error, refresh } = useAsyncData(
@@ -38,7 +38,7 @@ async function changePath(newPath: string | undefined) {
       <RepositoryExplorerPathFilter :path="path" class="flex-1" @change="changePath" />
       <RepositoryExplorerPermalink
         v-if="data"
-        :to="linkTo({ view: 'compare', base: data.baseSha, ref: data.headSha, path })"
+        :to="permalink({ view: 'compare', base: data.baseSha, ref: data.headSha, path })"
       />
     </div>
     <RepositoryExplorerProblem

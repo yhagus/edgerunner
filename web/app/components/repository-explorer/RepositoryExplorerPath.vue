@@ -3,10 +3,12 @@
 const props = defineProps<{
   repositoryId: string
   root: GitTree
+  isDirectory: boolean
   view: Extract<ExplorerView, { view?: 'files' }>
 }>()
 
-const { linkTo, readPath } = useRepositoryExplorer(props.repositoryId)
+const emit = defineEmits<{ directory: [tree: GitTree] }>()
+const { linkTo, permalink, readPath, readTree } = useRepositoryExplorer(props.repositoryId)
 const { can } = usePermissions()
 const projectId = useProject().value.id
 const { commitSha } = props.root
@@ -18,9 +20,40 @@ const {
   refresh,
 } = useAsyncData(
   `explorer-path-${props.repositoryId}-${commitSha}-${path}`,
-  async (): Promise<PathContent> =>
-    path ? readPath({ ref: commitSha, path }) : { kind: 'directory', tree: props.root },
+  async (): Promise<PathContent> => {
+    if (!path) return { kind: 'directory', tree: props.root }
+    const query = { ref: commitSha, path }
+    if (props.isDirectory) return { kind: 'directory', tree: await readTree(query) }
+    return readPath(query)
+  },
 )
+
+watch(
+  content,
+  (item) => {
+    if (item?.kind === 'directory') emit('directory', item.tree)
+  },
+  { immediate: true },
+)
+
+function closeFile() {
+  return navigateTo(linkTo({ ref: props.view.ref }), { replace: true })
+}
+
+const pane = useTemplateRef('pane')
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  // Leave Escape to dialogs, menus and controls outside Explorer.
+  const explorer = pane.value?.closest('[data-explorer]')
+  const scope = explorer?.closest('[role="dialog"]') ?? explorer
+  if (event.target !== document.body && !scope?.contains(event.target as Node)) return
+  event.stopPropagation()
+  event.preventDefault()
+  void closeFile()
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown))
+onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 
 /** Selecting lines is no step to go back to, so it replaces the address. */
 async function selectLines(lines: LineRange | undefined) {
@@ -30,6 +63,7 @@ async function selectLines(lines: LineRange | undefined) {
 
 <template>
   <section
+    ref="pane"
     class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-default"
   >
     <div class="flex items-center gap-2 border-b border-default px-3 py-1.5">
@@ -49,7 +83,7 @@ async function selectLines(lines: LineRange | undefined) {
             code: { repositoryId, commit: commitSha, ref: view.ref, path, lines: view.lines },
           })
         "
-        :ui="{ label: 'max-sm:sr-only' }"
+        :ui="{ label: '@max-3xl/explorer:sr-only' }"
       />
       <UButton
         v-if="path"
@@ -58,9 +92,18 @@ async function selectLines(lines: LineRange | undefined) {
         color="neutral"
         variant="outline"
         :to="linkTo({ view: 'commits', ref: view.ref, path })"
-        :ui="{ label: 'max-sm:sr-only' }"
+        :ui="{ label: '@max-3xl/explorer:sr-only' }"
       />
-      <RepositoryExplorerPermalink :to="linkTo({ ref: commitSha, path, lines: view.lines })" />
+      <RepositoryExplorerPermalink :to="permalink({ ref: commitSha, path, lines: view.lines })" />
+      <UButton
+        icon="i-lucide-x"
+        color="neutral"
+        variant="ghost"
+        aria-label="Close file"
+        aria-keyshortcuts="Escape"
+        title="Close file (Esc)"
+        @click="closeFile"
+      />
     </div>
 
     <RepositoryExplorerProblem

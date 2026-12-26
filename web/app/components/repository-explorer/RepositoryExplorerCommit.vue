@@ -5,7 +5,7 @@ const props = defineProps<{
   view: Extract<ExplorerView, { view: 'commit' }>
 }>()
 
-const { linkTo, readCommitDiff } = useRepositoryExplorer(props.repositoryId)
+const { linkTo, permalink, readCommitDiff } = useRepositoryExplorer(props.repositoryId)
 const { commit: requestedSha, path } = props.view
 
 const { data, error, refresh } = useAsyncData(
@@ -60,7 +60,7 @@ async function changePath(newPath: string | undefined) {
             :to="linkTo({ ref: data.commit.sha })"
           />
           <RepositoryExplorerPermalink
-            :to="linkTo({ view: 'commit', commit: data.commit.sha, ref: data.commit.sha, path })"
+            :to="permalink({ view: 'commit', commit: data.commit.sha, ref: data.commit.sha, path })"
           />
         </div>
       </div>

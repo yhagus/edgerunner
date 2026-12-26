@@ -12,9 +12,20 @@ const props = defineProps<{
 const { linkTo, readTree } = useRepositoryExplorer(props.repositoryId)
 const { commitSha } = props.root
 
-const { nodes, expanded, reveal } = useRepositoryTree(props.root, (path) =>
-  readTree({ ref: commitSha, path }),
-)
+// The tree and the directory listing both tell us which paths are folders.
+const folders = new Set<string>()
+function rememberFolders(tree: GitTree) {
+  for (const entry of tree.entries) {
+    if (entry.kind === 'directory') folders.add(entry.path)
+  }
+}
+rememberFolders(props.root)
+
+const { nodes, expanded, reveal } = useRepositoryTree(props.root, async (path) => {
+  const tree = await readTree({ ref: commitSha, path })
+  rememberFolders(tree)
+  return tree
+})
 watch(
   () => props.view.path,
   (path) => path && reveal(path),
@@ -27,19 +38,27 @@ async function openPath(path: string) {
 </script>
 
 <template>
-  <div class="flex min-h-96 flex-1 gap-4">
+  <div class="flex min-h-72 flex-1 gap-2 @3xl/explorer:gap-4">
     <FileTree
       v-model:expanded="expanded"
       label="Files"
       :nodes="nodes"
       :selected-path="view.path"
-      class="w-64 flex-none rounded-md border border-default p-1 max-lg:hidden xl:w-80"
+      class="min-w-0 rounded-md border border-default p-1"
+      :class="
+        view.path
+          ? 'w-40 flex-none @max-lg/explorer:hidden @3xl/explorer:w-56 @5xl/explorer:w-72'
+          : 'w-full'
+      "
       @select="({ path }) => openPath(path)"
     />
     <RepositoryExplorerPath
+      v-if="view.path"
       :key="view.path"
       :repository-id="repositoryId"
       :root="root"
+      :is-directory="folders.has(view.path)"
+      @directory="rememberFolders"
       :view="view"
     />
   </div>

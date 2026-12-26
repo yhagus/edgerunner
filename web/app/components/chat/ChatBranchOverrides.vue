@@ -39,11 +39,12 @@ function noteOf({ repositoryId, branch, status }: BranchMapping): string {
   >
     <UButton
       icon="i-lucide-git-branch"
+      :title="label"
       :color="overrideCount > 0 ? 'primary' : 'neutral'"
       variant="ghost"
       class="shrink-0"
     >
-      <span class="@sm:@max-2xl:sr-only">{{ label }}</span>
+      <span class="@sm:@max-3xl:sr-only">{{ label }}</span>
     </UButton>
     <template #body>
       <BranchMappingOverrides

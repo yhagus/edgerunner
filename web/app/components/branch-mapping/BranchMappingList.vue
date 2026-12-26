@@ -69,7 +69,7 @@ async function saveMapping({ repositoryId, repositoryName }: BranchMapping, bran
       description="Register one, then choose which of its branches is deployed here."
       :actions="[
         {
-          label: 'Tracked Repositories',
+          label: 'Remote Repository',
           color: 'neutral',
           variant: 'outline',
           to: `/projects/${projectId}/tracked-repositories`,

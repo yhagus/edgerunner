@@ -56,7 +56,7 @@ const headingId = useId()
     <p v-else-if="mapping.status === 'not_synced'" class="max-w-prose text-sm text-muted">
       The agent can read this code after the first successful sync, see
       <ULink :to="`/projects/${projectId}/tracked-repositories`" class="underline">
-        Tracked Repositories</ULink
+        Remote Repository</ULink
       >.
     </p>
   </li>

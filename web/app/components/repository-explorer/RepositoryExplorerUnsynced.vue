@@ -24,17 +24,5 @@ const state = computed(() => {
 </script>
 
 <template>
-  <UEmpty
-    role="status"
-    variant="outline"
-    v-bind="state"
-    :actions="[
-      {
-        label: 'Open Tracked Repositories',
-        color: 'neutral',
-        variant: 'outline',
-        to: `/projects/${repository.projectId}/tracked-repositories`,
-      },
-    ]"
-  />
+  <UEmpty role="status" variant="outline" v-bind="state" />
 </template>

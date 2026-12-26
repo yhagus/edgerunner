@@ -10,3 +10,34 @@
   --ui-radius: 0.25rem;
   --ui-header-height: --spacing(12);
 }
+
+/* Matching layouts crossfade in place, keeping the sidebar still. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 160ms;
+}
+
+/* A snapshot without a matching partner is a change of workspace. */
+::view-transition-new(project):only-child,
+::view-transition-new(dashboard):only-child {
+  animation: enter-workspace 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition-new(dashboard):only-child {
+  --entry-offset: -18px;
+}
+
+::view-transition-old(project):only-child,
+::view-transition-old(dashboard):only-child {
+  animation-duration: 120ms;
+}
+
+@keyframes enter-workspace {
+  from {
+    opacity: 0.4;
+    transform: translateX(var(--entry-offset, 18px));
+  }
+}

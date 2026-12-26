@@ -25,17 +25,57 @@ function source(page: Page, path: string) {
 test('a viewer browses the tree and reads a file', async ({ adminApi, newGitRemote, signIn }) => {
   const { project } = await trackRepository(adminApi, await newGitRemote())
   const page = await signIn('viewer', `/projects/${project.id}`)
-  await page.getByRole('link', { name: 'Repository Explorer' }).click()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const open = page.getByRole('button', { name: 'Explorer', exact: true })
+  await open.click()
+  await expect(page.getByRole('complementary', { name: 'Explorer' })).toBeVisible()
 
   const tree = page.getByRole('tree', { name: 'Files' })
   await expect(tree.getByRole('treeitem')).toHaveText(['src', 'README.md'])
+  const rootListing = page.getByRole('list', { name: 'Contents of the root directory' })
+  await expect(rootListing).toHaveCount(0)
   await tree.getByRole('treeitem', { name: 'src' }).click()
   await tree.getByRole('treeitem', { name: 'cart.ts' }).click()
 
   await expect(source(page, 'src/cart.ts')).toContainText('export const items: string[] = []')
   await expect(page).toHaveURL(/path=src\/cart\.ts/)
+  await page.keyboard.press('Escape')
+  await expect(source(page, 'src/cart.ts')).toBeHidden()
+  await tree.getByRole('treeitem', { name: 'cart.ts' }).click()
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
+  await page.getByRole('link', { name: 'Expand Explorer' }).click()
+  await expect(page).toHaveURL(/\/explorer\?/)
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('list', { name: 'Contents of the root directory' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close Explorer' })).toBeVisible()
+  await page.goBack()
+  await expect(source(page, 'src/cart.ts')).toBeHidden()
+  await expect(tree).toBeVisible()
+  await expect(rootListing).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close Explorer' }).click()
+  await open.click()
+  await expect(tree.getByRole('treeitem')).toHaveText(['src', 'README.md'])
+  expect(errors).toEqual([])
+})
+
+test('minimizing Explorer returns the current file to the original workspace', async ({
+  adminApi,
+  newGitRemote,
+  signIn,
+}) => {
+  const { project } = await trackRepository(adminApi, await newGitRemote())
+  const path = `/projects/${project.id}/chat`
+  const page = await signIn('qa_engineer', path)
+  await page.getByRole('button', { name: 'Explorer', exact: true }).click()
+  await page.getByRole('link', { name: 'Expand Explorer' }).click()
+  await page.getByRole('treeitem', { name: 'src' }).click()
+  await page.getByRole('treeitem', { name: 'cart.ts' }).click()
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
+  await page.getByRole('link', { name: 'Minimize Explorer' }).click()
+  await expect(page).toHaveURL((url) => url.pathname === path)
+  await expect(page.getByRole('complementary', { name: 'Explorer' })).toBeVisible()
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
 })
 
 test('opens a link at its lines and links to other lines', async ({
@@ -307,4 +347,73 @@ test('says what it cannot show of binary and large files', async ({
   const generated = changesOf(page, 'src/generated.ts')
   await generated.getByRole('button', { name: 'Load more changes of src/generated.ts' }).click()
   await expect(generated.getByText('Not all changes of this file are shown')).toBeHidden()
+})
+
+test('keeps a draft while exploring code and managing repositories on a phone', async ({
+  adminApi,
+  newGitRemote,
+  signIn,
+}) => {
+  const { project, repository } = await trackRepository(adminApi, await newGitRemote())
+  const path = `/projects/${project.id}/chat`
+  const page = await signIn('qa_engineer', path)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const prompt = page.getByRole('textbox', { name: 'Prompt' })
+  const fileRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/file')) fileRequests.push(url.searchParams.get('path') ?? '')
+  })
+  await prompt.fill('Review this file')
+  await page.getByRole('button', { name: 'Explorer', exact: true }).click()
+  const explorer = page.getByRole('dialog', { name: 'Explorer' })
+  await explorer.getByRole('treeitem', { name: 'src', exact: true }).click()
+  await explorer.getByRole('treeitem', { name: 'cart.ts' }).click()
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
+  expect(fileRequests).not.toContain('src')
+  await explorer.getByRole('button', { name: 'Remote Repository' }).click()
+  const modal = page.getByRole('dialog', { name: 'Remote Repository', exact: true })
+  await expect(modal.getByRole('listitem', { name: repository.name })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(modal).toBeHidden()
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
+  await explorer.getByRole('button', { name: 'Close file' }).click()
+  await explorer.getByRole('treeitem', { name: 'cart.ts' }).click()
+  await expect(source(page, 'src/cart.ts')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(explorer.getByRole('tree', { name: 'Files' })).toBeVisible()
+  await explorer.getByRole('button', { name: 'Close Explorer' }).click()
+  await expect(page).toHaveURL(path)
+  await expect(prompt).toHaveValue('Review this file')
+})
+
+test('resizes Explorer and remembers its width without covering the chat', async ({
+  adminApi,
+  signIn,
+}) => {
+  const project = await createProject(adminApi)
+  const page = await signIn('qa_engineer', `/projects/${project.id}/chat`)
+  const toggle = page.getByRole('button', { name: 'Explorer', exact: true })
+  await toggle.click()
+  const panel = page.getByRole('complementary', { name: 'Explorer' })
+  await expect(panel.getByText('No repositories yet')).toBeVisible()
+  const handle = panel.getByRole('separator', { name: 'Resize Explorer' })
+  const start = await handle.boundingBox()
+  if (!start) throw new Error('Explorer divider is missing')
+  const width = () => panel.evaluate((element) => element.getBoundingClientRect().width)
+  const initial = await width()
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(start.x + start.width / 2 + 120, start.y + start.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(width).toBe(initial - 120)
+  await panel.getByRole('button', { name: 'Close Explorer' }).click()
+  await toggle.click()
+  await expect.poll(width).toBe(initial - 120)
+  await handle.press('ArrowLeft')
+  await expect.poll(width).toBe(initial - 96)
+  await handle.press('End')
+  await expect(page.getByRole('main')).toHaveCSS('width', '400px')
+  await handle.dblclick()
+  await expect.poll(width).toBe(initial)
 })

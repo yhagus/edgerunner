@@ -73,7 +73,7 @@ function handlePick(reference: LinkedCode) {
         variant="naked"
         icon="i-lucide-folder-git-2"
         title="This Project has no synced Tracked Repository"
-        description="Register one under Tracked Repositories to refer to its code."
+        description="Register one in Remote Repository to refer to its code."
       />
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">

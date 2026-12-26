@@ -7,7 +7,7 @@ import type { Schemas } from '~/api/api-client'
  * user chooses others for this prompt.
  */
 export function useTurnSettings(
-  thread: () => Pick<ChatThread, 'targetEnvironmentId' | 'branchOverrides'>,
+  thread: () => Pick<ChatThread, 'targetEnvironmentId' | 'branchOverrides'> | undefined,
   turns: () => readonly ChatTurn[],
 ) {
   const { environments, error: environmentsError } = useTargetEnvironments()
@@ -16,7 +16,12 @@ export function useTurnSettings(
 
   const chosenEnvironmentId = ref<string>()
   const environmentId = computed({
-    get: () => chosenEnvironmentId.value ?? thread().targetEnvironmentId,
+    get: () =>
+      chosenEnvironmentId.value ??
+      thread()?.targetEnvironmentId ??
+      environments.value?.find((item) => item.isDefault)?.id ??
+      environments.value?.[0]?.id ??
+      '',
     set: (id) => (chosenEnvironmentId.value = id),
   })
 
@@ -26,7 +31,10 @@ export function useTurnSettings(
     get: () =>
       chosenOverrides.value ??
       Object.fromEntries(
-        thread().branchOverrides.map(({ repositoryId, ref: name }) => [repositoryId, name]),
+        (thread()?.branchOverrides ?? []).map(({ repositoryId, ref: name }) => [
+          repositoryId,
+          name,
+        ]),
       ),
     set: (refs) => (chosenOverrides.value = refs),
   })

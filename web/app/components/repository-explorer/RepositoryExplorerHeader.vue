@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useExplorerNavigation } from '~/composables/useExplorerNavigation'
+
 /** Switches between repositories, refs and views. */
 const props = defineProps<{
   projectId: string
@@ -8,13 +10,14 @@ const props = defineProps<{
   view: ExplorerView
 }>()
 
+const { link } = useExplorerNavigation()
 const repositoryItems = computed(() =>
   props.repositories.map(({ id, name }) => ({ label: name, value: id })),
 )
 
 async function openRepository(repositoryId: string) {
   // Refs and paths of one repository mean nothing in another.
-  await navigateTo(explorerLink(props.projectId, repositoryId, {}))
+  await navigateTo(link(props.projectId, repositoryId, {}))
 }
 
 async function openRef(ref: string) {
@@ -22,21 +25,21 @@ async function openRef(ref: string) {
   // Lines of one version mean nothing in another.
   const target =
     props.view.view === 'files' ? { ref, path: props.view.path } : { ...props.view, ref }
-  await navigateTo(explorerLink(props.projectId, props.repository.id, target))
+  await navigateTo(link(props.projectId, props.repository.id, target))
 }
 
 async function openComparison(base?: string, ref?: string) {
   if (!props.repository) return
   const { path } = props.view
   const target = { view: 'compare' as const, base, ref, path }
-  await navigateTo(explorerLink(props.projectId, props.repository.id, target))
+  await navigateTo(link(props.projectId, props.repository.id, target))
 }
 
 const tabs = computed(() => {
   const { repository, view, projectId } = props
   if (!repository?.lastSyncedAt) return []
   const { ref, path } = view
-  const linkTo = (target: ExplorerView) => explorerLink(projectId, repository.id, target)
+  const linkTo = (target: ExplorerView) => link(projectId, repository.id, target)
   const isHistory = view.view === 'commits' || view.view === 'commit'
   const isCompare = view.view === 'compare'
   return [
@@ -72,7 +75,7 @@ const tabs = computed(() => {
       placeholder="Choose a repository"
       :aria-label="`Repository: ${repository?.name ?? 'none'}`"
       :search-input="{ placeholder: 'Find a repository' }"
-      class="w-56 max-w-full"
+      class="min-w-32 max-w-56 flex-1"
       @update:model-value="openRepository"
     />
     <!-- A single commit is the same in every branch. -->
@@ -108,7 +111,11 @@ const tabs = computed(() => {
         @update:model-value="openRef"
       />
     </template>
-    <nav v-if="tabs.length > 0" aria-label="Views of the repository" class="ms-auto flex gap-1">
+    <nav
+      v-if="tabs.length > 0"
+      aria-label="Views of the repository"
+      class="flex flex-wrap gap-1 @3xl/explorer:ms-auto"
+    >
       <UButton
         v-for="{ label, icon, to, isCurrent } in tabs"
         :key="label"

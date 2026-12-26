@@ -112,7 +112,7 @@ const icon = computed(() => {
     }"
     :create-item="typedCommit && 'always'"
     virtualize
-    class="w-56 max-w-full"
+    class="min-w-32 max-w-56 flex-1"
     :ui="{ content: 'w-80 max-w-[calc(100vw-1rem)]' }"
     @create="handleTypedCommit"
   >

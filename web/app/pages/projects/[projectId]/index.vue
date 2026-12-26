@@ -1,9 +1,11 @@
 <script setup lang="ts">
-/** Opens the first tab of the Project that the user may see. */
+/** Opens the first section of the Project that the user may see. */
 definePageMeta({
   middleware({ params }) {
-    const [firstTab] = useNavigation('project').value
-    if (firstTab) return navigateTo({ ...firstTab.to, params }, { replace: true })
+    const [firstSection] = useNavigation('project').value
+    if (firstSection) return navigateTo({ ...firstSection.to, params }, { replace: true })
+    if (usePermissions().can('tracked_repositories:read'))
+      return navigateTo(`/projects/${params.projectId}/explorer`, { replace: true })
   },
 })
 </script>

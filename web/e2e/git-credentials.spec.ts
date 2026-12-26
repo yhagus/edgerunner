@@ -73,7 +73,7 @@ test('deletes a Git Credential only when no Tracked Repository uses it', async (
   const { id: projectId } = await createProject(adminApi)
   const page = await signIn('qa_engineer', `/projects/${projectId}/tracked-repositories`)
   await page.getByRole('button', { name: 'Register repository' }).click()
-  const register = page.getByRole('dialog', { name: 'Register Tracked Repository' })
+  const register = page.getByRole('dialog', { name: 'Register Remote Repository' })
   await register.getByLabel('Name').fill('Private')
   await register.getByLabel('Remote URL').fill(`https://${unreachableGitHost}/shop.git`)
   await register.getByLabel('Git Credential').click()
@@ -92,7 +92,7 @@ test('deletes a Git Credential only when no Tracked Repository uses it', async (
   await chooseAction(page, 'Private', 'Delete')
   const removal = page.getByRole('dialog', { name: 'Delete Private?' })
   await removal.getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByText('No Tracked Repositories yet')).toBeVisible()
+  await expect(page.getByText('No remote repositories yet')).toBeVisible()
 
   await page.getByRole('link', { name: 'Git Credentials' }).click()
   await chooseAction(page, name, 'Delete')

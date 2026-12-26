@@ -26,7 +26,7 @@ async function handleCopy() {
       icon="i-lucide-link"
       color="neutral"
       variant="outline"
-      :ui="{ label: 'max-sm:sr-only' }"
+      :ui="{ label: '@max-3xl/explorer:sr-only' }"
       @click="handleCopy"
     />
   </UTooltip>

@@ -2,7 +2,7 @@ import type { RouteRecordNameGeneric } from 'vue-router'
 import type { Permission } from './permission'
 
 /**
- * Sections of the sidebar, plus `project`: the tabs of an open Project, whose
+ * Sections of the sidebar, plus `project`: the sidebar of an open Project, whose
  * pages live under `pages/projects/[projectId]/`.
  */
 export type NavigationSection = 'general' | 'project' | 'administration' | 'account'

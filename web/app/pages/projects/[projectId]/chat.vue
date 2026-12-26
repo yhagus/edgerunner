@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/** Lists the Chat Threads of a Project beside the open one, which is a page in `chat/`. */
 definePageMeta({
   permission: 'chat_threads:read',
   navigation: {
@@ -12,50 +11,47 @@ definePageMeta({
 
 const route = useRoute()
 const { can } = usePermissions()
-const projectId = useProject().value.id
+const mayStart = computed(() => can('chat_threads:create') && can('chat_threads:prompt'))
+const { profile } = useSession()
+const hour = new Date().getHours()
+const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+const firstName = computed(() => profile.value?.name.trim().split(/\s+/)[0])
 
 const openId = computed(() => {
   const { threadId } = route.params
   return threadId ? String(threadId) : undefined
 })
 
-const { threads, nextPageToken, error, refresh, loadOlder, updateThread, removeThread } =
-  useChatThreadList()
-
-const formOpen = ref(false)
-
-async function handleCreated(thread: ChatThread) {
-  updateThread(thread)
-  await navigateTo(chatThreadLink(projectId, thread.id))
-}
+const { threads, updateThread, removeThread } = useChatThreadList()
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 gap-4">
-    <ChatThreadList
-      :threads="threads"
-      :error="error"
-      :open-id="openId"
-      :has-older="Boolean(nextPageToken)"
-      :load-older="loadOlder"
-      class="w-full lg:w-64 lg:flex-none"
-      :class="{ 'max-lg:hidden': openId }"
-      @create="formOpen = true"
-      @retry="refresh()"
-    />
-    <NuxtPage v-if="openId" :key="openId" @changed="updateThread" @deleted="removeThread" />
-    <UEmpty
-      v-else
-      class="flex-1 max-lg:hidden"
-      variant="naked"
-      icon="i-lucide-messages-square"
-      title="No Chat Thread is open"
-      :description="
-        can('chat_threads:create')
-          ? 'Open one to read it and go on with it, or start a new one.'
-          : 'Open one to read it and to watch the agent work.'
-      "
-    />
-    <ChatThreadForm v-model:open="formOpen" @created="handleCreated" />
+  <div v-if="openId" class="flex min-h-0 flex-1 overflow-y-auto px-3 pb-4 sm:px-5 sm:pb-6">
+    <NuxtPage :key="openId" @changed="updateThread" @deleted="removeThread" />
   </div>
+  <div
+    v-else-if="mayStart"
+    class="@container flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-6 pb-20"
+  >
+    <div class="mx-auto my-auto w-full max-w-2xl">
+      <h2
+        class="mb-6 flex flex-col items-center justify-center gap-3 text-center font-serif text-3xl text-balance text-highlighted @md:flex-row @xl:text-4xl"
+      >
+        <UIcon name="i-lucide-orbit" class="size-8 shrink-0 text-primary" />
+        <span class="wrap-anywhere">{{ greeting }}{{ firstName ? `, ${firstName}` : '' }}</span>
+      </h2>
+      <ChatComposer :turns="[]" :is-busy="false" @created="updateThread" />
+      <p class="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
+        <UIcon name="i-lucide-users" /> Chats are shared with the project team
+      </p>
+    </div>
+  </div>
+  <UEmpty
+    v-else
+    variant="naked"
+    class="flex-1"
+    icon="i-lucide-messages-square"
+    :title="threads?.length === 0 ? 'No Chat Threads yet' : 'Open a project chat'"
+    description="Choose a chat from the sidebar to read along and watch the agent work."
+  />
 </template>

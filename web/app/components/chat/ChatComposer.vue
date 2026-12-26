@@ -4,15 +4,18 @@ import { apiErrorOf, describeError } from '~/api/api-error'
 
 /** Writes the next prompt of a Chat Thread and chooses what it runs with. */
 const props = defineProps<{
-  thread: ChatThread
+  thread?: ChatThread
   turns: readonly ChatTurn[]
   /** A turn is active, so nobody can send another one. */
   isBusy: boolean
-  send: (body: Schemas['ChatThreadServiceCreateChatTurnBody']) => Promise<void>
+  send?: (body: Schemas['ChatThreadServiceCreateChatTurnBody']) => Promise<void>
 }>()
 
-/** Survives a look at another tab of the Project. */
-const prompt = useState(`chat-prompt-${props.thread.id}`, () => '')
+const emit = defineEmits<{ created: [thread: ChatThread] }>()
+const { projectId, createThread, sendPrompt } = useChatThreads()
+const { profile } = useSession()
+const draftId = props.thread?.id ?? `new-${projectId}-${profile.value?.id}`
+const prompt = useState(`chat-prompt-${draftId}`, () => '')
 const settings = useTurnSettings(
   () => props.thread,
   () => props.turns,
@@ -29,7 +32,35 @@ const {
 } = settings
 
 const sending = ref(false)
-const failure = shallowRef<{ title: string; details: string[] }>()
+type Failure = { title: string; details: string[] }
+const failure = shallowRef<Failure>()
+// A thread and its first turn are separate requests. Carry a rejected turn
+// across navigation so the user can correct it in the newly created thread.
+type TurnBody = Schemas['ChatThreadServiceCreateChatTurnBody']
+const retries = useState<Record<string, { body: TurnBody; problem: Failure }>>(
+  `chat-retries-${profile.value?.id}`,
+  () => ({}),
+)
+const retry = retries.value[draftId]
+if (retry) {
+  const { body, problem } = retry
+  prompt.value = body.prompt ?? ''
+  authProfileId.value = body.authProfileId
+  model.value = body.model
+  isSlowMotion.value = Boolean(body.slowMotionMs)
+  if (body.branchOverrides) {
+    overrides.value = Object.fromEntries(
+      body.branchOverrides.map((item) => [item.repositoryId, item.ref]),
+    )
+  }
+  failure.value = problem
+  delete retries.value[draftId]
+}
+
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
 
 async function handleSubmit() {
   if (sending.value || props.isBusy || !prompt.value.trim()) return
@@ -39,13 +70,28 @@ async function handleSubmit() {
   }
   sending.value = true
   failure.value = undefined
+  let created: ChatThread | undefined
+  const body = { prompt: prompt.value, ...settings.request() }
   try {
-    await props.send({ prompt: prompt.value, ...settings.request() })
+    if (props.send) {
+      await props.send(body)
+    } else {
+      created = await createThread({ targetEnvironmentId: environmentId.value })
+      emit('created', created)
+      await sendPrompt(created.id, body)
+    }
     settings.handleSent()
     prompt.value = ''
   } catch (error) {
-    failure.value = { title: describeError(error, chatErrors), details: detailsOf(error) }
+    const problem = { title: describeError(error, chatErrors), details: detailsOf(error) }
+    if (created) {
+      retries.value[created.id] = { body, problem }
+      prompt.value = ''
+    } else {
+      failure.value = problem
+    }
   } finally {
+    if (created && mounted) await navigateTo(chatThreadLink(projectId, created.id))
     sending.value = false
   }
 }
@@ -90,8 +136,12 @@ function detailsOf(error: unknown): string[] {
     <UChatPrompt
       v-model="prompt"
       aria-label="Prompt"
-      placeholder="Ask the agent to read code, explore the product or write tests"
-      variant="outline"
+      placeholder="Ask about code, explore the product or write tests"
+      variant="subtle"
+      color="neutral"
+      :readonly="sending"
+      class="rounded-2xl p-3 gap-3 dark:bg-elevated ring-accented"
+      :ui="{ base: 'px-1 py-0.5 text-base placeholder:text-muted' }"
       :rows="2"
       :maxrows="10"
       :autofocus="false"
@@ -104,18 +154,18 @@ function detailsOf(error: unknown): string[] {
           v-model:auth-profile-id="authProfileId"
           v-model:model="model"
           v-model:slow-motion="isSlowMotion"
-          :environments="environments ?? []"
+          :environments="environments"
           :auth-profiles="authProfiles"
         />
         <UButton
           type="submit"
-          icon="i-lucide-send"
+          icon="i-lucide-arrow-up"
+          aria-label="Send"
+          square
           :loading="sending"
-          :disabled="isBusy || !prompt.trim()"
-          class="self-end"
-        >
-          <span class="@sm:@max-2xl:sr-only">Send</span>
-        </UButton>
+          :disabled="isBusy || !prompt.trim() || !environments?.length || !authProfiles?.length"
+          class="size-8 self-end justify-center rounded-full disabled:bg-accented disabled:text-muted"
+        />
       </template>
     </UChatPrompt>
   </div>

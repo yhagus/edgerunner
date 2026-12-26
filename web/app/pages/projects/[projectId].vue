@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { unwrap } from '~/api/api-client'
 
-/**
- * The frame of an open Project. Each page in `pages/projects/[projectId]/`
- * that declares `navigation: { section: 'project', ... }` is a tab in it and
- * gets the Project from `useProject()`.
- */
-definePageMeta({ permission: 'projects:read' })
+definePageMeta({ permission: 'projects:read', projectWorkspace: true })
 
 const api = useApi()
 // Another Project renders this page anew, so its ID is fixed.
@@ -20,17 +15,23 @@ const {
   unwrap(api.GET('/api/v1/projects/{id}', { params: { path: { id } } })),
 )
 provideProject(project)
+useHead({ title: () => project.value?.name ?? 'Project' })
 </script>
 
 <template>
-  <AppPage :title="project?.name ?? 'Project'">
-    <template v-if="project" #toolbar>
-      <ProjectTabs />
-    </template>
-
-    <NuxtPage v-if="project" />
+  <ProjectWorkspace v-if="project">
+    <NuxtPage />
+  </ProjectWorkspace>
+  <main v-else id="content" tabindex="-1" class="flex-1 space-y-4 p-4 sm:p-6 outline-none">
+    <UButton
+      to="/projects"
+      icon="i-lucide-arrow-left"
+      label="Projects"
+      color="neutral"
+      variant="ghost"
+    />
     <RequestError
-      v-else-if="error"
+      v-if="error"
       title="The Project could not load"
       :error="error"
       @retry="refresh()"
@@ -39,5 +40,5 @@ provideProject(project)
       <USkeleton class="h-5 w-full max-w-lg" />
       <USkeleton class="h-40 w-full" />
     </div>
-  </AppPage>
+  </main>
 </template>

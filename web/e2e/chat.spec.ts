@@ -523,6 +523,59 @@ test('names the repositories whose code the agent cannot read', async ({ adminAp
   await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('Read the backend')
 })
 
+test('sends the first prompt from the project chat with history hidden', async ({
+  adminApi,
+  signIn,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const page = await signIn('qa_engineer', `/projects/${chat.project.id}/chat`)
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await expect(page.getByRole('navigation', { name: 'Chat Threads' })).toBeHidden()
+  await chooseAuthProfile(page, chat.authProfile.name)
+  const prompt = uniqueText('Review the login')
+  await sendPrompt(page, prompt)
+  await expect(turn(page, 1)).toContainText(prompt)
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await expect(page.getByRole('link', { name: prompt })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.getByRole('link', { name: 'New chat', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('')
+})
+
+test('retries a rejected first prompt in the same thread with its settings', async ({
+  adminApi,
+  signIn,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const page = await signIn('qa_engineer', `/projects/${chat.project.id}/chat`)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  await page.getByRole('combobox', { name: 'Model' }).click()
+  await page.getByRole('option', { name: 'claude-haiku' }).click()
+  await page.route(
+    '**/chat-threads/*/turns',
+    (route) =>
+      route.fulfill({
+        status: 400,
+        json: {
+          statusCode: 400,
+          errorCode: 'AUTH_PROFILE_MODEL_NOT_ALLOWED',
+          message: 'Model unavailable',
+        },
+      }),
+    { times: 1 },
+  )
+  const prompt = uniqueText('Check login')
+  await sendPrompt(page, prompt)
+  await expect(page.getByRole('alert').filter({ hasText: 'no longer offers' })).toBeVisible()
+  const url = page.url()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue(prompt)
+  await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('claude-haiku')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(turn(page, 1)).toContainText(prompt)
+  await expect(page).toHaveURL(url)
+})
+
 test('starts, renames and deletes a thread', async ({ adminApi, signIn }) => {
   const chat = await createChatStage(adminApi)
   const page = await signIn('qa_engineer', `/projects/${chat.project.id}`)
@@ -553,7 +606,7 @@ test('starts, renames and deletes a thread', async ({ adminApi, signIn }) => {
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Delete Chat Thread' }).click()
   await expect(threads.getByRole('link', { name: 'Login risks' })).toHaveCount(0)
-  await expect(page.getByText('No Chat Thread is open')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toBeVisible()
   await expect(viewer.getByText('This Chat Thread no longer exists')).toBeVisible()
 })
 

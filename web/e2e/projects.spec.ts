@@ -36,8 +36,9 @@ test('creates a Project, opens it and changes it', async ({ signIn }) => {
 
   await row.getByRole('link', { name: `Rights Portal ${id}` }).click()
   await expect(page.getByRole('heading', { name: `Rights Portal ${id}` })).toBeVisible()
-  const tabs = page.getByRole('navigation', { name: 'Project' })
-  await expect(tabs.getByRole('link', { name: 'Tracked Repositories' })).toBeVisible()
+  const sidebar = page.getByRole('navigation', { name: 'Project' })
+  await expect(sidebar.getByRole('link', { name: /Explorer|Tracked Repositories/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Explorer' })).toBeVisible()
 })
 
 test('explains that a short name is taken and keeps what was entered', async ({
@@ -120,4 +121,31 @@ test('lets a viewer look at Projects without changing them', async ({ adminApi, 
   await expect(projectRow(page, name)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create Project' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
+})
+
+test('keeps one sidebar across project sections and on mobile', async ({ adminApi, signIn }) => {
+  const project = await createProject(adminApi)
+  const page = await signIn('qa_engineer', `/projects/${project.id}`)
+  const navigation = page.getByRole('navigation', { name: 'Project', exact: true })
+  for (const [label, path] of [
+    ['Test Runs', 'test-runs'],
+    ['QA Assets', 'qa-assets'],
+    ['QA Findings', 'qa-findings'],
+    ['Environments', 'environments'],
+    ['New chat', 'chat'],
+  ] as const) {
+    await navigation.getByRole('link', { name: label, exact: true }).click()
+    await expect(page).toHaveURL(new URL(`/projects/${project.id}/${path}`, page.url()).href)
+    await expect(navigation).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await navigation.getByRole('link', { name: 'Test Runs' }).click()
+  await expect(page.getByText('No Test Runs yet')).toBeVisible()
+  await expect(navigation).toBeHidden()
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await navigation.getByRole('link', { name: 'New chat' }).click()
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toBeVisible()
 })

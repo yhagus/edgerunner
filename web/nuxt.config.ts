@@ -2,6 +2,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   modules: ['@nuxt/ui'],
   ssr: false,
+  experimental: { viewTransition: true },
   devtools: { enabled: false },
   telemetry: false,
 

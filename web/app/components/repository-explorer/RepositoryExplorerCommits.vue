@@ -5,7 +5,7 @@ const props = defineProps<{
   view: Extract<ExplorerView, { view: 'commits' }>
 }>()
 
-const { linkTo, listCommits } = useRepositoryExplorer(props.repositoryId)
+const { linkTo, permalink, listCommits } = useRepositoryExplorer(props.repositoryId)
 const { ref: gitRef, path } = props.view
 
 const {
@@ -31,7 +31,7 @@ async function changePath(newPath: string | undefined) {
       <RepositoryExplorerPathFilter :path="path" class="flex-1" @change="changePath" />
       <RepositoryExplorerPermalink
         v-if="firstPage"
-        :to="linkTo({ view: 'commits', ref: firstPage.commitSha, path })"
+        :to="permalink({ view: 'commits', ref: firstPage.commitSha, path })"
       />
     </div>
 

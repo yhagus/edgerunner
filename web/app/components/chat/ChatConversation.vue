@@ -76,14 +76,6 @@ async function deleteOpenThread() {
 <template>
   <section :aria-label="title" class="flex min-h-0 flex-col gap-3">
     <header class="flex shrink-0 items-center gap-2">
-      <UButton
-        :to="`/projects/${projectId}/chat`"
-        icon="i-lucide-arrow-left"
-        color="neutral"
-        variant="ghost"
-        aria-label="All Chat Threads"
-        class="lg:hidden"
-      />
       <h2 class="min-w-0 flex-1 truncate font-semibold text-highlighted" :title="title">
         {{ title }}
       </h2>

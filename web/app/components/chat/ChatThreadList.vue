@@ -8,22 +8,14 @@ defineProps<{
   hasOlder: boolean
   loadOlder: () => Promise<void>
 }>()
-const emit = defineEmits<{ create: []; retry: [] }>()
+const emit = defineEmits<{ retry: [] }>()
 
-const { can } = usePermissions()
 const projectId = useProject().value.id
 </script>
 
 <template>
-  <section aria-label="Chat Threads" class="flex min-h-0 flex-col gap-3">
-    <UButton
-      v-if="can('chat_threads:create')"
-      label="New Chat Thread"
-      icon="i-lucide-plus"
-      block
-      class="shrink-0"
-      @click="emit('create')"
-    />
+  <section aria-label="Chat Threads" class="flex flex-col gap-1">
+    <h2 class="px-2.5 text-xs font-medium text-muted">Recent chats</h2>
     <RequestError
       v-if="error"
       title="The Chat Threads could not load"
@@ -33,14 +25,14 @@ const projectId = useProject().value.id
     <div v-else-if="!threads" role="status" aria-label="Loading Chat Threads" class="space-y-2">
       <USkeleton v-for="row in 4" :key="row" class="h-12 w-full" />
     </div>
-    <UEmpty
+    <p
       v-else-if="threads.length === 0"
-      variant="naked"
-      icon="i-lucide-messages-square"
-      title="No Chat Threads yet"
-      description="In a Chat Thread, the team asks the agent to read code, explore the product and write tests."
-    />
-    <nav v-else aria-label="Chat Threads" class="min-h-0 flex-1 overflow-y-auto">
+      class="flex items-center gap-2 px-2.5 py-2 text-sm text-muted"
+    >
+      <UIcon name="i-lucide-messages-square" class="size-4 shrink-0" />
+      No chats yet
+    </p>
+    <nav v-else aria-label="Chat Threads">
       <ul role="list" class="space-y-0.5">
         <li v-for="thread in threads" :key="thread.id">
           <NuxtLink

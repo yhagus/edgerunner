@@ -25,7 +25,7 @@ const {
     @retry="refresh()"
   />
   <div v-else-if="!root" role="status" aria-label="Loading the files" class="flex flex-1 gap-4">
-    <USkeleton class="w-64 max-lg:hidden" />
+    <USkeleton v-if="view.path" class="w-64 max-lg:hidden" />
     <USkeleton class="min-h-64 flex-1" />
   </div>
   <UEmpty

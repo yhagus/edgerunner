@@ -47,7 +47,7 @@ function countRequests(page: Page, path: string): () => Promise<number> {
 
 async function registerRepository(page: Page, name: string, remoteUrl: string) {
   await page.getByRole('button', { name: 'Register repository' }).first().click()
-  const form = page.getByRole('dialog', { name: 'Register Tracked Repository' })
+  const form = page.getByRole('dialog', { name: 'Register Remote Repository' })
   await form.getByLabel('Name').fill(name)
   await form.getByLabel('Remote URL').fill(remoteUrl)
   await form.getByRole('button', { name: 'Register' }).click()
@@ -63,8 +63,9 @@ test('registers two repositories and follows their first sync', async ({
   const [web, backend] = await Promise.all([newGitRemote(), newGitRemote()])
   const webCommit = await web.commit('main', { 'src/app.ts': 'export {}\n' })
   const page = await signIn('qa_engineer', `/projects/${id}`)
-  await page.getByRole('link', { name: 'Tracked Repositories', exact: true }).click()
-  await expect(page).toHaveURL(`/projects/${id}/tracked-repositories`)
+  await page.getByRole('button', { name: 'Explorer' }).click()
+  await page.getByRole('button', { name: 'Remote Repository' }).click()
+  await expect(page.getByRole('dialog', { name: 'Remote Repository' })).toBeVisible()
 
   await registerRepository(page, 'Web', web.url)
   await registerRepository(page, 'Backend', backend.url)
@@ -110,11 +111,13 @@ test('follows a long sync until it settles, then stops asking', async ({ adminAp
   await expect.poll(requestsInMinute).toBeGreaterThan(0)
   await expect(item.getByRole('status')).toHaveText('Syncing')
 
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Projects' }).click()
   await expect(page.getByRole('button', { name: 'Create Project' })).toBeVisible()
   expect(await requestsInMinute()).toBe(0)
 
   await page.goBack()
+  await page.getByRole('button', { name: 'Remote Repository' }).click()
   await expect(item.getByRole('status')).toHaveText('Syncing')
   host.hangUp()
   await expect(async () => {
@@ -138,7 +141,9 @@ test('stops asking once the Project is gone', async ({ adminApi, signIn }) => {
 
   expect((await adminApi.delete(`/api/v1/projects/${id}`)).status()).toBe(204)
 
-  await expect(page.getByText('This no longer exists')).toBeVisible()
+  await expect(
+    page.getByRole('dialog', { name: 'Remote Repository' }).getByText('This no longer exists'),
+  ).toBeVisible()
   expect(await requestsInMinute()).toBe(0)
   await host.close()
 })
@@ -174,7 +179,7 @@ test('changes and deletes a repository', async ({ adminApi, newGitRemote, signIn
   await chooseAction(page, 'Moved', 'Delete')
   const confirmation = page.getByRole('dialog', { name: 'Delete Moved?' })
   await confirmation.getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByText('No Tracked Repositories yet')).toBeVisible()
+  await expect(page.getByText('No remote repositories yet')).toBeVisible()
 })
 
 test('shows the trusted SSH host key and warns when the host presents another', async ({

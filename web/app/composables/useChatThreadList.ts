@@ -1,10 +1,21 @@
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
+import type { InjectionKey } from 'vue'
+
+const projectHistory: InjectionKey<ReturnType<typeof provideChatThreadList>> =
+  Symbol('project chat history')
+
+/** Chat and the project sidebar share the same list, pagination and refresh timer. */
+export function useChatThreadList() {
+  const history = inject(projectHistory)
+  if (!history) throw new Error('Chat history is unavailable outside the project workspace')
+  return history
+}
 
 /** Shows soon enough that a teammate started a thread, without asking the API all the time. */
 const refreshMilliseconds = 30_000
 
 /** The Chat Threads of the open Project, those with the latest activity first. */
-export function useChatThreadList() {
+export function provideChatThreadList() {
   const { listThreads, projectId } = useChatThreads()
   const toast = useToast()
   const listLatestThreads = keepLastAnswer(listThreads)
@@ -57,5 +68,7 @@ export function useChatThreadList() {
     if (visibility.value === 'visible') void refresh()
   }, refreshMilliseconds)
 
-  return { threads, nextPageToken, error, refresh, loadOlder, updateThread, removeThread }
+  const history = { threads, nextPageToken, error, refresh, loadOlder, updateThread, removeThread }
+  provide(projectHistory, history)
+  return history
 }

@@ -101,7 +101,7 @@ function save({ name, remoteUrl, gitCredentialId }: RepositoryInput) {
   <USlideover
     v-model:open="open"
     v-bind="dialog"
-    :title="repository ? `Edit ${repository.name}` : 'Register Tracked Repository'"
+    :title="repository ? `Edit ${repository.name}` : 'Register Remote Repository'"
     description="The platform only reads from the remote and never pushes to it."
     :ui="{ footer: 'justify-end' }"
   >
