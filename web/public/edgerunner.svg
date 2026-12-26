@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Edgerunner</title>
+  <rect width="32" height="32" rx="7" fill="#155dfc"/>
+  <path fill="#fff" d="M10 6h16l-3 4H7zm-2 8h9l-3 4H5zm-2 8h16l-3 4H3z"/>
+  <path fill="#fff" d="M21 11.5 28 16l-10 5z"/>
+</svg>

@@ -41,9 +41,7 @@ function isOpen({ to }: NavigationItem): boolean {
     }"
   >
     <template #header="{ collapsed }">
-      <p v-if="!collapsed" class="flex-1 truncate ps-1 text-sm font-semibold text-highlighted">
-        Edgerunner
-      </p>
+      <AppLogo v-if="!collapsed" class="flex-1 ps-1 text-sm" />
       <UDashboardSidebarCollapse />
     </template>
 

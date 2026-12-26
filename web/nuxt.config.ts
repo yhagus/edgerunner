@@ -11,7 +11,12 @@ export default defineNuxtConfig({
   runtimeConfig: { public: { apiBaseUrl: '' } },
   $development: { runtimeConfig: { public: { apiBaseUrl: 'http://localhost:8000' } } },
 
-  app: { head: { htmlAttrs: { lang: 'en' } } },
+  app: {
+    head: {
+      htmlAttrs: { lang: 'en' },
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/edgerunner.svg' }],
+    },
+  },
   css: ['~/assets/css/main.css'],
   ui: {
     // System fonts: nothing to download at build time or on a closed network.
