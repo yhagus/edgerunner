@@ -32,6 +32,8 @@ const (
 	createTimeout = 30 * time.Second
 	startTimeout  = 60 * time.Second
 	removeTimeout = 30 * time.Second
+	// checkTimeout bounds Check, which the start of the server waits for.
+	checkTimeout = 5 * time.Second
 	// removeInterval is the pause before removing is tried again.
 	removeInterval = 250 * time.Millisecond
 )
@@ -50,6 +52,9 @@ var capabilities = []string{"SYS_ADMIN", "NET_ADMIN", "SETUID", "SETGID", "SETPC
 
 // Options configures a Launcher.
 type Options struct {
+	// Host is the URL of the engine. Empty means DOCKER_HOST of the process, or
+	// else the local socket.
+	Host string
 	// Image is the runner image. It must be on the engine's host already.
 	Image string
 	// Network is the bridge network of the runners. It is created when it is
@@ -80,11 +85,15 @@ type Launcher struct {
 	securityOptions []string
 }
 
-// New returns a Launcher for the engine that DOCKER_HOST and the other
-// variables of the Docker CLI name. It does not connect yet. Close it at the
-// end.
+// New returns a Launcher for the engine at options.Host. The other variables
+// of the Docker CLI count too, such as DOCKER_CERT_PATH. It does not connect
+// yet. Close it at the end.
 func New(options Options) (*Launcher, error) {
-	engine, err := client.New(client.FromEnv)
+	settings := []client.Opt{client.FromEnv}
+	if options.Host != "" {
+		settings = append(settings, client.WithHost(options.Host))
+	}
+	engine, err := client.New(settings...)
 	if err != nil {
 		return nil, fmt.Errorf("configure the Docker client: %w", err)
 	}
@@ -93,6 +102,22 @@ func New(options Options) (*Launcher, error) {
 
 // Close closes idle connections to the engine.
 func (l *Launcher) Close() error { return l.engine.Close() }
+
+// Check reports why Launch would fail for every container: the engine does not
+// answer or has no runner image.
+func (l *Launcher) Check(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	_, err := l.engine.ImageInspect(ctx, l.options.Image)
+	switch {
+	case err == nil:
+		return nil
+	case errdefs.IsNotFound(err):
+		return l.explainMissingImage(err)
+	default:
+		return explain("look for the runner image", err)
+	}
+}
 
 // Launch implements runner.Launcher.
 func (l *Launcher) Launch(ctx context.Context, spec runner.ContainerSpec) (runner.Container, error) {
@@ -313,12 +338,16 @@ func (l *Launcher) remove(ctx context.Context, container string) error {
 func (l *Launcher) explainCreate(err error) error {
 	switch {
 	case errdefs.IsNotFound(err) && strings.Contains(err.Error(), "image"):
-		return fmt.Errorf("the runner image %q is not on the Docker host: build it with `make runner-image` or pull it, and check RUNNER_IMAGE: %w", l.options.Image, err)
+		return l.explainMissingImage(err)
 	case strings.Contains(err.Error(), "bind source path"):
 		return fmt.Errorf("the Docker host has no such Workspace: check that WORKSPACE_ROOT is on it, or set RUNNER_HOST_WORKSPACE_ROOT: %w", err)
 	default:
 		return explain("create the runner container", err)
 	}
+}
+
+func (l *Launcher) explainMissingImage(err error) error {
+	return fmt.Errorf("the runner image %q is not on the Docker host: build it with `make runner-image` or pull it, and check RUNNER_IMAGE: %w", l.options.Image, err)
 }
 
 func explain(action string, err error) error {

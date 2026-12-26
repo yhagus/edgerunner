@@ -58,6 +58,7 @@ func TestServerRefusesInvalidSettings(t *testing.T) {
 		{"runners allowed on a network with host bits", map[string]string{"RUNNER_ALLOWED_NETWORKS": "10.1.2.3/16"}, "RUNNER_ALLOWED_NETWORKS"},
 		{"runners allowed on port 0", map[string]string{"RUNNER_ALLOWED_NETWORKS": "10.1.2.3:0"}, "RUNNER_ALLOWED_NETWORKS"},
 		{"relative Workspace root on the Docker host", map[string]string{"RUNNER_HOST_WORKSPACE_ROOT": "workspaces"}, "RUNNER_HOST_WORKSPACE_ROOT"},
+		{"path as the Docker host", map[string]string{"DOCKER_HOST": "/var/run/docker.sock"}, "DOCKER_HOST"},
 		{"takeover lock", map[string]string{"TAKEOVER_LOCK_TTL": "500ms"}, "TAKEOVER_LOCK_TTL"},
 		{"takeover grace", map[string]string{"TAKEOVER_RECONNECT_GRACE": "1h"}, "TAKEOVER_RECONNECT_GRACE"},
 		{"unknown runner executor", map[string]string{"RUNNER_EXECUTOR": "podman"}, "RUNNER_EXECUTOR"},
@@ -117,6 +118,7 @@ func TestPlatformSettings(t *testing.T) {
 	t.Setenv("OUTBOX_ENCRYPTION_KEY", "6c0f3e1a9b2d4c58e7f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6")
 	t.Setenv("SECRETS_ENCRYPTION_KEY", "9d41b7e2c05f4a8893d6172fbe60c4a5718e2d3fa94b06c7d8e15f2a3b4c6d70")
 	t.Setenv("DB_PASSWORD", "test-pg-secret")
+	t.Setenv("DOCKER_HOST", "") // Developers may export it.
 	load := func() *conf.Config {
 		t.Helper()
 		cfg, err := conf.Load()
@@ -149,6 +151,7 @@ func TestPlatformSettings(t *testing.T) {
 		"RUNNER_EXECUTOR": "fake", "RUNNER_FAKE_DIR": "/srv/qa/fake",
 		"RUNNER_IMAGE": "registry.acme.internal/runner:2", "RUNNER_NETWORK": "qa", "RUNNER_MAX_CONCURRENT": "8",
 		"RUNNER_ALLOWED_NETWORKS": "10.1.0.0/16, 10.2.3.4:8443,fd12::/16,[fd34::1]:443", "RUNNER_HOST_WORKSPACE_ROOT": "/var/lib/docker/volumes/qa/_data/workspaces",
+		"DOCKER_HOST":         "tcp://10.1.2.3:2376",
 		"RUNNER_TURN_TIMEOUT": "20m", "RUNNER_RUN_TIMEOUT": "1h", "RUNNER_IDLE_TIMEOUT": "2m", "RUNNER_MAX_PROMPT_TURNS": "12", "RUNNER_MAX_PROMPT_BUDGET_USD": "2.5",
 		"ARTIFACT_DRIVER": "s3", "ARTIFACT_RETENTION_DAYS": "7", "ARTIFACT_RUN_MAX_FILES": "20", "ARTIFACT_RUN_MAX_MB": "30", "ARTIFACT_S3_ENDPOINT": "https://s3.acme.internal/", "ARTIFACT_S3_REGION": "auto",
 		"ARTIFACT_S3_BUCKET": "qa-artifacts", "ARTIFACT_S3_ACCESS_KEY_ID": "qa-writer", "ARTIFACT_S3_SECRET_ACCESS_KEY": "s3-signing-value",
@@ -161,13 +164,75 @@ func TestPlatformSettings(t *testing.T) {
 		TakeoverLockTtlSeconds: 60, TakeoverReconnectGraceSeconds: 5,
 		GitCaFile: "/etc/qa/ca.pem", GitSshKnownHosts: "/etc/qa/known_hosts", GitAllowLocalRemotes: true,
 		Runner: &conf.Runner{Executor: "fake", FakeDir: "/srv/qa/fake", Image: "registry.acme.internal/runner:2", Network: "qa", MaxConcurrent: 8,
-			AllowedNetworks: []string{"10.1.0.0/16", "10.2.3.4/32:8443", "fd12::/16", "[fd34::1/128]:443"}, HostWorkspaceRoot: "/var/lib/docker/volumes/qa/_data/workspaces",
+			AllowedNetworks: []string{"10.1.0.0/16", "10.2.3.4/32:8443", "fd12::/16", "[fd34::1/128]:443"}, HostWorkspaceRoot: "/var/lib/docker/volumes/qa/_data/workspaces", DockerHost: "tcp://10.1.2.3:2376",
 			TurnTimeoutSeconds: 1200, RunTimeoutSeconds: 3600, IdleTimeoutSeconds: 120, MaxPromptTurns: 12, MaxPromptBudgetUsd: 2.5},
 		Artifacts: &conf.Artifacts{Driver: "s3", RetentionDays: 7, RunMaxFiles: 20, RunMaxMb: 30, S3: &conf.S3{Endpoint: "https://s3.acme.internal", Region: "auto",
 			Bucket: "qa-artifacts", AccessKeyId: "qa-writer", SecretAccessKey: "s3-signing-value"}},
 	}
 	if got := load(); !proto.Equal(got, want) {
 		t.Errorf("custom settings = %v, want %v", got, want)
+	}
+}
+
+// TestDockerHostFromTheLocalFile covers a setting that other programs read
+// from the process environment only. It is not parallel because it changes the
+// process environment.
+func TestDockerHostFromTheLocalFile(t *testing.T) {
+	defaults, err := os.ReadFile("../../configs/config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("configs", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	local := strings.Join([]string{
+		"DOCKER_HOST=unix:///run/user/1000/docker.sock",
+		"JWT_SECRET=test-only-generated-project-settings-suite",
+		"OUTBOX_ENCRYPTION_KEY=6c0f3e1a9b2d4c58e7f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6",
+		"SECRETS_ENCRYPTION_KEY=9d41b7e2c05f4a8893d6172fbe60c4a5718e2d3fa94b06c7d8e15f2a3b4c6d70",
+		"DB_PASSWORD=test-pg-secret",
+	}, "\n")
+	for name, content := range map[string]string{"configs/config.yaml": string(defaults), ".env.test": local} {
+		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("APP_ENV", "test")
+	requireHost := func(want string) {
+		t.Helper()
+		cfg, err := conf.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Runner.DockerHost; got != want {
+			t.Errorf("Docker host = %q, want %q", got, want)
+		}
+	}
+
+	t.Setenv("DOCKER_HOST", "tcp://10.1.2.3:2376")
+	requireHost("tcp://10.1.2.3:2376")
+	if err := os.Unsetenv("DOCKER_HOST"); err != nil { // t.Setenv restores it.
+		t.Fatal(err)
+	}
+	requireHost("unix:///run/user/1000/docker.sock")
+}
+
+// TestServerWarnsWithoutDocker requires that a missing Docker Engine is
+// reported at once and stops nothing else.
+func TestServerWarnsWithoutDocker(t *testing.T) {
+	t.Parallel()
+	const warning = "no runner can start"
+	stack := support.NewStack(t, map[string]string{
+		"RUNNER_EXECUTOR": "docker", "DOCKER_HOST": "unix://" + filepath.Join(t.TempDir(), "docker.sock"),
+	})
+	both := stack.Start(t)
+	both.SignIn(t, biz.RoleViewer)
+	if logs := both.Logs(); !strings.Contains(logs, warning) || !strings.Contains(logs, "check DOCKER_HOST") {
+		t.Errorf("the server does not warn about Docker:\n%s", logs)
+	}
+	if logs := stack.Start(t, "api").Logs(); strings.Contains(logs, warning) {
+		t.Errorf("a process that starts no runners warns about Docker:\n%s", logs)
 	}
 }
 

@@ -536,8 +536,11 @@ type Runner struct {
 	// The most that one prompt may cost by the estimate of Claude Code; 0 sets
 	// no budget.
 	MaxPromptBudgetUsd float64 `protobuf:"fixed64,12,opt,name=max_prompt_budget_usd,json=maxPromptBudgetUsd,proto3" json:"max_prompt_budget_usd,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// URL of the Docker Engine that runs the runners. Empty means the local
+	// socket.
+	DockerHost    string `protobuf:"bytes,13,opt,name=docker_host,json=dockerHost,proto3" json:"docker_host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Runner) Reset() {
@@ -652,6 +655,13 @@ func (x *Runner) GetMaxPromptBudgetUsd() float64 {
 		return x.MaxPromptBudgetUsd
 	}
 	return 0
+}
+
+func (x *Runner) GetDockerHost() string {
+	if x != nil {
+		return x.DockerHost
+	}
+	return ""
 }
 
 // Artifacts selects where Test Artifacts are stored and for how long.
@@ -1023,7 +1033,7 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x17git_allow_local_remotes\x18G \x01(\bR\x14gitAllowLocalRemotes\x12A\n" +
 	"\x1dwebhook_allow_local_receivers\x18H \x01(\bR\x1awebhookAllowLocalReceivers\x129\n" +
 	"\x19takeover_lock_ttl_seconds\x18I \x01(\x05R\x16takeoverLockTtlSeconds\x12G\n" +
-	" takeover_reconnect_grace_seconds\x18J \x01(\x05R\x1dtakeoverReconnectGraceSeconds\"\xe2\x03\n" +
+	" takeover_reconnect_grace_seconds\x18J \x01(\x05R\x1dtakeoverReconnectGraceSeconds\"\x83\x04\n" +
 	"\x06Runner\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +
@@ -1037,7 +1047,9 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x10allowed_networks\x18\n" +
 	" \x03(\tR\x0fallowedNetworks\x12.\n" +
 	"\x13host_workspace_root\x18\v \x01(\tR\x11hostWorkspaceRoot\x121\n" +
-	"\x15max_prompt_budget_usd\x18\f \x01(\x01R\x12maxPromptBudgetUsd\"\xba\x01\n" +
+	"\x15max_prompt_budget_usd\x18\f \x01(\x01R\x12maxPromptBudgetUsd\x12\x1f\n" +
+	"\vdocker_host\x18\r \x01(\tR\n" +
+	"dockerHost\"\xba\x01\n" +
 	"\tArtifacts\x12\x16\n" +
 	"\x06driver\x18\x01 \x01(\tR\x06driver\x12\x12\n" +
 	"\x04root\x18\x02 \x01(\tR\x04root\x12%\n" +

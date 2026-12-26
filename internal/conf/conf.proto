@@ -122,6 +122,9 @@ message Runner {
   // The most that one prompt may cost by the estimate of Claude Code; 0 sets
   // no budget.
   double max_prompt_budget_usd = 12;
+  // URL of the Docker Engine that runs the runners. Empty means the local
+  // socket.
+  string docker_host = 13;
 }
 
 // Artifacts selects where Test Artifacts are stored and for how long.

@@ -32,6 +32,8 @@ type runnerFeature struct {
 	executor   *biz.LimitedRunners
 	settings   biz.RunnerSettingsUsecase
 	workspaces *workspace.Workspaces
+	// engine starts the containers. It is nil for fake runners.
+	engine *docker.Launcher
 	// sweep are the periodic jobs that remove containers left behind.
 	sweep []biz.PeriodicJob
 	// tools makes the Platform MCP tools that only read.
@@ -41,9 +43,13 @@ type runnerFeature struct {
 }
 
 func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, cache *data.Redis, audit *biz.Auditor, git gitFeature, secrets *biz.SecretCipher) (runnerFeature, error) {
-	launcher, sweep, err := newLauncher(cfg, abandonedAfter, logger)
+	launcher, engine, err := newLauncher(cfg, abandonedAfter, logger)
 	if err != nil {
 		return runnerFeature{}, err
+	}
+	var sweep []biz.PeriodicJob
+	if engine != nil {
+		sweep = append(sweep, engine.SweepJob())
 	}
 	executor := runner.NewExecutor(launcher, logger)
 	settings := biz.RunnerSettingsUsecase{Repo: store, Audit: audit, Defaults: biz.RunnerSettings{
@@ -56,7 +62,8 @@ func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, 
 		settings: settings,
 		workspaces: &workspace.Workspaces{Root: cfg.WorkspaceRoot, Snapshots: git.mirrors, Assets: git.assetStore,
 			KeepSnapshots: keepSnapshots, MaxAge: abandonedAfter},
-		sweep: sweep,
+		engine: engine,
+		sweep:  sweep,
 		tools: biz.PlatformTools{Repositories: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
 			Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets}},
 		close: func() {
@@ -72,9 +79,20 @@ func newRunnerFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, 
 	}, nil
 }
 
-// newLauncher returns what starts the containers of cfg.Runner.Executor, with
-// the periodic jobs that clean up after it.
-func newLauncher(cfg *conf.Config, maxAge time.Duration, logger *slog.Logger) (runner.Launcher, []biz.PeriodicJob, error) {
+// warnUnavailable logs why no runner can start. Without it, that shows only
+// once somebody's agent turn or Test Run fails.
+func (f runnerFeature) warnUnavailable(ctx context.Context, logger *slog.Logger) {
+	if f.engine == nil {
+		return
+	}
+	if err := f.engine.Check(ctx); err != nil {
+		logger.Warn("no runner can start: agent turns and Test Runs will fail", "component", "runner", "error", err)
+	}
+}
+
+// newLauncher returns what starts the containers of cfg.Runner.Executor. For
+// Docker, the second result is the same launcher; for fake runners it is nil.
+func newLauncher(cfg *conf.Config, maxAge time.Duration, logger *slog.Logger) (runner.Launcher, *docker.Launcher, error) {
 	if cfg.Runner.Executor == conf.RunnerExecutorFake { // conf allows it under APP_ENV=test only.
 		logger.Warn("runners are fake: they follow scripts and isolate nothing")
 		return &fake.Launcher{Dir: cfg.Runner.FakeDir, Logger: logger}, nil, nil
@@ -87,12 +105,12 @@ func newLauncher(cfg *conf.Config, maxAge time.Duration, logger *slog.Logger) (r
 		}
 		allowed = append(allowed, destination)
 	}
-	launcher, err := docker.New(docker.Options{Image: cfg.Runner.Image, Network: cfg.Runner.Network,
+	launcher, err := docker.New(docker.Options{Host: cfg.Runner.DockerHost, Image: cfg.Runner.Image, Network: cfg.Runner.Network,
 		WorkspaceRoot: cfg.WorkspaceRoot, HostWorkspaceRoot: cfg.Runner.HostWorkspaceRoot, Allow: allowed,
 		Deny:   docker.Services(cfg.HttpAddr, cfg.GrpcAddr, cfg.DbAddr, cfg.RedisAddr),
 		MaxAge: maxAge, Logger: logger.With("component", "runner")})
 	if err != nil {
 		return nil, nil, err
 	}
-	return launcher, []biz.PeriodicJob{launcher.SweepJob()}, nil
+	return launcher, launcher, nil
 }

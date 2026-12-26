@@ -118,6 +118,10 @@ func loadRunner(cfg *Config, lookup func(string) string) error {
 	if cfg.Runner.HostWorkspaceRoot != "" && !filepath.IsAbs(cfg.Runner.HostWorkspaceRoot) {
 		return errors.New("RUNNER_HOST_WORKSPACE_ROOT must be an absolute path on the Docker host")
 	}
+	cfg.Runner.DockerHost = lookup("DOCKER_HOST")
+	if scheme, address, _ := strings.Cut(cfg.Runner.DockerHost, "://"); cfg.Runner.DockerHost != "" && (scheme == "" || address == "") {
+		return errors.New("DOCKER_HOST must be a URL such as unix:///var/run/docker.sock or tcp://10.1.2.3:2376")
+	}
 	var err error
 	switch cfg.Runner.Executor = lookup("RUNNER_EXECUTOR"); {
 	case cfg.Runner.Executor == RunnerExecutorDocker:

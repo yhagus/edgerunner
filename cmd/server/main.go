@@ -160,6 +160,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, server.NewTransports(cfg, services, guard, observer)...)
 	}
 	if role != roleAPI {
+		runners.warnUnavailable(context.Background(), logger)
 		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover},
 			runners.sweep, chat.jobs, schedules.jobs)
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)

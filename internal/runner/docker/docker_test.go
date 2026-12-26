@@ -1,7 +1,11 @@
 package docker
 
 import (
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,6 +65,50 @@ func TestDestinationKeepsItsMeaning(t *testing.T) {
 		if d, err := protocol.ParseDestination(text); err == nil {
 			t.Errorf("ParseDestination(%q) = %s, want an error", text, d)
 		}
+	}
+}
+
+func TestCheckTellsWhatIsMissing(t *testing.T) {
+	t.Parallel()
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.Contains(r.URL.Path, "/images/") && !strings.HasSuffix(r.URL.Path, "/images/runner:built/json") {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"no such thing"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer engine.Close()
+	stopped := httptest.NewServer(http.NotFoundHandler())
+	stopped.Close()
+
+	for _, tc := range []struct {
+		name, engine, image string
+		// mention is what the error must name. Empty means there is none.
+		mention string
+	}{
+		{"ready", engine.URL, "runner:built", ""},
+		{"no image", engine.URL, "runner:missing", "make runner-image"},
+		{"no engine", stopped.URL, "runner:built", "DOCKER_HOST"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			launcher, err := New(Options{Host: strings.Replace(tc.engine, "http://", "tcp://", 1), Image: tc.image, Logger: slog.New(slog.DiscardHandler)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer launcher.Close()
+			err = launcher.Check(t.Context())
+			if tc.mention == "" {
+				if err != nil {
+					t.Errorf("Check() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.mention) {
+				t.Errorf("Check() = %v, want an error that mentions %q", err, tc.mention)
+			}
+		})
 	}
 }
 
