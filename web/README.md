@@ -1,6 +1,10 @@
 # Edgerunner dashboard
 
-Nuxt single-page app (`ssr: false`) for the API in the parent directory. Needs
+Nuxt single-page app (`ssr: false`) for the API in the parent directory.
+[Development in Docker](../docs/README.md#development-in-docker) starts both.
+
+To run the dashboard on the host, stop its container with
+`docker compose stop web`. You need
 [Bun](https://bun.sh) and Node.js 22 (22.22.3+), 24 (24.15+) or 26+.
 
 ```sh
@@ -8,7 +12,6 @@ bun install
 bun run dev     # http://localhost:3000, with the API at http://localhost:8000
 ```
 
-Start the API first using [Development in Docker](../docs/README.md#development-in-docker).
 Open the dashboard at `localhost` so the origin matches `CORS_ORIGINS` and
 the browser keeps the refresh cookie on the same site as the API.
 

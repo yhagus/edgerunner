@@ -1,5 +1,5 @@
 # Air rebuilds and restarts the server when sources change: `make dev`.
-# Development only; the production Dockerfile does not use it.
+# Development only; the production image does not use it.
 root = "."
 tmp_dir = "tmp"
 

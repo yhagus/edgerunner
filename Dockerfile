@@ -1,7 +1,25 @@
 # syntax=docker/dockerfile:1
 
+# Development container: the Go toolchain and Air, with the project mounted
+# at /app. compose.yaml builds this stage; never use it for production.
+FROM golang:1.26.12-alpine AS dev
+RUN apk add --no-cache make && go install github.com/air-verse/air@v1.67.6
+# The mounted checkout has .git but the image has no git binary.
+ENV GOFLAGS=-buildvcs=false
+WORKDIR /app
+# Bind mounts do not always deliver file events, so poll for changes.
+CMD ["air", "--build.poll", "true", "--build.poll_interval", "500"]
+
+# Development container of the dashboard, with web/ mounted at /app/web.
+# compose.yaml builds this stage; never use it for production.
+FROM node:24-alpine AS web-dev
+COPY --from=oven/bun:1.4.5-alpine /usr/local/bin/bun /usr/local/bin/bun
+WORKDIR /app/web
+EXPOSE 3000
+CMD ["sh", "-c", "bun install --frozen-lockfile && exec bun run dev --host 0.0.0.0 --port 3000 --strictPort --no-tui"]
+
 # Production image: static binaries on a distroless base, without Air or the
-# Go toolchain. Build with `make image`.
+# Go toolchain. Build with `make image`, which takes the last stage.
 FROM golang:1.26.12-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./

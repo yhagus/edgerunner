@@ -122,9 +122,11 @@ db-seed:
 db-status:
 	go run ./cmd/migrate status
 
+# Leaves the runner image alone, which can take many minutes to rebuild.
 .PHONY: dev
 dev:
-	docker compose up --build
+	docker compose build app web
+	docker compose up
 
 .PHONY: observability
 observability:

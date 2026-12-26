@@ -8,7 +8,7 @@ repository root unless a section says otherwise.
 
 ## Local setup
 
-Docker Compose can run the API and its dependencies. You need Go 1.26.12
+Docker Compose can run the API, the dashboard and their dependencies. You need Go 1.26.12
 or later to run the server, tests or Go tools on the host.
 If you don't have a local `.env`, copy [`.env.example`](../.env.example) to
 `.env` and replace each placeholder with a different value.
@@ -20,9 +20,14 @@ access and run `go mod download` here. Keep the generated files.
 
 ## Development in Docker
 
-The application runs in a container with Air, next to its dependencies.
-You need Docker only; `compose.override.yaml` builds `Dockerfile.dev`,
-mounts this directory and rebuilds the server when you save a file.
+The API runs in a container with Air and the dashboard in one with the Nuxt
+dev server, next to their dependencies. You need Docker only; `compose.yaml`
+builds the `dev` and `web-dev` stages of `Dockerfile` and mounts the sources,
+so both update when you save a file. It also builds the [runner image](#runner-image)
+and gives the API container the Docker socket, so that agent turns and Test
+Runs work. **That container controls your Docker Engine**, see
+[Runner host](#runner-host). Run Compose from the repository root: the
+Workspaces of the runners are mounted by that path.
 
 ```sh
 docker compose up -d --wait
@@ -31,14 +36,19 @@ docker compose exec app make db-seed
 docker compose logs -f app
 ```
 
-The first start downloads modules and compiles the server, so `--wait`
-can take a few minutes. Inside Compose the application reaches its
+The first start builds the runner image with its browsers, downloads modules
+and packages and compiles the server. That can take many minutes on a slow
+connection. Then open the dashboard at http://localhost:3000. Inside Compose the application reaches its
 dependencies by service name, through the `environment` addresses in
-`compose.override.yaml`, while `.env` still supplies secrets. Run other
+`compose.yaml`, while `.env` still supplies secrets. Run other
 project commands with `docker compose exec app`, such as
 `docker compose exec app make db-status`.
 Tests start their own containers, so run `make test` on the host with Go.
-`make dev` runs `docker compose up --build` in the foreground.
+`make dev` rebuilds the images of the two development containers and runs
+`docker compose up` in the foreground. It leaves the runner image alone, which
+can take many minutes to rebuild. The database is in the volume
+`postgres-data`: `docker compose down` keeps it and `docker compose down -v`
+deletes it.
 
 Run `make db-migrate` and `make db-seed` before accepting registrations.
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
@@ -74,8 +84,11 @@ second terminal. To run tests or use the agent, follow the
 
 ## Web dashboard
 
-The dashboard lives in `web/`. With the API running, `cd web && bun install && bun run dev`
-serves it at http://localhost:3000. See the [dashboard guide](../web/README.md).
+The dashboard lives in `web/`. The Compose service `web` serves it at
+http://localhost:3000, also when the API runs on the host: start it alone with
+`docker compose up -d --wait web`. To run it on the host instead, stop that
+service with `docker compose stop web`, then run
+`cd web && bun install && bun run dev`. See the [dashboard guide](../web/README.md).
 
 ## Run the sample tests
 
@@ -87,17 +100,7 @@ root-level control of that host. Review the [host requirements](#runner-host)
 and [network rules](#runner-network) first. The [runner image](#runner-image)
 supports Linux containers on amd64 and arm64.
 
-After the [quick start](../README.md#quick-start), leave the dashboard and
-database running. The development container has no Docker socket, so stop
-just the app and run the server from the same checkout on the host.
-You need Make and Go 1.26.12 or later. If you already run the server on
-the host, stop it with Ctrl+C and skip the first command.
-
-```sh
-docker compose stop app
-make runner-image
-go run ./cmd/server
-```
+The [quick start](../README.md#quick-start) is all the setup you need.
 
 1. In your project, open **Environments** and choose **Create Target Environment**.
    Enter a name and the web and API base URLs of a deployment you can test.
@@ -108,7 +111,18 @@ go run ./cmd/server
 
 To ask the agent to explore the deployment, configure an [Auth Profile](#auth-profiles)
 with your provider's endpoint, token and model, then start a [Chat Thread](#chat-threads).
-To return to the Compose setup, stop the host server with Ctrl+C and run
+
+To run the server on the host instead, you need Make and Go 1.26.12 or later.
+If your Docker Engine does not listen on `/var/run/docker.sock`, set
+[`DOCKER_HOST`](#runner-host) in `.env` first.
+
+```sh
+docker compose stop app
+make runner-image
+go run ./cmd/server
+```
+
+To return to Compose, stop that server with Ctrl+C and run
 `docker compose start app`.
 
 ## Production image
@@ -516,7 +530,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `RUNNER_NETWORK` | `edgerunner-runner` | Private Docker network that runners join; created when it is missing |
 | `RUNNER_ALLOWED_NETWORKS` | empty | What runners may reach besides the public internet: comma-separated addresses or CIDR networks, each with an optional port, such as `10.1.0.0/16,10.2.3.4:8443` |
 | `RUNNER_HOST_WORKSPACE_ROOT` | empty | `WORKSPACE_ROOT` as the Docker host sees it, when the server runs in a container and the path differs |
-| `DOCKER_HOST` | the local socket | Docker Engine that runs the runners; the other variables of the Docker CLI work too, its contexts do not |
+| `DOCKER_HOST` | empty | Docker Engine that runs the runners, such as `unix:///run/user/1000/docker.sock`; empty means the local socket, `/var/run/docker.sock`. See [Runner host](#runner-host) |
 | `RUNNER_MAX_CONCURRENT` | `2` | Runners at once over all processes, 1–100. This and the next five apply until an administrator changes one, see [Guardrails](#guardrails) |
 | `RUNNER_TURN_TIMEOUT` | `15m` | Longest Chat Thread turn, at most `8h` |
 | `RUNNER_RUN_TIMEOUT` | `30m` | Longest Test Run, at most `8h` |
@@ -660,7 +674,12 @@ control plane. `internal/runner/protocol` documents the protocol,
 ### Runner image
 
 `make runner-image` builds it as `edgerunner-runner:latest` (override the
-tag with `RUNNER_IMAGE=`) on the Docker host, for amd64 or arm64. The server
+tag with `RUNNER_IMAGE=`) on the Docker host, for amd64 or arm64.
+`docker compose up` does so when the image is missing, and
+`docker compose build runner` again after a change. All of them build on
+the active engine of your Docker CLI. For a server on the host, make sure that
+this is the engine of its `DOCKER_HOST`: the CLI does not read that from
+`.env`. The server
 does not pull images: build or pull `RUNNER_IMAGE` on the host before you
 start it, and again with each release, because the server and the image must
 speak the same protocol version. The image holds a pinned Claude Code, the
@@ -682,8 +701,22 @@ In a container, mount the socket and let the server's user open it (`-v
 /var/run/docker.sock:/var/run/docker.sock --group-add <group of the socket>`).
 The engine mounts Workspaces by their path on its host, so the simplest setup
 gives `WORKSPACE_ROOT` the same path inside and outside the container (`-v
-/srv/qa:/srv/qa`). Otherwise set `RUNNER_HOST_WORKSPACE_ROOT`. The development
-container has no socket: run the server on the host to try real runners.
+/srv/qa:/srv/qa`). Otherwise set `RUNNER_HOST_WORKSPACE_ROOT`. `compose.yaml`
+does this for the development container, with the socket at
+`/var/run/docker.sock`; set `DOCKER_SOCKET` in `.env` when the engine has it
+elsewhere.
+
+A server on the host uses the engine at `/var/run/docker.sock`. Set
+`DOCKER_HOST` when yours listens elsewhere, for example with rootless Docker;
+`compose.yaml` overrides it in the development container. The server ignores
+the contexts of the Docker CLI, but `docker context inspect` prints the address
+of the active one. `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+`DOCKER_API_VERSION` count too, in the process environment only and not in
+`.env`.
+
+When the engine does not answer or has no runner image, the server logs a
+warning at startup and starts anyway: only agent turns and Test Runs fail. A
+process in the `api` role starts no runners and does not check.
 
 A container starts as root with the capabilities to mount and to set up its
 network. It makes all mounts noexec and Tracked Repositories read-only,
