@@ -133,8 +133,9 @@ type ChatTurnRepo interface {
 	// UnusedTranscripts lists artifacts of owner type ChatTranscriptOwner from
 	// before the given time that no Chat Thread refers to.
 	UnusedTranscripts(ctx context.Context, before time.Time, limit int) ([]string, error)
-	// ChatThread returns a thread of the Project, or NotFound.
-	ChatThread(ctx context.Context, projectID, id string) (ChatThread, error)
+	// ChatConversation returns what the next turn of a thread continues from,
+	// whoever created the thread, or NotFound.
+	ChatConversation(ctx context.Context, threadID string) (ChatConversation, error)
 	TargetEnvironments(ctx context.Context, projectID, id string) ([]TargetEnvironment, error)
 	ProjectAccessReader
 }
@@ -653,13 +654,13 @@ func (uc *ChatTurnRunner) abandon(ctx context.Context, id string) error {
 		return fmt.Errorf("read chat turn: %w", err)
 	}
 	uc.Logger.WarnContext(ctx, "chat turn interrupted by the end of its worker", "turn_id", turn.ID)
-	thread, err := uc.Repo.ChatThread(ctx, turn.ProjectID, turn.ThreadID)
+	conversation, err := uc.Repo.ChatConversation(ctx, turn.ThreadID)
 	if err != nil && !errors.Is(err, NotFound) { // finish finds out that it was deleted.
-		return fmt.Errorf("read chat thread: %w", err)
+		return fmt.Errorf("read conversation of chat thread: %w", err)
 	}
 	end := failed(ChatInterrupted)
 	end.Activity = turn.Activity
-	end.Activity.Items = append(end.Activity.Items, notSaved(thread.Conversation))
+	end.Activity.Items = append(end.Activity.Items, notSaved(conversation))
 	end.Activity.Seq++
 	if turn.StartedAt != nil {
 		end.Usage.Duration = time.Since(*turn.StartedAt)

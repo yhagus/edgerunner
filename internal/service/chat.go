@@ -18,11 +18,17 @@ import (
 	"edgerunner/internal/biz"
 )
 
-// ChatThreadService serves the Chat Threads of Projects.
+// ChatThreadService serves the Chat Threads of Projects, each to its creator
+// only.
 type ChatThreadService struct {
 	v1.UnimplementedChatThreadServiceServer
 	Chats biz.ChatUsecase
 	Auth  *biz.AuthUsecase
+}
+
+// thread returns a Chat Thread that the current user created, or NotFound.
+func (s *ChatThreadService) thread(ctx context.Context, projectID, id string) (biz.ChatThread, error) {
+	return s.Chats.Repo.ChatThread(ctx, projectID, Current(ctx).Profile.ID, id)
 }
 
 // ChatEventsPath returns the path of the live events of a Chat Thread.
@@ -36,7 +42,7 @@ func (s *ChatThreadService) ListChatThreads(ctx context.Context, in *v1.ListChat
 		return nil, err
 	}
 	limit := int(in.GetLimit())
-	threads, err := s.Chats.Repo.ChatThreads(ctx, in.ProjectId, after, limit+1)
+	threads, err := s.Chats.Repo.ChatThreads(ctx, in.ProjectId, Current(ctx).Profile.ID, after, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +80,7 @@ func parseThreadCursor(token string) (biz.ChatThreadCursor, error) {
 }
 
 func (s *ChatThreadService) GetChatThread(ctx context.Context, in *v1.GetChatThreadRequest) (*v1.ChatThreadView, error) {
-	thread, err := s.Chats.Repo.ChatThread(ctx, in.ProjectId, in.Id)
+	thread, err := s.thread(ctx, in.ProjectId, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +105,7 @@ func (s *ChatThreadService) UpdateChatThread(ctx context.Context, in *v1.UpdateC
 	if err != nil {
 		return nil, err
 	}
-	thread, err := s.Chats.Update(ctx, in.ProjectId, in.Id, biz.ChatThreadPatch{Title: in.Title, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides})
+	thread, err := s.Chats.Update(ctx, in.ProjectId, Current(ctx).Profile.ID, in.Id, biz.ChatThreadPatch{Title: in.Title, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides})
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +113,7 @@ func (s *ChatThreadService) UpdateChatThread(ctx context.Context, in *v1.UpdateC
 }
 
 func (s *ChatThreadService) DeleteChatThread(ctx context.Context, in *v1.DeleteChatThreadRequest) (*v1.DeleteChatThreadResponse, error) {
-	if err := s.Chats.Delete(ctx, in.ProjectId, in.Id); err != nil {
+	if err := s.Chats.Delete(ctx, in.ProjectId, Current(ctx).Profile.ID, in.Id); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteChatThreadResponse{}, nil
@@ -139,10 +145,11 @@ func (s *ChatThreadService) ListChatTurns(ctx context.Context, in *v1.ListChatTu
 			return nil, &biz.InvalidField{Code: biz.InvalidChatRequest, Field: "pageToken", Reason: "Not a token of this list"}
 		}
 	}
-	if _, err := s.Chats.Repo.ChatThread(ctx, in.ProjectId, in.ThreadId); err != nil {
+	thread, err := s.thread(ctx, in.ProjectId, in.ThreadId)
+	if err != nil {
 		return nil, err
 	}
-	turns, err := s.Chats.Repo.ChatTurns(ctx, in.ThreadId, before, int(in.GetLimit()))
+	turns, err := s.Chats.Repo.ChatTurns(ctx, thread, before, int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
@@ -157,10 +164,11 @@ func (s *ChatThreadService) ListChatTurns(ctx context.Context, in *v1.ListChatTu
 }
 
 func (s *ChatThreadService) GetChatTurn(ctx context.Context, in *v1.GetChatTurnRequest) (*v1.ChatTurnView, error) {
-	if _, err := s.Chats.Repo.ChatThread(ctx, in.ProjectId, in.ThreadId); err != nil {
+	thread, err := s.thread(ctx, in.ProjectId, in.ThreadId)
+	if err != nil {
 		return nil, err
 	}
-	turn, err := s.Chats.Repo.ChatTurn(ctx, in.ThreadId, in.Id)
+	turn, err := s.Chats.Repo.ChatTurn(ctx, thread, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +185,7 @@ func (s *ChatThreadService) GetChatTurn(ctx context.Context, in *v1.GetChatTurnR
 }
 
 func (s *ChatThreadService) CancelChatTurn(ctx context.Context, in *v1.CancelChatTurnRequest) (*v1.ChatTurnView, error) {
-	turn, err := s.Chats.Cancel(ctx, in.ProjectId, in.Id, in.TurnId)
+	turn, err := s.Chats.Cancel(ctx, in.ProjectId, Current(ctx).Profile.ID, in.Id, in.TurnId)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +193,7 @@ func (s *ChatThreadService) CancelChatTurn(ctx context.Context, in *v1.CancelCha
 }
 
 func (s *ChatThreadService) CreateChatEventLink(ctx context.Context, in *v1.CreateChatEventLinkRequest) (*v1.CreateChatEventLinkResponse, error) {
-	if _, err := s.Chats.Repo.ChatThread(ctx, in.ProjectId, in.Id); err != nil {
+	if _, err := s.thread(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
 	path := ChatEventsPath(in.ProjectId, in.Id)

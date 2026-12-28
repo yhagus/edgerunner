@@ -138,17 +138,27 @@ func (c chatStage) ask(t *testing.T, thread string, by support.Account, prompt s
 	return c.await(t, c.send(t, thread, by, prompt), chatTurn.ended)
 }
 
+// sendAs sends a prompt in a thread of c.account as somebody else, which only
+// threads from before they were private have.
+func (c chatStage) sendAs(t *testing.T, thread string, by support.Account, prompt string, fields map[string]any) chatTurn {
+	t.Helper()
+	c.stack.State.SetChatThreadCreator(t, thread, by.ID)
+	defer c.stack.State.SetChatThreadCreator(t, thread, c.account.ID)
+	var turn chatTurn
+	c.post(t, thread, by, prompt, fields).Want(t, 201, &turn)
+	return turn
+}
+
 // watch opens the event stream of a thread through its signed URL.
 func (c chatStage) watch(t *testing.T, thread string, by support.Account, lastEventID string) *viewer {
 	t.Helper()
-	var link struct{ URL string }
-	c.srv.Do(t, "POST", c.threads()+"/"+thread+"/event-links", by.AccessToken, nil).Want(t, 201, &link)
+	link := c.eventLink(t, thread, by)
 	if lastEventID != "" {
-		link.URL += "?lastEventId=" + lastEventID
+		link += "?lastEventId=" + lastEventID
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
-	req, err := http.NewRequestWithContext(ctx, "GET", c.srv.URL+link.URL, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", c.srv.URL+link, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,10 +270,9 @@ func TestChatTurnStreamsAndStays(t *testing.T) {
 		{Tool: &fake.Tool{Name: "list_env_secret_names"}},
 		{Text: "Two cases are missing."},
 	}})
-	watcher := c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 
 	thread := c.thread(t)
-	early := c.watch(t, thread.ID, watcher, "")
+	early := c.watch(t, thread.ID, c.account, "")
 	sent := c.send(t, thread.ID, c.account, "Find gaps\nin the login tests")
 	if sent.Status != "queued" || sent.Number != 1 || sent.User.ID != c.account.ID || sent.Model != "claude-sonnet" {
 		t.Errorf("sent turn = %+v", sent)
@@ -301,19 +310,20 @@ func TestChatTurnStreamsAndStays(t *testing.T) {
 	if turn.Assets.Status != "unchanged" || turn.TargetEnvironmentName != "dev" {
 		t.Errorf("assets %+v of environment %q", turn.Assets, turn.TargetEnvironmentName)
 	}
-	// Somebody who comes later sees the same.
-	wantItems(t, "replayed items", items(c.watch(t, thread.ID, watcher, "").follow(t, sent.ID), sent.ID), want)
+	// Who comes later sees the same.
+	wantItems(t, "replayed items", items(c.watch(t, thread.ID, c.account, "").follow(t, sent.ID), sent.ID), want)
 
-	c.srv.Do(t, "GET", c.threads()+"/"+thread.ID, watcher.AccessToken, nil).Want(t, 200, &thread)
+	c.srv.Do(t, "GET", c.threads()+"/"+thread.ID, c.account.AccessToken, nil).Want(t, 200, &thread)
 	if thread.Title != "Find gaps" || thread.ActiveTurn != nil || thread.CreatedBy.ID != c.account.ID {
 		t.Errorf("thread = %+v, want the title of the first prompt and no active turn", thread)
 	}
 	c.wantNothingLeft(t, thread.ID)
 }
 
-// Another user continues the conversation with their own Agent Profile and
-// personal Auth Profile, and neither shows up elsewhere.
-func TestChatThreadContinuesForAnotherUser(t *testing.T) {
+// A thread from before threads were private has turns of other users, each with
+// their own Agent Profile and personal Auth Profile. Its creator alone keeps all
+// of the conversation, and an accepted turn of somebody else still runs.
+func TestChatThreadKeepsEarlierTurnsOfOthers(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	c := newChatStage(t, stack, stack.Start(t))
@@ -326,18 +336,24 @@ func TestChatThreadContinuesForAnotherUser(t *testing.T) {
 
 	thread := c.thread(t)
 	first := c.ask(t, thread.ID, c.account, "Remember the number 7")
-	var second chatTurn
-	c.post(t, thread.ID, colleague, "Which number?", map[string]any{"authProfileId": personal.ID, "model": "claude-opus[1m]"}).Want(t, 201, &second)
+	second := c.sendAs(t, thread.ID, colleague, "Which number?", map[string]any{"authProfileId": personal.ID, "model": "claude-opus[1m]"})
 	if second.AuthProfileID != personal.ID {
 		t.Errorf("the sender sees Auth Profile %q, want %q", second.AuthProfileID, personal.ID)
 	}
-	second = c.await(t, second, chatTurn.ended) // As the first user.
+	second = c.await(t, second, chatTurn.ended) // As the creator.
 	if second.Status != "completed" || second.User.ID != colleague.ID || second.Model != "claude-opus[1m]" || second.AuthProfileID != "" {
 		t.Errorf("second turn = %+v, want it completed for the colleague without naming the profile", second)
 	}
 	if first.Usage.CostUsd != 0.01 || second.Usage.CostUsd != 0.01 {
 		t.Errorf("costs = %v and %v, want 0.01 each", first.Usage.CostUsd, second.Usage.CostUsd)
 	}
+
+	var history struct{ Items []chatTurn }
+	c.srv.Do(t, "GET", c.threads()+"/"+thread.ID+"/turns", c.account.AccessToken, nil).Want(t, 200, &history)
+	if turns := history.Items; len(turns) != 2 || turns[0].User.ID != colleague.ID || turns[0].Prompt != "Which number?" || turns[1].User.ID != c.account.ID {
+		t.Errorf("history = %+v, want the turns of both users", turns)
+	}
+	c.wantHidden(t, "a user who sent a turn", colleague, thread.ID, second.ID, everything)
 
 	requests := stack.RunnerRequests(t)
 	if len(requests) != 2 {
@@ -403,33 +419,33 @@ func TestChatThreadHasOneActiveTurn(t *testing.T) {
 	c := newChatStage(t, stack, stack.Start(t))
 	stack.ScriptRunner(t, fake.Script{Match: "Never stop", Turn: []fake.Step{
 		{Write: &fake.File{Path: "tests/api/half.spec.ts", Content: "// half\n"}}, {Text: "Working"}, {Hang: fake.HangUntilCancelled}}})
-	colleague, watcher := c.member(t, c.srv.NewAccount(t, biz.RoleQAEngineer)), c.member(t, c.srv.SignIn(t, biz.RoleViewer))
+	viewer := c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 
 	thread := c.thread(t)
 	running := c.send(t, thread.ID, c.account, "Never stop")
 	c.await(t, running, func(turn chatTurn) bool { return len(turn.Items) == 2 })
 
-	busy := c.post(t, thread.ID, colleague, "Me too", nil)
+	busy := c.post(t, thread.ID, c.account, "Another one", nil)
 	busy.WantError(t, 409, "CHAT_THREAD_BUSY")
 	if body := string(busy.Body); !strings.Contains(body, running.User.Name) {
 		t.Errorf("the conflict does not say who is busy: %s", body)
 	}
 	c.srv.Do(t, "DELETE", c.threads()+"/"+thread.ID, c.account.AccessToken, nil).WantError(t, 409, "CHAT_THREAD_BUSY")
-	c.srv.Do(t, "GET", c.threads()+"/"+thread.ID, watcher.AccessToken, nil).Want(t, 200, &thread)
+	c.srv.Do(t, "GET", c.threads()+"/"+thread.ID, c.account.AccessToken, nil).Want(t, 200, &thread)
 	if active := thread.ActiveTurn; active == nil || active.ID != running.ID || active.Status != "running" || active.User.ID != c.account.ID {
 		t.Errorf("active turn = %+v, want %s", active, running.ID)
 	}
 	// Other threads are free.
-	if other := c.ask(t, c.thread(t).ID, colleague, "Elsewhere"); other.Status != "completed" {
+	if other := c.ask(t, c.thread(t).ID, c.account, "Elsewhere"); other.Status != "completed" {
 		t.Errorf("turn in another thread = %+v", other)
 	}
 
 	cancel := c.threads() + "/" + thread.ID + "/cancel"
-	c.srv.Do(t, "POST", cancel, watcher.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
-	c.post(t, thread.ID, watcher, "Hello", nil).WantError(t, 403, "AUTH_FORBIDDEN")
-	c.srv.Do(t, "POST", cancel, colleague.AccessToken, map[string]any{"turnId": unknownID}).WantError(t, 409, "CHAT_THREAD_IDLE")
-	stream := c.watch(t, thread.ID, watcher, "")
-	c.srv.Do(t, "POST", cancel, colleague.AccessToken, map[string]any{"turnId": running.ID}).Want(t, 200, nil)
+	c.srv.Do(t, "POST", cancel, viewer.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
+	c.post(t, thread.ID, viewer, "Hello", nil).WantError(t, 403, "AUTH_FORBIDDEN")
+	c.srv.Do(t, "POST", cancel, c.account.AccessToken, map[string]any{"turnId": unknownID}).WantError(t, 409, "CHAT_THREAD_IDLE")
+	stream := c.watch(t, thread.ID, c.account, "")
+	c.srv.Do(t, "POST", cancel, c.account.AccessToken, map[string]any{"turnId": running.ID}).Want(t, 200, nil)
 	stream.follow(t, running.ID)
 
 	ended := c.turn(t, thread.ID, running.ID)
@@ -445,7 +461,7 @@ func TestChatThreadHasOneActiveTurn(t *testing.T) {
 	if args := requests[len(requests)-1].Args; !slices.Contains(args, "--resume") {
 		t.Errorf("the turn after a cancelled one starts over: %v", args)
 	}
-	c.srv.Do(t, "POST", cancel, colleague.AccessToken, nil).WantError(t, 409, "CHAT_THREAD_IDLE")
+	c.srv.Do(t, "POST", cancel, c.account.AccessToken, nil).WantError(t, 409, "CHAT_THREAD_IDLE")
 }
 
 // Of prompts sent at the same moment, one wins.

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"edgerunner/internal/biz"
 	"edgerunner/internal/runner/fake"
 	"edgerunner/tests/support"
 )
@@ -134,9 +133,8 @@ func TestManageChatThreads(t *testing.T) {
 	c := newChatStage(t, stack, stack.Start(t))
 	since := support.AuditClock()
 	first, second, third := c.thread(t), c.thread(t), c.thread(t)
-	viewer := c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 
-	stream := c.watch(t, first.ID, viewer, "")
+	stream := c.watch(t, first.ID, c.account, "")
 	c.srv.Do(t, "PATCH", c.threads()+"/"+first.ID, c.account.AccessToken, map[string]any{"title": "  Login review "}).Want(t, 200, &first)
 	if first.Title != "Login review" {
 		t.Errorf("title = %q", first.Title)
@@ -155,7 +153,7 @@ func TestManageChatThreads(t *testing.T) {
 			Items         []chatThread
 			NextPageToken string
 		}
-		c.srv.Do(t, "GET", c.threads()+"?limit=2"+page, viewer.AccessToken, nil).Want(t, 200, &list)
+		c.srv.Do(t, "GET", c.threads()+"?limit=2"+page, c.account.AccessToken, nil).Want(t, 200, &list)
 		for _, thread := range list.Items {
 			ids, titles = append(ids, thread.ID), append(titles, thread.Title)
 		}
@@ -167,7 +165,7 @@ func TestManageChatThreads(t *testing.T) {
 	if !slices.Equal(ids, []string{first.ID, second.ID, third.ID}) || !slices.Equal(titles, []string{"Login review", "A question", ""}) {
 		t.Errorf("threads = %v %q, want the latest first", ids, titles)
 	}
-	c.srv.Do(t, "GET", c.threads()+"?pageToken=x", viewer.AccessToken, nil).WantError(t, 400, "VALIDATION_FAILED")
+	c.srv.Do(t, "GET", c.threads()+"?pageToken=x", c.account.AccessToken, nil).WantError(t, 400, "VALIDATION_FAILED")
 
 	for _, body := range []map[string]any{
 		{}, {"targetEnvironmentId": "x"},
@@ -190,7 +188,7 @@ func TestManageChatThreads(t *testing.T) {
 	}
 
 	// Viewers of a deleted thread learn that it is over.
-	stream = c.watch(t, first.ID, viewer, "")
+	stream = c.watch(t, first.ID, c.account, "")
 	c.srv.Do(t, "DELETE", c.threads()+"/"+first.ID, c.account.AccessToken, nil).Want(t, 204, nil)
 	for last := ""; last != "deleted"; {
 		event, ok := stream.next()
@@ -200,7 +198,7 @@ func TestManageChatThreads(t *testing.T) {
 		last = event.Type
 	}
 	stream.wantEnd(t)
-	c.srv.Do(t, "GET", c.threads()+"/"+first.ID, viewer.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+	c.srv.Do(t, "GET", c.threads()+"/"+first.ID, c.account.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 
 	var actions []string
 	for _, event := range stack.State.AuditEvents(t, since) {
