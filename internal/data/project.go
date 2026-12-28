@@ -39,9 +39,13 @@ func projectError(err error) error {
 	return err
 }
 
+// projectColumns are those of a Project with what is known of its owner, for
+// queries that start with projectsWithOwners.
+const projectColumns = "projects.*, users.name AS owner_name, users.deactivated_at IS NOT NULL AS owner_deactivated"
+
 // projectsWithOwners selects Projects with what is known of their owners.
 func projectsWithOwners(db *gorm.DB) *gorm.DB {
-	return db.Model(&project{}).Select("projects.*, users.name AS owner_name, users.deactivated_at IS NOT NULL AS owner_deactivated").
+	return db.Model(&project{}).Select(projectColumns).
 		Joins("LEFT JOIN users ON users.id = projects.owner_id")
 }
 
@@ -114,7 +118,7 @@ func (s *Store) ListProjects(ctx context.Context, userID string, filter biz.Proj
 		Relationship string
 	}
 	err := projectsWithOwners(matching).
-		Select(`projects.*, users.name AS owner_name, CASE
+		Select(projectColumns+`, CASE
 			WHEN projects.owner_id = ? THEN 'owner'
 			WHEN EXISTS (SELECT FROM project_members WHERE project_id = projects.id AND user_id = ?) THEN 'member'
 			ELSE '' END AS relationship`, userID, userID).
