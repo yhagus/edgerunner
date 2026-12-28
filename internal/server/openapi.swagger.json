@@ -73,12 +73,12 @@
       "description": "QaAssetService reads and edits the QA Asset files of a Project. Every\nchange is a commit in the Project's internal Git repository, attributed to\nthe caller.\n\nReads work as in RepositoryExplorerService. ref is a commit SHA, for looking\nat the past; empty means the latest commit."
     },
     {
-      "name": "QaFindingService",
-      "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
-    },
-    {
       "name": "TestRunService",
       "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:\n    {reason, user: {id, name}} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+    },
+    {
+      "name": "QaFindingService",
+      "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
     },
     {
       "name": "RunPresetService",
@@ -2813,6 +2813,128 @@
             "in": "path",
             "required": true,
             "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft": {
+      "get": {
+        "operationId": "QaFindingService_GetFindingPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FindingPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "put": {
+        "operationId": "QaFindingService_SaveFindingPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FindingPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceSaveFindingPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/review": {
+      "post": {
+        "operationId": "QaFindingService_ReviewFindingPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FindingPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceReviewFindingPublicationDraftBody"
+            }
           }
         ],
         "tags": [
@@ -6754,6 +6876,49 @@
         }
       }
     },
+    "QaFindingServiceReviewFindingPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "acknowledgePersonalInformation": {
+          "type": "boolean"
+        }
+      }
+    },
+    "QaFindingServiceSaveFindingPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "internalName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "relatedRunId": {
+          "type": "string"
+        }
+      }
+    },
     "QaFindingServiceUpdateQaFindingBody": {
       "type": "object",
       "properties": {
@@ -8294,6 +8459,51 @@
         },
         "markdown": {
           "type": "string"
+        }
+      }
+    },
+    "v1FindingPublicationDraft": {
+      "type": "object",
+      "properties": {
+        "internalName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "relatedRunId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "textIssues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PublicationTextIssue"
+          }
         }
       }
     },

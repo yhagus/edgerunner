@@ -12,9 +12,12 @@ import (
 // QAFindingService serves the QA Findings of a Project.
 type QAFindingService struct {
 	v1.UnimplementedQaFindingServiceServer
-	Findings biz.QAFindingUsecase
-	Chats    biz.ChatThreadOwners
-	Projects biz.ProjectRepo
+	Findings     biz.QAFindingUsecase
+	Chats        biz.ChatThreadOwners
+	Projects     biz.ProjectRepo
+	Drafts       findingDraftRepo
+	Environments biz.TargetEnvironmentRepo
+	Secrets      biz.EnvironmentSecretUsecase
 }
 
 func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFindingsRequest) (*v1.ListQaFindingsResponse, error) {

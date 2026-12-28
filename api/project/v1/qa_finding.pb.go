@@ -1574,11 +1574,319 @@ func (x *ExportQaFindingResponse) GetMarkdown() string {
 	return ""
 }
 
+type FindingPublicationDraft struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	InternalName  string                  `protobuf:"bytes,1,opt,name=internal_name,json=internalName,proto3" json:"internal_name,omitempty"`
+	Title         string                  `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Steps         []string                `protobuf:"bytes,4,rep,name=steps,proto3" json:"steps,omitempty"`
+	Environment   string                  `protobuf:"bytes,5,opt,name=environment,proto3" json:"environment,omitempty"`
+	Expected      string                  `protobuf:"bytes,6,opt,name=expected,proto3" json:"expected,omitempty"`
+	Actual        string                  `protobuf:"bytes,7,opt,name=actual,proto3" json:"actual,omitempty"`
+	RelatedRunId  string                  `protobuf:"bytes,8,opt,name=related_run_id,json=relatedRunId,proto3" json:"related_run_id,omitempty"`
+	Revision      string                  `protobuf:"bytes,9,opt,name=revision,proto3" json:"revision,omitempty"`
+	Reviewed      bool                    `protobuf:"varint,10,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
+	TextIssues    []*PublicationTextIssue `protobuf:"bytes,11,rep,name=text_issues,json=textIssues,proto3" json:"text_issues,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindingPublicationDraft) Reset() {
+	*x = FindingPublicationDraft{}
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindingPublicationDraft) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindingPublicationDraft) ProtoMessage() {}
+
+func (x *FindingPublicationDraft) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindingPublicationDraft.ProtoReflect.Descriptor instead.
+func (*FindingPublicationDraft) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *FindingPublicationDraft) GetInternalName() string {
+	if x != nil {
+		return x.InternalName
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetSteps() []string {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *FindingPublicationDraft) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetExpected() string {
+	if x != nil {
+		return x.Expected
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetActual() string {
+	if x != nil {
+		return x.Actual
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetRelatedRunId() string {
+	if x != nil {
+		return x.RelatedRunId
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *FindingPublicationDraft) GetReviewed() bool {
+	if x != nil {
+		return x.Reviewed
+	}
+	return false
+}
+
+func (x *FindingPublicationDraft) GetTextIssues() []*PublicationTextIssue {
+	if x != nil {
+		return x.TextIssues
+	}
+	return nil
+}
+
+type SaveFindingPublicationDraftRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	InternalName  string                 `protobuf:"bytes,3,opt,name=internal_name,json=internalName,proto3" json:"internal_name,omitempty"`
+	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Steps         []string               `protobuf:"bytes,6,rep,name=steps,proto3" json:"steps,omitempty"`
+	Environment   string                 `protobuf:"bytes,7,opt,name=environment,proto3" json:"environment,omitempty"`
+	Expected      string                 `protobuf:"bytes,8,opt,name=expected,proto3" json:"expected,omitempty"`
+	Actual        string                 `protobuf:"bytes,9,opt,name=actual,proto3" json:"actual,omitempty"`
+	RelatedRunId  string                 `protobuf:"bytes,10,opt,name=related_run_id,json=relatedRunId,proto3" json:"related_run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveFindingPublicationDraftRequest) Reset() {
+	*x = SaveFindingPublicationDraftRequest{}
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveFindingPublicationDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveFindingPublicationDraftRequest) ProtoMessage() {}
+
+func (x *SaveFindingPublicationDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveFindingPublicationDraftRequest.ProtoReflect.Descriptor instead.
+func (*SaveFindingPublicationDraftRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetInternalName() string {
+	if x != nil {
+		return x.InternalName
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetSteps() []string {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetExpected() string {
+	if x != nil {
+		return x.Expected
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetActual() string {
+	if x != nil {
+		return x.Actual
+	}
+	return ""
+}
+
+func (x *SaveFindingPublicationDraftRequest) GetRelatedRunId() string {
+	if x != nil {
+		return x.RelatedRunId
+	}
+	return ""
+}
+
+type ReviewFindingPublicationDraftRequest struct {
+	state                          protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId                      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id                             string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Revision                       string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	AcknowledgePersonalInformation bool                   `protobuf:"varint,4,opt,name=acknowledge_personal_information,json=acknowledgePersonalInformation,proto3" json:"acknowledge_personal_information,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
+}
+
+func (x *ReviewFindingPublicationDraftRequest) Reset() {
+	*x = ReviewFindingPublicationDraftRequest{}
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewFindingPublicationDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewFindingPublicationDraftRequest) ProtoMessage() {}
+
+func (x *ReviewFindingPublicationDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_qa_finding_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewFindingPublicationDraftRequest.ProtoReflect.Descriptor instead.
+func (*ReviewFindingPublicationDraftRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ReviewFindingPublicationDraftRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ReviewFindingPublicationDraftRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReviewFindingPublicationDraftRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *ReviewFindingPublicationDraftRequest) GetAcknowledgePersonalInformation() bool {
+	if x != nil {
+		return x.AcknowledgePersonalInformation
+	}
+	return false
+}
+
 var File_api_project_v1_qa_finding_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/project/v1/qa_finding.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1capi/project/v1/project.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x05\n" +
+	"\x1fapi/project/v1/qa_finding.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1capi/project/v1/project.proto\x1a\x1dapi/project/v1/test_run.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x05\n" +
 	"\rQaFindingView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1734,11 +2042,47 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"Q\n" +
 	"\x17ExportQaFindingResponse\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1a\n" +
-	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown2\xf4\t\n" +
+	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\"\x87\x03\n" +
+	"\x17FindingPublicationDraft\x12#\n" +
+	"\rinternal_name\x18\x01 \x01(\tR\finternalName\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
+	"\x05steps\x18\x04 \x03(\tR\x05steps\x12 \n" +
+	"\venvironment\x18\x05 \x01(\tR\venvironment\x12\x1a\n" +
+	"\bexpected\x18\x06 \x01(\tR\bexpected\x12\x16\n" +
+	"\x06actual\x18\a \x01(\tR\x06actual\x12$\n" +
+	"\x0erelated_run_id\x18\b \x01(\tR\frelatedRunId\x12\x1a\n" +
+	"\brevision\x18\t \x01(\tR\brevision\x12\x1a\n" +
+	"\breviewed\x18\n" +
+	" \x01(\bR\breviewed\x12E\n" +
+	"\vtext_issues\x18\v \x03(\v2$.api.project.v1.PublicationTextIssueR\n" +
+	"textIssues\"\xc2\x02\n" +
+	"\"SaveFindingPublicationDraftRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12#\n" +
+	"\rinternal_name\x18\x03 \x01(\tR\finternalName\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x14\n" +
+	"\x05steps\x18\x06 \x03(\tR\x05steps\x12 \n" +
+	"\venvironment\x18\a \x01(\tR\venvironment\x12\x1a\n" +
+	"\bexpected\x18\b \x01(\tR\bexpected\x12\x16\n" +
+	"\x06actual\x18\t \x01(\tR\x06actual\x12$\n" +
+	"\x0erelated_run_id\x18\n" +
+	" \x01(\tR\frelatedRunId\"\xbb\x01\n" +
+	"$ReviewFindingPublicationDraftRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12H\n" +
+	" acknowledge_personal_information\x18\x04 \x01(\bR\x1eacknowledgePersonalInformation2\x8c\x0f\n" +
 	"\x10QaFindingService\x12\xa8\x01\n" +
 	"\x0eListQaFindings\x12%.api.project.v1.ListQaFindingsRequest\x1a&.api.project.v1.ListQaFindingsResponse\"G\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02+\x12)/api/v1/projects/{project_id}/qa-findings\x12\xa0\x01\n" +
 	"\fGetQaFinding\x12#.api.project.v1.GetQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"L\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x020\x12./api/v1/projects/{project_id}/qa-findings/{id}\x12\xcb\x01\n" +
-	"\x1eGetQaFindingSharingEligibility\x12#.api.project.v1.GetQaFindingRequest\x1a\".api.project.v1.SharingEligibility\"`\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02D\x12B/api/v1/projects/{project_id}/qa-findings/{id}/sharing-eligibility\x12\xa6\x01\n" +
+	"\x1eGetQaFindingSharingEligibility\x12#.api.project.v1.GetQaFindingRequest\x1a\".api.project.v1.SharingEligibility\"`\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02D\x12B/api/v1/projects/{project_id}/qa-findings/{id}/sharing-eligibility\x12\xca\x01\n" +
+	"\x1aGetFindingPublicationDraft\x12#.api.project.v1.GetQaFindingRequest\x1a'.api.project.v1.FindingPublicationDraft\"^\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02B\x12@/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft\x12\xdd\x01\n" +
+	"\x1bSaveFindingPublicationDraft\x122.api.project.v1.SaveFindingPublicationDraftRequest\x1a'.api.project.v1.FindingPublicationDraft\"a\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02E:\x01*\x1a@/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft\x12\xe8\x01\n" +
+	"\x1dReviewFindingPublicationDraft\x124.api.project.v1.ReviewFindingPublicationDraftRequest\x1a'.api.project.v1.FindingPublicationDraft\"h\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02L:\x01*\"G/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/review\x12\xa6\x01\n" +
 	"\x0fCreateQaFinding\x12&.api.project.v1.CreateQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"L\xca\xf3\x18\x14\x1a\x12qa_findings:create\x82\xd3\xe4\x93\x02.:\x01*\")/api/v1/projects/{project_id}/qa-findings\x12\xab\x01\n" +
 	"\x0fUpdateQaFinding\x12&.api.project.v1.UpdateQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"Q\xca\xf3\x18\x14\x1a\x12qa_findings:update\x82\xd3\xe4\x93\x023:\x01*2./api/v1/projects/{project_id}/qa-findings/{id}\x12\xb2\x01\n" +
 	"\x0fDeleteQaFinding\x12&.api.project.v1.DeleteQaFindingRequest\x1a'.api.project.v1.DeleteQaFindingResponse\"N\xca\xf3\x18\x14\x1a\x12qa_findings:delete\x82\xd3\xe4\x93\x020*./api/v1/projects/{project_id}/qa-findings/{id}\x12\xb7\x01\n" +
@@ -1756,68 +2100,79 @@ func file_api_project_v1_qa_finding_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_qa_finding_proto_rawDescData
 }
 
-var file_api_project_v1_qa_finding_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_api_project_v1_qa_finding_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_api_project_v1_qa_finding_proto_goTypes = []any{
-	(*QaFindingView)(nil),               // 0: api.project.v1.QaFindingView
-	(*QaFindingSummary)(nil),            // 1: api.project.v1.QaFindingSummary
-	(*QaFindingEnvironment)(nil),        // 2: api.project.v1.QaFindingEnvironment
-	(*QaFindingTestRun)(nil),            // 3: api.project.v1.QaFindingTestRun
-	(*QaFindingArtifact)(nil),           // 4: api.project.v1.QaFindingArtifact
-	(*QaFindingCodeReference)(nil),      // 5: api.project.v1.QaFindingCodeReference
-	(*QaFindingCodeReferenceInput)(nil), // 6: api.project.v1.QaFindingCodeReferenceInput
-	(*ListQaFindingsRequest)(nil),       // 7: api.project.v1.ListQaFindingsRequest
-	(*ListQaFindingsResponse)(nil),      // 8: api.project.v1.ListQaFindingsResponse
-	(*GetQaFindingRequest)(nil),         // 9: api.project.v1.GetQaFindingRequest
-	(*CreateQaFindingRequest)(nil),      // 10: api.project.v1.CreateQaFindingRequest
-	(*UpdateQaFindingRequest)(nil),      // 11: api.project.v1.UpdateQaFindingRequest
-	(*QaFindingSteps)(nil),              // 12: api.project.v1.QaFindingSteps
-	(*QaFindingArtifactIds)(nil),        // 13: api.project.v1.QaFindingArtifactIds
-	(*QaFindingCodeReferences)(nil),     // 14: api.project.v1.QaFindingCodeReferences
-	(*DeleteQaFindingRequest)(nil),      // 15: api.project.v1.DeleteQaFindingRequest
-	(*DeleteQaFindingResponse)(nil),     // 16: api.project.v1.DeleteQaFindingResponse
-	(*ExportQaFindingRequest)(nil),      // 17: api.project.v1.ExportQaFindingRequest
-	(*ExportQaFindingResponse)(nil),     // 18: api.project.v1.ExportQaFindingResponse
-	(*v1.UserRef)(nil),                  // 19: api.common.v1.UserRef
-	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
-	(*SharingEligibility)(nil),          // 21: api.project.v1.SharingEligibility
+	(*QaFindingView)(nil),                        // 0: api.project.v1.QaFindingView
+	(*QaFindingSummary)(nil),                     // 1: api.project.v1.QaFindingSummary
+	(*QaFindingEnvironment)(nil),                 // 2: api.project.v1.QaFindingEnvironment
+	(*QaFindingTestRun)(nil),                     // 3: api.project.v1.QaFindingTestRun
+	(*QaFindingArtifact)(nil),                    // 4: api.project.v1.QaFindingArtifact
+	(*QaFindingCodeReference)(nil),               // 5: api.project.v1.QaFindingCodeReference
+	(*QaFindingCodeReferenceInput)(nil),          // 6: api.project.v1.QaFindingCodeReferenceInput
+	(*ListQaFindingsRequest)(nil),                // 7: api.project.v1.ListQaFindingsRequest
+	(*ListQaFindingsResponse)(nil),               // 8: api.project.v1.ListQaFindingsResponse
+	(*GetQaFindingRequest)(nil),                  // 9: api.project.v1.GetQaFindingRequest
+	(*CreateQaFindingRequest)(nil),               // 10: api.project.v1.CreateQaFindingRequest
+	(*UpdateQaFindingRequest)(nil),               // 11: api.project.v1.UpdateQaFindingRequest
+	(*QaFindingSteps)(nil),                       // 12: api.project.v1.QaFindingSteps
+	(*QaFindingArtifactIds)(nil),                 // 13: api.project.v1.QaFindingArtifactIds
+	(*QaFindingCodeReferences)(nil),              // 14: api.project.v1.QaFindingCodeReferences
+	(*DeleteQaFindingRequest)(nil),               // 15: api.project.v1.DeleteQaFindingRequest
+	(*DeleteQaFindingResponse)(nil),              // 16: api.project.v1.DeleteQaFindingResponse
+	(*ExportQaFindingRequest)(nil),               // 17: api.project.v1.ExportQaFindingRequest
+	(*ExportQaFindingResponse)(nil),              // 18: api.project.v1.ExportQaFindingResponse
+	(*FindingPublicationDraft)(nil),              // 19: api.project.v1.FindingPublicationDraft
+	(*SaveFindingPublicationDraftRequest)(nil),   // 20: api.project.v1.SaveFindingPublicationDraftRequest
+	(*ReviewFindingPublicationDraftRequest)(nil), // 21: api.project.v1.ReviewFindingPublicationDraftRequest
+	(*v1.UserRef)(nil),                           // 22: api.common.v1.UserRef
+	(*timestamppb.Timestamp)(nil),                // 23: google.protobuf.Timestamp
+	(*PublicationTextIssue)(nil),                 // 24: api.project.v1.PublicationTextIssue
+	(*SharingEligibility)(nil),                   // 25: api.project.v1.SharingEligibility
 }
 var file_api_project_v1_qa_finding_proto_depIdxs = []int32{
 	2,  // 0: api.project.v1.QaFindingView.environment:type_name -> api.project.v1.QaFindingEnvironment
 	3,  // 1: api.project.v1.QaFindingView.test_run:type_name -> api.project.v1.QaFindingTestRun
 	4,  // 2: api.project.v1.QaFindingView.artifacts:type_name -> api.project.v1.QaFindingArtifact
 	5,  // 3: api.project.v1.QaFindingView.code_references:type_name -> api.project.v1.QaFindingCodeReference
-	19, // 4: api.project.v1.QaFindingView.created_by:type_name -> api.common.v1.UserRef
-	20, // 5: api.project.v1.QaFindingView.created_at:type_name -> google.protobuf.Timestamp
-	20, // 6: api.project.v1.QaFindingView.updated_at:type_name -> google.protobuf.Timestamp
-	19, // 7: api.project.v1.QaFindingSummary.created_by:type_name -> api.common.v1.UserRef
-	20, // 8: api.project.v1.QaFindingSummary.created_at:type_name -> google.protobuf.Timestamp
-	20, // 9: api.project.v1.QaFindingSummary.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 10: api.project.v1.QaFindingTestRun.created_at:type_name -> google.protobuf.Timestamp
+	22, // 4: api.project.v1.QaFindingView.created_by:type_name -> api.common.v1.UserRef
+	23, // 5: api.project.v1.QaFindingView.created_at:type_name -> google.protobuf.Timestamp
+	23, // 6: api.project.v1.QaFindingView.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 7: api.project.v1.QaFindingSummary.created_by:type_name -> api.common.v1.UserRef
+	23, // 8: api.project.v1.QaFindingSummary.created_at:type_name -> google.protobuf.Timestamp
+	23, // 9: api.project.v1.QaFindingSummary.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 10: api.project.v1.QaFindingTestRun.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 11: api.project.v1.ListQaFindingsResponse.items:type_name -> api.project.v1.QaFindingSummary
 	6,  // 12: api.project.v1.CreateQaFindingRequest.code_references:type_name -> api.project.v1.QaFindingCodeReferenceInput
 	12, // 13: api.project.v1.UpdateQaFindingRequest.steps:type_name -> api.project.v1.QaFindingSteps
 	13, // 14: api.project.v1.UpdateQaFindingRequest.artifact_ids:type_name -> api.project.v1.QaFindingArtifactIds
 	14, // 15: api.project.v1.UpdateQaFindingRequest.code_references:type_name -> api.project.v1.QaFindingCodeReferences
 	6,  // 16: api.project.v1.QaFindingCodeReferences.values:type_name -> api.project.v1.QaFindingCodeReferenceInput
-	7,  // 17: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
-	9,  // 18: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
-	9,  // 19: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:input_type -> api.project.v1.GetQaFindingRequest
-	10, // 20: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
-	11, // 21: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
-	15, // 22: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
-	17, // 23: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
-	8,  // 24: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
-	0,  // 25: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
-	21, // 26: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:output_type -> api.project.v1.SharingEligibility
-	0,  // 27: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
-	0,  // 28: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
-	16, // 29: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
-	18, // 30: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	24, // 17: api.project.v1.FindingPublicationDraft.text_issues:type_name -> api.project.v1.PublicationTextIssue
+	7,  // 18: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
+	9,  // 19: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
+	9,  // 20: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:input_type -> api.project.v1.GetQaFindingRequest
+	9,  // 21: api.project.v1.QaFindingService.GetFindingPublicationDraft:input_type -> api.project.v1.GetQaFindingRequest
+	20, // 22: api.project.v1.QaFindingService.SaveFindingPublicationDraft:input_type -> api.project.v1.SaveFindingPublicationDraftRequest
+	21, // 23: api.project.v1.QaFindingService.ReviewFindingPublicationDraft:input_type -> api.project.v1.ReviewFindingPublicationDraftRequest
+	10, // 24: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
+	11, // 25: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
+	15, // 26: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
+	17, // 27: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
+	8,  // 28: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
+	0,  // 29: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
+	25, // 30: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:output_type -> api.project.v1.SharingEligibility
+	19, // 31: api.project.v1.QaFindingService.GetFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
+	19, // 32: api.project.v1.QaFindingService.SaveFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
+	19, // 33: api.project.v1.QaFindingService.ReviewFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
+	0,  // 34: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
+	0,  // 35: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
+	16, // 36: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
+	18, // 37: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
+	28, // [28:38] is the sub-list for method output_type
+	18, // [18:28] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_qa_finding_proto_init() }
@@ -1826,6 +2181,7 @@ func file_api_project_v1_qa_finding_proto_init() {
 		return
 	}
 	file_api_project_v1_project_proto_init()
+	file_api_project_v1_test_run_proto_init()
 	file_api_project_v1_qa_finding_proto_msgTypes[7].OneofWrappers = []any{}
 	file_api_project_v1_qa_finding_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
@@ -1834,7 +2190,7 @@ func file_api_project_v1_qa_finding_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_qa_finding_proto_rawDesc), len(file_api_project_v1_qa_finding_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
