@@ -75,7 +75,7 @@ function handleLastDay(to: string) {
       :items="periodItems"
       icon="i-lucide-calendar"
       aria-label="Period"
-      class="w-40"
+      class="w-full sm:w-40"
       @update:model-value="handlePeriod"
     />
     <template v-if="view.period.preset === undefined">
@@ -84,7 +84,7 @@ function handleLastDay(to: string) {
         :model-value="view.period.firstDay"
         :min="earliestDay"
         aria-label="First day"
-        class="w-36"
+        class="min-w-0 flex-1 basis-32 sm:max-w-36"
         @update:model-value="(day) => handleFirstDay(String(day))"
       />
       <UInput
@@ -92,7 +92,7 @@ function handleLastDay(to: string) {
         :model-value="view.period.lastDay"
         :min="earliestDay"
         aria-label="Last day"
-        class="w-36"
+        class="min-w-0 flex-1 basis-32 sm:max-w-36"
         @update:model-value="(day) => handleLastDay(String(day))"
       />
     </template>
@@ -102,7 +102,7 @@ function handleLastDay(to: string) {
       value-key="value"
       :aria-label="`Project: ${chosenLabel(projectItems, view.projectId)}`"
       :search-input="{ placeholder: 'Find a Project' }"
-      class="w-48"
+      class="min-w-0 flex-1 basis-36 sm:max-w-48"
       @update:model-value="(id) => void change({ project: id === anyValue ? undefined : id })"
     />
     <USelectMenu
@@ -111,17 +111,17 @@ function handleLastDay(to: string) {
       value-key="value"
       :aria-label="`User: ${chosenLabel(userItems, view.userId)}`"
       :search-input="{ placeholder: 'Find a user' }"
-      class="w-48"
+      class="min-w-0 flex-1 basis-36 sm:max-w-48"
       @update:model-value="(id) => void change({ user: id === anyValue ? undefined : id })"
     />
-    <div class="flex flex-wrap items-center gap-x-3 lg:ms-auto">
-      <span id="usage-grouping" class="text-sm text-muted">Add up by</span>
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span id="usage-grouping" class="text-sm text-muted">Group by</span>
       <URadioGroup
         :model-value="view.grouping"
         :items="groupingItems"
         orientation="horizontal"
         aria-labelledby="usage-grouping"
-        :ui="{ fieldset: 'gap-x-4' }"
+        :ui="{ fieldset: 'gap-x-3' }"
         @update:model-value="(group) => void change({ group })"
       />
     </div>

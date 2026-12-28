@@ -10,15 +10,14 @@ const { view, report, choices, error, status, refresh, groupsPerPage } = useUsag
 
 <template>
   <AppPage title="Usage">
-    <p class="max-w-prose text-sm text-muted">
-      Tokens, time and estimated cost of the turns in all Chat Threads. A turn counts when it ends,
-      also when it failed or was cancelled.
+    <p class="text-sm text-muted">
+      Usage includes completed, failed and cancelled turns across Chat Threads.
     </p>
     <UsageFilters :view="view" :projects="choices.projects" :users="choices.users" />
 
     <RequestError v-if="error" title="The usage could not load" :error="error" @retry="refresh()" />
     <div v-else-if="!report" role="status" aria-label="Loading the usage" class="space-y-3">
-      <USkeleton class="h-28 w-full" />
+      <USkeleton class="h-20 w-full" />
       <USkeleton class="h-64 w-full" />
     </div>
     <UEmpty

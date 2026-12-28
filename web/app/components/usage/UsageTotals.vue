@@ -5,10 +5,8 @@ const props = defineProps<{ totals: UsageTotals }>()
 const tokenKinds = computed(() => {
   const { cacheCreationTokens, cacheReadTokens, inputTokens, outputTokens } = props.totals
   return [
-    `${numberText(inputTokens)} input`,
-    `${numberText(outputTokens)} output`,
-    `${numberText(cacheCreationTokens)} written to the cache`,
-    `${numberText(cacheReadTokens)} read from the cache`,
+    `${numberText(inputTokens)} input · ${numberText(outputTokens)} output`,
+    `${numberText(cacheCreationTokens)} cache writes · ${numberText(cacheReadTokens)} cache reads`,
   ]
 })
 
@@ -26,18 +24,18 @@ const figures = computed(() => {
     {
       term: 'Cost',
       value: costText(cost),
-      notes: cost ? ['An estimate, not a bill'] : [],
+      notes: cost ? ['Estimated cost'] : [],
       gap: unknownCostTurns > 0 && `${turnsText(unknownCostTurns)} with unknown cost not included`,
     },
     {
       term: 'Duration',
       value: durationText(durationMs),
-      notes: [`${durationText(modelDurationMs)} of it waiting for the model`],
+      notes: [`${durationText(modelDurationMs)} waiting for the model`],
     },
     {
       term: 'Turns',
       value: numberText(turns),
-      notes: [`${numberText(modelCalls)} calls to the model`],
+      notes: [`${numberText(modelCalls)} model calls`],
     },
   ]
 })
@@ -46,13 +44,17 @@ const figures = computed(() => {
 <template>
   <dl
     aria-label="Totals"
-    class="grid shrink-0 gap-px overflow-hidden rounded-md border border-default bg-accented sm:grid-cols-2 xl:grid-cols-4"
+    class="grid shrink-0 gap-px overflow-hidden rounded-md border border-default bg-default text-xs text-muted tabular-nums sm:grid-cols-2 xl:grid-cols-[1.5fr_1.3fr_1fr_0.8fr]"
   >
-    <div v-for="{ term, value, notes, gap } in figures" :key="term" class="bg-default p-4">
-      <dt class="text-xs text-muted">{{ term }}</dt>
-      <dd class="mt-1 text-xl font-semibold text-highlighted">{{ value }}</dd>
-      <dd v-for="note in notes" :key="note" class="text-xs text-muted">{{ note }}</dd>
-      <dd v-if="gap" class="mt-1 flex items-center gap-1 text-xs">
+    <div
+      v-for="{ term, value, notes, gap } in figures"
+      :key="term"
+      class="flex min-w-0 flex-wrap content-start items-baseline gap-x-2 px-3 py-2 ring-1 ring-default"
+    >
+      <dt class="text-sm">{{ term }}</dt>
+      <dd class="text-lg font-semibold wrap-anywhere text-highlighted">{{ value }}</dd>
+      <dd v-for="note in notes" :key="note" class="w-full">{{ note }}</dd>
+      <dd v-if="gap" class="flex w-full items-center gap-1 text-default">
         <UIcon name="i-lucide-circle-help" class="shrink-0 text-warning" /> {{ gap }}
       </dd>
     </div>

@@ -36,19 +36,6 @@ const columns = computed((): TableColumn<UsageGroup>[] => [
   column('cost', 'Cost'),
 ])
 
-const hints = computed(() => {
-  if (props.grouping === 'project') return ['Choose a Project to see its users.']
-  if (props.grouping === 'user') {
-    return props.groups.some(linkOf) ? ['Choose yourself to see your Chat Threads.'] : []
-  }
-  return [
-    ...(props.groups.some(linkOf) ? ['Choose a Chat Thread to open it.'] : []),
-    ...(props.groups.some(({ id }) => !id)
-      ? ['Other Chat Threads are private to their creators, or were deleted.']
-      : []),
-  ]
-})
-
 /**
  * Where a group leads: to a narrower grouping, or at last to the Chat Thread
  * itself. The API tells only the user's own threads apart.
@@ -81,7 +68,9 @@ function shareOfTokens({ totals }: UsageGroup): string {
 
 <template>
   <div class="space-y-2">
-    <p v-if="hints.length > 0" class="text-sm text-muted">{{ hints.join(' ') }}</p>
+    <p v-if="grouping === 'chat_thread' && groups.some(({ id }) => !id)" class="text-sm text-muted">
+      Other Chat Threads are private to their creators, or were deleted.
+    </p>
     <UTable
       :data="groups"
       :columns="columns"
@@ -95,7 +84,7 @@ function shareOfTokens({ totals }: UsageGroup): string {
         <ULink
           v-if="linkOf(group)"
           :to="linkOf(group)"
-          class="font-medium wrap-anywhere text-highlighted hover:underline"
+          class="font-medium wrap-anywhere text-primary hover:underline"
           :class="{ italic: group.deleted }"
         >
           {{ usageGroupName(grouping, group) }}

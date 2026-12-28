@@ -66,7 +66,7 @@ test('adds up turns and leads from a Project to its users and their Chat Threads
 
   await expect(totals(page, 'Tokens')).toContainText('5,670')
   await expect(totals(page, 'Tokens')).toContainText('1,300 input')
-  await expect(totals(page, 'Tokens')).toContainText('4,000 read from the cache')
+  await expect(totals(page, 'Tokens')).toContainText('4,000 cache reads')
   await expect(totals(page, 'Tokens')).toContainText('1 turn without reported tokens')
   await expect(totals(page, 'Cost')).toContainText('$0.26')
   await expect(totals(page, 'Cost')).toContainText('1 turn with unknown cost not included')
