@@ -80,7 +80,9 @@ test('ends the access of a removed member until they are invited again', async (
   const confirmation = await openRemoval(page, 'Remy Removed')
   await expect(confirmation).toContainText('lose access to this Project at once')
   await expect(confirmation).toContainText('running chats and Test Runs stop')
-  await expect(confirmation).toContainText('Scheduled Runs are paused until somebody enables them')
+  await expect(confirmation).toContainText(
+    'Scheduled Runs are suspended until somebody enables them',
+  )
   await expect(confirmation).toContainText('is kept')
   await expect(confirmation).toContainText('invite them again')
   await confirmation.getByRole('button', { name: 'Remove' }).click()
