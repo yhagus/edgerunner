@@ -8,6 +8,9 @@ import type { Permission } from '~/utils/permission'
  *     const { can } = useProjectPermissions()
  *     const mayCreate = computed(() => can('test_runs:create'))
  *
+ * Where something is missing that they may not set up, `askOwner('add one')`
+ * says who can.
+ *
  * Ask `usePermissions()` about what belongs to no Project, such as Git credentials.
  */
 export function useProjectPermissions() {
@@ -17,5 +20,9 @@ export function useProjectPermissions() {
     return hasProjectPermission(project.value, permission)
   }
 
-  return { can }
+  function askOwner(task: string): string {
+    return askProjectOwner(project.value, task)
+  }
+
+  return { can, askOwner }
 }

@@ -16,7 +16,7 @@ const model = defineModel<string | undefined>('model', { required: true })
 const isSlowMotion = defineModel<boolean>('slowMotion', { required: true })
 
 const project = useProject()
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
 const { can: canOutsideProjects } = usePermissions()
 const environmentItems = computed(() =>
   (props.environments ?? []).map(({ id, name }) => ({ value: id, label: name })),
@@ -41,8 +41,11 @@ const selectedProfile = computed(() =>
   props.authProfiles?.find(({ id }) => id === authProfileId.value),
 )
 const modelItems = computed(() => selectedProfile.value?.allowedModels ?? [])
+const mayCreateEnvironment = computed(() => can('target_environments:create'))
 const settingsLabel = computed(() => {
-  if (props.environments?.length === 0) return 'Set up environment'
+  if (props.environments?.length === 0) {
+    return mayCreateEnvironment.value ? 'Set up environment' : 'No environment'
+  }
   if (props.authProfiles && !selectedProfile.value)
     return props.authProfiles.length ? 'Choose profile' : 'Set up profile'
   return 'Settings'
@@ -79,10 +82,16 @@ const settingsSummary = computed(() =>
           class="max-h-[min(80dvh,24rem)] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto p-3"
         >
           <UFormField label="Target environment">
+            <p
+              v-if="environments?.length === 0 && !mayCreateEnvironment"
+              class="text-sm text-muted"
+            >
+              This Project has none yet. {{ askOwner('add one') }}
+            </p>
             <UButton
-              v-if="environments?.length === 0"
+              v-else-if="environments?.length === 0"
               :to="`/projects/${project.id}/environments`"
-              :label="can('target_environments:create') ? 'Add environment' : 'Environments'"
+              label="Add environment"
               icon="i-lucide-server"
               color="neutral"
               variant="subtle"

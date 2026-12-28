@@ -4,6 +4,15 @@ defineSlots<{ default(props: { environments: TargetEnvironment[] }): unknown }>(
 
 const { environments, error } = useTargetEnvironments()
 const projectId = useProject().value.id
+const { can, askOwner } = useProjectPermissions()
+
+const mayCreate = computed(() => can('target_environments:create'))
+const emptyText = computed(() => {
+  const advice = mayCreate.value
+    ? 'Add where this product is published first.'
+    : askOwner('add where this product is published')
+  return `Tests always run against a live deployment. ${advice}`
+})
 </script>
 
 <template>
@@ -21,15 +30,19 @@ const projectId = useProject().value.id
     variant="outline"
     icon="i-lucide-server"
     title="This Project has no Target Environment yet"
-    description="Tests always run against a live deployment. Add where this product is published first."
-    :actions="[
-      {
-        label: 'Environments',
-        color: 'neutral',
-        variant: 'outline',
-        to: `/projects/${projectId}/environments`,
-      },
-    ]"
+    :description="emptyText"
+    :actions="
+      mayCreate
+        ? [
+            {
+              label: 'Environments',
+              color: 'neutral',
+              variant: 'outline',
+              to: `/projects/${projectId}/environments`,
+            },
+          ]
+        : []
+    "
   />
   <slot v-else :environments="environments" />
 </template>

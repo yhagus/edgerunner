@@ -132,7 +132,7 @@ async function selectLines(lines: LineRange | undefined) {
       variant="naked"
       icon="i-lucide-folder-git-2"
       title="This is a submodule"
-      description="Its code is in another repository. Register that one as a Tracked Repository to read it."
+      description="Its code is in another repository, which can be read here once it is a Tracked Repository too."
     />
   </section>
 </template>

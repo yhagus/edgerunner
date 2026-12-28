@@ -7,7 +7,14 @@ const emit = defineEmits<{
   delete: [environment: TargetEnvironment]
 }>()
 
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
+
+const emptyText = computed(() => {
+  const advice = can('target_environments:create')
+    ? 'Add where this product is published, such as dev and stg.'
+    : askOwner('add where this product is published')
+  return `${advice} Tests always run against a live deployment.`
+})
 </script>
 
 <template>
@@ -30,7 +37,7 @@ const { can } = useProjectPermissions()
       variant="outline"
       icon="i-lucide-server"
       title="No Target Environments yet"
-      description="Add where this product is published, such as dev and stg. Tests always run against a live deployment."
+      :description="emptyText"
     />
     <ul v-else role="list" class="divide-y divide-default rounded-md border border-default">
       <TargetEnvironmentItem

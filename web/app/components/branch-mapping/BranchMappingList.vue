@@ -6,11 +6,19 @@ const props = defineProps<{ environment: TargetEnvironment }>()
 
 const api = useApi()
 const toast = useToast()
+const { can, askOwner } = useProjectPermissions()
 const headingId = useId()
 // Opening another Target Environment creates this component anew.
 const { projectId, id: targetEnvironmentId } = props.environment
 
 const { mappings, error, refresh } = useBranchMappings(targetEnvironmentId)
+
+const mayAddRepository = computed(() => can('tracked_repositories:create'))
+const emptyText = computed(() =>
+  mayAddRepository.value
+    ? 'Add a repository to choose its default branch for this environment.'
+    : askOwner('add a repository'),
+)
 
 const savingRepositoryId = ref<string>()
 
@@ -48,7 +56,10 @@ async function saveMapping({ repositoryId, repositoryName }: BranchMapping, bran
       <h3 :id="headingId" class="font-semibold text-highlighted">Default branches</h3>
       <p class="max-w-prose text-sm text-muted">
         Chats and test runs use these branches for {{ environment.name }} unless you choose another
-        branch. Changes save automatically and do not deploy code.
+        branch.
+        <template v-if="can('target_environments:update')">
+          Changes save automatically and do not deploy code.
+        </template>
       </p>
     </div>
 
@@ -66,15 +77,19 @@ async function saveMapping({ repositoryId, repositoryName }: BranchMapping, bran
       variant="outline"
       icon="i-lucide-git-branch"
       title="This Project has no Tracked Repositories"
-      description="Add a repository to choose its default branch for this environment."
-      :actions="[
-        {
-          label: 'Remote Repository',
-          color: 'neutral',
-          variant: 'outline',
-          to: `/projects/${projectId}/tracked-repositories`,
-        },
-      ]"
+      :description="emptyText"
+      :actions="
+        mayAddRepository
+          ? [
+              {
+                label: 'Remote Repository',
+                color: 'neutral',
+                variant: 'outline',
+                to: `/projects/${projectId}/tracked-repositories`,
+              },
+            ]
+          : []
+      "
     />
     <ul
       v-else
