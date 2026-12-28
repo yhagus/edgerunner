@@ -11,14 +11,17 @@ import "google/protobuf/timestamp.proto";
 option go_package = "api/chat/v1;chatv1";
 
 // ChatThreadService manages the Chat Threads of a Project and the turns in
-// them. Everything below another Project is NOT_FOUND.
+// them. A thread is private to the user who created it: for everybody else, the
+// Project Owner and administrators included, it is NOT_FOUND like an unknown one.
+// So is a thread whose creator was deleted, for everybody.
 //
 // GET /api/v1/projects/{projectId}/chat-threads/{id}/events streams what
 // happens in a thread as server-sent events. CreateChatEventLink returns a URL
 // for EventSource, which cannot send an Authorization header. See "Chat
 // Threads" in the README for the events.
 service ChatThreadService {
-  // ListChatThreads returns the threads with the latest activity first.
+  // ListChatThreads returns the threads that the caller created, with the latest
+  // activity first.
   rpc ListChatThreads(ListChatThreadsRequest) returns (ListChatThreadsResponse) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/chat-threads"};
     option (api.policy.v1.access) = {permission: "chat_threads:read"};
@@ -63,10 +66,10 @@ service ChatThreadService {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/chat-threads/{thread_id}/turns/{id}"};
     option (api.policy.v1.access) = {permission: "chat_threads:read"};
   }
-  // CancelChatTurn ends the active turn of a thread, whoever sent it. A queued
-  // turn is cancelled at once. A running one is asked to stop and returned as
-  // it is: it ends within seconds, and keeps what the agent did until then. It
-  // fails with CHAT_THREAD_IDLE when there is no such turn.
+  // CancelChatTurn ends the active turn of a thread. A queued turn is cancelled
+  // at once. A running one is asked to stop and returned as it is: it ends
+  // within seconds, and keeps what the agent did until then. It fails with
+  // CHAT_THREAD_IDLE when there is no such turn.
   rpc CancelChatTurn(CancelChatTurnRequest) returns (ChatTurnView) {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/chat-threads/{id}/cancel" body: "*"};
     option (api.policy.v1.access) = {permission: "chat_threads:prompt"};
@@ -90,9 +93,9 @@ message ChatThreadView {
   // is empty after it was deleted.
   string target_environment_id = 4;
   repeated api.common.v1.BranchOverride branch_overrides = 5;
-  // With the name at that time, as all users of a thread.
+  // The caller, with the name at that time, as all users of a thread.
   api.common.v1.UserRef created_by = 6;
-  // The queued or running turn, which keeps others from sending one; null when
+  // The queued or running turn, which keeps the next from being sent; null when
   // there is none.
   ActiveChatTurn active_turn = 7;
   google.protobuf.Timestamp created_at = 8;

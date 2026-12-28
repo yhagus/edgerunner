@@ -29,10 +29,10 @@ const OperationChatThreadServiceListChatTurns = "/api.chat.v1.ChatThreadService/
 const OperationChatThreadServiceUpdateChatThread = "/api.chat.v1.ChatThreadService/UpdateChatThread"
 
 type ChatThreadServiceHTTPServer interface {
-	// CancelChatTurn CancelChatTurn ends the active turn of a thread, whoever sent it. A queued
-	// turn is cancelled at once. A running one is asked to stop and returned as
-	// it is: it ends within seconds, and keeps what the agent did until then. It
-	// fails with CHAT_THREAD_IDLE when there is no such turn.
+	// CancelChatTurn CancelChatTurn ends the active turn of a thread. A queued turn is cancelled
+	// at once. A running one is asked to stop and returned as it is: it ends
+	// within seconds, and keeps what the agent did until then. It fails with
+	// CHAT_THREAD_IDLE when there is no such turn.
 	CancelChatTurn(context.Context, *CancelChatTurnRequest) (*ChatTurnView, error)
 	// CreateChatEventLink CreateChatEventLink returns a short-lived URL of the thread's events. Open
 	// streams go on after it expires.
@@ -50,7 +50,8 @@ type ChatThreadServiceHTTPServer interface {
 	DeleteChatThread(context.Context, *DeleteChatThreadRequest) (*DeleteChatThreadResponse, error)
 	GetChatThread(context.Context, *GetChatThreadRequest) (*ChatThreadView, error)
 	GetChatTurn(context.Context, *GetChatTurnRequest) (*ChatTurnView, error)
-	// ListChatThreads ListChatThreads returns the threads with the latest activity first.
+	// ListChatThreads ListChatThreads returns the threads that the caller created, with the latest
+	// activity first.
 	ListChatThreads(context.Context, *ListChatThreadsRequest) (*ListChatThreadsResponse, error)
 	// ListChatTurns ListChatTurns returns the turns of a thread, newest first.
 	ListChatTurns(context.Context, *ListChatTurnsRequest) (*ListChatTurnsResponse, error)
@@ -294,10 +295,10 @@ func _ChatThreadService_CreateChatEventLink0_HTTP_Handler(srv ChatThreadServiceH
 }
 
 type ChatThreadServiceHTTPClient interface {
-	// CancelChatTurn CancelChatTurn ends the active turn of a thread, whoever sent it. A queued
-	// turn is cancelled at once. A running one is asked to stop and returned as
-	// it is: it ends within seconds, and keeps what the agent did until then. It
-	// fails with CHAT_THREAD_IDLE when there is no such turn.
+	// CancelChatTurn CancelChatTurn ends the active turn of a thread. A queued turn is cancelled
+	// at once. A running one is asked to stop and returned as it is: it ends
+	// within seconds, and keeps what the agent did until then. It fails with
+	// CHAT_THREAD_IDLE when there is no such turn.
 	CancelChatTurn(ctx context.Context, req *CancelChatTurnRequest, opts ...http.CallOption) (rsp *ChatTurnView, err error)
 	// CreateChatEventLink CreateChatEventLink returns a short-lived URL of the thread's events. Open
 	// streams go on after it expires.
@@ -315,7 +316,8 @@ type ChatThreadServiceHTTPClient interface {
 	DeleteChatThread(ctx context.Context, req *DeleteChatThreadRequest, opts ...http.CallOption) (rsp *DeleteChatThreadResponse, err error)
 	GetChatThread(ctx context.Context, req *GetChatThreadRequest, opts ...http.CallOption) (rsp *ChatThreadView, err error)
 	GetChatTurn(ctx context.Context, req *GetChatTurnRequest, opts ...http.CallOption) (rsp *ChatTurnView, err error)
-	// ListChatThreads ListChatThreads returns the threads with the latest activity first.
+	// ListChatThreads ListChatThreads returns the threads that the caller created, with the latest
+	// activity first.
 	ListChatThreads(ctx context.Context, req *ListChatThreadsRequest, opts ...http.CallOption) (rsp *ListChatThreadsResponse, err error)
 	// ListChatTurns ListChatTurns returns the turns of a thread, newest first.
 	ListChatTurns(ctx context.Context, req *ListChatTurnsRequest, opts ...http.CallOption) (rsp *ListChatTurnsResponse, err error)
@@ -332,10 +334,10 @@ func NewChatThreadServiceHTTPClient(client *http.Client) ChatThreadServiceHTTPCl
 	return &ChatThreadServiceHTTPClientImpl{client}
 }
 
-// CancelChatTurn CancelChatTurn ends the active turn of a thread, whoever sent it. A queued
-// turn is cancelled at once. A running one is asked to stop and returned as
-// it is: it ends within seconds, and keeps what the agent did until then. It
-// fails with CHAT_THREAD_IDLE when there is no such turn.
+// CancelChatTurn CancelChatTurn ends the active turn of a thread. A queued turn is cancelled
+// at once. A running one is asked to stop and returned as it is: it ends
+// within seconds, and keeps what the agent did until then. It fails with
+// CHAT_THREAD_IDLE when there is no such turn.
 func (c *ChatThreadServiceHTTPClientImpl) CancelChatTurn(ctx context.Context, in *CancelChatTurnRequest, opts ...http.CallOption) (*ChatTurnView, error) {
 	var out ChatTurnView
 	pattern := "/api/v1/projects/{project_id}/chat-threads/{id}/cancel"
@@ -462,7 +464,8 @@ func (c *ChatThreadServiceHTTPClientImpl) GetChatTurn(ctx context.Context, in *G
 	return &out, nil
 }
 
-// ListChatThreads ListChatThreads returns the threads with the latest activity first.
+// ListChatThreads ListChatThreads returns the threads that the caller created, with the latest
+// activity first.
 func (c *ChatThreadServiceHTTPClientImpl) ListChatThreads(ctx context.Context, in *ListChatThreadsRequest, opts ...http.CallOption) (*ListChatThreadsResponse, error) {
 	var out ListChatThreadsResponse
 	pattern := "/api/v1/projects/{project_id}/chat-threads"

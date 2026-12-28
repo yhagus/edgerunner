@@ -36,14 +36,17 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // ChatThreadService manages the Chat Threads of a Project and the turns in
-// them. Everything below another Project is NOT_FOUND.
+// them. A thread is private to the user who created it: for everybody else, the
+// Project Owner and administrators included, it is NOT_FOUND like an unknown one.
+// So is a thread whose creator was deleted, for everybody.
 //
 // GET /api/v1/projects/{projectId}/chat-threads/{id}/events streams what
 // happens in a thread as server-sent events. CreateChatEventLink returns a URL
 // for EventSource, which cannot send an Authorization header. See "Chat
 // Threads" in the README for the events.
 type ChatThreadServiceClient interface {
-	// ListChatThreads returns the threads with the latest activity first.
+	// ListChatThreads returns the threads that the caller created, with the latest
+	// activity first.
 	ListChatThreads(ctx context.Context, in *ListChatThreadsRequest, opts ...grpc.CallOption) (*ListChatThreadsResponse, error)
 	GetChatThread(ctx context.Context, in *GetChatThreadRequest, opts ...grpc.CallOption) (*ChatThreadView, error)
 	CreateChatThread(ctx context.Context, in *CreateChatThreadRequest, opts ...grpc.CallOption) (*ChatThreadView, error)
@@ -63,10 +66,10 @@ type ChatThreadServiceClient interface {
 	// ListChatTurns returns the turns of a thread, newest first.
 	ListChatTurns(ctx context.Context, in *ListChatTurnsRequest, opts ...grpc.CallOption) (*ListChatTurnsResponse, error)
 	GetChatTurn(ctx context.Context, in *GetChatTurnRequest, opts ...grpc.CallOption) (*ChatTurnView, error)
-	// CancelChatTurn ends the active turn of a thread, whoever sent it. A queued
-	// turn is cancelled at once. A running one is asked to stop and returned as
-	// it is: it ends within seconds, and keeps what the agent did until then. It
-	// fails with CHAT_THREAD_IDLE when there is no such turn.
+	// CancelChatTurn ends the active turn of a thread. A queued turn is cancelled
+	// at once. A running one is asked to stop and returned as it is: it ends
+	// within seconds, and keeps what the agent did until then. It fails with
+	// CHAT_THREAD_IDLE when there is no such turn.
 	CancelChatTurn(ctx context.Context, in *CancelChatTurnRequest, opts ...grpc.CallOption) (*ChatTurnView, error)
 	// CreateChatEventLink returns a short-lived URL of the thread's events. Open
 	// streams go on after it expires.
@@ -186,14 +189,17 @@ func (c *chatThreadServiceClient) CreateChatEventLink(ctx context.Context, in *C
 // for forward compatibility.
 //
 // ChatThreadService manages the Chat Threads of a Project and the turns in
-// them. Everything below another Project is NOT_FOUND.
+// them. A thread is private to the user who created it: for everybody else, the
+// Project Owner and administrators included, it is NOT_FOUND like an unknown one.
+// So is a thread whose creator was deleted, for everybody.
 //
 // GET /api/v1/projects/{projectId}/chat-threads/{id}/events streams what
 // happens in a thread as server-sent events. CreateChatEventLink returns a URL
 // for EventSource, which cannot send an Authorization header. See "Chat
 // Threads" in the README for the events.
 type ChatThreadServiceServer interface {
-	// ListChatThreads returns the threads with the latest activity first.
+	// ListChatThreads returns the threads that the caller created, with the latest
+	// activity first.
 	ListChatThreads(context.Context, *ListChatThreadsRequest) (*ListChatThreadsResponse, error)
 	GetChatThread(context.Context, *GetChatThreadRequest) (*ChatThreadView, error)
 	CreateChatThread(context.Context, *CreateChatThreadRequest) (*ChatThreadView, error)
@@ -213,10 +219,10 @@ type ChatThreadServiceServer interface {
 	// ListChatTurns returns the turns of a thread, newest first.
 	ListChatTurns(context.Context, *ListChatTurnsRequest) (*ListChatTurnsResponse, error)
 	GetChatTurn(context.Context, *GetChatTurnRequest) (*ChatTurnView, error)
-	// CancelChatTurn ends the active turn of a thread, whoever sent it. A queued
-	// turn is cancelled at once. A running one is asked to stop and returned as
-	// it is: it ends within seconds, and keeps what the agent did until then. It
-	// fails with CHAT_THREAD_IDLE when there is no such turn.
+	// CancelChatTurn ends the active turn of a thread. A queued turn is cancelled
+	// at once. A running one is asked to stop and returned as it is: it ends
+	// within seconds, and keeps what the agent did until then. It fails with
+	// CHAT_THREAD_IDLE when there is no such turn.
 	CancelChatTurn(context.Context, *CancelChatTurnRequest) (*ChatTurnView, error)
 	// CreateChatEventLink returns a short-lived URL of the thread's events. Open
 	// streams go on after it expires.
