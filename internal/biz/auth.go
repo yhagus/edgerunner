@@ -43,6 +43,9 @@ type AuthUsecase struct {
 	AccessTTL, RefreshTTL, AbsoluteTTL time.Duration
 	RequireVerified                    bool
 	Audit                              *Auditor
+	// Changes lets live connections end as soon as their user loses access.
+	// Without it they end with their next check.
+	Changes AccessChanges
 }
 
 type Tokens struct {

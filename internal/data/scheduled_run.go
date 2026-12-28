@@ -17,6 +17,7 @@ type scheduledRun struct {
 	Name                 string
 	Cron, TimeZone       string
 	Enabled              bool
+	SuspendedReason      biz.SuspensionReason
 	OwnerID              *string
 	// RunPresetName and OwnerName come from other tables.
 	RunPresetName      string  `gorm:"->"`
@@ -37,7 +38,7 @@ type scheduledRun struct {
 
 func newScheduledRun(s biz.ScheduledRun) scheduledRun {
 	row := scheduledRun{ID: s.ID, ProjectID: s.ProjectID, RunPresetID: s.Preset.ID, Name: s.Name, Cron: s.Cron, TimeZone: s.TimeZone, Enabled: s.Enabled,
-		OwnerID: optional(s.Owner.ID), NextRunAt: s.NextRunAt, WebhookKind: s.Webhook.Kind, WebhookURL: s.Webhook.SealedURL, WebhookHeaders: s.Webhook.SealedHeaders,
+		SuspendedReason: s.Suspended, OwnerID: optional(s.Owner.ID), NextRunAt: s.NextRunAt, WebhookKind: s.Webhook.Kind, WebhookURL: s.Webhook.SealedURL, WebhookHeaders: s.Webhook.SealedHeaders,
 		WebhookHeaderNames: notNil(s.Webhook.HeaderNames), CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Version: s.Version}
 	if s.Pending != nil {
 		row.PendingRunID, row.PendingDueAt, row.PendingSince = &s.Pending.RunID, &s.Pending.DueAt, &s.Pending.Since
@@ -47,7 +48,7 @@ func newScheduledRun(s biz.ScheduledRun) scheduledRun {
 
 func (row scheduledRun) entity() biz.ScheduledRun {
 	s := biz.ScheduledRun{ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Preset: biz.RunSource{ID: row.RunPresetID, Name: row.RunPresetName},
-		Cron: row.Cron, TimeZone: row.TimeZone, Enabled: row.Enabled, Owner: biz.UserRef{ID: value(row.OwnerID), Name: value(row.OwnerName)},
+		Cron: row.Cron, TimeZone: row.TimeZone, Enabled: row.Enabled, Suspended: row.SuspendedReason, Owner: biz.UserRef{ID: value(row.OwnerID), Name: value(row.OwnerName)},
 		NextRunAt: row.NextRunAt, Webhook: biz.Webhook{Kind: row.WebhookKind, SealedURL: row.WebhookURL, SealedHeaders: row.WebhookHeaders, HeaderNames: row.WebhookHeaderNames},
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
 	if row.PendingRunID != nil {
@@ -131,6 +132,9 @@ func (s *Store) InsertScheduledRun(ctx context.Context, r biz.ScheduledRun, limi
 		if full {
 			return biz.ScheduledRunLimitReached
 		}
+		if err := suspendForOutsider(tx, &r); err != nil {
+			return err
+		}
 		row := newScheduledRun(r)
 		return scheduledRunError(tx.Create(&row).Error)
 	})
@@ -140,10 +144,13 @@ func (s *Store) InsertScheduledRun(ctx context.Context, r biz.ScheduledRun, limi
 func (s *Store) UpdateScheduledRun(ctx context.Context, r biz.ScheduledRun) (bool, error) {
 	saved := false
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := suspendForOutsider(tx, &r); err != nil {
+			return err
+		}
 		known := r.Version
 		r.Version++
 		row := newScheduledRun(r)
-		columns := []string{"run_preset_id", "name", "cron", "time_zone", "enabled", "owner_id", "next_run_at",
+		columns := []string{"run_preset_id", "name", "cron", "time_zone", "enabled", "suspended_reason", "owner_id", "next_run_at",
 			"webhook_kind", "webhook_url", "webhook_headers", "webhook_header_names", "updated_at", "version"}
 		if !r.Enabled {
 			columns = append(columns, "pending_run_id", "pending_due_at", "pending_since")
@@ -163,6 +170,31 @@ func (s *Store) UpdateScheduledRun(ctx context.Context, r biz.ScheduledRun) (boo
 		return deleteDeliveries(tx, r.ID, false)
 	})
 	return saved && err == nil, err
+}
+
+// suspendForOutsider suspends r, which is about to be stored in tx, if it is
+// enabled for a user who does not take part in the Project. One who does cannot
+// be removed until tx ends, and the removal then finds the schedule.
+func suspendForOutsider(tx *gorm.DB, r *biz.ScheduledRun) error {
+	if !r.Enabled || r.Owner.ID == "" {
+		return nil
+	}
+	participates, err := lockParticipant(tx, r.ProjectID, r.Owner.ID)
+	if err != nil || participates {
+		return err
+	}
+	r.Enabled, r.Suspended, r.NextRunAt, r.Pending = false, biz.SuspendedOwnerRemoved, nil, nil
+	return nil
+}
+
+// suspendScheduledRuns disables the schedules that act for a user who does not
+// take part in their Project. An empty projectID or userID stands for all. A due
+// time that a worker is handling is given up.
+func suspendScheduledRuns(tx *gorm.DB, projectID, userID string) error {
+	return outsiders(tx.Model(&scheduledRun{}), "scheduled_runs.project_id", "scheduled_runs.owner_id", projectID, userID).Where("enabled").
+		UpdateColumns(map[string]any{"enabled": false, "suspended_reason": biz.SuspendedOwnerRemoved, "next_run_at": nil,
+			"pending_run_id": nil, "pending_due_at": nil, "pending_since": nil,
+			"updated_at": time.Now().UTC(), "version": gorm.Expr("version + 1")}).Error
 }
 
 // DeleteScheduledRun implements biz.ScheduledRunRepo.

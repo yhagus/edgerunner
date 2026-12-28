@@ -2,6 +2,9 @@ package biz
 
 import "context"
 
+// PermissionLaunchRun lets a user launch Test Runs.
+const PermissionLaunchRun = "test_runs:create"
+
 // PermissionCancelRun lets a user cancel their Test Runs.
 const PermissionCancelRun = "test_runs:cancel"
 

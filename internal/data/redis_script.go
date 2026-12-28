@@ -19,10 +19,14 @@ func (r *Redis) run(ctx context.Context, script *redis.Script, keys []string, ar
 	callCtx, cancel := context.WithTimeout(ctx, scriptTimeout)
 	defer cancel()
 	reply := script.Run(callCtx, r.client, keys, args...)
+	// The connection has the deadline of ctx too, and may notice it first.
+	deadline, limited := ctx.Deadline()
 	switch err := reply.Err(); {
 	case err == nil:
 	case ctx.Err() != nil:
 		reply.SetErr(ctx.Err())
+	case limited && !time.Now().Before(deadline):
+		reply.SetErr(context.DeadlineExceeded)
 	default:
 		reply.SetErr(fmt.Errorf("%w: %w", biz.Unavailable, err))
 	}

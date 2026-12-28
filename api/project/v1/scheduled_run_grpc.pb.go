@@ -48,6 +48,9 @@ const (
 //   - The runs act for the owner, who is the user that saved the schedule last.
 //     While the account is deactivated or may not launch Test Runs, no run is
 //     created and last_due says why. The schedule stays enabled.
+//   - Removing the owner from the Project suspends the schedule: it is disabled,
+//     and suspension says why. It stays so when the user is invited again, until
+//     somebody enables it.
 type ScheduledRunServiceClient interface {
 	// ListScheduledRuns orders the schedules by name.
 	ListScheduledRuns(ctx context.Context, in *ListScheduledRunsRequest, opts ...grpc.CallOption) (*ListScheduledRunsResponse, error)
@@ -165,6 +168,9 @@ func (c *scheduledRunServiceClient) DeleteScheduledRunWebhook(ctx context.Contex
 //   - The runs act for the owner, who is the user that saved the schedule last.
 //     While the account is deactivated or may not launch Test Runs, no run is
 //     created and last_due says why. The schedule stays enabled.
+//   - Removing the owner from the Project suspends the schedule: it is disabled,
+//     and suspension says why. It stays so when the user is invited again, until
+//     somebody enables it.
 type ScheduledRunServiceServer interface {
 	// ListScheduledRuns orders the schedules by name.
 	ListScheduledRuns(context.Context, *ListScheduledRunsRequest) (*ListScheduledRunsResponse, error)

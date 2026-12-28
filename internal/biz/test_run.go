@@ -149,35 +149,39 @@ type TestRunFailureCode string
 
 // The reasons.
 const (
-	RunTestsFailed        TestRunFailureCode = "TESTS_FAILED"
-	RunNoTestsFound       TestRunFailureCode = "NO_TESTS_FOUND"
-	RunTestSpecNotFound   TestRunFailureCode = "TEST_SPEC_NOT_FOUND"
-	RunPlaywrightFailed   TestRunFailureCode = "PLAYWRIGHT_FAILED"
-	RunTimeLimitReached   TestRunFailureCode = "TIMED_OUT"
-	RunCancelledByUser    TestRunFailureCode = "CANCELLED"
-	RunEnvironmentDeleted TestRunFailureCode = "ENVIRONMENT_DELETED"
-	RunAuthStateDeleted   TestRunFailureCode = "BROWSER_AUTH_STATE_DELETED"
-	RunRunnerUnavailable  TestRunFailureCode = "RUNNER_UNAVAILABLE"
-	RunRunnerLost         TestRunFailureCode = "RUNNER_LOST"
-	RunWorkerStopped      TestRunFailureCode = "WORKER_STOPPED"
-	RunWorkerLost         TestRunFailureCode = "WORKER_LOST"
-	RunInternal           TestRunFailureCode = "INTERNAL"
+	RunTestsFailed      TestRunFailureCode = "TESTS_FAILED"
+	RunNoTestsFound     TestRunFailureCode = "NO_TESTS_FOUND"
+	RunTestSpecNotFound TestRunFailureCode = "TEST_SPEC_NOT_FOUND"
+	RunPlaywrightFailed TestRunFailureCode = "PLAYWRIGHT_FAILED"
+	RunTimeLimitReached TestRunFailureCode = "TIMED_OUT"
+	RunCancelledByUser  TestRunFailureCode = "CANCELLED"
+	// RunLauncherNotPermitted ends a queued run whose owner may not launch it any
+	// more.
+	RunLauncherNotPermitted TestRunFailureCode = "LAUNCHER_NOT_PERMITTED"
+	RunEnvironmentDeleted   TestRunFailureCode = "ENVIRONMENT_DELETED"
+	RunAuthStateDeleted     TestRunFailureCode = "BROWSER_AUTH_STATE_DELETED"
+	RunRunnerUnavailable    TestRunFailureCode = "RUNNER_UNAVAILABLE"
+	RunRunnerLost           TestRunFailureCode = "RUNNER_LOST"
+	RunWorkerStopped        TestRunFailureCode = "WORKER_STOPPED"
+	RunWorkerLost           TestRunFailureCode = "WORKER_LOST"
+	RunInternal             TestRunFailureCode = "INTERNAL"
 )
 
 var testRunFailureMessages = map[TestRunFailureCode]string{
-	RunTestsFailed:        "At least one test failed.",
-	RunNoTestsFound:       "No test matches the selection.",
-	RunTestSpecNotFound:   "A selected Test Spec is not in the QA Assets.",
-	RunPlaywrightFailed:   "Playwright stopped with an error, for example because a Test Spec does not compile.",
-	RunTimeLimitReached:   "The run reached the time limit and was stopped.",
-	RunCancelledByUser:    "The run was cancelled.",
-	RunEnvironmentDeleted: "The Target Environment was deleted before the run started.",
-	RunAuthStateDeleted:   "The Browser Auth State was deleted before the run started.",
-	RunRunnerUnavailable:  "No runner could be started. See the server logs.",
-	RunRunnerLost:         "The runner stopped unexpectedly, for example because it ran out of memory.",
-	RunWorkerStopped:      "The platform was shut down or updated during the run. Start it again.",
-	RunWorkerLost:         "The platform lost track of the run, for example after a crash. Start it again.",
-	RunInternal:           "The run failed inside the platform. See the server logs.",
+	RunTestsFailed:          "At least one test failed.",
+	RunNoTestsFound:         "No test matches the selection.",
+	RunTestSpecNotFound:     "A selected Test Spec is not in the QA Assets.",
+	RunPlaywrightFailed:     "Playwright stopped with an error, for example because a Test Spec does not compile.",
+	RunTimeLimitReached:     "The run reached the time limit and was stopped.",
+	RunCancelledByUser:      "The run was cancelled.",
+	RunLauncherNotPermitted: "The user who launched the run may no longer launch Test Runs in the Project.",
+	RunEnvironmentDeleted:   "The Target Environment was deleted before the run started.",
+	RunAuthStateDeleted:     "The Browser Auth State was deleted before the run started.",
+	RunRunnerUnavailable:    "No runner could be started. See the server logs.",
+	RunRunnerLost:           "The runner stopped unexpectedly, for example because it ran out of memory.",
+	RunWorkerStopped:        "The platform was shut down or updated during the run. Start it again.",
+	RunWorkerLost:           "The platform lost track of the run, for example after a crash. Start it again.",
+	RunInternal:             "The run failed inside the platform. See the server logs.",
 }
 
 // Message explains the code to a user.
@@ -325,9 +329,8 @@ type NewTestRun struct {
 
 // Create queues a run. It returns NotFound when the Target Environment or an
 // overridden Tracked Repository is not in the Project, UnknownBrowserAuthState
-// when the environment lacks the chosen Browser Auth State, Forbidden when the
-// user behind the run lacks PermissionUseAuthState for it, and Unavailable when
-// the queue cannot be reached.
+// when the environment lacks the chosen Browser Auth State, the error of
+// checkLauncher, and Unavailable when the queue cannot be reached.
 func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, err error) {
 	run := TestRun{Status: TestRunQueued}
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
@@ -338,14 +341,10 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 	if run, err = newTestRun(in, resolved.Environment, resolved.Repositories, TestRunQueued); err != nil {
 		return TestRun{}, err
 	}
+	if err := checkLauncher(ctx, uc.Users, run); err != nil {
+		return TestRun{}, err
+	}
 	if in.Selection.AuthStateID != "" {
-		user, err := ProjectProfile(ctx, uc.Users, in.ProjectID, in.LaunchedBy)
-		if errors.Is(err, NotFound) || err == nil && !user.May(PermissionUseAuthState) {
-			return TestRun{}, Forbidden
-		}
-		if err != nil {
-			return TestRun{}, err
-		}
 		state, err := uc.AuthStates.Find(ctx, in.ProjectID, in.EnvironmentID, in.Selection.AuthStateID)
 		if err != nil {
 			return TestRun{}, err
@@ -372,6 +371,26 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 		return TestRun{}, errors.Join(Unavailable, uc.Repo.DeleteTestRun(undo, run.ID))
 	}
 	return uc.Repo.TestRun(ctx, run.ProjectID, run.ID)
+}
+
+// checkLauncher returns Forbidden unless the owner of the run may launch it in its
+// Project now. That includes PermissionUseAuthState for one with a Browser Auth
+// State.
+func checkLauncher(ctx context.Context, users ProjectAccessReader, run TestRun) error {
+	if run.LaunchedBy.ID == "" {
+		return Forbidden
+	}
+	user, err := ProjectProfile(ctx, users, run.ProjectID, run.LaunchedBy.ID)
+	if errors.Is(err, NotFound) {
+		return Forbidden
+	}
+	if err != nil {
+		return err
+	}
+	if !user.May(PermissionLaunchRun) || run.Selection.AuthStateID != "" && !user.May(PermissionUseAuthState) {
+		return Forbidden
+	}
+	return nil
 }
 
 // newTestRun checks the selection of in and returns the run to store.
@@ -513,26 +532,56 @@ func (uc TestRunUsecase) Cancel(ctx context.Context, by Profile, projectID, id s
 		if run.Status.Finished() {
 			return TestRun{}, TestRunFinished
 		}
-		if run.Status == TestRunRunning {
-			err := uc.Leases.Stop(ctx, testRunKey(id), id)
-			if err == nil {
-				if err := uc.Repo.RequestTestRunCancel(ctx, id, time.Now().UTC()); err != nil {
-					return TestRun{}, err
-				}
-				return uc.Find(ctx, projectID, id)
-			}
-			if !errors.Is(err, ErrLeaseNotHeld) {
-				return TestRun{}, err
-			}
-			// Its worker is gone, or finished the run just now.
-		}
-		cancelled, err := uc.Worker.conclude(ctx, run, run.Status, TestRunEnd{Status: TestRunCancelled, Failure: TestRunFailure{Code: RunCancelledByUser}})
+		stopped, err := uc.stop(ctx, run, RunCancelledByUser)
 		if err != nil {
 			return TestRun{}, err
 		}
-		if cancelled {
+		if stopped {
 			return uc.Find(ctx, projectID, id)
 		}
 	}
 	return TestRun{}, Unavailable
+}
+
+// stop asks the worker of an unfinished run to cancel it, or ends the run itself
+// when it has none, for the reason code. It returns false when the status of the
+// run changed meanwhile.
+func (uc TestRunUsecase) stop(ctx context.Context, run TestRun, code TestRunFailureCode) (bool, error) {
+	if run.Status == TestRunRunning {
+		err := uc.Leases.Stop(ctx, testRunKey(run.ID), run.ID)
+		if err == nil {
+			return true, uc.Repo.RequestTestRunCancel(ctx, run.ID, time.Now().UTC())
+		}
+		if !errors.Is(err, ErrLeaseNotHeld) {
+			return false, err
+		}
+		// Its worker is gone, or finished the run just now.
+	}
+	return uc.Worker.conclude(ctx, run, run.Status, endedBy(TestRunCancelled, code))
+}
+
+// stopForLostAccess cancels a run whose owner was removed from its Project. If
+// they have control of its browser, that ends first. A run that has ended, is
+// being cancelled already or was deleted is no error.
+func (uc TestRunUsecase) stopForLostAccess(ctx context.Context, id string) error {
+	for range cancelAttempts {
+		run, err := uc.Repo.TestRun(ctx, "", id)
+		if errors.Is(err, NotFound) || err == nil && (run.Status.Finished() || run.CancelRequestedAt != nil) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		code := RunLauncherNotPermitted
+		if run.Status == TestRunRunning {
+			code = RunCancelledByUser
+			if err := uc.endTakeover(ctx, id, TakeoverAccessLost); err != nil {
+				uc.Logger.WarnContext(ctx, "control of a browser not ended", "test_run_id", id, "error", err) // It ends with the run.
+			}
+		}
+		if stopped, err := uc.stop(ctx, run, code); err != nil || stopped {
+			return err
+		}
+	}
+	return Unavailable
 }

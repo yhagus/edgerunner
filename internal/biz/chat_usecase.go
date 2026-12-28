@@ -226,25 +226,30 @@ func (uc ChatUsecase) Cancel(ctx context.Context, projectID, userID, threadID, t
 	}
 	turnID = thread.Active.ID
 	event.Details["turn_id"] = turnID
-	cancelled, err := uc.Repo.CancelQueuedChatTurn(ctx, turnID, databaseNow())
-	if err != nil {
+	if err := uc.stopTurn(ctx, *thread.Active); err != nil {
 		return ChatTurn{}, err
 	}
-	if !cancelled {
-		// Without a holder the turn has just ended, or its worker died: then
-		// ChatTurnRunner.RecoverJob ends it soon.
-		if err := uc.Leases.Stop(ctx, chatTurnLease(threadID), turnID); err != nil && !errors.Is(err, ErrLeaseNotHeld) {
-			return ChatTurn{}, err
-		}
-	}
-	turn, err := uc.Repo.ChatTurn(ctx, thread, turnID)
+	return uc.Repo.ChatTurn(ctx, thread, turnID)
+}
+
+// stopTurn cancels an active turn if it is queued, and asks its worker to stop it
+// otherwise.
+func (uc ChatUsecase) stopTurn(ctx context.Context, turn ChatTurn) error {
+	cancelled, err := uc.Repo.CancelQueuedChatTurn(ctx, turn.ID, databaseNow())
 	if err != nil {
-		return ChatTurn{}, err
+		return err
 	}
 	if cancelled {
-		uc.publish(ctx, threadID, chatEventTurn, newChatTurnEvent(turn))
+		turn.Status = ChatTurnCancelled
+		uc.publish(ctx, turn.ThreadID, chatEventTurn, newChatTurnEvent(turn))
+		return nil
 	}
-	return turn, nil
+	// Without a holder the turn has just ended, or its worker died: then
+	// ChatTurnRunner.RecoverJob ends it soon.
+	if err := uc.Leases.Stop(ctx, chatTurnLease(turn.ThreadID), turn.ID); err != nil && !errors.Is(err, ErrLeaseNotHeld) {
+		return err
+	}
+	return nil
 }
 
 // publish tells the viewers of a thread. They learn from the API what they

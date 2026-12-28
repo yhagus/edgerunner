@@ -163,7 +163,7 @@ func queued(t *testing.T, stack *support.Stack) (memory int64) {
 func TestScreenConnectionEndsWithEitherSide(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
-	toWorker, toAPI := newRedisLink(t, stack.Env["REDIS_ADDR"]), newRedisLink(t, stack.Env["REDIS_ADDR"])
+	toWorker, toAPI := newTCPLink(t, stack.Env["REDIS_ADDR"]), newTCPLink(t, stack.Env["REDIS_ADDR"])
 	worker, api := screensOf(t, stack, toWorker.addr), screensOf(t, stack, toAPI.addr)
 	screen := uuid.NewString()
 	left := make(chan error, 1)
