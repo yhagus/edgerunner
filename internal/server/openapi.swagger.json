@@ -6972,6 +6972,9 @@
       "properties": {
         "revision": {
           "type": "string"
+        },
+        "acknowledgePersonalInformation": {
+          "type": "boolean"
         }
       }
     },
@@ -9295,6 +9298,17 @@
         }
       }
     },
+    "v1PublicationTextIssue": {
+      "type": "object",
+      "properties": {
+        "section": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1QaAssetChange": {
       "type": "object",
       "properties": {
@@ -10457,6 +10471,13 @@
         },
         "reviewed": {
           "type": "boolean"
+        },
+        "textIssues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PublicationTextIssue"
+          }
         }
       }
     },

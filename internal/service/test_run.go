@@ -14,11 +14,13 @@ import (
 // TestRunService serves the Test Runs of a Project.
 type TestRunService struct {
 	v1.UnimplementedTestRunServiceServer
-	Runs     biz.TestRunUsecase
-	Auth     *biz.AuthUsecase
-	Chats    biz.ChatThreadOwners
-	Projects biz.ProjectRepo
-	Drafts   biz.PublicationDraftRepo
+	Runs         biz.TestRunUsecase
+	Auth         *biz.AuthUsecase
+	Chats        biz.ChatThreadOwners
+	Projects     biz.ProjectRepo
+	Drafts       biz.PublicationDraftRepo
+	Environments biz.TargetEnvironmentRepo
+	Secrets      biz.EnvironmentSecretUsecase
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
@@ -127,7 +129,13 @@ func (s *TestRunService) GetTestRunPublicationDraft(ctx context.Context, in *v1.
 	if err != nil {
 		return nil, err
 	}
-	return publicationDraftView(draft), nil
+	issues, err := s.publicationTextIssues(ctx, in.ProjectId, draft)
+	if err != nil {
+		return nil, err
+	}
+	view := publicationDraftView(draft)
+	applyPublicationIssues(view, issues)
+	return view, nil
 }
 
 func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1.SaveTestRunPublicationDraftRequest) (*v1.TestRunPublicationDraft, error) {
@@ -145,6 +153,25 @@ func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *
 	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
+	draft, err := s.Drafts.PublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	if draft.Revision == "" || draft.Revision != in.Revision {
+		return nil, biz.DraftChanged
+	}
+	issues, err := s.publicationTextIssues(ctx, in.ProjectId, draft)
+	if err != nil {
+		return nil, err
+	}
+	for _, issue := range issues {
+		if issue.Blocked || !in.AcknowledgePersonalInformation {
+			view := publicationDraftView(draft)
+			view.Reviewed = false
+			applyPublicationIssues(view, issues)
+			return view, nil
+		}
+	}
 	ok, err := s.Drafts.ReviewPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision)
 	if err != nil {
 		return nil, err
@@ -153,6 +180,41 @@ func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *
 		return nil, biz.DraftChanged
 	}
 	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id})
+}
+
+// Do not echo blocked text in API responses, even to the publisher.
+func applyPublicationIssues(view *v1.TestRunPublicationDraft, issues []*v1.PublicationTextIssue) {
+	view.TextIssues = issues
+	for _, issue := range issues {
+		if !issue.Blocked {
+			continue
+		}
+		view.Reviewed = false
+		switch issue.Section {
+		case "title":
+			view.Title = ""
+		case "summary":
+			view.Summary = ""
+		case "limitations":
+			view.Limitations = ""
+		case "recommendation":
+			view.Recommendation = ""
+		}
+	}
+}
+
+// publicationTextIssues checks the explicit recipient text allowlist against current project secrets.
+func (s *TestRunService) publicationTextIssues(ctx context.Context, projectID string, draft biz.PublicationDraft) ([]*v1.PublicationTextIssue, error) {
+	checker := biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}
+	checks, err := checker.Check(ctx, projectID, draft)
+	if err != nil {
+		return nil, err
+	}
+	issues := make([]*v1.PublicationTextIssue, 0, len(checks))
+	for _, check := range checks {
+		issues = append(issues, &v1.PublicationTextIssue{Section: check.Section, Blocked: check.Blocked})
+	}
+	return issues, nil
 }
 
 func publicationDraftView(draft biz.PublicationDraft) *v1.TestRunPublicationDraft {

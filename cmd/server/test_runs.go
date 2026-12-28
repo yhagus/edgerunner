@@ -41,7 +41,7 @@ func newTestRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store,
 	runs := biz.TestRunUsecase{Repo: store, Branches: biz.BranchMappingUsecase{Repo: store, Commits: git.mirrors}, Queue: queue, Leases: leases,
 		Events: live, Takeovers: takeovers, AuthStates: authStates, AuthStateRequests: requests, Artifacts: artifacts, Users: store, Worker: worker, Audit: auth.Audit, Logger: logger}
 	return testRunFeature{
-		service:    &service.TestRunService{Runs: runs, Auth: auth, Chats: store, Projects: store, Drafts: store},
+		service:    &service.TestRunService{Runs: runs, Auth: auth, Chats: store, Projects: store, Drafts: store, Environments: store, Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets}},
 		takeovers:  &service.InteractiveTakeoverService{Runs: runs},
 		authStates: &service.BrowserAuthStateService{Runs: runs},
 		worker:     data.NewTestRunWorker(cfg.RedisAddr, int(cfg.RedisDb), logger, worker.Execute),

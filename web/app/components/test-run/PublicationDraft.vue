@@ -16,6 +16,8 @@ const loaded = ref(false)
 const saving = ref(false)
 const reviewed = ref(false)
 const revision = ref('')
+const textIssues = ref<{ section: string; blocked: boolean }[]>([])
+const acknowledgePersonalInformation = ref(false)
 const error = ref('')
 const report = ref<import('~/api/api-client').Schemas['TestRunReportPreview']>()
 const path = { projectId: props.projectId, id: props.sourceId }
@@ -47,6 +49,8 @@ async function load() {
     })
     revision.value = saved.revision
     reviewed.value = saved.reviewed
+    textIssues.value = saved.textIssues ?? []
+    acknowledgePersonalInformation.value = false
     report.value = preview
     await nextTick()
     loaded.value = true
@@ -68,6 +72,7 @@ function save() {
           }),
         )
         revision.value = saved.revision
+        textIssues.value = saved.textIssues ?? []
         reviewed.value = JSON.stringify(body) === JSON.stringify({ ...draft }) && saved.reviewed
         error.value = ''
       } catch {
@@ -82,6 +87,7 @@ watch(
   () => {
     if (!loaded.value) return
     reviewed.value = false
+    acknowledgePersonalInformation.value = false
     editVersion++
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -106,11 +112,16 @@ async function confirmReview() {
     const result = await unwrap(
       api.POST('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/review', {
         params: { path },
-        body: { revision: reviewing },
+        body: {
+          revision: reviewing,
+          acknowledgePersonalInformation: acknowledgePersonalInformation.value,
+        },
       }),
     )
-    if (editVersion === version && revision.value === reviewing && result.revision === reviewing)
+    if (editVersion === version && revision.value === reviewing && result.revision === reviewing) {
       reviewed.value = result.reviewed
+      textIssues.value = result.textIssues ?? []
+    }
   } catch {
     reviewed.value = false
     error.value = 'The draft changed or could not be reviewed. Save and review it again.'
@@ -185,6 +196,20 @@ watch(open, (value) => {
                 : 'Review this version before publication.'
             }}
           </p>
+          <ul v-if="textIssues.length" aria-label="Sensitive text checks">
+            <li v-for="issue in textIssues" :key="issue.section">
+              {{ issue.section }}:
+              {{
+                issue.blocked
+                  ? 'Remove sensitive text before review.'
+                  : 'Review possible personal information.'
+              }}
+            </li>
+          </ul>
+          <label v-if="textIssues.some((issue) => !issue.blocked)" class="block">
+            <input v-model="acknowledgePersonalInformation" type="checkbox" />
+            I reviewed the possible personal information in this version.
+          </label>
           <UButton label="Confirm review" :disabled="saving || reviewed" @click="confirmReview" />
           <p>Publishing is not available yet.</p>
         </div>
