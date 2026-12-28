@@ -11,7 +11,7 @@ definePageMeta({
   permission: 'mcp_catalog:update',
   navigation: {
     section: 'administration',
-    label: 'MCP Catalog',
+    label: 'MCP servers',
     icon: 'i-lucide-plug',
     order: 40,
   },

@@ -10,7 +10,7 @@ type Member = Schemas['ProjectMemberView']
  */
 definePageMeta({
   permission: 'projects:read',
-  navigation: { section: 'project', label: 'Members', icon: 'i-lucide-users', order: 80 },
+  navigation: { section: 'project', label: 'Project Members', icon: 'i-lucide-users', order: 80 },
 })
 
 const api = useApi()

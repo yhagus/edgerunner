@@ -92,7 +92,7 @@ test('disables, enables and deletes an entry', async ({ adminApi, signIn }) => {
 test('is closed to everyone who cannot change it', async ({ signIn }) => {
   const page = await signIn('qa_engineer')
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'MCP Catalog' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'MCP servers' })).toHaveCount(0)
 
   await page.goto('/admin/mcp-catalog')
   await expect(page.getByRole('button', { name: 'Add entry' })).toHaveCount(0)

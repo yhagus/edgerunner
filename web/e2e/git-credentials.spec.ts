@@ -81,7 +81,7 @@ test('deletes a Git Credential only when no Tracked Repository uses it', async (
   await register.getByRole('button', { name: 'Register' }).click()
   await expect(page.getByRole('listitem', { name: 'Private' })).toContainText(name)
 
-  await page.getByRole('link', { name: 'Git Credentials' }).click()
+  await page.getByRole('link', { name: 'Git credentials' }).click()
   await chooseAction(page, name, 'Delete')
   const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
   await confirmation.getByRole('button', { name: 'Delete' }).click()
@@ -94,7 +94,7 @@ test('deletes a Git Credential only when no Tracked Repository uses it', async (
   await removal.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('No remote repositories yet')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Git Credentials' }).click()
+  await page.getByRole('link', { name: 'Git credentials' }).click()
   await chooseAction(page, name, 'Delete')
   await confirmation.getByRole('button', { name: 'Delete' }).click()
   await expect(confirmation).toBeHidden()
@@ -114,7 +114,7 @@ test('is closed to viewers, who still see the repositories', async ({
   await expect(page.getByRole('listitem', { name }).getByRole('status')).toHaveText('Synced')
   await expect(page.getByRole('button', { name: 'Register repository' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^(Sync|Actions for)/ })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Git Credentials' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Git credentials' })).toHaveCount(0)
 
   await page.goto('/admin/git-credentials')
   await expect(page.getByText('You do not have access to this page')).toBeVisible()

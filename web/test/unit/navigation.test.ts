@@ -13,13 +13,13 @@ const routes = [
     name: 'admin-roles',
     meta: {
       permission: 'roles:read',
-      navigation: { section: 'administration', label: 'Roles', icon: 'i-roles', order: 10 },
+      navigation: { section: 'administration', label: 'Access roles', icon: 'i-roles', order: 10 },
     },
   },
   {
     name: 'account-sessions',
     meta: {
-      navigation: { section: 'account', label: 'Login Sessions', icon: 'i-devices', order: 10 },
+      navigation: { section: 'account', label: 'Login sessions', icon: 'i-devices', order: 10 },
     },
   },
   { name: 'login', meta: {} },
@@ -29,7 +29,7 @@ describe('navigation', () => {
   it('lists the pages of a section in order', () => {
     const items = navigationItems(routes, 'administration', () => true)
 
-    expect(items.map((item) => item.label)).toEqual(['Roles', 'Users'])
+    expect(items.map((item) => item.label)).toEqual(['Access roles', 'Users'])
   })
 
   it('leaves out pages that the user may not open', () => {
@@ -42,7 +42,7 @@ describe('navigation', () => {
     const items = navigationItems(routes, 'account', () => false)
 
     expect(items).toEqual([
-      { label: 'Login Sessions', icon: 'i-devices', to: { name: 'account-sessions' } },
+      { label: 'Login sessions', icon: 'i-devices', to: { name: 'account-sessions' } },
     ])
   })
 })

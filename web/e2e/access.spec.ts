@@ -6,9 +6,9 @@ test('shows a viewer no administration', async ({ signIn }) => {
   const page = await signIn('viewer')
   const navigation = page.getByRole('navigation', { name: 'Main' })
 
-  await expect(navigation.getByRole('link', { name: 'Login Sessions' })).toBeVisible()
+  await expect(navigation.getByRole('link', { name: 'Login sessions' })).toBeVisible()
   await expect(navigation.getByRole('link', { name: 'Users' })).toBeHidden()
-  await expect(navigation.getByRole('link', { name: 'Roles' })).toBeHidden()
+  await expect(navigation.getByRole('link', { name: 'Access roles' })).toBeHidden()
 
   await page.goto('/admin/users')
   await expect(page.getByText('You do not have access to this page')).toBeVisible()
@@ -21,8 +21,8 @@ test('shows an administrator every section', async ({ signIn }) => {
   const navigation = page.getByRole('navigation', { name: 'Main' })
 
   await expect(page).toHaveURL('/projects')
-  await expect(navigation.getByRole('link')).toContainText(['Users', 'Roles', 'Login Sessions'])
-  await navigation.getByRole('link', { name: 'Roles' }).click()
+  await expect(navigation.getByRole('link')).toContainText(['Users', 'Access roles', 'Login sessions'])
+  await navigation.getByRole('link', { name: 'Access roles' }).click()
   await page.getByRole('button', { name: 'Viewer' }).click()
   await expect(page.getByRole('region', { name: 'Viewer' })).toContainText('Projects')
 })

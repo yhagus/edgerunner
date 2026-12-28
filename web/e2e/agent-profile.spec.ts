@@ -36,7 +36,7 @@ function catalogEntry(page: Page, name: string) {
 
 test('keeps extra instructions', async ({ adminApi, signIn }) => {
   const page = await signIn(await createEngineer(adminApi))
-  await page.getByRole('link', { name: 'Agent Profile' }).click()
+  await page.getByRole('link', { name: 'Agent settings' }).click()
   const editor = page.getByRole('textbox', { name: 'Extra instructions' })
   await editor.fill('Always check the empty state first.')
   await page.getByRole('button', { name: 'Save' }).click()
@@ -285,8 +285,8 @@ test('shows no one the Agent Profile of someone else', async ({ adminApi, reques
 
 test('has no Agent Profile for a viewer', async ({ signIn }) => {
   const page = await signIn('viewer')
-  await expect(page.getByRole('link', { name: 'Login Sessions' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Agent Profile' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Login sessions' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Agent settings' })).toHaveCount(0)
 
   await page.goto('/account/agent-profile/skills')
   await expect(page.getByText('You do not have access to this page')).toBeVisible()

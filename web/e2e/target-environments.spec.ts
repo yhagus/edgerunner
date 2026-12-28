@@ -21,7 +21,7 @@ test('creates Target Environments and moves the default to the newest', async ({
   const page = await signIn('qa_engineer', `/projects/${id}`)
   await page
     .getByRole('navigation', { name: 'Project' })
-    .getByRole('link', { name: 'Environments' })
+    .getByRole('link', { name: 'Target Environments' })
     .click()
   await expect(environmentItem(page, 'dev')).toContainText('Default')
 

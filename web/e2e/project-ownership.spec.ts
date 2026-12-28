@@ -52,7 +52,7 @@ test('transfers a Project to an eligible member and leaves the former owner a me
   await expect(memberRow(page, 'Quinn Engineer')).not.toContainText('Owner')
   await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
   const navigation = page.getByRole('navigation', { name: 'Project', exact: true })
-  await navigation.getByRole('link', { name: 'Environments' }).click()
+  await navigation.getByRole('link', { name: 'Target Environments' }).click()
   await page.getByRole('main').getByRole('link', { name: 'staging', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'staging' })).toBeVisible()
   await expect(

@@ -212,8 +212,8 @@ test('keeps one sidebar across project sections and on mobile', async ({ adminAp
     ['Test Runs', 'test-runs'],
     ['QA Assets', 'qa-assets'],
     ['QA Findings', 'qa-findings'],
-    ['Environments', 'environments'],
-    ['Members', 'members'],
+    ['Target Environments', 'environments'],
+    ['Project Members', 'members'],
     ['New chat', 'chat'],
   ] as const) {
     await navigation.getByRole('link', { name: label, exact: true }).click()

@@ -9,7 +9,7 @@ type LoginSession = Schemas['SessionView']
 definePageMeta({
   navigation: {
     section: 'account',
-    label: 'Login Sessions',
+    label: 'Login sessions',
     icon: 'i-lucide-monitor-smartphone',
     order: 10,
   },

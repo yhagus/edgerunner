@@ -3,7 +3,7 @@ definePageMeta({
   permission: 'shared_auth_profiles:read',
   navigation: {
     section: 'administration',
-    label: 'Shared Auth Profiles',
+    label: 'Shared credentials',
     icon: 'i-lucide-key-round',
     order: 30,
   },

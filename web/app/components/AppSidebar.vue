@@ -12,7 +12,7 @@ const groups = computed(() =>
   [
     { label: 'General', entries: general.value },
     { label: 'Administration', entries: administration.value },
-    { label: 'Account', entries: account.value },
+    { label: 'My account', entries: account.value },
   ]
     .filter(({ entries }) => entries.length > 0)
     .map(({ label, entries }): NavigationMenuItem[] => [

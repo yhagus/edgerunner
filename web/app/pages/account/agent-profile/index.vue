@@ -7,7 +7,7 @@ definePageMeta({
   permission: 'agent_profiles:read',
   navigation: {
     section: 'account',
-    label: 'Agent Profile',
+    label: 'Agent settings',
     icon: 'i-lucide-bot',
     order: 30,
   },

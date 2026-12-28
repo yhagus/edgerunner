@@ -17,7 +17,7 @@ test('stays signed in after the access token expires', async ({ signIn }) => {
   await expect(loginSessions(page)).toContainText('This device')
   await outliveAccessToken(page)
 
-  await page.getByRole('link', { name: 'Login Sessions' }).click()
+  await page.getByRole('link', { name: 'Login sessions' }).click()
   await page.reload()
 
   await expect(loginSessions(page)).toContainText('This device')

@@ -44,7 +44,7 @@ test('lets the owner invite somebody, who then sees the Project', async ({
 
   const page = await signIn('qa_engineer', `/projects/${project.id}`)
   const navigation = page.getByRole('navigation', { name: 'Project', exact: true })
-  await navigation.getByRole('link', { name: 'Members' }).click()
+  await navigation.getByRole('link', { name: 'Project Members' }).click()
   await expect(memberRow(page, 'Quinn Engineer')).toContainText('Owner')
   await searchPerson(page, account.email)
   await inviteDialog(page).getByRole('button', { name: 'Invite Ingrid Invitee' }).click()

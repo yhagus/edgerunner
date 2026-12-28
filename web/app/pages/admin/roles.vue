@@ -5,7 +5,7 @@ definePageMeta({
   permission: 'roles:read',
   navigation: {
     section: 'administration',
-    label: 'Roles',
+    label: 'Access roles',
     icon: 'i-lucide-shield-check',
     order: 20,
   },

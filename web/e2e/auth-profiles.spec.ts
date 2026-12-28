@@ -50,14 +50,15 @@ test('shares an Auth Profile that engineers can read and viewers cannot', async 
   await expect(row).toContainText('claude-sonnet (default)')
 
   const engineer = await signIn('qa_engineer')
-  await engineer.getByRole('link', { name: 'Shared Auth Profiles' }).click()
+  await engineer.getByRole('link', { name: 'Shared credentials' }).click()
   await expect(authProfileRow(engineer, name)).toBeVisible()
   await expect(engineer.getByRole('button', { name: 'Create Auth Profile' })).toBeHidden()
   await expect(engineer.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
 
   const viewer = await signIn('viewer', '/admin/auth-profiles')
   await expect(viewer.getByText('You do not have access to this page')).toBeVisible()
-  await expect(viewer.getByRole('link', { name: /Auth Profiles/ })).toHaveCount(0)
+  await expect(viewer.getByRole('link', { name: 'Shared credentials' })).toHaveCount(0)
+  await expect(viewer.getByRole('link', { name: 'Personal credentials' })).toHaveCount(0)
 })
 
 test('keeps, protects and replaces the saved token without ever showing it', async ({
@@ -121,7 +122,7 @@ test('hides a personal Auth Profile from everyone else', async ({ adminApi, sign
   const admin = await signIn('admin', '/account/auth-profiles')
   await expect(admin.getByText('You have no personal Auth Profiles yet')).toBeVisible()
   const sharedList = admin.waitForResponse('**/api/v1/auth-profiles/shared')
-  await admin.getByRole('link', { name: 'Shared Auth Profiles' }).click()
+  await admin.getByRole('link', { name: 'Shared credentials' }).click()
   expect(await (await sharedList).text()).not.toContain(authProfile.name)
 })
 

@@ -14,7 +14,7 @@ test('gives the owner of a Project every action in it', async ({ apiAs, signIn }
 
   const navigation = page.getByRole('navigation', { name: 'Project', exact: true })
   await expect(navigation.getByRole('link', { name: 'New chat' })).toBeVisible()
-  await navigation.getByRole('link', { name: 'Environments' }).click()
+  await navigation.getByRole('link', { name: 'Target Environments' }).click()
   await expect(page.getByRole('button', { name: /environment/i }).first()).toBeVisible()
   await expect(page.getByText('as an administrator')).toHaveCount(0)
 })
@@ -54,8 +54,8 @@ test('lets an administrator outside a Project read all but its chats', async ({
     'Test Runs',
     'QA Assets',
     'QA Findings',
-    'Environments',
-    'Members',
+    'Target Environments',
+    'Project Members',
   ])
   await expect(page.getByRole('region', { name: 'Chat Threads' })).toHaveCount(0)
   await expect(page.getByText('No Test Runs yet')).toBeVisible()

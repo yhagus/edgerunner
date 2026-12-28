@@ -5,7 +5,7 @@ definePageMeta({
   permission: 'git_credentials:read',
   navigation: {
     section: 'administration',
-    label: 'Git Credentials',
+    label: 'Git credentials',
     icon: 'i-lucide-folder-key',
     order: 50,
   },

@@ -238,7 +238,7 @@ test('a member of an empty Project learns to ask its owner for the infrastructur
   for (const form of ['environments', 'test-runs/new', 'test-runs/presets/new']) {
     await page.goto(`${path}/${form}`)
     await expect(main).toContainText(`${askOwner} to add where this product is published`)
-    await expect(main.getByRole('link', { name: 'Environments' })).toHaveCount(0)
+    await expect(main.getByRole('link', { name: 'Target Environments' })).toHaveCount(0)
   }
 
   await page.goto(`${path}/qa-findings/new`)

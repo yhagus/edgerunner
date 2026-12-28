@@ -3,7 +3,7 @@ definePageMeta({
   permission: 'personal_auth_profiles:read',
   navigation: {
     section: 'account',
-    label: 'Personal Auth Profiles',
+    label: 'Personal credentials',
     icon: 'i-lucide-key-square',
     order: 20,
   },

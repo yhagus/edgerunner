@@ -58,7 +58,7 @@ test('adds up turns and leads from a Project to its users and their Chat Threads
     .toBe('completed')
 
   const page = await signIn('qa_engineer')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Usage' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Chat Usage' }).click()
   await page.getByRole('button', { name: 'Project: All Projects' }).click()
   await page.getByRole('option', { name: chat.project.name }).click()
   await expect(page.getByRole('table').getByRole('link')).toHaveCount(1)
@@ -204,7 +204,7 @@ test('is closed to viewers', async ({ signIn }) => {
   const page = await signIn('viewer')
   const navigation = page.getByRole('navigation', { name: 'Main' })
   await expect(navigation.getByRole('link', { name: 'Projects' })).toBeVisible()
-  await expect(navigation.getByRole('link', { name: 'Usage' })).toHaveCount(0)
+  await expect(navigation.getByRole('link', { name: 'Chat Usage' })).toHaveCount(0)
 
   await page.goto('/usage')
   await expect(page.getByText('You do not have access to this page')).toBeVisible()
