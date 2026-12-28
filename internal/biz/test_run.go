@@ -542,12 +542,12 @@ func (uc TestRunUsecase) stop(ctx context.Context, run TestRun, code TestRunFail
 }
 
 // stopForLostAccess cancels a run whose owner was removed from its Project. If
-// they have control of its browser, that ends first. A run that has ended or was
-// deleted is no error.
+// they have control of its browser, that ends first. A run that has ended, is
+// being cancelled already or was deleted is no error.
 func (uc TestRunUsecase) stopForLostAccess(ctx context.Context, id string) error {
 	for range cancelAttempts {
 		run, err := uc.Repo.TestRun(ctx, "", id)
-		if errors.Is(err, NotFound) || err == nil && run.Status.Finished() {
+		if errors.Is(err, NotFound) || err == nil && (run.Status.Finished() || run.CancelRequestedAt != nil) {
 			return nil
 		}
 		if err != nil {
