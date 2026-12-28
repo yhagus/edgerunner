@@ -29,6 +29,9 @@ type assetWorkspace struct {
 	dir, base  string
 }
 
+// anybody lets everybody commit a turn.
+func anybody(context.Context) error { return nil }
+
 // startTurn creates a Project with the given files next to those every
 // Project has and checks them out.
 func startTurn(t *testing.T, stack *support.Stack, srv *support.Server, by support.Account, files map[string]string) *assetWorkspace {
@@ -66,7 +69,7 @@ func (w *assetWorkspace) remove(t *testing.T, name string) {
 
 func (w *assetWorkspace) commit(t *testing.T, ctx context.Context) biz.AssetTurnResult {
 	t.Helper()
-	result, err := w.assets.CommitTurn(ctx, w.projectID, biz.AssetTurn{Dir: w.dir, Base: w.base, Author: w.author})
+	result, err := w.assets.CommitTurn(ctx, w.projectID, biz.AssetTurn{Dir: w.dir, Base: w.base, Author: w.author}, anybody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +266,7 @@ func TestAgentTurnLimits(t *testing.T) {
 		},
 	} {
 		plant()
-		_, err := w.assets.CommitTurn(t.Context(), w.projectID, biz.AssetTurn{Dir: w.dir, Base: w.base, Author: w.author})
+		_, err := w.assets.CommitTurn(t.Context(), w.projectID, biz.AssetTurn{Dir: w.dir, Base: w.base, Author: w.author}, anybody)
 		if err != biz.AssetLimitReached {
 			t.Errorf("too many %s: %v, want AssetLimitReached", name, err)
 		}
@@ -323,7 +326,7 @@ func TestAgentTurnsAndEditsAtOnce(t *testing.T) {
 		}
 		turn.write(t, fmt.Sprintf("turn/%d.md", i), "x")
 		wg.Go(func() {
-			result, err := turn.assets.CommitTurn(t.Context(), turn.projectID, biz.AssetTurn{Dir: turn.dir, Base: turn.base, Author: turn.author})
+			result, err := turn.assets.CommitTurn(t.Context(), turn.projectID, biz.AssetTurn{Dir: turn.dir, Base: turn.base, Author: turn.author}, anybody)
 			if err != nil || result.CommitID == "" {
 				t.Errorf("turn %d = %+v, %v; want a commit", i, result, err)
 			}

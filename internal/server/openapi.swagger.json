@@ -7291,7 +7291,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "description": "Empty until the turn ended, then:\nunchanged (nothing to commit), committed,\nlimit_reached (too many or too large files: nothing was committed) or\nfailed (nothing was committed because of a fault in the platform)."
+          "description": "Empty until the turn ended, then:\nunchanged (nothing to commit), committed,\nlimit_reached (too many or too large files: nothing was committed) or\nfailed (nothing was committed because of a fault in the platform, or because\nthe user may not prompt in the Project any more)."
         },
         "commitSha": {
           "type": "string"

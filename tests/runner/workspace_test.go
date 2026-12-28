@@ -301,7 +301,8 @@ func TestTurnBecomesACommit(t *testing.T) {
 	if _, err := l.create(t, prepared).Turn(t.Context(), newTurn("write a test"), (&events{}).add); err != nil {
 		t.Fatal(err)
 	}
-	result, err := store.CommitTurn(t.Context(), projectID, biz.AssetTurn{Dir: prepared.AssetsDir, Base: prepared.AssetsCommit, Author: author})
+	result, err := store.CommitTurn(t.Context(), projectID, biz.AssetTurn{Dir: prepared.AssetsDir, Base: prepared.AssetsCommit, Author: author},
+		func(context.Context) error { return nil })
 	if err != nil || result.CommitID == "" || len(result.Skipped)+len(result.Conflicts) > 0 {
 		t.Fatalf("CommitTurn = %+v, %v", result, err)
 	}
