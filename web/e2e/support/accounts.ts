@@ -32,14 +32,31 @@ export async function createAccount(
   account: Account,
   roleName: string,
 ): Promise<Account> {
-  const answer = await adminApi.get('/api/v1/roles')
-  const roles: Schemas['RoleView'][] = await answer.json()
-  const roleIds = roles.filter((role) => role.name === roleName).map((role) => role.id)
+  const roleIds = await roleIdsOf(adminApi, roleName)
   const created = await adminApi.post('/api/v1/users', {
     data: { ...account, roleIds, emailVerified: true },
   })
   expect(created.status(), await created.text()).toBe(201)
   return account
+}
+
+/** Gives an account another role instead of those it has. */
+export async function changeRole(
+  adminApi: APIRequestContext,
+  { email }: Account,
+  roleName: string,
+) {
+  const found = await adminApi.get('/api/v1/users', { params: { search: email } })
+  const [user] = (await found.json()).items
+  const roleIds = await roleIdsOf(adminApi, roleName)
+  const changed = await adminApi.patch(`/api/v1/users/${user.id}`, { data: { roleIds } })
+  expect(changed.ok(), await changed.text()).toBe(true)
+}
+
+async function roleIdsOf(adminApi: APIRequestContext, roleName: string): Promise<string[]> {
+  const answer = await adminApi.get('/api/v1/roles')
+  const roles: Schemas['RoleView'][] = await answer.json()
+  return roles.filter((role) => role.name === roleName).map((role) => role.id)
 }
 
 /** Signs in through the API. The context keeps the refresh cookie. */

@@ -15,6 +15,7 @@ test.use({
 
 test('ends a Test Run and a turn that take too long, and gives their runner to the next', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
@@ -24,7 +25,7 @@ test('ends a Test Run and a turn that take too long, and gives their runner to t
     testStarted({ title: 'waits forever' }),
     { hang: 'until_cancelled' },
   ])
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = `Think forever ${randomUUID()}`
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
@@ -33,7 +34,7 @@ test('ends a Test Run and a turn that take too long, and gives their runner to t
   const run = await stage.launch()
   const page = await signIn('qa_engineer', run.path)
   await expect(page.getByRole('list', { name: 'Running now' })).toContainText('waits forever')
-  const conversation = await signIn('viewer', chat.path)
+  const conversation = await signIn('qa_engineer', chat.path)
   await expect(conversation.getByText('No prompt yet')).toBeVisible()
   await chat.sendPrompt(prompt)
 

@@ -3,8 +3,8 @@ import type { Schemas } from '~/api/api-client'
 
 /**
  * What the next prompt runs with. The Target Environment and the branch
- * overrides are those of the thread, which teammates can change too, until the
- * user chooses others for this prompt.
+ * overrides are those of the thread, which the user can change on another device
+ * too, until they choose others for this prompt.
  */
 export function useTurnSettings(
   thread: () => Pick<ChatThread, 'targetEnvironmentId' | 'branchOverrides'> | undefined,
@@ -39,7 +39,7 @@ export function useTurnSettings(
     set: (refs) => (chosenOverrides.value = refs),
   })
 
-  /** What this user sent last: in this thread, or anywhere in this browser. */
+  /** What this user sent last: in this thread, where old turns can be of others, or in this browser. */
   const lastInBrowser = useLocalStorage('chat-auth-profile', { authProfileId: '', model: '' })
   const last = computed(
     () =>
@@ -83,7 +83,7 @@ export function useTurnSettings(
 
   /** The part of the request that says what the turn runs with. */
   function request(): Schemas['ChatThreadServiceCreateChatTurnBody'] {
-    // Leaves out what stays as the thread has it, so that a change of a teammate counts.
+    // Leaves out what stays as the thread has it, so that a change on another device counts.
     return {
       authProfileId: authProfileId.value,
       model: model.value,
