@@ -102,13 +102,14 @@ message ListInvitableUsersRequest {
   // Upper and lower case are the same.
   string search = 2 [(buf.validate.field).string = {min_len: 2 max_len: 100}];
 }
-// InvitableUser is what one needs to recognise a person.
-message InvitableUser {
+// UserMatch is a user that a search found, with what one needs to recognise a
+// person.
+message UserMatch {
   string id = 1;
   string name = 2;
   string email = 3;
 }
-message ListInvitableUsersResponse { repeated InvitableUser items = 1; }
+message ListInvitableUsersResponse { repeated UserMatch items = 1; }
 message TransferProjectRequest {
   string project_id = 1;
   // The new owner.
@@ -121,7 +122,7 @@ message ListTransferRecipientsRequest {
   // upper or lower case. Empty lists all.
   string search = 2 [(buf.validate.field).string.max_len = 100];
 }
-message ListTransferRecipientsResponse { repeated InvitableUser items = 1; }
+message ListTransferRecipientsResponse { repeated UserMatch items = 1; }
 message RecoverProjectRequest {
   string project_id = 1;
   // The new owner.
@@ -133,4 +134,4 @@ message ListRecoveryRecipientsRequest {
   // Upper and lower case are the same.
   string search = 2 [(buf.validate.field).string = {min_len: 2 max_len: 100}];
 }
-message ListRecoveryRecipientsResponse { repeated InvitableUser items = 1; }
+message ListRecoveryRecipientsResponse { repeated UserMatch items = 1; }

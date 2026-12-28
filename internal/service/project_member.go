@@ -57,15 +57,15 @@ func (s *ProjectMemberService) ListInvitableUsers(ctx context.Context, in *v1.Li
 	if err != nil {
 		return nil, err
 	}
-	return &v1.ListInvitableUsersResponse{Items: foundUsers(users)}, nil
+	return &v1.ListInvitableUsersResponse{Items: userMatches(users)}, nil
 }
 
-func foundUsers(users []biz.User) []*v1.InvitableUser {
-	found := make([]*v1.InvitableUser, len(users))
+func userMatches(users []biz.User) []*v1.UserMatch {
+	matches := make([]*v1.UserMatch, len(users))
 	for i, u := range users {
-		found[i] = &v1.InvitableUser{Id: u.ID, Name: u.Name, Email: u.Email}
+		matches[i] = &v1.UserMatch{Id: u.ID, Name: u.Name, Email: u.Email}
 	}
-	return found
+	return matches
 }
 
 func (s *ProjectMemberService) TransferProject(ctx context.Context, in *v1.TransferProjectRequest) (*v1.TransferProjectResponse, error) {
@@ -80,7 +80,7 @@ func (s *ProjectMemberService) ListTransferRecipients(ctx context.Context, in *v
 	if err != nil {
 		return nil, err
 	}
-	return &v1.ListTransferRecipientsResponse{Items: foundUsers(users)}, nil
+	return &v1.ListTransferRecipientsResponse{Items: userMatches(users)}, nil
 }
 
 func (s *ProjectMemberService) RecoverProject(ctx context.Context, in *v1.RecoverProjectRequest) (*v1.RecoverProjectResponse, error) {
@@ -95,5 +95,5 @@ func (s *ProjectMemberService) ListRecoveryRecipients(ctx context.Context, in *v
 	if err != nil {
 		return nil, err
 	}
-	return &v1.ListRecoveryRecipientsResponse{Items: foundUsers(users)}, nil
+	return &v1.ListRecoveryRecipientsResponse{Items: userMatches(users)}, nil
 }

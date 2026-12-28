@@ -369,8 +369,9 @@ func (x *ListInvitableUsersRequest) GetSearch() string {
 	return ""
 }
 
-// InvitableUser is what one needs to recognise a person.
-type InvitableUser struct {
+// UserMatch is a user that a search found, with what one needs to recognise a
+// person.
+type UserMatch struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
@@ -379,20 +380,20 @@ type InvitableUser struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *InvitableUser) Reset() {
-	*x = InvitableUser{}
+func (x *UserMatch) Reset() {
+	*x = UserMatch{}
 	mi := &file_api_project_v1_project_member_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *InvitableUser) String() string {
+func (x *UserMatch) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*InvitableUser) ProtoMessage() {}
+func (*UserMatch) ProtoMessage() {}
 
-func (x *InvitableUser) ProtoReflect() protoreflect.Message {
+func (x *UserMatch) ProtoReflect() protoreflect.Message {
 	mi := &file_api_project_v1_project_member_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -404,26 +405,26 @@ func (x *InvitableUser) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use InvitableUser.ProtoReflect.Descriptor instead.
-func (*InvitableUser) Descriptor() ([]byte, []int) {
+// Deprecated: Use UserMatch.ProtoReflect.Descriptor instead.
+func (*UserMatch) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *InvitableUser) GetId() string {
+func (x *UserMatch) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *InvitableUser) GetName() string {
+func (x *UserMatch) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *InvitableUser) GetEmail() string {
+func (x *UserMatch) GetEmail() string {
 	if x != nil {
 		return x.Email
 	}
@@ -432,7 +433,7 @@ func (x *InvitableUser) GetEmail() string {
 
 type ListInvitableUsersResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*InvitableUser       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Items         []*UserMatch           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -467,7 +468,7 @@ func (*ListInvitableUsersResponse) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *ListInvitableUsersResponse) GetItems() []*InvitableUser {
+func (x *ListInvitableUsersResponse) GetItems() []*UserMatch {
 	if x != nil {
 		return x.Items
 	}
@@ -619,7 +620,7 @@ func (x *ListTransferRecipientsRequest) GetSearch() string {
 
 type ListTransferRecipientsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*InvitableUser       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Items         []*UserMatch           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -654,7 +655,7 @@ func (*ListTransferRecipientsResponse) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *ListTransferRecipientsResponse) GetItems() []*InvitableUser {
+func (x *ListTransferRecipientsResponse) GetItems() []*UserMatch {
 	if x != nil {
 		return x.Items
 	}
@@ -805,7 +806,7 @@ func (x *ListRecoveryRecipientsRequest) GetSearch() string {
 
 type ListRecoveryRecipientsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*InvitableUser       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Items         []*UserMatch           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -840,7 +841,7 @@ func (*ListRecoveryRecipientsResponse) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *ListRecoveryRecipientsResponse) GetItems() []*InvitableUser {
+func (x *ListRecoveryRecipientsResponse) GetItems() []*UserMatch {
 	if x != nil {
 		return x.Items
 	}
@@ -873,13 +874,13 @@ const file_api_project_v1_project_member_proto_rawDesc = "" +
 	"\x19ListInvitableUsersRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
-	"\x06search\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x02\x18dR\x06search\"I\n" +
-	"\rInvitableUser\x12\x0e\n" +
+	"\x06search\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x02\x18dR\x06search\"E\n" +
+	"\tUserMatch\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email\"Q\n" +
-	"\x1aListInvitableUsersResponse\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items\"Z\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"M\n" +
+	"\x1aListInvitableUsersResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.api.project.v1.UserMatchR\x05items\"Z\n" +
 	"\x16TransferProjectRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
@@ -888,9 +889,9 @@ const file_api_project_v1_project_member_proto_rawDesc = "" +
 	"\x1dListTransferRecipientsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1f\n" +
-	"\x06search\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\"U\n" +
-	"\x1eListTransferRecipientsResponse\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items\"Y\n" +
+	"\x06search\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\"Q\n" +
+	"\x1eListTransferRecipientsResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.api.project.v1.UserMatchR\x05items\"Y\n" +
 	"\x15RecoverProjectRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
@@ -899,9 +900,9 @@ const file_api_project_v1_project_member_proto_rawDesc = "" +
 	"\x1dListRecoveryRecipientsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
-	"\x06search\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x02\x18dR\x06search\"U\n" +
-	"\x1eListRecoveryRecipientsResponse\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items2\xe6\v\n" +
+	"\x06search\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x02\x18dR\x06search\"Q\n" +
+	"\x1eListRecoveryRecipientsResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.api.project.v1.UserMatchR\x05items2\xe6\v\n" +
 	"\x14ProjectMemberService\x12\xad\x01\n" +
 	"\x12ListProjectMembers\x12).api.project.v1.ListProjectMembersRequest\x1a*.api.project.v1.ListProjectMembersResponse\"@\xca\xf3\x18\x0f\x1a\rprojects:read\x82\xd3\xe4\x93\x02'\x12%/api/v1/projects/{project_id}/members\x12\xb2\x01\n" +
 	"\x13InviteProjectMember\x12*.api.project.v1.InviteProjectMemberRequest\x1a!.api.project.v1.ProjectMemberView\"L\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1/projects/{project_id}/members\x12\xbe\x01\n" +
@@ -933,7 +934,7 @@ var file_api_project_v1_project_member_proto_goTypes = []any{
 	(*RevokeProjectMemberRequest)(nil),     // 4: api.project.v1.RevokeProjectMemberRequest
 	(*RevokeProjectMemberResponse)(nil),    // 5: api.project.v1.RevokeProjectMemberResponse
 	(*ListInvitableUsersRequest)(nil),      // 6: api.project.v1.ListInvitableUsersRequest
-	(*InvitableUser)(nil),                  // 7: api.project.v1.InvitableUser
+	(*UserMatch)(nil),                      // 7: api.project.v1.UserMatch
 	(*ListInvitableUsersResponse)(nil),     // 8: api.project.v1.ListInvitableUsersResponse
 	(*TransferProjectRequest)(nil),         // 9: api.project.v1.TransferProjectRequest
 	(*TransferProjectResponse)(nil),        // 10: api.project.v1.TransferProjectResponse
@@ -950,9 +951,9 @@ var file_api_project_v1_project_member_proto_depIdxs = []int32{
 	17, // 0: api.project.v1.ProjectMemberView.user:type_name -> api.common.v1.UserRef
 	18, // 1: api.project.v1.ProjectMemberView.email:type_name -> google.protobuf.StringValue
 	0,  // 2: api.project.v1.ListProjectMembersResponse.items:type_name -> api.project.v1.ProjectMemberView
-	7,  // 3: api.project.v1.ListInvitableUsersResponse.items:type_name -> api.project.v1.InvitableUser
-	7,  // 4: api.project.v1.ListTransferRecipientsResponse.items:type_name -> api.project.v1.InvitableUser
-	7,  // 5: api.project.v1.ListRecoveryRecipientsResponse.items:type_name -> api.project.v1.InvitableUser
+	7,  // 3: api.project.v1.ListInvitableUsersResponse.items:type_name -> api.project.v1.UserMatch
+	7,  // 4: api.project.v1.ListTransferRecipientsResponse.items:type_name -> api.project.v1.UserMatch
+	7,  // 5: api.project.v1.ListRecoveryRecipientsResponse.items:type_name -> api.project.v1.UserMatch
 	1,  // 6: api.project.v1.ProjectMemberService.ListProjectMembers:input_type -> api.project.v1.ListProjectMembersRequest
 	3,  // 7: api.project.v1.ProjectMemberService.InviteProjectMember:input_type -> api.project.v1.InviteProjectMemberRequest
 	4,  // 8: api.project.v1.ProjectMemberService.RevokeProjectMember:input_type -> api.project.v1.RevokeProjectMemberRequest
