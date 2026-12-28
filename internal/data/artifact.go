@@ -80,14 +80,27 @@ func (s *Store) Artifact(ctx context.Context, id string, now time.Time) (biz.Art
 
 // ArtifactProject implements biz.ArtifactRepo.
 func (s *Store) ArtifactProject(ctx context.Context, id string) (string, error) {
-	var run testRun
-	err := s.db.WithContext(ctx).Select("test_runs.project_id").
-		Joins("JOIN artifacts ON artifacts.owner_type = ? AND artifacts.owner_id = test_runs.id", biz.TestRunArtifacts).
-		Where("artifacts.id = ?", id).Take(&run).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", biz.NotFound
-	}
+	run, err := s.artifactRun(ctx, id)
 	return run.ProjectID, err
+}
+
+// ArtifactChatThread implements biz.ArtifactRepo.
+func (s *Store) ArtifactChatThread(ctx context.Context, id string) (string, error) {
+	run, err := s.artifactRun(ctx, id)
+	return value(run.ChatThreadID), err
+}
+
+// artifactRun reads where the Test Run that has the artifact belongs. It returns
+// biz.NotFound when there is none.
+func (s *Store) artifactRun(ctx context.Context, artifactID string) (testRun, error) {
+	var run testRun
+	err := s.db.WithContext(ctx).Select("test_runs.project_id, test_runs.chat_thread_id").
+		Joins("JOIN artifacts ON artifacts.owner_type = ? AND artifacts.owner_id = test_runs.id", biz.TestRunArtifacts).
+		Where("artifacts.id = ?", artifactID).Take(&run).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return testRun{}, biz.NotFound
+	}
+	return run, err
 }
 
 // ArtifactFile implements biz.ArtifactRepo.

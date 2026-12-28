@@ -30,9 +30,12 @@ const (
 // that a worker started counts, however it ended. Usage stays when the turn,
 // its Chat Thread, Project or user is deleted. Callers get the usage of the
 // Projects that they own or are a member of; administrators get all of it.
+// Chat Threads are private: callers only tell apart those that they created and
+// may read. The others count in every total, and nothing names them.
 type UsageServiceClient interface {
 	// ListUsage adds up turns by Project, user or Chat Thread, the most tokens
-	// first.
+	// first. By Chat Thread, all threads of a Project that the caller may not tell
+	// apart are one group, and so are deleted ones.
 	ListUsage(ctx context.Context, in *ListUsageRequest, opts ...grpc.CallOption) (*ListUsageResponse, error)
 }
 
@@ -62,9 +65,12 @@ func (c *usageServiceClient) ListUsage(ctx context.Context, in *ListUsageRequest
 // that a worker started counts, however it ended. Usage stays when the turn,
 // its Chat Thread, Project or user is deleted. Callers get the usage of the
 // Projects that they own or are a member of; administrators get all of it.
+// Chat Threads are private: callers only tell apart those that they created and
+// may read. The others count in every total, and nothing names them.
 type UsageServiceServer interface {
 	// ListUsage adds up turns by Project, user or Chat Thread, the most tokens
-	// first.
+	// first. By Chat Thread, all threads of a Project that the caller may not tell
+	// apart are one group, and so are deleted ones.
 	ListUsage(context.Context, *ListUsageRequest) (*ListUsageResponse, error)
 	mustEmbedUnimplementedUsageServiceServer()
 }

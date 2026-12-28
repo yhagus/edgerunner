@@ -139,10 +139,7 @@ func (a Assets) CommitTurn(ctx context.Context, projectID string, turn biz.Asset
 	if len(changes) == 0 {
 		return result, nil
 	}
-	entry := assetEntry{author: turn.Author, message: turn.Message}
-	if entry.message == "" {
-		entry.message = "Agent turn"
-	}
+	entry := assetEntry{author: turn.Author, message: agentTurnMessage}
 	commitID, created, err := a.commit(ctx, projectID, entry, func(repo *git.Repository, files assetFiles) (assetFiles, error) {
 		conflicts, err := files.apply(repo, changes)
 		if err != nil {

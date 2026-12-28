@@ -569,3 +569,23 @@ func (s *Store) UnusedTranscripts(ctx context.Context, before time.Time, limit i
 		Order("created_at").Limit(limit).Pluck("id", &ids).Error
 	return ids, err
 }
+
+// OwnChatThreads implements biz.ChatThreadOwners.
+func (s *Store) OwnChatThreads(ctx context.Context, creatorID string, threadIDs []string) ([]string, error) {
+	var own []string
+	err := s.db.WithContext(ctx).Model(&chatThread{}).Where("created_by = ? AND id IN ?", optional(creatorID), threadIDs).Pluck("id", &own).Error
+	return own, err
+}
+
+// OwnAssetCommits implements biz.ChatThreadOwners.
+func (s *Store) OwnAssetCommits(ctx context.Context, projectID, creatorID string, commitIDs []string) (map[string]string, error) {
+	var rows []struct{ CommitID, ThreadID string }
+	err := s.db.WithContext(ctx).Table("chat_turns").Select("chat_turns.assets->>'commitId' AS commit_id, chat_turns.thread_id").
+		Joins("JOIN chat_threads ON chat_threads.id = chat_turns.thread_id").
+		Where("chat_threads.project_id = ? AND chat_threads.created_by = ? AND chat_turns.assets->>'commitId' IN ?", projectID, optional(creatorID), commitIDs).Scan(&rows).Error
+	threads := make(map[string]string, len(rows))
+	for _, row := range rows {
+		threads[row.CommitID] = row.ThreadID
+	}
+	return threads, err
+}

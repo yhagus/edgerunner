@@ -118,7 +118,7 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 	srv.Do(t, "DELETE", c.threads()+"/"+thread.ID, c.account.AccessToken, nil).Want(t, 204, nil)
 	srv.Do(t, "DELETE", "/api/v1/projects/"+c.project.ID, c.account.AccessToken, nil).Want(t, 204, nil)
 	srv.Do(t, "DELETE", "/api/v1/users/"+colleague.ID, admin.AccessToken, nil).Want(t, 204, nil)
-	for by, id := range map[string]string{"project": c.project.ID, "user": colleague.ID, "chat_thread": thread.ID} {
+	for by, id := range map[string]string{"project": c.project.ID, "user": colleague.ID} {
 		report := usage(t, srv, admin, url.Values{"groupBy": {by}})
 		if report.Totals.TotalTokens != want.TotalTokens || report.Totals.Turns != want.Turns {
 			t.Errorf("totals by %s after the deletion = %+v", by, report.Totals)
@@ -129,7 +129,7 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 				t.Errorf("%s %s has the name %q, deleted = %t", by, item.ID, item.Name, item.Deleted)
 			}
 			if item.ID == id {
-				found = by != "chat_thread" || item.ProjectID == c.project.ID
+				found = true
 			}
 		}
 		if !found {
@@ -137,11 +137,31 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 		}
 	}
 
-	// A title quotes a prompt, so it takes the permission to read Chat Threads.
+	// A deleted thread is nobody's any more: its Project keeps what it used.
+	report = usage(t, srv, admin, url.Values{"groupBy": {"chat_thread"}})
+	if len(report.Items) != 2 || report.Items[0].ProjectID != c.project.ID || report.Items[0].Totals.Turns != 3 || report.Items[1].ProjectID != other.project.ID ||
+		report.Totals.TotalTokens != want.TotalTokens {
+		t.Errorf("usage by Chat Thread after the deletion = %+v, want one group per Project", report)
+	}
+	for _, item := range report.Items {
+		if item.ID != "" || item.Name != "" || item.Deleted {
+			t.Errorf("group of the threads of others = %+v", item)
+		}
+	}
+
+	// It takes the permission to read Chat Threads to tell one's own apart.
+	stack.State.SetChatThreadCreator(t, lonely.ID, viewer.ID)
+	byThread := url.Values{"groupBy": {"chat_thread"}, "chatThreadIds": {lonely.ID}}
+	if report = usage(t, srv, c.account, byThread); len(report.Items) != 0 {
+		t.Errorf("usage of the thread of somebody else = %+v, want none", report)
+	}
+	stack.State.ReplaceGrants(t, biz.RoleViewer, "usage:read", "chat_threads:read")
+	if report = usage(t, srv, viewer, byThread); len(report.Items) != 1 || report.Items[0].ID != lonely.ID {
+		t.Errorf("usage of one's own thread = %+v", report)
+	}
 	stack.State.ReplaceGrants(t, biz.RoleViewer, "usage:read")
-	report = usage(t, srv, viewer, url.Values{"groupBy": {"chat_thread"}, "chatThreadIds": {lonely.ID}})
-	if len(report.Items) != 1 || report.Items[0].Name != "" || report.Items[0].Deleted {
-		t.Errorf("usage by Chat Thread without chat_threads:read = %+v", report)
+	if report = usage(t, srv, viewer, byThread); len(report.Items) != 0 || report.Totals.Turns != 0 {
+		t.Errorf("usage by Chat Thread without chat_threads:read = %+v, want none", report)
 	}
 }
 
