@@ -222,8 +222,10 @@ members have what their roles grant, and an administrator the Project is shared
 with is a member like any other. Others get 404, as for an unknown ID.
 Administrators who are neither can read any Project except its Chat Threads, and
 change nothing.
-A Project without an owner, because it is older than ownership or the account was
-deleted, stays open to its members and to the oversight of administrators.
+The ownership of a Project is unresolved (`ownershipUnresolved`) while it has no
+owner, because it is older than ownership or the account was deleted, and while
+the account of its owner is deactivated. It stays open to its members and to the
+oversight of administrators.
 
 `GET /api/v1/projects` lists only the Projects that the caller owns or that are
 shared with them. Each Project has its `owner` and the caller's `access`: their
@@ -236,13 +238,27 @@ users for somebody to invite, and invites or removes members. That needs
 `projects:update` and no permission about accounts. Removing somebody ends their
 access at once and keeps what they made; another invitation gives it back.
 
+The owner can transfer the Project to a member
+(`POST /api/v1/projects/{id}/transfer`) and stays as one. While the ownership is
+unresolved an administrator gives the Project to any user instead
+(`POST /api/v1/projects/{id}/recover`), and a deactivated owner becomes a member.
+This is the only change administrators make to the Projects of others, and it
+does not make them a member. A Project that has a working owner answers 409
+`PROJECT_HAS_OWNER`. New owners need an active account and roles that grant
+`projects:create`, `projects:update` and `projects:delete`
+(`biz.ProjectOwnerRequirements`); anybody else is refused with 409
+`PROJECT_RECIPIENT_INELIGIBLE`. `GET .../transfer-recipients` and
+`GET .../recovery-recipients` find those who qualify. Chat Threads and Test Runs
+stay with those who made them.
+
 `biz.NewProjectAccess` decides all of this. The server applies it to the
 `project_id` of each request before the operation runs, and
 `service.Current(ctx)` then has only the permissions that hold in the Project. An
 operation that names its Project differently says so with `project` in
 `(api.policy.v1.access)`. One whose permission is about Projects and that names
 none is refused. An operation that is for the owner alone, whatever the
-permissions of others, sets `owner_only` there. Work that runs later for a user takes their permissions from
+permissions of others, sets `owner_only` there. Recovery sets `recovery`
+(`biz.MayRecoverProjects`). Work that runs later for a user takes their permissions from
 `biz.ProjectProfile`.
 
 ### Stored secrets
