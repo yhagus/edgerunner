@@ -30,7 +30,7 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run), nil
+	return testRunView(run, Current(ctx).Profile), nil
 }
 
 func (s *TestRunService) ListTestRuns(ctx context.Context, in *v1.ListTestRunsRequest) (*v1.ListTestRunsResponse, error) {
@@ -42,7 +42,7 @@ func (s *TestRunService) ListTestRuns(ctx context.Context, in *v1.ListTestRunsRe
 	}
 	out := &v1.ListTestRunsResponse{Total: int32(total), Page: in.GetPage(), Limit: in.GetLimit()}
 	for _, run := range runs {
-		out.Items = append(out.Items, testRunView(run))
+		out.Items = append(out.Items, testRunView(run, Current(ctx).Profile))
 	}
 	return out, nil
 }
@@ -60,15 +60,15 @@ func (s *TestRunService) GetTestRun(ctx context.Context, in *v1.GetTestRunReques
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run), nil
+	return testRunView(run, Current(ctx).Profile), nil
 }
 
 func (s *TestRunService) CancelTestRun(ctx context.Context, in *v1.CancelTestRunRequest) (*v1.TestRunView, error) {
-	run, err := s.Runs.Cancel(ctx, in.ProjectId, in.Id)
+	run, err := s.Runs.Cancel(ctx, Current(ctx).Profile, in.ProjectId, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run), nil
+	return testRunView(run, Current(ctx).Profile), nil
 }
 
 func (s *TestRunService) ListTestRunResults(ctx context.Context, in *v1.ListTestRunResultsRequest) (*v1.ListTestRunResultsResponse, error) {
@@ -141,7 +141,8 @@ func captureView(c biz.CaptureSettings) *v1.CaptureSettings {
 	return &v1.CaptureSettings{Trace: string(c.Trace), Video: string(c.Video), Screenshots: string(c.Screenshots)}
 }
 
-func testRunView(run biz.TestRun) *v1.TestRunView {
+// testRunView returns the run as user, the caller, sees it.
+func testRunView(run biz.TestRun, user biz.Profile) *v1.TestRunView {
 	view := &v1.TestRunView{Id: run.ID, ProjectId: run.ProjectID,
 		Environment: &v1.TestRunEnvironment{Id: run.Environment.ID, Name: run.Environment.Name,
 			WebBaseUrl: run.Environment.WebBaseURL, ApiBaseUrl: run.Environment.APIBaseURL},
@@ -155,7 +156,8 @@ func testRunView(run biz.TestRun) *v1.TestRunView {
 		OmittedArtifactCount: int32(run.Omitted.Count), ResultsTruncated: run.ResultsTruncated,
 		Preview: string(run.Preview), SlowMotionMs: int32(run.Selection.SlowMotion.Milliseconds()),
 		Capture: captureView(run.Selection.Capture), RunPresetId: run.Preset.ID, RunPresetName: run.Preset.Name,
-		ScheduledRunId: run.Schedule.ID, ScheduledRunName: run.Schedule.Name}
+		ScheduledRunId: run.Schedule.ID, ScheduledRunName: run.Schedule.Name,
+		CanControl: run.ControllableBy(user)}
 	view.TimeLimitAt, view.PausedMs = optionalTime(run.TimeLimitAt), float64(run.Paused.Milliseconds())
 	if run.AuthStateLabel != "" {
 		view.AuthState = &v1.TestRunAuthState{Id: run.Selection.AuthStateID, Label: run.AuthStateLabel}

@@ -69,21 +69,31 @@ func (uc *AuthUsecase) AuthenticateResource(ctx context.Context, raw, path strin
 // Project with projectID unless that is empty. It returns Unauthenticated or
 // Forbidden when not, and NotFound when the Project is gone.
 func (uc *AuthUsecase) StillAllowed(ctx context.Context, id Identity, projectID, permission string) error {
-	current, err := uc.sessionIdentity(ctx, id.Profile.ID, id.SessionID)
+	current, err := uc.CurrentProfile(ctx, id, projectID)
 	if err != nil {
 		return err
 	}
-	if projectID != "" {
-		stored, err := uc.Repo.ProjectRelationship(ctx, projectID, current.Profile.ID)
-		if err != nil {
-			return err
-		}
-		current.Profile.Permissions = NewProjectAccess(current.Profile, stored).Permissions
-	}
-	if !current.Profile.May(permission) {
+	if !current.May(permission) {
 		return Forbidden
 	}
 	return nil
+}
+
+// CurrentProfile returns the user of id with the permissions that they hold now,
+// in the Project with projectID unless that is empty: none if they lost access
+// to it. It returns Unauthenticated when id's Login Session has ended, and
+// NotFound when the Project is gone.
+func (uc *AuthUsecase) CurrentProfile(ctx context.Context, id Identity, projectID string) (Profile, error) {
+	current, err := uc.sessionIdentity(ctx, id.Profile.ID, id.SessionID)
+	if err != nil || projectID == "" {
+		return current.Profile, err
+	}
+	stored, err := uc.Repo.ProjectRelationship(ctx, projectID, current.Profile.ID)
+	if err != nil {
+		return Profile{}, err
+	}
+	current.Profile.Permissions = NewProjectAccess(current.Profile, stored).Permissions
+	return current.Profile, nil
 }
 
 // parseClaims verifies an HS256 token that must expire into claims.

@@ -64,13 +64,14 @@ type previews struct {
 // VNC, cut anywhere; while the browser starts there are none.
 func (p previews) serve(w http.ResponseWriter, r *http.Request) error {
 	projectID, id := mux.Vars(r)["projectId"], mux.Vars(r)["id"]
-	if _, err := p.runs.Previewed(r.Context(), projectID, id); err != nil {
+	run, err := p.runs.Previewed(r.Context(), projectID, id)
+	if err != nil {
 		return err
 	}
 	if !websocket.IsWebSocketUpgrade(r) {
 		return biz.WebSocketRequired
 	}
-	control, err := p.newControl(r, id)
+	control, err := p.newControl(r, run)
 	if err != nil {
 		return err
 	}
@@ -157,9 +158,14 @@ type previewControl struct {
 }
 
 // newControl returns the control of the viewer behind r. A link gives control to
-// the first preview that opens it, so that a copy only watches.
-func (p previews) newControl(r *http.Request, run string) (*previewControl, error) {
-	c := &previewControl{takeovers: p.runs.Takeovers, run: run, by: service.Current(r.Context()), alive: make(chan struct{}, 1)}
+// the first preview that opens it, so that a copy only watches, and so does
+// everybody who may not take over the run. The worker ends the takeover of
+// somebody who no longer may: see biz.TestRun.CheckControl.
+func (p previews) newControl(r *http.Request, run biz.TestRun) (*previewControl, error) {
+	c := &previewControl{takeovers: p.runs.Takeovers, run: run.ID, by: service.Current(r.Context()), alive: make(chan struct{}, 1)}
+	if run.CheckControl(c.by.Profile, biz.PermissionTakeover) != nil {
+		return c, nil
+	}
 	viewerID := biz.CanonicalID(r.URL.Query().Get(service.PreviewViewer))
 	if uuid.Validate(viewerID) != nil {
 		return c, nil

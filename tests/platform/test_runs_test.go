@@ -37,6 +37,7 @@ type testRun struct {
 	Retries                                                 int
 	Refs                                                    []struct{ RepositoryID, RepositoryName, Ref, Source, Status, Commit string }
 	LaunchedBy                                              *userRef
+	CanControl                                              bool
 	Counts                                                  testCounts
 	DurationMS                                              float64
 	CreatedAt                                               time.Time

@@ -39,7 +39,7 @@ type BrowserAuthStateServiceClient interface {
 	// end with BROWSER_AUTH_STATE_DELETED.
 	DeleteBrowserAuthState(ctx context.Context, in *DeleteBrowserAuthStateRequest, opts ...grpc.CallOption) (*DeleteBrowserAuthStateResponse, error)
 	// CreateBrowserAuthState saves the session of the browser of a live Test Run
-	// for the run's Target Environment. The user also needs
+	// for the run's Target Environment. Only the Test Run Owner may, who also needs
 	// interactive_takeover:claim. While somebody has control, only they can save:
 	// the request has their takeover_id, or fails with TAKEOVER_HELD or
 	// TAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no
@@ -102,7 +102,7 @@ type BrowserAuthStateServiceServer interface {
 	// end with BROWSER_AUTH_STATE_DELETED.
 	DeleteBrowserAuthState(context.Context, *DeleteBrowserAuthStateRequest) (*DeleteBrowserAuthStateResponse, error)
 	// CreateBrowserAuthState saves the session of the browser of a live Test Run
-	// for the run's Target Environment. The user also needs
+	// for the run's Target Environment. Only the Test Run Owner may, who also needs
 	// interactive_takeover:claim. While somebody has control, only they can save:
 	// the request has their takeover_id, or fails with TAKEOVER_HELD or
 	// TAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no
