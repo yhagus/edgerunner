@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Says who has control of a live browser, and lets the user take it or hand it back. */
+/** Says who has control of a live browser, and lets the Test Run Owner take it or hand it back. */
 const props = defineProps<{
   run: TestRun
   takeover: ReturnType<typeof useTakeover>
@@ -15,12 +15,13 @@ const emit = defineEmits<{
 
 const toast = useToast()
 const { can } = useProjectPermissions()
+const { profile } = useSession()
 const {
   automation,
   claim,
   endText,
   holder,
-  isHeldInOtherTab,
+  isHeldElsewhere,
   isHolder,
   release,
   takeoverId,
@@ -40,12 +41,14 @@ const automatedNext = computed(() =>
 
 const who = computed(() => {
   if (isHolder.value) return 'You have control.'
-  if (isHeldInOtherTab.value) return 'You have control in another tab. This one only watches.'
+  if (isHeldElsewhere.value) {
+    return 'You have control in another tab or on another device. Here you only watch.'
+  }
   if (holder.value) return `${holder.value.user.name} has control.`
   return endText.value ?? 'Nobody has control of the browser.'
 })
 const what = computed(() => {
-  if (!holder.value) return undefined
+  if (!holder.value) return testRunControlNote(props.run, profile.value?.id)
   if (isHolder.value && !props.isLive) {
     return 'Your connection broke. You keep control if it is back within a few seconds.'
   }
@@ -53,7 +56,7 @@ const what = computed(() => {
   return `${automatedLater.value} after the step that is under way.`
 })
 
-const mayClaim = computed(() => can('interactive_takeover:claim'))
+const mayClaim = computed(() => props.run.canControl && can('interactive_takeover:claim'))
 /** While somebody has control, only they can save: it may be their own login. */
 const maySave = computed(
   () => mayClaim.value && can('browser_auth_states:create') && (isHolder.value || !holder.value),

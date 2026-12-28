@@ -28,11 +28,32 @@ type accessibleProject struct {
 	}
 }
 
+// projectPage is one page of Projects.
+type projectPage struct {
+	Items              []accessibleProject
+	Total, Page, Limit int
+}
+
+func (p projectPage) slugs() []string {
+	slugs := make([]string, len(p.Items))
+	for i, item := range p.Items {
+		slugs[i] = item.Slug
+	}
+	return slugs
+}
+
+// findProjects lists Projects with a query such as ?scope=owned.
+func findProjects(t *testing.T, srv *support.Server, by support.Account, query string) projectPage {
+	t.Helper()
+	var found projectPage
+	srv.Do(t, "GET", "/api/v1/projects"+query, by.AccessToken, nil).Want(t, 200, &found)
+	return found
+}
+
+// listProjects returns the Projects that the caller sees by default.
 func listProjects(t *testing.T, srv *support.Server, by support.Account) []accessibleProject {
 	t.Helper()
-	var list []accessibleProject
-	srv.Do(t, "GET", "/api/v1/projects", by.AccessToken, nil).Want(t, 200, &list)
-	return list
+	return findProjects(t, srv, by, "").Items
 }
 
 func TestProjectIsPrivateToItsOwner(t *testing.T) {

@@ -68,15 +68,21 @@ export async function createTestRunStage(adminApi: APIRequestContext, runnerDire
     /** A step that waits for `signal(name)`. */
     waitFor: (name: string): Step => ({ waitFor: `${tag.slice(1)}-${name}` }),
 
-    /** Launches a run with the tag as the administrator. */
-    async launch(body: Schemas['TestRunServiceCreateTestRunBody'] = {}) {
+    /**
+     * Launches a run with the tag. Only the user of `launcherApi` can control it,
+     * by default the administrator.
+     */
+    async launch(
+      body: Schemas['TestRunServiceCreateTestRunBody'] = {},
+      launcherApi: APIRequestContext = adminApi,
+    ) {
       const data = {
         targetEnvironmentId: environment.id,
         mode: 'ui_headless',
         tags: [tag],
         ...body,
       }
-      const created = await adminApi.post(apiPath, { data })
+      const created = await launcherApi.post(apiPath, { data })
       expect(created.status(), await created.text()).toBe(201)
       const run: Schemas['TestRunView'] = await created.json()
       return { ...run, path: `/projects/${project.id}/test-runs/${run.id}` }
