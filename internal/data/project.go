@@ -166,19 +166,24 @@ func (s *Store) InsertProject(ctx context.Context, p biz.Project, provision func
 	return row.entity(), nil
 }
 
-func (s *Store) UpdateProject(ctx context.Context, id string, patch biz.ProjectPatch) (biz.Project, error) {
+// UpdateProject implements biz.ProjectRepo.
+func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz.ProjectPatch) (biz.Project, error) {
 	changes := map[string]any{"updated_at": time.Now().UTC()}
 	for column, value := range map[string]*string{"slug": patch.Slug, "name": patch.Name, "description": patch.Description} {
 		if value != nil {
 			changes[column] = *value
 		}
 	}
-	result := s.db.WithContext(ctx).Model(&project{}).Where("id = ?", id).Updates(changes)
-	if result.Error != nil {
-		return biz.Project{}, projectError(result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return biz.Project{}, biz.NotFound
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// A new slug needs this strength, which must not be raised later: another
+		// transaction could wait for it meanwhile.
+		if err := lockOwnedProject(tx, "UPDATE", id, ownerID); err != nil {
+			return err
+		}
+		return projectError(tx.Model(&project{}).Where("id = ?", id).Updates(changes).Error)
+	})
+	if err != nil {
+		return biz.Project{}, err
 	}
 	updated, err := s.Projects(ctx, id)
 	if err != nil {
@@ -187,14 +192,14 @@ func (s *Store) UpdateProject(ctx context.Context, id string, patch biz.ProjectP
 	return updated[0], nil
 }
 
-func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) {
+// DeleteProject implements biz.ProjectRepo.
+func (s *Store) DeleteProject(ctx context.Context, id, ownerID string) ([]string, error) {
 	var repositoryIDs []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Holding the row keeps a Tracked Repository from being added after
 		// the list below.
-		var row project
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error; err != nil {
-			return projectError(err)
+		if err := lockOwnedProject(tx, "UPDATE", id, ownerID); err != nil {
+			return err
 		}
 		if err := tx.Model(&trackedRepository{}).Where("project_id = ?", id).Pluck("id", &repositoryIDs).Error; err != nil {
 			return err
@@ -202,7 +207,7 @@ func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) 
 		if err := expireTestRunArtifacts(tx, id); err != nil {
 			return err
 		}
-		return tx.Delete(&row).Error
+		return tx.Where("id = ?", id).Delete(&project{}).Error
 	})
 	return repositoryIDs, err
 }

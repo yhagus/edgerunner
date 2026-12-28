@@ -3,6 +3,7 @@ package platform_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc/codes"
@@ -52,6 +53,30 @@ func TestProjectLifecycle(t *testing.T) {
 	srv.Do(t, "DELETE", path, engineer.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 	if _, err := os.Stat(assets); !os.IsNotExist(err) {
 		t.Errorf("QA Asset repository after deletion: %v, want it gone", err)
+	}
+}
+
+// TestFormerOwnerChangesNothing updates and deletes a Project while a transfer
+// makes its owner a member.
+func TestFormerOwnerChangesNothing(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	owner, next := srv.SignIn(t, biz.RoleQAEngineer), srv.NewAccount(t, biz.RoleQAEngineer)
+	for method, body := range map[string]any{"PATCH": map[string]string{"name": "Taken back"}, "DELETE": nil} {
+		t.Run(method, func(t *testing.T) {
+			p := createProject(t, srv, owner, "rights-"+strings.ToLower(method))
+			path, answer := "/api/v1/projects/"+p.ID, make(chan support.Response, 1)
+			stack.State.During(t, func() { answer <- srv.Do(t, method, path, owner.AccessToken, body) },
+				`WITH former AS (INSERT INTO project_members(project_id, user_id) SELECT id, owner_id FROM projects WHERE id = $1)
+				UPDATE projects SET owner_id = $2 WHERE id = $1`, p.ID, next.ID)
+			(<-answer).WantError(t, 403, "AUTH_FORBIDDEN")
+			var kept project
+			srv.Do(t, "GET", path, next.AccessToken, nil).Want(t, 200, &kept)
+			if kept != p {
+				t.Errorf("project = %+v, want %+v", kept, p)
+			}
+		})
 	}
 }
 
