@@ -9,6 +9,13 @@ const emit = defineEmits<{ created: [thread: ChatThread] }>()
 
 const { createThread, projectId } = useChatThreads()
 const { environments, error: environmentsError } = useTargetEnvironments()
+const { can, askOwner } = useProjectPermissions()
+
+const mayCreateEnvironment = computed(() => can('target_environments:create'))
+const noEnvironmentText = computed(() => {
+  const purpose = 'It tells the agent which deployment and which branches to look at.'
+  return mayCreateEnvironment.value ? purpose : `${purpose} ${askOwner('add one')}`
+})
 
 const schema = v.object({
   title: chatTitleSchema,
@@ -66,15 +73,19 @@ async function handleSubmit({ data }: FormSubmitEvent<ThreadInput>) {
           color="warning"
           variant="subtle"
           title="This Project has no Target Environment yet"
-          description="It tells the agent which deployment and which branches to look at."
-          :actions="[
-            {
-              label: 'Open Environments',
-              color: 'neutral',
-              variant: 'outline',
-              to: `/projects/${projectId}/environments`,
-            },
-          ]"
+          :description="noEnvironmentText"
+          :actions="
+            mayCreateEnvironment
+              ? [
+                  {
+                    label: 'Open Environments',
+                    color: 'neutral',
+                    variant: 'outline',
+                    to: `/projects/${projectId}/environments`,
+                  },
+                ]
+              : []
+          "
         />
         <UAlert
           v-else-if="environmentsError"

@@ -36,7 +36,7 @@ func newTestRunFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store,
 	authStates, requests := biz.BrowserAuthStateUsecase{Repo: store, Cipher: secrets, Audit: auth.Audit}, &data.AuthStateRequests{Redis: cache, Logger: logger}
 	worker := biz.TestRunWorker{Repo: store, Environments: store, Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: secrets},
 		Runners: runners.executor, Workspaces: runners.workspaces, Artifacts: artifacts, Events: live, Leases: leases, Queue: queue, Screens: &data.Screens{Redis: cache},
-		Takeovers: takeovers, AuthStates: authStates, AuthStateRequests: requests, Access: auth,
+		Takeovers: takeovers, AuthStates: authStates, AuthStateRequests: requests, Access: auth, Users: store,
 		Limits: biz.ArtifactLimits{Files: int(cfg.Artifacts.RunMaxFiles), Bytes: int64(cfg.Artifacts.RunMaxMb) << 20}, Logger: logger, Jobs: jobs}
 	runs := biz.TestRunUsecase{Repo: store, Branches: biz.BranchMappingUsecase{Repo: store, Commits: git.mirrors}, Queue: queue, Leases: leases,
 		Events: live, Takeovers: takeovers, AuthStates: authStates, AuthStateRequests: requests, Artifacts: artifacts, Users: store, Worker: worker, Audit: auth.Audit, Logger: logger}

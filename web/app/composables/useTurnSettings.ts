@@ -13,6 +13,7 @@ export function useTurnSettings(
   const { environments, error: environmentsError } = useTargetEnvironments()
   const { authProfiles, error: authProfilesError } = useAuthProfileChoices()
   const { profile: user } = useSession()
+  const { can, askOwner } = useProjectPermissions()
 
   const chosenEnvironmentId = ref<string>()
   const environmentId = computed({
@@ -74,9 +75,12 @@ export function useTurnSettings(
   /** Whether the agent's browser waits before each action, so that people can follow it. */
   const isSlowMotion = ref(false)
 
-  /** What the user has to choose before the prompt can be sent. */
+  /** What the prompt still needs before it can be sent. */
   const missing = computed(() => {
-    if (!environmentId.value) return 'Choose a Target Environment.'
+    if (!environmentId.value) {
+      const needsOwner = environments.value?.length === 0 && !can('target_environments:create')
+      return needsOwner ? askOwner('add a Target Environment') : 'Choose a Target Environment.'
+    }
     if (!authProfile.value) return 'Choose an Auth Profile.'
     return undefined
   })

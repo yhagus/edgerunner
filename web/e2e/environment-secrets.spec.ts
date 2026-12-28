@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { recordApiResponses } from './support/api-responses'
-import { createProject } from './support/projects'
+import { createPrivateProject } from './support/projects'
 import { createSecret, createTargetEnvironment } from './support/target-environments'
 import { expect, test } from './support/test'
 
@@ -15,13 +15,13 @@ async function openCreateForm(page: Page) {
 }
 
 test('stores and rotates a secret without ever showing its value', async ({
-  adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
   const [value, newValue] = [`first-${randomUUID()}`, `second-${randomUUID()}`]
-  const { id } = await createProject(adminApi)
-  const stg = await createTargetEnvironment(adminApi, id)
+  const { id } = await createPrivateProject(engineerApi)
+  const stg = await createTargetEnvironment(engineerApi, id)
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
   const responses = recordApiResponses(page)
 
@@ -50,10 +50,10 @@ test('stores and rotates a secret without ever showing its value', async ({
   expect(exposed).not.toContain(newValue)
 })
 
-test('explains which key names cannot be used', async ({ adminApi, signIn }) => {
-  const { id } = await createProject(adminApi)
-  const stg = await createTargetEnvironment(adminApi, id)
-  await createSecret(adminApi, stg, 'QA_USER')
+test('explains which key names cannot be used', async ({ engineerApi, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
+  const stg = await createTargetEnvironment(engineerApi, id)
+  await createSecret(engineerApi, stg, 'QA_USER')
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
   const form = await openCreateForm(page)
 
@@ -69,9 +69,9 @@ test('explains which key names cannot be used', async ({ adminApi, signIn }) => 
   await expect(form.getByRole('alert')).toContainText('already has a secret with this key name')
 })
 
-test('keeps the lines of a value such as a private key', async ({ adminApi, signIn, stack }) => {
-  const { id } = await createProject(adminApi)
-  const stg = await createTargetEnvironment(adminApi, id)
+test('keeps the lines of a value such as a private key', async ({ engineerApi, signIn, stack }) => {
+  const { id } = await createPrivateProject(engineerApi)
+  const stg = await createTargetEnvironment(engineerApi, id)
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
   const form = await openCreateForm(page)
 
@@ -86,10 +86,10 @@ test('keeps the lines of a value such as a private key', async ({ adminApi, sign
   expect(stack.dashboard.sentBodies('POST', path)).toEqual([JSON.stringify(body)])
 })
 
-test('deletes a secret', async ({ adminApi, signIn }) => {
-  const { id } = await createProject(adminApi)
-  const stg = await createTargetEnvironment(adminApi, id)
-  await createSecret(adminApi, stg, 'QA_USER')
+test('deletes a secret', async ({ engineerApi, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
+  const stg = await createTargetEnvironment(engineerApi, id)
+  await createSecret(engineerApi, stg, 'QA_USER')
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
 
   await page.getByRole('button', { name: 'Delete QA_USER' }).click()

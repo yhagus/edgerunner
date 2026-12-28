@@ -210,7 +210,7 @@ func TestTakeoverLastsAsLongAsItsHolder(t *testing.T) {
 func TestTakeoverIsFollowedEverywhere(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
-	link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+	link := newTCPLink(t, stack.Env["REDIS_ADDR"])
 	run, by := uuid.NewString(), holder("Ana")
 	takeovers := takeoversOf(t, stack, stack.Env["REDIS_ADDR"])
 	seen := make(chan biz.Takeover, 1000)

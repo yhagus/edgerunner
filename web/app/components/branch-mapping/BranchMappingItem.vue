@@ -3,7 +3,8 @@
 defineProps<{ projectId: string; mapping: BranchMapping; saving: boolean }>()
 const emit = defineEmits<{ choose: [branch: string]; followDefault: [] }>()
 
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
+const mayMap = computed(() => can('target_environments:update'))
 const headingId = useId()
 </script>
 
@@ -36,7 +37,7 @@ const headingId = useId()
         </p>
       </div>
       <BranchMappingPicker
-        v-if="can('target_environments:update')"
+        v-if="mayMap"
         :project-id="projectId"
         :mapping="mapping"
         :saving="saving"
@@ -51,7 +52,7 @@ const headingId = useId()
     <p v-if="mapping.status === 'missing'" class="max-w-prose text-sm text-muted">
       The last sync found no branch with this name: it was deleted, or nobody has pushed it yet. The
       agent cannot read this code for this Target Environment until the branch is back or another
-      one is mapped.
+      one is mapped. <template v-if="!mayMap">{{ askOwner('map another one') }}</template>
     </p>
     <p v-else-if="mapping.status === 'not_synced'" class="max-w-prose text-sm text-muted">
       The agent can read this code after the first successful sync, see

@@ -22,7 +22,7 @@ const (
 	// to it, which would otherwise hold its connection forever.
 	writeStallTimeout = time.Minute
 	// liveCheckInterval is how soon a live connection ends after its user
-	// lost access.
+	// lost access, unless biz.AccessChanges tells it earlier.
 	liveCheckInterval = 5 * time.Second
 	// redacted replaces a credential in a logged path.
 	redacted = "[REDACTED]"
@@ -217,10 +217,17 @@ func canonicalVars(r *http.Request) *http.Request {
 func (route RawRoute) awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, vars map[string]string) {
 	id := service.Current(ctx)
 	projectID, _ := service.CurrentProject(ctx)
+	var changed <-chan struct{}
+	if auth.Changes != nil {
+		var stop func()
+		changed, stop = auth.Changes.Watch(ctx, id.Profile.ID)
+		defer stop()
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-changed:
 		case <-time.After(liveCheckInterval):
 		}
 		checkCtx, cancel := context.WithTimeout(ctx, liveCheckInterval)

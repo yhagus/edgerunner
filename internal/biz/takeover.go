@@ -179,6 +179,15 @@ func (uc TestRunUsecase) ReleaseTakeover(ctx context.Context, by Identity, proje
 	return uc.Takeovers.End(ctx, id, takeoverID, TakeoverReleased)
 }
 
+// endTakeover takes control of the browser away from whoever has it.
+func (uc TestRunUsecase) endTakeover(ctx context.Context, id string, reason TakeoverEndReason) error {
+	takeover, err := uc.Takeovers.Current(ctx, id)
+	if err != nil || takeover.Holder == nil {
+		return err
+	}
+	return uc.Takeovers.End(ctx, id, takeover.Holder.ID, reason)
+}
+
 // ownTakeover returns the run if by has the takeover with the ID, or
 // TakeoverLost. The ID alone is not enough: control belongs to one Login
 // Session. The other errors are those of controlledScreen.
