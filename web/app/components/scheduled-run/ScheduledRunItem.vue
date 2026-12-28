@@ -163,6 +163,7 @@ const actions = computed(() => {
       icon="i-lucide-calendar-off"
       :title="`Suspended: ${suspensionText}`"
       :description="suspensionAdvice"
+      :ui="{ title: 'text-highlighted', description: 'text-default' }"
     />
 
     <p v-if="missedTime" class="flex items-start gap-1.5">
