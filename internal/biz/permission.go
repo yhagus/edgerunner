@@ -27,15 +27,22 @@ var readOnlyPermissions = []string{
 	"qa_findings:read",
 }
 
+// ownerPermissions manage a Project and the infrastructure it tests. A role
+// grants them for the Projects that its holder owns, and for no others.
+var ownerPermissions = []string{
+	"projects:update", "projects:delete",
+	"tracked_repositories:create", "tracked_repositories:update", "tracked_repositories:delete", "tracked_repositories:sync",
+	// target_environments:update also covers Branch Mappings.
+	"target_environments:create", "target_environments:update", "target_environments:delete",
+	"environment_secrets:create", "environment_secrets:update", "environment_secrets:delete",
+}
+
 // engineeringPermissions add authoring and execution, and the credentials
 // and personal profiles that work needs. Holders of a personal_auth_profiles
 // or agent_profiles permission reach only their own records.
 var engineeringPermissions = []string{
-	"projects:create", "projects:update", "projects:delete",
-	"tracked_repositories:create", "tracked_repositories:update", "tracked_repositories:delete", "tracked_repositories:sync",
+	"projects:create",
 	"git_credentials:read", "git_credentials:create", "git_credentials:update", "git_credentials:delete",
-	"target_environments:create", "target_environments:update", "target_environments:delete",
-	"environment_secrets:create", "environment_secrets:update", "environment_secrets:delete",
 	"shared_auth_profiles:read",
 	"personal_auth_profiles:read", "personal_auth_profiles:create", "personal_auth_profiles:update", "personal_auth_profiles:delete",
 	"agent_profiles:read", "agent_profiles:update",
@@ -69,7 +76,7 @@ var administrationPermissions = []string{
 
 // Permissions returns the permission catalog roles grant from.
 func Permissions() []string {
-	return slices.Concat(readOnlyPermissions, engineeringPermissions, administrationPermissions)
+	return slices.Concat(readOnlyPermissions, ownerPermissions, engineeringPermissions, administrationPermissions)
 }
 
 // SystemRoles returns the roles every installation has, with the grants
@@ -80,7 +87,7 @@ func SystemRoles() []Role {
 		{Name: RoleAdmin, Description: "Full access, including accounts and shared configuration", IsSystem: true,
 			Permissions: Permissions()},
 		{Name: RoleQAEngineer, Description: "Authors QA Assets and runs the agent and tests", IsSystem: true,
-			Permissions: slices.Concat(readOnlyPermissions, engineeringPermissions)},
+			Permissions: slices.Concat(readOnlyPermissions, ownerPermissions, engineeringPermissions)},
 		{Name: RoleViewer, Description: "Read-only access to Projects and their results", IsSystem: true,
 			Permissions: slices.Clone(readOnlyPermissions)},
 	}
