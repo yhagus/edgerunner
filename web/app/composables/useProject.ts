@@ -3,7 +3,12 @@ import type { Schemas } from '~/api/api-client'
 
 type Project = Schemas['ProjectView']
 
-const currentProject: InjectionKey<Ref<Project | undefined>> = Symbol('current Project')
+interface OpenProject {
+  project: Ref<Project | undefined>
+  refresh: () => Promise<void>
+}
+
+const openProject: InjectionKey<OpenProject> = Symbol('open Project')
 
 /**
  * The open Project, for every page and component under
@@ -16,15 +21,30 @@ const currentProject: InjectionKey<Ref<Project | undefined>> = Symbol('current P
  * anew, so its `id` never changes during the life of a component.
  */
 export function useProject(): ComputedRef<Project> {
-  const project = inject(currentProject, undefined)
+  const { project } = injectOpenProject()
   return computed(() => {
-    if (!project?.value)
-      throw new Error('No Project is open here, see pages/projects/[projectId].vue')
+    if (!project.value) throw new Error(noProjectMessage)
     return project.value
   })
 }
 
-/** Makes `useProject()` work below `pages/projects/[projectId].vue`. */
-export function provideProject(project: Ref<Project | undefined>) {
-  provide(currentProject, project)
+/**
+ * Loads the open Project again, after the user changed it or their access to it.
+ * Navigation and actions follow at once.
+ */
+export function useProjectRefresh(): () => Promise<void> {
+  return injectOpenProject().refresh
+}
+
+/** Makes `useProject()` and `useProjectRefresh()` work below `pages/projects/[projectId].vue`. */
+export function provideProject(project: Ref<Project | undefined>, refresh: () => Promise<void>) {
+  provide(openProject, { project, refresh })
+}
+
+const noProjectMessage = 'No Project is open here, see pages/projects/[projectId].vue'
+
+function injectOpenProject(): OpenProject {
+  const open = inject(openProject, undefined)
+  if (!open) throw new Error(noProjectMessage)
+  return open
 }

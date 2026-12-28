@@ -62,7 +62,10 @@ const (
 // the screen of a run whose preview is starting or live, for noVNC. See "Live
 // preview" in the README.
 type TestRunServiceClient interface {
-	// CreateTestRun queues a run and returns it at once.
+	// CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(ctx context.Context, in *CreateTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error)
 	// ListTestRuns returns the latest run first.
 	ListTestRuns(ctx context.Context, in *ListTestRunsRequest, opts ...grpc.CallOption) (*ListTestRunsResponse, error)
@@ -76,7 +79,9 @@ type TestRunServiceClient interface {
 	// also while the run is going on.
 	ListTestRunResults(ctx context.Context, in *ListTestRunResultsRequest, opts ...grpc.CallOption) (*ListTestRunResultsResponse, error)
 	// ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(ctx context.Context, in *ListTestRunArtifactsRequest, opts ...grpc.CallOption) (*ListTestRunArtifactsResponse, error)
 	// CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
@@ -208,7 +213,10 @@ func (c *testRunServiceClient) CreateTestRunPreviewLink(ctx context.Context, in 
 // the screen of a run whose preview is starting or live, for noVNC. See "Live
 // preview" in the README.
 type TestRunServiceServer interface {
-	// CreateTestRun queues a run and returns it at once.
+	// CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(context.Context, *CreateTestRunRequest) (*TestRunView, error)
 	// ListTestRuns returns the latest run first.
 	ListTestRuns(context.Context, *ListTestRunsRequest) (*ListTestRunsResponse, error)
@@ -222,7 +230,9 @@ type TestRunServiceServer interface {
 	// also while the run is going on.
 	ListTestRunResults(context.Context, *ListTestRunResultsRequest) (*ListTestRunResultsResponse, error)
 	// ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(context.Context, *ListTestRunArtifactsRequest) (*ListTestRunArtifactsResponse, error)
 	// CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.

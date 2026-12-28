@@ -26,7 +26,7 @@ const (
 	// maxAssetFiles is how many files the QA Assets of a Project may have.
 	maxAssetFiles = 5000
 	// maxAssetMessage cuts the text of a message, in characters. Reverts of
-	// reverts and turns could make it grow without end.
+	// reverts could make it grow without end.
 	maxAssetMessage = 2000
 
 	platformName  = "Edgerunner"
@@ -39,9 +39,15 @@ const (
 // Lines of the last paragraph of every commit message.
 const (
 	actorTrailer  = "Actor-Id: "
-	threadTrailer = "Chat-Thread-Id: "
 	revertTrailer = "Reverts-Commit: "
+	// threadTrailer is only in the agent turns of earlier versions, whose
+	// message quotes the prompt. See publicMessage.
+	threadTrailer = "Chat-Thread-Id: "
 )
+
+// agentTurnMessage describes every agent turn. The history is shared and the
+// Chat Thread is private, so it tells nothing about the conversation.
+const agentTurnMessage = "Agent turn"
 
 // assetFiles maps the path of each file to its content.
 type assetFiles map[string]plumbing.Hash
@@ -122,18 +128,11 @@ func (a Assets) commitLocked(ctx context.Context, projectID string, entry assetE
 // here, so nothing in the user's text can pass for it.
 func (e assetEntry) text() (string, error) {
 	trailers := []string{actorTrailer + e.author.UserID}
-	ids := []string{e.author.UserID}
-	if e.author.ThreadID != "" {
-		trailers = append(trailers, threadTrailer+e.author.ThreadID)
-		ids = append(ids, e.author.ThreadID)
-	}
 	if !e.reverts.IsZero() {
 		trailers = append(trailers, revertTrailer+e.reverts.String())
 	}
-	for _, id := range ids {
-		if err := uuid.Validate(id); err != nil {
-			return "", fmt.Errorf("attribute QA Asset change: %w", err)
-		}
+	if err := uuid.Validate(e.author.UserID); err != nil {
+		return "", fmt.Errorf("attribute QA Asset change: %w", err)
 	}
 	message := strings.Map(func(r rune) rune {
 		if r != '\n' && unicode.IsControl(r) {

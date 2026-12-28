@@ -15,7 +15,15 @@ const {
 } = useAsyncData(`project-${id}`, () =>
   unwrap(api.GET('/api/v1/projects/{id}', { params: { path: { id } } })),
 )
-provideProject(project)
+provideProject(project, refresh)
+
+/**
+ * The workspace sets up the user's chats once. An administrator who becomes the
+ * owner gains them, so the workspace starts anew.
+ */
+const workspaceKey = computed(() =>
+  project.value && hasProjectPermission(project.value, 'chat_threads:read') ? 'chats' : 'no-chats',
+)
 
 /** The global middleware knows only the roles of the user, not their access to this Project. */
 const mayOpenPage = computed(() =>
@@ -28,7 +36,7 @@ useHead({ title: () => project.value?.name ?? 'Project' })
 </script>
 
 <template>
-  <ProjectWorkspace v-if="project">
+  <ProjectWorkspace v-if="project" :key="workspaceKey">
     <NuxtPage v-if="mayOpenPage" />
     <UEmpty
       v-else

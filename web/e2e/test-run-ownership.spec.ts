@@ -1,5 +1,5 @@
-import type { APIRequestContext, Page } from '@playwright/test'
-import { createAccount, newAccount } from './support/accounts'
+import type { Page } from '@playwright/test'
+import { createAccount, deleteAccount, newAccount } from './support/accounts'
 import { expectScreen, livePreview } from './support/live-preview'
 import { shareProject } from './support/projects'
 import { followScreenInput } from './support/runner'
@@ -10,13 +10,6 @@ import { createSampleTestRun, createTestRunStage } from './support/test-runs'
 const red = '#ff0000'
 const blue = '#0000ff'
 const ownedByEngineer = 'Only its owner, Quinn Engineer, can control it.'
-
-async function deleteAccount(adminApi: APIRequestContext, email: string) {
-  const found = await adminApi.get('/api/v1/users', { params: { search: email } })
-  const [user] = (await found.json()).items
-  const deleted = await adminApi.delete(`/api/v1/users/${user.id}`)
-  expect(deleted.ok(), await deleted.text()).toBe(true)
-}
 
 async function expectNoControls(page: Page) {
   for (const name of ['Cancel Test Run', 'Take control', 'Hand back', 'Save Auth State']) {
@@ -110,7 +103,7 @@ test('says that a Test Run without an owner is read-only', async ({
   await shareProject(adminApi, stage.project.id, launcher)
   const run = await stage.launch({}, await apiAs(launcher))
   await stage.waitUntilOver(run.id)
-  await deleteAccount(adminApi, launcher.email)
+  await deleteAccount(adminApi, launcher)
 
   const page = await signIn('admin', run.path)
 

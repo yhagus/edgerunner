@@ -29,6 +29,11 @@ type UsageFilter struct {
 	// SharedWith leaves only the Projects that this user owns or is a member
 	// of, and so none that was deleted.
 	SharedWith string
+	// ThreadsOf is the user whose own Chat Threads the report may tell apart, in
+	// the Projects that they own or are a member of. ChatThreadIDs matches no
+	// other thread, and UsageByChatThread adds up the others by Project. Empty
+	// tells no thread apart.
+	ThreadsOf string
 }
 
 // UsageTotals adds up Chat Thread turns. A turn counts once a worker started
@@ -52,7 +57,8 @@ type UsageTotals struct {
 
 // UsageGroup is the usage of one Project, user or Chat Thread.
 type UsageGroup struct {
-	// ID is empty for turns whose user was deleted before they started.
+	// ID is empty for turns whose user was deleted before they started, and for
+	// the Chat Threads of a Project that UsageFilter.ThreadsOf leaves out.
 	ID string
 	// Name is the current name or title. It is empty when Deleted.
 	Name    string
