@@ -7291,7 +7291,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "description": "Empty until the turn ended, then:\nunchanged (nothing to commit), committed,\nlimit_reached (too many or too large files: nothing was committed) or\nfailed (nothing was committed because of a fault in the platform)."
+          "description": "Empty until the turn ended, then:\nunchanged (nothing to commit), committed,\nlimit_reached (too many or too large files: nothing was committed) or\nfailed (nothing was committed because of a fault in the platform, or because\nthe user may not prompt in the Project any more)."
         },
         "commitSha": {
           "type": "string"
@@ -8216,21 +8216,6 @@
       },
       "description": "HeldTakeoverView is a takeover as its holder sees it."
     },
-    "v1InvitableUser": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "email": {
-          "type": "string"
-        }
-      },
-      "description": "InvitableUser is what one needs to recognise a person."
-    },
     "v1LinkedAsset": {
       "type": "object",
       "properties": {
@@ -8379,7 +8364,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1InvitableUser"
+            "$ref": "#/definitions/v1UserMatch"
           }
         }
       }
@@ -8503,7 +8488,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1InvitableUser"
+            "$ref": "#/definitions/v1UserMatch"
           }
         }
       }
@@ -8718,7 +8703,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1InvitableUser"
+            "$ref": "#/definitions/v1UserMatch"
           }
         }
       }
@@ -10644,6 +10629,21 @@
         }
       },
       "description": "UsageTotals adds up turns. The numbers are whole, except for the cost."
+    },
+    "v1UserMatch": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "description": "UserMatch is a user that a search found, with what one needs to recognise a\nperson."
     },
     "v1UserRef": {
       "type": "object",

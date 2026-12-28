@@ -64,7 +64,9 @@ type WorkspaceStore interface {
 
 // AssetTurnCommitter commits what a turn left, as gitstore.Assets does.
 type AssetTurnCommitter interface {
-	CommitTurn(ctx context.Context, projectID string, turn AssetTurn) (AssetTurnResult, error)
+	// CommitTurn calls allowed while nobody can be removed from the Project, and
+	// commits nothing when that returns an error, which it passes on.
+	CommitTurn(ctx context.Context, projectID string, turn AssetTurn, allowed func(context.Context) error) (AssetTurnResult, error)
 }
 
 // TurnScope is what the tools of one turn are bound to.
@@ -418,17 +420,23 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 	return end
 }
 
-// prepare resolves everything with the current permissions of the user who
-// sent the turn.
-func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversation ChatConversation, settings RunnerSettings) (preparation, error) {
-	if turn.User.ID == "" {
-		return preparation{}, Forbidden
+// checkUser returns Forbidden unless the user who sent the turn may still prompt
+// in its Project.
+func (uc *ChatTurnRunner) checkUser(ctx context.Context, turn ChatTurn) error {
+	if turn.User.ID == "" { // The account was deleted.
+		return Forbidden
 	}
 	user, err := ProjectProfile(ctx, uc.Repo, turn.ProjectID, turn.User.ID)
 	if errors.Is(err, NotFound) || err == nil && !user.May("chat_threads:prompt") {
-		return preparation{}, Forbidden
+		return Forbidden
 	}
-	if err != nil {
+	return err
+}
+
+// prepare resolves everything with the current permissions of the user who
+// sent the turn.
+func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversation ChatConversation, settings RunnerSettings) (preparation, error) {
+	if err := uc.checkUser(ctx, turn); err != nil {
 		return preparation{}, err
 	}
 	auth, err := uc.AuthProfiles.Resolve(ctx, turn.User.ID, turn.AuthProfileID, turn.Model)
@@ -596,10 +604,17 @@ func (uc *ChatTurnRunner) keepTranscript(ctx context.Context, turn ChatTurn, res
 	return &ChatConversation{SessionID: conversation.SessionID, TranscriptID: stored.ID, SavedTurn: turn.Number, CostUSD: result.Usage.SessionCostUSD}
 }
 
-// commit commits the QA Assets that a turn changed and reports what happened.
+// commit commits the QA Assets that a turn changed, unless its user may not
+// prompt in the Project any more, and reports what happened. How the turn ended
+// does not matter.
 func (uc *ChatTurnRunner) commit(ctx context.Context, turn ChatTurn, workspace Workspace) ChatAssets {
 	result, err := uc.Assets.CommitTurn(ctx, turn.ProjectID, AssetTurn{Dir: workspace.AssetsDir, Base: workspace.AssetsCommit,
-		Author: AssetAuthor{UserID: turn.User.ID, Name: turn.User.Name}})
+		Author: AssetAuthor{UserID: turn.User.ID, Name: turn.User.Name}},
+		func(ctx context.Context) error { return uc.checkUser(ctx, turn) })
+	if errors.Is(err, Forbidden) {
+		uc.Logger.InfoContext(ctx, "QA Assets of a chat turn left out, because its user lost access", "turn_id", turn.ID, "workspace_id", workspace.ID)
+		return ChatAssets{Status: ChatAssetsFailed, WorkspaceID: workspace.ID}
+	}
 	if err != nil {
 		uc.Logger.ErrorContext(ctx, "QA Assets of a chat turn not committed", "turn_id", turn.ID, "workspace_id", workspace.ID, "error", err)
 		status := ChatAssetsFailed

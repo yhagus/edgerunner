@@ -997,7 +997,8 @@ type ChatTurnAssets struct {
 	// Empty until the turn ended, then:
 	// unchanged (nothing to commit), committed,
 	// limit_reached (too many or too large files: nothing was committed) or
-	// failed (nothing was committed because of a fault in the platform).
+	// failed (nothing was committed because of a fault in the platform, or because
+	// the user may not prompt in the Project any more).
 	Status    string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	CommitSha string `protobuf:"bytes,2,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	// Files that somebody else changed in the same place during the turn. The

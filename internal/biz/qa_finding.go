@@ -427,7 +427,7 @@ func (uc QAFindingUsecase) linkArtifacts(ctx context.Context, by Profile, f *QAF
 			if stored, err = uc.Artifacts.List(ctx, testRunOwner(f.TestRun.ID)); err != nil {
 				return err
 			}
-			stored = withoutAgentLogs(stored) // Findings are shared.
+			stored = withoutPrivate(stored) // Findings are shared.
 		}
 		found := slices.IndexFunc(stored, func(a Artifact) bool { return a.ID == id })
 		if found < 0 {

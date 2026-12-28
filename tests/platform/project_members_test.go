@@ -117,10 +117,11 @@ func TestOnlyTheOwnerManagesMembers(t *testing.T) {
 
 	// Who may read the Project sees who takes part, but no email addresses.
 	for _, account := range []support.Account{viewer, engineer, admin} {
-		var members []projectMember
+		var members []map[string]any
 		srv.Do(t, "GET", path, account.AccessToken, nil).Want(t, 200, &members)
-		if len(members) != 4 || slices.ContainsFunc(members, func(m projectMember) bool { return m.Email != nil }) {
-			t.Errorf("members for one who is not the owner = %+v, want all 4 without email addresses", members)
+		withoutEmail := func(m map[string]any) bool { email, ok := m["email"]; return ok && email == nil }
+		if len(members) != 4 || slices.ContainsFunc(members, func(m map[string]any) bool { return !withoutEmail(m) }) {
+			t.Errorf("members for one who is not the owner = %v, want all 4 with null as their email address", members)
 		}
 	}
 }

@@ -275,7 +275,7 @@ func (uc ScheduledRunUsecase) change(ctx context.Context, projectID, id string, 
 // apply changes s as patch says, for the user by.
 func (uc ScheduledRunUsecase) apply(ctx context.Context, by Profile, s *ScheduledRun, patch ScheduledRunPatch) error {
 	if !patch.onlyDisables() {
-		if !by.May("test_runs:create") {
+		if !by.May(PermissionLaunchRun) {
 			return Forbidden
 		}
 		s.Owner = by.Ref()
@@ -489,7 +489,7 @@ func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, projectID, id stri
 		return DueOwnerDeactivated, nil
 	}
 	access, err := FindProjectAccess(ctx, uc.Users, owner, projectID)
-	if errors.Is(err, NotFound) || err == nil && !access.May("test_runs:create") {
+	if errors.Is(err, NotFound) || err == nil && !access.May(PermissionLaunchRun) {
 		return DueOwnerNotPermitted, nil
 	}
 	return "", err

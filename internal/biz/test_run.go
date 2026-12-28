@@ -485,15 +485,14 @@ func (uc TestRunUsecase) StoredArtifacts(ctx context.Context, user Profile, proj
 		return nil, err
 	}
 	if refs.Visible(run.ChatThreadID) == "" {
-		artifacts = withoutAgentLogs(artifacts)
+		artifacts = withoutPrivate(artifacts)
 	}
 	return artifacts, nil
 }
 
-// withoutAgentLogs returns those of artifacts that are not part of a private
-// conversation.
-func withoutAgentLogs(artifacts []Artifact) []Artifact {
-	return slices.DeleteFunc(artifacts, func(a Artifact) bool { return a.Kind == ArtifactAgentLog })
+// withoutPrivate returns those of artifacts whose kind is not private.
+func withoutPrivate(artifacts []Artifact) []Artifact {
+	return slices.DeleteFunc(artifacts, func(a Artifact) bool { return a.Kind.Private() })
 }
 
 // Watch returns the subject of the live events of a run of the Project, or

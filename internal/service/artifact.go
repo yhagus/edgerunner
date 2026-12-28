@@ -26,16 +26,12 @@ func (s *ArtifactService) CreateArtifactLink(ctx context.Context, in *v1.CreateA
 	if err != nil {
 		return nil, err
 	}
-	user := Current(ctx).Profile
-	access, err := biz.FindProjectAccess(ctx, s.Auth.Repo, user, projectID)
+	access, err := biz.RequireProjectPermission(ctx, s.Auth.Repo, Current(ctx).Profile, projectID, "test_runs:read")
 	if err != nil {
 		return nil, err
 	}
-	if !access.May("test_runs:read") {
-		return nil, biz.Forbidden
-	}
-	user.Permissions = access.Permissions
-	if err := s.Store.CheckReader(ctx, user, in.Id); err != nil {
+	ctx = WithProject(ctx, projectID, access)
+	if err := s.Store.CheckReader(ctx, Current(ctx).Profile, in.Id); err != nil {
 		return nil, err
 	}
 	a, err := s.Store.Find(ctx, in.Id)

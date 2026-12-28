@@ -59,19 +59,18 @@ type ProjectRepo interface {
 	// Projects returns the Project with the given ID, or every Project
 	// ordered by name when id is empty.
 	Projects(ctx context.Context, id string) ([]Project, error)
-	// UserProjects returns the Projects that the user owns or is a member of,
-	// ordered by name.
-	UserProjects(ctx context.Context, userID string) ([]Project, error)
 	// ListProjects returns the Projects that match filter for the user, ordered
 	// by name, from offset on and at most limit of them. It also returns how
 	// many match in total. It does not check who may use the scope.
 	ListProjects(ctx context.Context, userID string, filter ProjectFilter, offset, limit int) ([]RelatedProject, int, error)
 	// InsertProject stores p and keeps it only if provision succeeds.
 	InsertProject(ctx context.Context, p Project, provision func() error) (Project, error)
-	UpdateProject(ctx context.Context, id string, patch ProjectPatch) (Project, error)
+	// UpdateProject returns Forbidden unless ownerID owns the Project while it
+	// is changed, and NotFound when the Project is gone.
+	UpdateProject(ctx context.Context, id, ownerID string, patch ProjectPatch) (Project, error)
 	// DeleteProject also deletes the Project's Tracked Repositories and
-	// returns their IDs.
-	DeleteProject(ctx context.Context, id string) (repositoryIDs []string, err error)
+	// returns their IDs. It fails like UpdateProject.
+	DeleteProject(ctx context.Context, id, ownerID string) (repositoryIDs []string, err error)
 }
 
 // AssetRepositories holds the internal Git repository of each Project's QA
@@ -117,8 +116,8 @@ func (uc ProjectUsecase) Create(ctx context.Context, p Project, creator AssetAut
 	return uc.Repo.InsertProject(ctx, p, func() error { return uc.Assets.Create(p.ID, creator) })
 }
 
-// Update applies patch to the Project with the given ID.
-func (uc ProjectUsecase) Update(ctx context.Context, id string, patch ProjectPatch) (_ Project, err error) {
+// Update applies patch to the Project with the given ID for its owner.
+func (uc ProjectUsecase) Update(ctx context.Context, id, ownerID string, patch ProjectPatch) (_ Project, err error) {
 	event := AuditEvent{Action: AuditProjectUpdate, TargetType: TargetProject, TargetID: id, Details: map[string]any{}}
 	if patch.Slug != nil {
 		event.Details["slug"] = *patch.Slug
@@ -130,15 +129,16 @@ func (uc ProjectUsecase) Update(ctx context.Context, id string, patch ProjectPat
 		event.Details["description_changed"] = true
 	}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	return uc.Repo.UpdateProject(ctx, id, patch)
+	return uc.Repo.UpdateProject(ctx, id, ownerID, patch)
 }
 
-// Delete removes the Project with the given ID and everything it owns. The
-// records go first: files that cannot be removed are logged and unreachable.
-func (uc ProjectUsecase) Delete(ctx context.Context, id string) (err error) {
+// Delete removes the Project with the given ID and everything it owns, for its
+// owner. The records go first: files that cannot be removed are logged and
+// unreachable.
+func (uc ProjectUsecase) Delete(ctx context.Context, id, ownerID string) (err error) {
 	event := AuditEvent{Action: AuditProjectDelete, TargetType: TargetProject, TargetID: id}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	repositoryIDs, err := uc.Repo.DeleteProject(ctx, id)
+	repositoryIDs, err := uc.Repo.DeleteProject(ctx, id, ownerID)
 	if err != nil {
 		return err
 	}

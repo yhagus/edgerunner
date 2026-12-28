@@ -240,7 +240,8 @@ message ChatTurnAssets {
   // Empty until the turn ended, then:
   // unchanged (nothing to commit), committed,
   // limit_reached (too many or too large files: nothing was committed) or
-  // failed (nothing was committed because of a fault in the platform).
+  // failed (nothing was committed because of a fault in the platform, or because
+  // the user may not prompt in the Project any more).
   string status = 1;
   string commit_sha = 2;
   // Files that somebody else changed in the same place during the turn. The

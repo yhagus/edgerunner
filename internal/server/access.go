@@ -151,12 +151,11 @@ func permit(ctx context.Context, repo biz.ProjectAccessReader, access *policy.Ac
 		}
 		return ctx, nil
 	}
-	project, err := biz.FindProjectAccess(ctx, repo, user, projectID)
+	// An operation that only needs a signed-in user has no permission to check
+	// here, so it is refused: it must not name a Project.
+	project, err := biz.RequireProjectPermission(ctx, repo, user, projectID, permission)
 	if err != nil {
 		return ctx, err
-	}
-	if !access.GetAuthenticated() && !project.May(permission) {
-		return ctx, biz.Forbidden
 	}
 	if access.GetOwnerOnly() && !project.Owner() {
 		return ctx, biz.Forbidden
