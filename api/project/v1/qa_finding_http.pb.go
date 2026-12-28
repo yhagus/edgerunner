@@ -21,6 +21,7 @@ const OperationQaFindingServiceCreateQaFinding = "/api.project.v1.QaFindingServi
 const OperationQaFindingServiceDeleteQaFinding = "/api.project.v1.QaFindingService/DeleteQaFinding"
 const OperationQaFindingServiceExportQaFinding = "/api.project.v1.QaFindingService/ExportQaFinding"
 const OperationQaFindingServiceGetQaFinding = "/api.project.v1.QaFindingService/GetQaFinding"
+const OperationQaFindingServiceGetQaFindingSharingEligibility = "/api.project.v1.QaFindingService/GetQaFindingSharingEligibility"
 const OperationQaFindingServiceListQaFindings = "/api.project.v1.QaFindingService/ListQaFindings"
 const OperationQaFindingServiceUpdateQaFinding = "/api.project.v1.QaFindingService/UpdateQaFinding"
 
@@ -35,6 +36,7 @@ type QaFindingServiceHTTPServer interface {
 	// external issue tracker, with links to the dashboard.
 	ExportQaFinding(context.Context, *ExportQaFindingRequest) (*ExportQaFindingResponse, error)
 	GetQaFinding(context.Context, *GetQaFindingRequest) (*QaFindingView, error)
+	GetQaFindingSharingEligibility(context.Context, *GetQaFindingRequest) (*SharingEligibility, error)
 	// ListQaFindings ListQaFindings returns the latest finding first.
 	ListQaFindings(context.Context, *ListQaFindingsRequest) (*ListQaFindingsResponse, error)
 	// UpdateQaFinding UpdateQaFinding changes the fields that are present.
@@ -45,6 +47,7 @@ func RegisterQaFindingServiceHTTPServer(s *http.Server, srv QaFindingServiceHTTP
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/projects/{project_id}/qa-findings", _QaFindingService_ListQaFindings0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/qa-findings/{id}", _QaFindingService_GetQaFinding0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/qa-findings/{id}/sharing-eligibility", _QaFindingService_GetQaFindingSharingEligibility0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings", _QaFindingService_CreateQaFinding0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/qa-findings/{id}", _QaFindingService_UpdateQaFinding0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/qa-findings/{id}", _QaFindingService_DeleteQaFinding0_HTTP_Handler(srv))
@@ -91,6 +94,28 @@ func _QaFindingService_GetQaFinding0_HTTP_Handler(srv QaFindingServiceHTTPServer
 			return err
 		}
 		reply := out.(*QaFindingView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _QaFindingService_GetQaFindingSharingEligibility0_HTTP_Handler(srv QaFindingServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetQaFindingRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaFindingServiceGetQaFindingSharingEligibility)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetQaFindingSharingEligibility(ctx, req.(*GetQaFindingRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SharingEligibility)
 		return ctx.Result(200, reply)
 	}
 }
@@ -194,6 +219,7 @@ type QaFindingServiceHTTPClient interface {
 	// external issue tracker, with links to the dashboard.
 	ExportQaFinding(ctx context.Context, req *ExportQaFindingRequest, opts ...http.CallOption) (rsp *ExportQaFindingResponse, err error)
 	GetQaFinding(ctx context.Context, req *GetQaFindingRequest, opts ...http.CallOption) (rsp *QaFindingView, err error)
+	GetQaFindingSharingEligibility(ctx context.Context, req *GetQaFindingRequest, opts ...http.CallOption) (rsp *SharingEligibility, err error)
 	// ListQaFindings ListQaFindings returns the latest finding first.
 	ListQaFindings(ctx context.Context, req *ListQaFindingsRequest, opts ...http.CallOption) (rsp *ListQaFindingsResponse, err error)
 	// UpdateQaFinding UpdateQaFinding changes the fields that are present.
@@ -270,6 +296,22 @@ func (c *QaFindingServiceHTTPClientImpl) GetQaFinding(ctx context.Context, in *G
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationQaFindingServiceGetQaFinding),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *QaFindingServiceHTTPClientImpl) GetQaFindingSharingEligibility(ctx context.Context, in *GetQaFindingRequest, opts ...http.CallOption) (*SharingEligibility, error) {
+	var out SharingEligibility
+	pattern := "/api/v1/projects/{project_id}/qa-findings/{id}/sharing-eligibility"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationQaFindingServiceGetQaFindingSharingEligibility),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

@@ -2820,6 +2820,42 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/sharing-eligibility": {
+      "get": {
+        "operationId": "QaFindingService_GetQaFindingSharingEligibility",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharingEligibility"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/recover": {
       "post": {
         "summary": "RecoverProject lets an administrator give a Project whose ownership is\nunresolved to a user, who need not be a member. A deactivated owner becomes\na member. The administrator does not become one.",
@@ -4429,6 +4465,42 @@
             "description": "Empty matches every test.",
             "in": "query",
             "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/sharing-eligibility": {
+      "get": {
+        "operationId": "TestRunService_GetTestRunSharingEligibility",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharingEligibility"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
             "type": "string"
           }
         ],
@@ -6353,6 +6425,9 @@
         },
         "description": {
           "type": "string"
+        },
+        "sharingSettings": {
+          "$ref": "#/definitions/v1SharingSettings"
         }
       }
     },
@@ -9064,6 +9139,9 @@
         "ownershipUnresolved": {
           "type": "boolean",
           "description": "Whether an administrator has to find a new owner: there is none, or the\naccount of the one above is deactivated."
+        },
+        "sharingSettings": {
+          "$ref": "#/definitions/v1SharingSettings"
         }
       }
     },
@@ -9894,6 +9972,50 @@
           "type": "string"
         }
       }
+    },
+    "v1SharingEligibility": {
+      "type": "object",
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "SharingEligibility is an authenticated decision; no recipient URL exists yet."
+    },
+    "v1SharingSettings": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "qaEngineersMayPublish": {
+          "type": "boolean"
+        },
+        "requirePasswords": {
+          "type": "boolean"
+        },
+        "defaultExpiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxExpiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "allowPermanent": {
+          "type": "boolean"
+        },
+        "allowEvidence": {
+          "type": "boolean"
+        },
+        "allowDownloads": {
+          "type": "boolean"
+        }
+      },
+      "description": "SharingSettings sets the Project's boundaries for future Share Links."
     },
     "v1SkillSummary": {
       "type": "object",

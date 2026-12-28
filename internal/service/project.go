@@ -47,7 +47,15 @@ func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProject
 }
 
 func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {
-	p, err := s.Projects.Update(ctx, in.Id, Current(ctx).Profile.ID, biz.ProjectPatch{Slug: in.Slug, Name: in.Name, Description: in.Description})
+	patch := biz.ProjectPatch{Slug: in.Slug, Name: in.Name, Description: in.Description}
+	if v := in.SharingSettings; v != nil {
+		settings := biz.SharingSettings{Enabled: v.Enabled, QAEngineersMayPublish: v.QaEngineersMayPublish, RequirePasswords: v.RequirePasswords, DefaultExpiryDays: v.DefaultExpiryDays, MaxExpiryDays: v.MaxExpiryDays, AllowPermanent: v.AllowPermanent, AllowEvidence: v.AllowEvidence, AllowDownloads: v.AllowDownloads}
+		if !settings.Valid() {
+			return nil, &biz.InvalidField{Field: "sharingSettings", Reason: "Choose expiry values of 1, 7, 30 or 90 days with the default at or below the maximum"}
+		}
+		patch.SharingSettings = &settings
+	}
+	p, err := s.Projects.Update(ctx, in.Id, Current(ctx).Profile.ID, patch)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +76,8 @@ func projectView(p biz.Project, access biz.ProjectAccess) *v1.ProjectView {
 		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
 		OwnershipUnresolved: p.OwnershipUnresolved(),
 		Access:              &v1.ProjectAccess{Relationship: string(access.Relationship), Permissions: access.Permissions}}
+	v := p.SharingSettings
+	view.SharingSettings = &v1.SharingSettings{Enabled: v.Enabled, QaEngineersMayPublish: v.QAEngineersMayPublish, RequirePasswords: v.RequirePasswords, DefaultExpiryDays: v.DefaultExpiryDays, MaxExpiryDays: v.MaxExpiryDays, AllowPermanent: v.AllowPermanent, AllowEvidence: v.AllowEvidence, AllowDownloads: v.AllowDownloads}
 	if p.Owner.ID != "" {
 		view.Owner = userRef(p.Owner)
 	}

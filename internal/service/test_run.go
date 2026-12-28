@@ -14,9 +14,10 @@ import (
 // TestRunService serves the Test Runs of a Project.
 type TestRunService struct {
 	v1.UnimplementedTestRunServiceServer
-	Runs  biz.TestRunUsecase
-	Auth  *biz.AuthUsecase
-	Chats biz.ChatThreadOwners
+	Runs     biz.TestRunUsecase
+	Auth     *biz.AuthUsecase
+	Chats    biz.ChatThreadOwners
+	Projects biz.ProjectRepo
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
@@ -85,6 +86,25 @@ func (s *TestRunService) GetTestRun(ctx context.Context, in *v1.GetTestRunReques
 		return nil, err
 	}
 	return s.view(ctx, run)
+}
+
+func (s *TestRunService) GetTestRunSharingEligibility(ctx context.Context, in *v1.GetTestRunRequest) (*v1.SharingEligibility, error) {
+	run, err := s.Runs.Find(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	required := []string{"test_runs:read"}
+	if run.Environment.ID != "" {
+		required = append(required, "target_environments:read")
+	}
+	result, err := sharingEligibility(ctx, s.Projects, in.ProjectId, required...)
+	if err != nil || !result.Eligible {
+		return result, err
+	}
+	if !run.Status.Finished() {
+		return &v1.SharingEligibility{Reason: "run_unfinished"}, nil
+	}
+	return result, nil
 }
 
 // GetTestRunReportPreview returns only facts suitable for the report summary.

@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	QaFindingService_ListQaFindings_FullMethodName  = "/api.project.v1.QaFindingService/ListQaFindings"
-	QaFindingService_GetQaFinding_FullMethodName    = "/api.project.v1.QaFindingService/GetQaFinding"
-	QaFindingService_CreateQaFinding_FullMethodName = "/api.project.v1.QaFindingService/CreateQaFinding"
-	QaFindingService_UpdateQaFinding_FullMethodName = "/api.project.v1.QaFindingService/UpdateQaFinding"
-	QaFindingService_DeleteQaFinding_FullMethodName = "/api.project.v1.QaFindingService/DeleteQaFinding"
-	QaFindingService_ExportQaFinding_FullMethodName = "/api.project.v1.QaFindingService/ExportQaFinding"
+	QaFindingService_ListQaFindings_FullMethodName                 = "/api.project.v1.QaFindingService/ListQaFindings"
+	QaFindingService_GetQaFinding_FullMethodName                   = "/api.project.v1.QaFindingService/GetQaFinding"
+	QaFindingService_GetQaFindingSharingEligibility_FullMethodName = "/api.project.v1.QaFindingService/GetQaFindingSharingEligibility"
+	QaFindingService_CreateQaFinding_FullMethodName                = "/api.project.v1.QaFindingService/CreateQaFinding"
+	QaFindingService_UpdateQaFinding_FullMethodName                = "/api.project.v1.QaFindingService/UpdateQaFinding"
+	QaFindingService_DeleteQaFinding_FullMethodName                = "/api.project.v1.QaFindingService/DeleteQaFinding"
+	QaFindingService_ExportQaFinding_FullMethodName                = "/api.project.v1.QaFindingService/ExportQaFinding"
 )
 
 // QaFindingServiceClient is the client API for QaFindingService service.
@@ -45,6 +46,7 @@ type QaFindingServiceClient interface {
 	// ListQaFindings returns the latest finding first.
 	ListQaFindings(ctx context.Context, in *ListQaFindingsRequest, opts ...grpc.CallOption) (*ListQaFindingsResponse, error)
 	GetQaFinding(ctx context.Context, in *GetQaFindingRequest, opts ...grpc.CallOption) (*QaFindingView, error)
+	GetQaFindingSharingEligibility(ctx context.Context, in *GetQaFindingRequest, opts ...grpc.CallOption) (*SharingEligibility, error)
 	// CreateQaFinding resolves every code reference to a commit and keeps a copy
 	// of the lines. Linking code also needs tracked_repositories:read, a Test
 	// Run or its Test Artifacts test_runs:read, and a Target Environment
@@ -80,6 +82,16 @@ func (c *qaFindingServiceClient) GetQaFinding(ctx context.Context, in *GetQaFind
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QaFindingView)
 	err := c.cc.Invoke(ctx, QaFindingService_GetQaFinding_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *qaFindingServiceClient) GetQaFindingSharingEligibility(ctx context.Context, in *GetQaFindingRequest, opts ...grpc.CallOption) (*SharingEligibility, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SharingEligibility)
+	err := c.cc.Invoke(ctx, QaFindingService_GetQaFindingSharingEligibility_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -144,6 +156,7 @@ type QaFindingServiceServer interface {
 	// ListQaFindings returns the latest finding first.
 	ListQaFindings(context.Context, *ListQaFindingsRequest) (*ListQaFindingsResponse, error)
 	GetQaFinding(context.Context, *GetQaFindingRequest) (*QaFindingView, error)
+	GetQaFindingSharingEligibility(context.Context, *GetQaFindingRequest) (*SharingEligibility, error)
 	// CreateQaFinding resolves every code reference to a commit and keeps a copy
 	// of the lines. Linking code also needs tracked_repositories:read, a Test
 	// Run or its Test Artifacts test_runs:read, and a Target Environment
@@ -170,6 +183,9 @@ func (UnimplementedQaFindingServiceServer) ListQaFindings(context.Context, *List
 }
 func (UnimplementedQaFindingServiceServer) GetQaFinding(context.Context, *GetQaFindingRequest) (*QaFindingView, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetQaFinding not implemented")
+}
+func (UnimplementedQaFindingServiceServer) GetQaFindingSharingEligibility(context.Context, *GetQaFindingRequest) (*SharingEligibility, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetQaFindingSharingEligibility not implemented")
 }
 func (UnimplementedQaFindingServiceServer) CreateQaFinding(context.Context, *CreateQaFindingRequest) (*QaFindingView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateQaFinding not implemented")
@@ -236,6 +252,24 @@ func _QaFindingService_GetQaFinding_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(QaFindingServiceServer).GetQaFinding(ctx, req.(*GetQaFindingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _QaFindingService_GetQaFindingSharingEligibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetQaFindingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaFindingServiceServer).GetQaFindingSharingEligibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaFindingService_GetQaFindingSharingEligibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaFindingServiceServer).GetQaFindingSharingEligibility(ctx, req.(*GetQaFindingRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -326,6 +360,10 @@ var QaFindingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetQaFinding",
 			Handler:    _QaFindingService_GetQaFinding_Handler,
+		},
+		{
+			MethodName: "GetQaFindingSharingEligibility",
+			Handler:    _QaFindingService_GetQaFindingSharingEligibility_Handler,
 		},
 		{
 			MethodName: "CreateQaFinding",

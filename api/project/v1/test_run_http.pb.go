@@ -23,6 +23,7 @@ const OperationTestRunServiceCreateTestRunEventLink = "/api.project.v1.TestRunSe
 const OperationTestRunServiceCreateTestRunPreviewLink = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
 const OperationTestRunServiceGetTestRun = "/api.project.v1.TestRunService/GetTestRun"
 const OperationTestRunServiceGetTestRunReportPreview = "/api.project.v1.TestRunService/GetTestRunReportPreview"
+const OperationTestRunServiceGetTestRunSharingEligibility = "/api.project.v1.TestRunService/GetTestRunSharingEligibility"
 const OperationTestRunServiceListTestRunArtifacts = "/api.project.v1.TestRunService/ListTestRunArtifacts"
 const OperationTestRunServiceListTestRunResults = "/api.project.v1.TestRunService/ListTestRunResults"
 const OperationTestRunServiceListTestRuns = "/api.project.v1.TestRunService/ListTestRuns"
@@ -48,6 +49,7 @@ type TestRunServiceHTTPServer interface {
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
 	// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
 	GetTestRunReportPreview(context.Context, *GetTestRunRequest) (*TestRunReportPreview, error)
+	GetTestRunSharingEligibility(context.Context, *GetTestRunRequest) (*SharingEligibility, error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
 	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
 	// agent_log is part of a private Chat Thread, and exists only for the creator
@@ -65,6 +67,7 @@ func RegisterTestRunServiceHTTPServer(s *http.Server, srv TestRunServiceHTTPServ
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs", _TestRunService_CreateTestRun0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs", _TestRunService_ListTestRuns0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}", _TestRunService_GetTestRun0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/sharing-eligibility", _TestRunService_GetTestRunSharingEligibility0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/report-preview", _TestRunService_GetTestRunReportPreview0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{id}/cancel", _TestRunService_CancelTestRun0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/results", _TestRunService_ListTestRunResults0_HTTP_Handler(srv))
@@ -135,6 +138,28 @@ func _TestRunService_GetTestRun0_HTTP_Handler(srv TestRunServiceHTTPServer) func
 			return err
 		}
 		reply := out.(*TestRunView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TestRunService_GetTestRunSharingEligibility0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetTestRunRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTestRunServiceGetTestRunSharingEligibility)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetTestRunSharingEligibility(ctx, req.(*GetTestRunRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SharingEligibility)
 		return ctx.Result(200, reply)
 	}
 }
@@ -292,6 +317,7 @@ type TestRunServiceHTTPClient interface {
 	GetTestRun(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
 	GetTestRunReportPreview(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunReportPreview, err error)
+	GetTestRunSharingEligibility(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *SharingEligibility, err error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
 	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
 	// agent_log is part of a private Chat Thread, and exists only for the creator
@@ -417,6 +443,22 @@ func (c *TestRunServiceHTTPClientImpl) GetTestRunReportPreview(ctx context.Conte
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationTestRunServiceGetTestRunReportPreview),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *TestRunServiceHTTPClientImpl) GetTestRunSharingEligibility(ctx context.Context, in *GetTestRunRequest, opts ...http.CallOption) (*SharingEligibility, error) {
+	var out SharingEligibility
+	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/sharing-eligibility"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTestRunServiceGetTestRunSharingEligibility),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
