@@ -194,6 +194,9 @@ func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz
 			if err := tx.Model(&shareLink{}).Where("project_id = ?", id).Update("revoked", true).Error; err != nil {
 				return err
 			}
+			if err := tx.Model(&findingShareLink{}).Where("project_id = ?", id).Update("revoked", true).Error; err != nil {
+				return err
+			}
 		}
 		return projectError(tx.Model(&project{}).Where("id = ?", id).Updates(changes).Error)
 	})

@@ -2,6 +2,12 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"strconv"
 	"strings"
 
@@ -72,7 +78,7 @@ func (s *QAFindingService) GetFindingPublicationDraft(ctx context.Context, in *v
 			return nil, err
 		}
 		d.Title, d.Description, d.Steps = finding.Title, finding.Description, append([]string(nil), finding.Steps...)
-		if finding.Environment.ID != "" {
+		if _, access := CurrentProject(ctx); finding.Environment.ID != "" && access.May("target_environments:read") {
 			d.Environment = finding.Environment.Name
 		}
 	}
@@ -121,4 +127,91 @@ func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in
 		return nil, biz.DraftChanged
 	}
 	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id})
+}
+
+type findingShareRepo interface {
+	CreateFindingShareLink(context.Context, biz.StoredFindingShareLink, *biz.SecretCipher) error
+	RecipientFindingShareLink(context.Context, string, time.Time) (biz.PublishedFindingReport, error)
+}
+
+func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.PublishFindingReportRequest) (*v1.PublishTestRunReportResponse, error) {
+	if !s.PublicReportsEnabled {
+		return nil, biz.Forbidden
+	}
+	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	finding, err := s.Findings.Find(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	draft, err := s.Drafts.FindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	issues, err := s.findingDraftIssues(ctx, in.ProjectId, draft)
+	if err != nil {
+		return nil, err
+	}
+	if draft.Revision != in.Revision || !draft.ReviewMatches(issues) {
+		return nil, biz.DraftChanged
+	}
+	projects, err := s.Projects.Projects(ctx, in.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	if len(projects) != 1 {
+		return nil, biz.NotFound
+	}
+	_, access := CurrentProject(ctx)
+	now := time.Now().UTC()
+	expiry, ok := biz.ShareExpiry(projects[0].SharingSettings, in.ExpiryDays, access.Relationship == biz.ProjectOwner, now)
+	if !ok {
+		return nil, biz.Forbidden
+	}
+	report, ok := biz.NewPublishedFindingReport(finding, draft, in.Revision, now)
+	if !ok {
+		return nil, biz.DraftChanged
+	}
+	if draft.RelatedRunID != "" {
+		_, access := CurrentProject(ctx)
+		if !access.May("test_runs:read") {
+			return nil, biz.Forbidden
+		}
+		run, err := s.Runs.Find(ctx, in.ProjectId, draft.RelatedRunID)
+		if err != nil {
+			return nil, biz.DraftChanged
+		}
+		if !biz.AddFindingRelatedRun(&report, finding, draft, run, true) {
+			return nil, biz.DraftChanged
+		}
+	}
+	var token [32]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return nil, err
+	}
+	id := base64.RawURLEncoding.EncodeToString(token[:])
+	link := biz.StoredFindingShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expiry}
+	if err := s.Shares.CreateFindingShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+		return nil, err
+	}
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + id, Id: link.SnapshotID, ExpiresAt: optionalTime(expiry)}, nil
+}
+
+func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.GetSharedTestRunReportRequest) (*v1.SharedFindingReport, error) {
+	if !s.PublicReportsEnabled {
+		return nil, biz.NotFound
+	}
+	r, err := s.Shares.RecipientFindingShareLink(ctx, in.Token, time.Now().UTC())
+	if err != nil {
+		return nil, biz.NotFound
+	}
+	out := &v1.SharedFindingReport{Title: r.Title, Severity: r.Severity, Status: r.Status, Description: r.Description, Steps: r.Steps, Environment: r.Environment, Expected: r.Expected, Actual: r.Actual, PublishedAt: timestamppb.New(r.PublishedAt)}
+	if r.RelatedRun != nil {
+		c := r.RelatedRun.Counts
+		out.RelatedRun = &v1.SharedFindingRunSummary{Status: r.RelatedRun.Status, DurationMs: float64(r.RelatedRun.DurationMS), Counts: &v1.TestRunCounts{Total: int32(c.Total), Passed: int32(c.Passed), Failed: int32(c.Failed), Flaky: int32(c.Flaky), Skipped: int32(c.Skipped)}}
+	}
+	return out, nil
 }

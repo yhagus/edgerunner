@@ -23,7 +23,9 @@ const OperationQaFindingServiceExportQaFinding = "/api.project.v1.QaFindingServi
 const OperationQaFindingServiceGetFindingPublicationDraft = "/api.project.v1.QaFindingService/GetFindingPublicationDraft"
 const OperationQaFindingServiceGetQaFinding = "/api.project.v1.QaFindingService/GetQaFinding"
 const OperationQaFindingServiceGetQaFindingSharingEligibility = "/api.project.v1.QaFindingService/GetQaFindingSharingEligibility"
+const OperationQaFindingServiceGetSharedFindingReport = "/api.project.v1.QaFindingService/GetSharedFindingReport"
 const OperationQaFindingServiceListQaFindings = "/api.project.v1.QaFindingService/ListQaFindings"
+const OperationQaFindingServicePublishFindingReport = "/api.project.v1.QaFindingService/PublishFindingReport"
 const OperationQaFindingServiceReviewFindingPublicationDraft = "/api.project.v1.QaFindingService/ReviewFindingPublicationDraft"
 const OperationQaFindingServiceSaveFindingPublicationDraft = "/api.project.v1.QaFindingService/SaveFindingPublicationDraft"
 const OperationQaFindingServiceUpdateQaFinding = "/api.project.v1.QaFindingService/UpdateQaFinding"
@@ -41,8 +43,10 @@ type QaFindingServiceHTTPServer interface {
 	GetFindingPublicationDraft(context.Context, *GetQaFindingRequest) (*FindingPublicationDraft, error)
 	GetQaFinding(context.Context, *GetQaFindingRequest) (*QaFindingView, error)
 	GetQaFindingSharingEligibility(context.Context, *GetQaFindingRequest) (*SharingEligibility, error)
+	GetSharedFindingReport(context.Context, *GetSharedTestRunReportRequest) (*SharedFindingReport, error)
 	// ListQaFindings ListQaFindings returns the latest finding first.
 	ListQaFindings(context.Context, *ListQaFindingsRequest) (*ListQaFindingsResponse, error)
+	PublishFindingReport(context.Context, *PublishFindingReportRequest) (*PublishTestRunReportResponse, error)
 	ReviewFindingPublicationDraft(context.Context, *ReviewFindingPublicationDraftRequest) (*FindingPublicationDraft, error)
 	SaveFindingPublicationDraft(context.Context, *SaveFindingPublicationDraftRequest) (*FindingPublicationDraft, error)
 	// UpdateQaFinding UpdateQaFinding changes the fields that are present.
@@ -57,6 +61,8 @@ func RegisterQaFindingServiceHTTPServer(s *http.Server, srv QaFindingServiceHTTP
 	r.Handle("GET", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft", _QaFindingService_GetFindingPublicationDraft0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft", _QaFindingService_SaveFindingPublicationDraft0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/review", _QaFindingService_ReviewFindingPublicationDraft0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/publish", _QaFindingService_PublishFindingReport0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/shared-findings/{token}", _QaFindingService_GetSharedFindingReport0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings", _QaFindingService_CreateQaFinding0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/qa-findings/{id}", _QaFindingService_UpdateQaFinding0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/qa-findings/{id}", _QaFindingService_DeleteQaFinding0_HTTP_Handler(srv))
@@ -195,6 +201,50 @@ func _QaFindingService_ReviewFindingPublicationDraft0_HTTP_Handler(srv QaFinding
 	}
 }
 
+func _QaFindingService_PublishFindingReport0_HTTP_Handler(srv QaFindingServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PublishFindingReportRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaFindingServicePublishFindingReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PublishFindingReport(ctx, req.(*PublishFindingReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*PublishTestRunReportResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _QaFindingService_GetSharedFindingReport0_HTTP_Handler(srv QaFindingServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetSharedTestRunReportRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaFindingServiceGetSharedFindingReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetSharedFindingReport(ctx, req.(*GetSharedTestRunReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SharedFindingReport)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _QaFindingService_CreateQaFinding0_HTTP_Handler(srv QaFindingServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in CreateQaFindingRequest
@@ -296,8 +346,10 @@ type QaFindingServiceHTTPClient interface {
 	GetFindingPublicationDraft(ctx context.Context, req *GetQaFindingRequest, opts ...http.CallOption) (rsp *FindingPublicationDraft, err error)
 	GetQaFinding(ctx context.Context, req *GetQaFindingRequest, opts ...http.CallOption) (rsp *QaFindingView, err error)
 	GetQaFindingSharingEligibility(ctx context.Context, req *GetQaFindingRequest, opts ...http.CallOption) (rsp *SharingEligibility, err error)
+	GetSharedFindingReport(ctx context.Context, req *GetSharedTestRunReportRequest, opts ...http.CallOption) (rsp *SharedFindingReport, err error)
 	// ListQaFindings ListQaFindings returns the latest finding first.
 	ListQaFindings(ctx context.Context, req *ListQaFindingsRequest, opts ...http.CallOption) (rsp *ListQaFindingsResponse, err error)
+	PublishFindingReport(ctx context.Context, req *PublishFindingReportRequest, opts ...http.CallOption) (rsp *PublishTestRunReportResponse, err error)
 	ReviewFindingPublicationDraft(ctx context.Context, req *ReviewFindingPublicationDraftRequest, opts ...http.CallOption) (rsp *FindingPublicationDraft, err error)
 	SaveFindingPublicationDraft(ctx context.Context, req *SaveFindingPublicationDraftRequest, opts ...http.CallOption) (rsp *FindingPublicationDraft, err error)
 	// UpdateQaFinding UpdateQaFinding changes the fields that are present.
@@ -415,6 +467,22 @@ func (c *QaFindingServiceHTTPClientImpl) GetQaFindingSharingEligibility(ctx cont
 	return &out, nil
 }
 
+func (c *QaFindingServiceHTTPClientImpl) GetSharedFindingReport(ctx context.Context, in *GetSharedTestRunReportRequest, opts ...http.CallOption) (*SharedFindingReport, error) {
+	var out SharedFindingReport
+	pattern := "/api/v1/shared-findings/{token}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationQaFindingServiceGetSharedFindingReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListQaFindings ListQaFindings returns the latest finding first.
 func (c *QaFindingServiceHTTPClientImpl) ListQaFindings(ctx context.Context, in *ListQaFindingsRequest, opts ...http.CallOption) (*ListQaFindingsResponse, error) {
 	var out ListQaFindingsResponse
@@ -426,6 +494,23 @@ func (c *QaFindingServiceHTTPClientImpl) ListQaFindings(ctx context.Context, in 
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *QaFindingServiceHTTPClientImpl) PublishFindingReport(ctx context.Context, in *PublishFindingReportRequest, opts ...http.CallOption) (*PublishTestRunReportResponse, error) {
+	var out PublishTestRunReportResponse
+	pattern := "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/publish"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationQaFindingServicePublishFindingReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

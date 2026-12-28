@@ -48,6 +48,14 @@ service QaFindingService {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/review" body: "*"};
     option (api.policy.v1.access) = {permission: "qa_findings:read"};
   }
+  rpc PublishFindingReport(PublishFindingReportRequest) returns (PublishTestRunReportResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/publish" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc GetSharedFindingReport(GetSharedTestRunReportRequest) returns (SharedFindingReport) {
+    option (google.api.http) = {get: "/api/v1/shared-findings/{token}"};
+    option (api.policy.v1.access) = {public: true};
+  }
   // CreateQaFinding resolves every code reference to a commit and keeps a copy
   // of the lines. Linking code also needs tracked_repositories:read, a Test
   // Run or its Test Artifacts test_runs:read, and a Target Environment
@@ -319,4 +327,28 @@ message ReviewFindingPublicationDraftRequest {
   string id = 2;
   string revision = 3;
   bool acknowledge_personal_information = 4;
+}
+
+message PublishFindingReportRequest {
+  string project_id = 1;
+  string id = 2;
+  string revision = 3;
+  int32 expiry_days = 4;
+}
+message SharedFindingRunSummary {
+  string status = 1;
+  TestRunCounts counts = 2;
+  double duration_ms = 3;
+}
+message SharedFindingReport {
+  string title = 1;
+  string severity = 2;
+  string status = 3;
+  string description = 4;
+  repeated string steps = 5;
+  string environment = 6;
+  string expected = 7;
+  string actual = 8;
+  google.protobuf.Timestamp published_at = 9;
+  SharedFindingRunSummary related_run = 10;
 }

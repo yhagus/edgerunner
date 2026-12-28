@@ -2898,6 +2898,50 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/publish": {
+      "post": {
+        "operationId": "QaFindingService_PublishFindingReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublishTestRunReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServicePublishFindingReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/review": {
       "post": {
         "operationId": "QaFindingService_ReviewFindingPublicationDraft",
@@ -6013,6 +6057,36 @@
         ]
       }
     },
+    "/api/v1/shared-findings/{token}": {
+      "get": {
+        "operationId": "QaFindingService_GetSharedFindingReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharedFindingReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
     "/api/v1/shared-reports/{token}": {
       "get": {
         "operationId": "TestRunService_GetSharedTestRunReport",
@@ -6873,6 +6947,18 @@
             "type": "object",
             "$ref": "#/definitions/v1QaFindingCodeReferenceInput"
           }
+        }
+      }
+    },
+    "QaFindingServicePublishFindingReportBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -10546,6 +10632,60 @@
         },
         "defaultModel": {
           "type": "string"
+        }
+      }
+    },
+    "v1SharedFindingReport": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "relatedRun": {
+          "$ref": "#/definitions/v1SharedFindingRunSummary"
+        }
+      }
+    },
+    "v1SharedFindingRunSummary": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double"
         }
       }
     },

@@ -75,3 +75,23 @@ func AddFindingRelatedRun(report *PublishedFindingReport, finding QAFinding, dra
 	report.RelatedRun = &PublishedFindingRunSummary{Status: string(run.Status), Counts: run.Counts, DurationMS: run.Duration().Milliseconds()}
 	return true
 }
+
+// StoredFindingShareLink is private publication state.
+type StoredFindingShareLink struct {
+	ID, SnapshotID, ProjectID, FindingID, PublisherID string
+	InternalName, Revision, ReviewedWarnings          string
+	Report                                            PublishedFindingReport
+	ExpiresAt                                         *time.Time
+}
+
+func (d FindingPublicationDraft) ReviewMatches(issues []PublicationTextIssue) bool {
+	if !d.Reviewed {
+		return false
+	}
+	for _, issue := range issues {
+		if issue.Blocked {
+			return false
+		}
+	}
+	return d.ReviewedWarnings == PublicationWarnings(issues)
+}

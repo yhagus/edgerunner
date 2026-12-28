@@ -44,6 +44,7 @@ async function changeStatus(status: QaFindingStatus) {
         :source-id="findingId"
         source="finding"
         :revision="finding.status"
+        :finding="finding"
       />
       <QaFindingReview
         v-if="finding.status === 'draft'"

@@ -12,12 +12,17 @@ import (
 // QAFindingService serves the QA Findings of a Project.
 type QAFindingService struct {
 	v1.UnimplementedQaFindingServiceServer
-	Findings     biz.QAFindingUsecase
-	Chats        biz.ChatThreadOwners
-	Projects     biz.ProjectRepo
-	Drafts       findingDraftRepo
-	Environments biz.TargetEnvironmentRepo
-	Secrets      biz.EnvironmentSecretUsecase
+	Findings             biz.QAFindingUsecase
+	Chats                biz.ChatThreadOwners
+	Projects             biz.ProjectRepo
+	Drafts               findingDraftRepo
+	Environments         biz.TargetEnvironmentRepo
+	Secrets              biz.EnvironmentSecretUsecase
+	Runs                 biz.TestRunUsecase
+	Auth                 *biz.AuthUsecase
+	Shares               findingShareRepo
+	WebAppURL            string
+	PublicReportsEnabled bool
 }
 
 func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFindingsRequest) (*v1.ListQaFindingsResponse, error) {
@@ -45,17 +50,7 @@ func (s *QAFindingService) GetQaFindingSharingEligibility(ctx context.Context, i
 	if err != nil {
 		return nil, err
 	}
-	required := []string{"qa_findings:read"}
-	if finding.TestRun.ID != "" {
-		required = append(required, "test_runs:read")
-	}
-	if finding.Environment.ID != "" {
-		required = append(required, "target_environments:read")
-	}
-	if len(finding.CodeReferences) > 0 {
-		required = append(required, "tracked_repositories:read")
-	}
-	result, err := sharingEligibility(ctx, s.Projects, in.ProjectId, required...)
+	result, err := sharingEligibility(ctx, s.Projects, in.ProjectId, "qa_findings:read")
 	if err != nil || !result.Eligible {
 		return result, err
 	}
