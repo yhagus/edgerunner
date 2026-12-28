@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { createChatStage } from './support/chats'
+import { changeDatabase, workerDatabase } from './support/database'
+import { createChatStage, createChatThread } from './support/chats'
 import { livePreview } from './support/live-preview'
 import { forgetAgentBrowser, scriptAgentBrowser, scriptRunner } from './support/runner'
 import { takeControl } from './support/takeovers'
@@ -277,4 +278,53 @@ test('says when a file may contain the session of a person who had control', asy
     .getByRole('listitem')
     .filter({ hasText: 'test-results/cart/notes.txt' })
   await expect(notes).toContainText('may contain the session of a person who had control')
+})
+
+test('replays a recorded run in chat and opens its launch settings', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const sample = await createSampleTestRun(adminApi, stack.runnerDirectory)
+  const thread = await createChatThread(adminApi, sample.environment, 'Check the cart')
+  // The recorded sample is launched outside chat. Give it the same origin as an agent run.
+  await changeDatabase(
+    workerDatabase(),
+    `UPDATE test_runs SET chat_thread_id = '${thread.id}' WHERE id = '${sample.run.id}'`,
+  )
+  const page = await signIn('admin', `/projects/${sample.project.id}/chat/${thread.id}`)
+  await page.getByRole('button', { name: 'Test Runs', exact: true }).click()
+  const history = page.getByRole('complementary', { name: 'Test Runs in this chat' })
+  await expect(history.getByRole('link', { name: 'View trace' })).toHaveAttribute(
+    'href',
+    sample.artifactPath((file) => file.kind === 'trace'),
+  )
+  await history.getByRole('button', { name: 'Replay video' }).click()
+  const video = history.locator('video')
+  await expect(video).toBeVisible()
+  await video.evaluate((player: HTMLVideoElement) => {
+    player.muted = true
+    return player.play()
+  })
+  await expect
+    .poll(() => video.evaluate((player: HTMLVideoElement) => player.currentTime))
+    .toBeGreaterThan(0)
+  const time = await video.evaluate((player: HTMLVideoElement) => {
+    player.pause()
+    return player.currentTime
+  })
+  await history.getByRole('button', { name: 'Details' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('video')).toBeVisible()
+  await expect(dialog.locator('video')).toHaveJSProperty('currentTime', time)
+  await expect(dialog.getByText('Target Environment', { exact: true })).toBeVisible()
+  await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThan(1000)
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Escape')
+  await expect(video).toHaveJSProperty('currentTime', time)
+  await history.getByRole('button', { name: 'Hide video' }).click()
+  await expect(video).toHaveCount(0)
+  await history.getByRole('link', { name: 'Run again' }).click()
+  await expect(page).toHaveURL(/test-runs\/new\?/)
+  expect(new URL(page.url()).searchParams.get('tag')).toBe(sample.tag)
 })

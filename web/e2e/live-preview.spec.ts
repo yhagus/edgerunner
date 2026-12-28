@@ -309,7 +309,23 @@ test('the browser of the agent opens beside the conversation and closes again', 
   await expect(preview).toBeHidden()
   expect(Math.abs((await middleOf(reading)) - readingAgainAt)).toBeLessThan(5)
   await expect(page.getByText('The agent is working', { exact: true })).toBeVisible()
+  const history = page.getByRole('complementary', { name: 'Test Runs in this chat' })
+  await expect(history.getByText('Browser exploration')).toBeVisible()
+  await expect(history.getByRole('link', { name: 'Open run' })).toBeVisible()
+  await expect(history.getByRole('link', { name: 'Agent transcript' })).toBeVisible({
+    timeout: 10000,
+  })
+  await expect(history.getByText('Run again')).toHaveCount(0)
+  await history.getByRole('button', { name: 'Close run history' }).click()
+  await expect(history).toBeHidden()
   await chat.signal('over')
+  await page.reload()
+  await page.getByRole('button', { name: 'Test Runs', exact: true }).click()
+  await expect(history.getByText('Browser exploration')).toBeVisible()
+  await expect(history.getByRole('link', { name: 'View all' })).toHaveAttribute(
+    'href',
+    /test-runs\?thread=/,
+  )
 })
 
 test('on a phone the conversation stays usable below the browser', async ({
@@ -344,6 +360,7 @@ test('on a phone the conversation stays usable below the browser', async ({
   await chat.signal('painted')
   await chat.signal('close')
   await expect(preview).toBeHidden()
+  await expect(page.getByText('Browser exploration')).toBeVisible()
   await chat.signal('over')
 })
 

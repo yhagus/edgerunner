@@ -139,6 +139,7 @@ const linksToSpecs = computed(() => can('qa_assets:read') && props.run.assetsCom
       <TestRunResultItem
         v-for="result in data.items"
         :key="result.id"
+        :run="run"
         :result="result"
         :spec-link="linksToSpecs ? specLink(result) : undefined"
       />

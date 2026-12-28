@@ -5,6 +5,7 @@ import type { ChatTakeoverEvent } from '~/utils/chat-event'
 
 /** An open Chat Thread of the user: its turns, live, and the next prompt if their role allows it. */
 const props = defineProps<{ threadId: string; browserView: AgentBrowserView }>()
+const runsOpen = defineModel<boolean>('runsOpen', { required: true })
 const emit = defineEmits<{
   changed: [thread: ChatThread]
   /** The agent may have opened or closed its browser. */
@@ -86,6 +87,15 @@ async function deleteOpenThread() {
       >
         <UIcon name="i-lucide-wifi-off" class="shrink-0" /> Reconnecting…
       </p>
+      <UButton
+        v-if="thread && !isGone && can('test_runs:read')"
+        label="Test Runs"
+        icon="i-lucide-history"
+        color="neutral"
+        :variant="runsOpen ? 'soft' : 'ghost'"
+        :aria-expanded="runsOpen"
+        @click="runsOpen = !runsOpen"
+      />
       <UDropdownMenu
         v-if="thread && !isGone && actions.length > 0"
         :items="actions"

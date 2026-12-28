@@ -112,6 +112,7 @@ const columns: TableColumn<TestRun>[] = [
           <TestRunStatusBadge :run="run" />
         </template>
         <template #run-cell="{ row: { original: run } }">
+          <div class="float-end ms-2"><TestRunModal :run="run" /></div>
           <ULink
             :to="testRunLink(projectId, run.id)"
             class="font-medium wrap-anywhere text-highlighted hover:underline"

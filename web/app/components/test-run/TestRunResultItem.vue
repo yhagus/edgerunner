@@ -3,6 +3,7 @@ import type { RouteLocationRaw } from 'vue-router'
 
 /** One test of a Test Run with the error of its latest failure. */
 const props = defineProps<{
+  run: TestRun
   result: TestRunResult
   /** The place of the test in its Test Spec. */
   specLink?: RouteLocationRaw
@@ -22,9 +23,9 @@ const error = computed(() => plainText(props.result.error).trim())
 
 <template>
   <li :aria-labelledby="headingId" class="space-y-2 px-3 py-2">
-    <div class="flex items-start gap-3">
-      <UBadge v-bind="badge" variant="subtle" class="w-24 shrink-0" />
-      <div class="min-w-0 flex-1">
+    <div class="flex flex-wrap items-start gap-3">
+      <UBadge v-bind="badge" variant="subtle" class="shrink-0" />
+      <div class="min-w-0 flex-1 basis-32">
         <p :id="headingId" class="text-sm font-medium wrap-anywhere text-highlighted">
           {{ result.title }}
         </p>
@@ -37,6 +38,7 @@ const error = computed(() => plainText(props.result.error).trim())
         <span v-if="result.durationMs > 0">{{ durationText(result.durationMs) }}</span>
         <span v-if="result.attempts > 1" class="block">{{ result.attempts }} attempts</span>
       </p>
+      <TestRunModal :run="run" :result="result" />
     </div>
     <pre
       v-if="error"

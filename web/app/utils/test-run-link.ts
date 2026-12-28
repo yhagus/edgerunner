@@ -1,3 +1,4 @@
+import type { TestRun } from './test-run'
 import type { LocationQuery } from 'vue-router'
 import type { BranchOverrides } from './branch-mapping'
 import { queryText, queryTexts } from './route-query'
@@ -165,4 +166,23 @@ function branchOverridesOf(texts: string[]): BranchOverrides {
     return [text.slice(0, Math.max(0, separator)), text.slice(separator + 1)] as const
   })
   return Object.fromEntries(pairs.filter(([id, name]) => id && name))
+}
+
+/** What the form starts with. An exploration by the agent cannot be launched there. */
+export function draftForRerun(run: TestRun): TestRunDraft | undefined {
+  const { mode, environment, authState, files, tags, retries, slowMotionMs, refs } = run
+  const capture = captureChoicesOf(run.capture)
+  if (!isLaunchMode(mode)) return undefined
+  const branchOverrides = Object.fromEntries(
+    refs
+      .filter(({ source }) => source === 'override')
+      .map(({ repositoryId, ref: name }) => [repositoryId, name]),
+  )
+  const settings = { authState, files, tags, retries, slowMotionMs, capture, branchOverrides }
+  return {
+    mode,
+    targetEnvironmentId: environment.id,
+    targetEnvironmentName: environment.name,
+    ...settings,
+  }
 }
