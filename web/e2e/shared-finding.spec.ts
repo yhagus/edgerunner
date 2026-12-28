@@ -29,6 +29,12 @@ test('publishes a reviewed finding without exposing its source or later edits', 
     description: 'Original text',
     steps: ['First step', 'Second step'],
   })
+  const draftPath = `/api/v1/projects/${project.id}/qa-findings/${finding.id}/publication-draft`
+  const saved = await (await adminApi.put(draftPath, { data: { title: 'Draft title' } })).json()
+  const staleReview = await adminApi.post(`${draftPath}/review`, {
+    data: { revision: saved.revision, branding: { organizationName: 'Earlier brand' } },
+  })
+  expect(staleReview.status()).toBe(409)
   const page = await signIn('admin', finding.path)
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share QA Finding' })

@@ -199,6 +199,7 @@ message ReviewTestRunPublicationDraftRequest {
   string id = 2;
   string revision = 3;
   bool acknowledge_personal_information = 4;
+  ReportBranding branding = 5;
 }
 message SaveTestRunPublicationDraftRequest {
   string project_id = 1;

@@ -7032,6 +7032,9 @@
         },
         "acknowledgePersonalInformation": {
           "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
@@ -7427,6 +7430,9 @@
         },
         "acknowledgePersonalInformation": {
           "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
