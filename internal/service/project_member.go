@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 
+	"google.golang.org/protobuf/types/known/wrapperspb"
+
 	v1 "edgerunner/api/project/v1"
 	"edgerunner/internal/biz"
 )
@@ -38,7 +40,7 @@ func (s *ProjectMemberService) InviteProjectMember(ctx context.Context, in *v1.I
 func projectMemberView(ctx context.Context, m biz.ProjectMembership) *v1.ProjectMemberView {
 	view := &v1.ProjectMemberView{User: userRef(m.User), Owner: m.Owner}
 	if _, access := CurrentProject(ctx); access.Owner() {
-		view.Email = &m.Email
+		view.Email = wrapperspb.String(m.Email)
 	}
 	return view
 }
