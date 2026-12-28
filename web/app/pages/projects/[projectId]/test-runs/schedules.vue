@@ -53,7 +53,8 @@ async function handleToggle({ id, name, enabled }: ScheduledRun) {
     if (!enabled) {
       toast.add({
         title: `${name} is switched on`,
-        description: 'Its Test Runs use your permission.',
+        description:
+          'Its next Test Runs are yours: they use your permission, and only you can control them.',
         color: 'success',
       })
     }

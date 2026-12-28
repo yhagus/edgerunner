@@ -22,7 +22,11 @@ const agentBrowser = "Agent's browser"
 test.afterEach(({ stack }) => forgetAgentBrowser(stack.runnerDirectory))
 
 /** Launches a run whose browser is red until the signal `painted` and then blue until `over`. */
-async function launchWatchedRun(adminApi: APIRequestContext, runnerDirectory: string) {
+async function launchWatchedRun(
+  adminApi: APIRequestContext,
+  runnerDirectory: string,
+  launcherApi = adminApi,
+) {
   const stage = await createTestRunStage(adminApi, runnerDirectory)
   const buying = { title: 'buys an item' }
   await stage.script([
@@ -34,7 +38,7 @@ async function launchWatchedRun(adminApi: APIRequestContext, runnerDirectory: st
     stage.waitFor('over'),
     testEnded(buying, 'passed'),
   ])
-  return { ...stage, run: await stage.launch({ mode: 'ui_live' }) }
+  return { ...stage, run: await stage.launch({ mode: 'ui_live' }, launcherApi) }
 }
 
 /**
@@ -163,8 +167,8 @@ test('connects again with a new link, and keeps every link to itself', async ({
   await watched.signal('over')
 })
 
-test('a cancelled run takes its browser away', async ({ adminApi, signIn, stack }) => {
-  const watched = await launchWatchedRun(adminApi, stack.runnerDirectory)
+test('a cancelled run takes its browser away', async ({ adminApi, engineerApi, signIn, stack }) => {
+  const watched = await launchWatchedRun(adminApi, stack.runnerDirectory, engineerApi)
   const page = await signIn('qa_engineer', watched.run.path)
   await expectScreen(livePreview(page), red)
 
