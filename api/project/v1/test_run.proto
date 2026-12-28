@@ -56,6 +56,11 @@ service TestRunService {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}"};
     option (api.policy.v1.access) = {permission: "test_runs:read"};
   }
+  // GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
+  rpc GetTestRunReportPreview(GetTestRunRequest) returns (TestRunReportPreview) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}/report-preview"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
   // CancelTestRun cancels a queued run at once. It asks a running one to stop,
   // which takes a few seconds: until then cancel_requested_at is set. A run
   // that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -91,6 +96,17 @@ service TestRunService {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/preview-links" body: "*"};
     option (api.policy.v1.access) = {permission: "test_runs:read"};
   }
+}
+
+message TestRunReportPreview {
+  string status = 1;
+  TestRunCounts counts = 2;
+  double duration_ms = 3;
+  google.protobuf.Timestamp started_at = 4;
+  google.protobuf.Timestamp finished_at = 5;
+  bool results_truncated = 6;
+  string failure_code = 7;
+  string failure_message = 8;
 }
 
 message TestRunView {

@@ -240,6 +240,23 @@ func TestTestRunKeepsResultsAndArtifactsWithoutSecrets(t *testing.T) {
 		run.Environment.Name != "dev" || run.Environment.WebBaseURL != "https://dev.acme.test" || run.AssetsCommit == "" || run.OmittedArtifactCount != 0 {
 		t.Errorf("run = %+v, %s", run, run.failureCode())
 	}
+	// A report preview uses full-run counts and excludes private source details.
+	preview := dev.srv.Do(t, "GET", testRunsPath(dev.project)+"/"+run.ID+"/report-preview", dev.account.AccessToken, nil)
+	var summary struct {
+		Status           string
+		Counts           testCounts
+		ResultsTruncated bool
+	}
+	preview.Want(t, 200, &summary)
+	if summary.Status != "failed" || summary.Counts != (testCounts{4, 1, 1, 1, 1}) {
+		t.Errorf("report preview = %+v", summary)
+	}
+	for _, private := range []string{secret, file, "https://", "first try", "chatThreadId"} {
+		if strings.Contains(string(preview.Body), private) {
+			t.Errorf("preview contains private data %q", private)
+		}
+	}
+	dev.srv.Do(t, "GET", testRunsPath(dev.project)+"/"+run.ID+"/report-preview", "", nil).Want(t, 401, nil)
 	results, total := dev.results(t, run.ID, "")
 	if total != 4 || len(results) != 4 {
 		t.Fatalf("results = %+v, want 4", results)
@@ -328,4 +345,78 @@ func TestTestRunKeepsResultsAndArtifactsWithoutSecrets(t *testing.T) {
 		}
 	}
 	wantNothingLeft(t, stack, dev.srv)
+}
+
+func TestTestRunReportPreviewUsesFullCounts(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "report")
+	file := "tests/api/availability.spec.ts"
+	steps := []fake.Step{reported(protocol.Progress{Kind: "begin", Total: 100})}
+	for i := range 100 {
+		status := "passed"
+		switch {
+		case i >= 95:
+			status = "skipped"
+		case i >= 90:
+			status = "flaky"
+		case i >= 85:
+			status = "failed"
+		}
+		id := fmt.Sprintf("test-%d", i)
+		steps = append(steps, reported(protocol.Progress{Kind: "test_end", ID: id, Title: id, File: file, Status: status, Final: true}))
+	}
+	stack.ScriptRunner(t, fake.Script{Match: file, Playwright: steps})
+	run := env.launch(t, map[string]any{"files": []string{file}})
+	env.awaitRun(t, run.ID, finished)
+	var preview struct {
+		Counts testCounts
+		Status string
+	}
+	env.srv.Do(t, "GET", testRunsPath(env.project)+"/"+run.ID+"/report-preview", env.account.AccessToken, nil).Want(t, 200, &preview)
+	if preview.Counts != (testCounts{100, 85, 5, 5, 5}) {
+		t.Errorf("preview counts = %+v", preview.Counts)
+	}
+}
+
+func TestTestRunReportPreviewForEmptySkippedAndTruncated(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "report")
+	for _, scenario := range []struct {
+		tag                     string
+		passed, failed, skipped int
+		truncated               bool
+	}{
+		{"@empty-report", 0, 0, 0, false},
+		{"@skipped-report", 0, 0, 2, false},
+		{"@truncated-report", 5000, 1250, 0, true},
+	} {
+		total := scenario.passed + scenario.failed + scenario.skipped
+		steps := []fake.Step{reported(protocol.Progress{Kind: "begin", Total: total})}
+		for i := range total {
+			status := "passed"
+			if i >= scenario.passed+scenario.failed {
+				status = "skipped"
+			} else if i >= scenario.passed {
+				status = "failed"
+			}
+			id := fmt.Sprintf("test-%d", i)
+			steps = append(steps, reported(protocol.Progress{Kind: "test_end", ID: id, Title: id, Status: status, Final: true}))
+		}
+		stack.ScriptRunner(t, fake.Script{Match: scenario.tag, Playwright: steps})
+		run := env.launch(t, map[string]any{"tags": []string{scenario.tag}})
+		env.awaitRun(t, run.ID, finished)
+		var preview struct {
+			Counts           testCounts
+			ResultsTruncated bool
+		}
+		env.srv.Do(t, "GET", testRunsPath(env.project)+"/"+run.ID+"/report-preview", env.account.AccessToken, nil).Want(t, 200, &preview)
+		want := testCounts{total, scenario.passed, scenario.failed, scenario.skipped, 0}
+		if preview.Counts != want || preview.ResultsTruncated != scenario.truncated {
+			t.Errorf("%s preview = %+v, want counts %+v truncated %t", scenario.tag, preview, want, scenario.truncated)
+		}
+	}
 }
