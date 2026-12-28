@@ -1,5 +1,6 @@
 import { expect, test } from './support/test'
-import { createTestRunStage } from './support/test-runs'
+import { createTestRunStage, testEnded, testsFound } from './support/test-runs'
+import { changeDatabase } from './support/database'
 
 test('publishes a reviewed run for signed-in and signed-out recipients', async ({
   adminApi,
@@ -67,5 +68,87 @@ test('publishes a reviewed run for signed-in and signed-out recipients', async (
   await expect(external.getByText('Release summary')).toBeVisible()
   await page.goto(url)
   await expect(page.getByText('Release summary')).toBeVisible()
+  await recipient.close()
+})
+
+test('publishes different reviewed result selections without exposing source failures', async ({
+  adminApi,
+  signIn,
+  stack,
+  browser,
+}) => {
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  await stage.script([
+    testsFound(3),
+    testEnded({ title: 'Passing test' }, 'passed'),
+    testEnded({ title: 'Failing test', error: 'private stack detail' }, 'failed'),
+    testEnded({ title: 'Flaky test' }, 'flaky'),
+  ])
+  const run = await stage.launch()
+  await stage.waitUntilOver(run.id)
+  // Set the persisted truncation flag to exercise a truncated run without
+  // producing thousands of test events in this browser journey.
+  await changeDatabase(
+    stack.database,
+    `UPDATE test_runs SET results_truncated = true WHERE id = '${run.id}'`,
+  )
+  await adminApi.put(`/api/v1/projects/${stage.project.id}/test-runs/${run.id}/publication-draft`, {
+    data: { title: 'Attempted edit', counts: { total: 1, passed: 1, failed: 0 } },
+  })
+  const page = await signIn('admin', run.path)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
+  await dialog.getByLabel('Template').selectOption('client')
+  await dialog.getByLabel('Filter results').selectOption('passed')
+  await dialog.getByLabel('Passing test (passed)').check()
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(dialog).toContainText('This list is filtered')
+  await expect(dialog).toContainText('Individual test details were truncated')
+  const preview = await dialog.locator('article').innerText()
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const clientURL = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  if (!clientURL) throw new Error('Missing client URL')
+  const recipient = await browser.newContext()
+  const client = await recipient.newPage()
+  await client.goto(clientURL)
+  expect(await client.locator('article').innerText()).toBe(preview)
+  await expect(client.getByText('Failing test')).toHaveCount(0)
+  await expect(client.getByText('private stack detail')).toHaveCount(0)
+  const token = clientURL.split('/').pop()
+  const response = await adminApi.get(`/api/v1/shared-reports/${token}`)
+  const body = await response.text()
+  expect(body).not.toContain('Failing test')
+  expect(body).not.toContain('private stack detail')
+  expect(
+    (JSON.parse(body) as { counts: { passed: number; failed: number; flaky: number } }).counts,
+  ).toMatchObject({ passed: 1, failed: 1, flaky: 1 })
+  await dialog.getByRole('button', { name: 'Content', exact: true }).click()
+  await dialog.getByLabel('Template').selectOption('developer')
+  await dialog.getByLabel('Filter results').selectOption('failed')
+  await dialog.getByLabel('Failing test (failed)').check()
+  await dialog.getByLabel('Reviewed failure description').last().fill('Reviewed failure')
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const developerURL = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  if (!developerURL) throw new Error('Missing developer URL')
+  const developer = await recipient.newPage()
+  await developer.goto(developerURL)
+  await developer.getByText('Failing test', { exact: false }).click()
+  await expect(developer.getByText('Reviewed failure')).toBeVisible()
+  await expect(developer.getByText('private stack detail')).toHaveCount(0)
+  await client.reload()
+  await expect(client.getByText('Failing test')).toHaveCount(0)
   await recipient.close()
 })

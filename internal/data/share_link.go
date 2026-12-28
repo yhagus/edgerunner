@@ -97,6 +97,13 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			return biz.DraftChanged
 		}
 		expected, ok := biz.NewPublishedTestRunReport(source.entity(), biz.PublicationDraft(draft), link.Revision, link.Report.PublishedAt)
+		if ok && draft.ShowResults {
+			results, total, err := transactionStore.TestRunResults(ctx, link.TestRunID, "", 0, 5000)
+			if err != nil {
+				return err
+			}
+			ok = biz.AddPublicationResults(&expected, biz.PublicationDraft(draft), results, total)
+		}
 		if !ok || !reflect.DeepEqual(expected, link.Report) {
 			return biz.DraftChanged
 		}

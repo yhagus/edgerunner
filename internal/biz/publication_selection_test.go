@@ -1,6 +1,9 @@
 package biz
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestPublicationSelectionTemplates(t *testing.T) {
 	for _, tc := range []struct {
@@ -35,5 +38,26 @@ func TestPublicationResultsOnlyIncludesReviewedSelection(t *testing.T) {
 	}
 	if _, ok = SelectPublicationResults(source, append(selected, selected...), true); ok {
 		t.Fatal("duplicate result accepted")
+	}
+}
+
+func TestPublicationResultTextIsChecked(t *testing.T) {
+	draft := PublicationDraft{ResultsJSON: `[{"ID":"one","Title":"contact person@example.com","Failure":"Bearer abc"}]`}
+	fields := draft.PublicationFields()
+	issues := CheckPublicationText(fields, nil)
+	if len(issues) != 2 || issues[0].Section != "result.0.failure" || !issues[0].Blocked || issues[1].Section != "result.0.title" || issues[1].Blocked {
+		t.Fatalf("unexpected issues: %+v", issues)
+	}
+}
+
+func TestPublishedSelectionPreservesRecordedCounts(t *testing.T) {
+	run := TestRun{ID: "run", ProjectID: "project", Status: TestRunStatus("passed"), Counts: TestCounts{Total: 100, Passed: 80, Failed: 20}, ResultsTruncated: true}
+	draft := PublicationDraft{ProjectID: "project", TestRunID: "run", PublisherID: "publisher", Reviewed: true, Revision: "v1", ShowResults: true, ResultsJSON: `[{"ID":"one","Title":"Reviewed"}]`}
+	report, ok := NewPublishedTestRunReport(run, draft, "v1", time.Now())
+	if !ok || !AddPublicationResults(&report, draft, []TestResult{{ID: "one", Status: "passed"}}, 100) {
+		t.Fatal("could not publish reviewed selection")
+	}
+	if report.Counts.Passed != 80 || report.Counts.Failed != 20 || !report.ResultsFiltered || !report.ResultsTruncated {
+		t.Fatalf("selection changed run facts: %+v", report)
 	}
 }

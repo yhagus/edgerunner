@@ -1,5 +1,7 @@
 package biz
 
+import "encoding/json"
+
 // PublicationSections is an editable starting selection. Evidence is always
 // selected separately and is deliberately absent from template defaults.
 type PublicationSections struct {
@@ -46,10 +48,30 @@ func SelectPublicationResults(source []TestResult, selected []ReviewedTestResult
 		}
 		seen[item.ID] = true
 		copy := PublishedTestResult{Title: item.Title, Status: string(result.Status)}
-		if includeFailures && result.Status == "failed" {
+		if includeFailures && (result.Status == "failed" || result.Status == "flaky") {
 			copy.Failure = item.Failure
 		}
 		published = append(published, copy)
 	}
 	return published, true
+}
+
+// AddPublicationResults freezes a selection using recorded outcomes, rejecting
+// missing source entries so that stale reviewed selections cannot publish.
+func AddPublicationResults(report *PublishedTestRunReport, draft PublicationDraft, source []TestResult, total int) bool {
+	if !draft.ShowResults {
+		return true
+	}
+	var selected []ReviewedTestResult
+	if json.Unmarshal([]byte(draft.ResultsJSON), &selected) != nil {
+		return false
+	}
+	results, ok := SelectPublicationResults(source, selected, draft.ShowFailures)
+	if !ok {
+		return false
+	}
+	report.ShowResults = true
+	report.Results = results
+	report.ResultsFiltered = len(results) < total
+	return true
 }

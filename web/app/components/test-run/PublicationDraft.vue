@@ -12,6 +12,10 @@ const draft = reactive({
   summary: '',
   limitations: '',
   recommendation: '',
+  template: 'executive',
+  showResults: false,
+  showFailures: false,
+  results: [] as { id: string; title: string; failure: string }[],
 })
 const loaded = ref(false)
 const saving = ref(false)
@@ -35,6 +39,36 @@ const expiresAt = ref('')
 const managing = ref(false)
 const publishing = ref(false)
 const report = ref<import('~/api/api-client').Schemas['TestRunReportPreview']>()
+const sourceResults = ref<import('~/api/api-client').Schemas['TestRunResultView'][]>([])
+const resultFilter = ref('')
+const visibleResults = computed(() =>
+  sourceResults.value.filter((r) => !resultFilter.value || r.status === resultFilter.value),
+)
+const previewResults = computed(() =>
+  draft.results.map((r) => ({
+    title: r.title,
+    status: sourceResults.value.find((s) => s.id === r.id)?.status ?? 'unavailable',
+    failure:
+      draft.showFailures &&
+      ['failed', 'flaky'].includes(sourceResults.value.find((s) => s.id === r.id)?.status ?? '')
+        ? r.failure
+        : '',
+  })),
+)
+function chooseTemplate(name: string) {
+  draft.template = name
+  draft.showResults = name === 'developer' || name === 'client'
+  draft.showFailures = name === 'developer'
+}
+function toggleResult(
+  result: import('~/api/api-client').Schemas['TestRunResultView'],
+  checked: boolean,
+) {
+  if (checked && !draft.results.some((item) => item.id === result.id))
+    draft.results.push({ id: result.id, title: result.title, failure: '' })
+  if (!checked) draft.results = draft.results.filter((item) => item.id !== result.id)
+}
+
 const path = { projectId: props.projectId, id: props.sourceId }
 let timer: ReturnType<typeof setTimeout> | undefined
 let pending = Promise.resolve()
@@ -61,7 +95,23 @@ async function load() {
       summary: saved.summary,
       limitations: saved.limitations,
       recommendation: saved.recommendation,
+      template: saved.template || 'executive',
+      showResults: saved.showResults,
+      showFailures: saved.showFailures,
+      results: saved.results ?? [],
     })
+    sourceResults.value = []
+    let page = 1
+    while (true) {
+      const response = await unwrap(
+        api.GET('/api/v1/projects/{projectId}/test-runs/{id}/results', {
+          params: { path, query: { page, limit: 100 } },
+        }),
+      )
+      sourceResults.value.push(...(response.items ?? []))
+      if (sourceResults.value.length >= response.total || !response.items?.length) break
+      page++
+    }
     revision.value = saved.revision
     reviewed.value = saved.reviewed
     textIssues.value = saved.textIssues ?? []
@@ -74,7 +124,7 @@ async function load() {
   }
 }
 function save() {
-  const body = { ...draft }
+  const body = JSON.parse(JSON.stringify(draft)) as typeof draft
   saving.value = true
   pending = pending
     .catch(() => {})
@@ -210,6 +260,64 @@ watch(open, (value) => {
         <p class="text-sm text-muted">{{ saving ? 'Saving…' : 'Changes save automatically.' }}</p>
         <div v-if="step === 'Content'" class="space-y-3">
           <label class="block"
+            >Template
+            <select
+              :value="draft.template"
+              @change="chooseTemplate(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="executive">Executive</option>
+              <option value="developer">Developer</option>
+              <option value="client">Client</option>
+              <option value="custom">Custom</option>
+            </select></label
+          >
+          <label class="block"
+            ><input v-model="draft.showResults" type="checkbox" /> Include individual results</label
+          >
+          <label v-if="draft.showResults" class="block"
+            ><input v-model="draft.showFailures" type="checkbox" /> Include reviewed failure
+            descriptions</label
+          >
+          <div v-if="draft.showResults" class="space-y-2">
+            <label
+              >Filter results
+              <select v-model="resultFilter">
+                <option value="">All</option>
+                <option
+                  v-for="status in ['passed', 'failed', 'flaky', 'skipped', 'interrupted']"
+                  :key="status"
+                  :value="status"
+                >
+                  {{ status }}
+                </option>
+              </select></label
+            >
+            <div v-for="result in visibleResults" :key="result.id">
+              <label
+                ><input
+                  type="checkbox"
+                  :checked="draft.results.some((item) => item.id === result.id)"
+                  @change="toggleResult(result, ($event.target as HTMLInputElement).checked)"
+                />
+                {{ result.title }} ({{ result.status }})</label
+              >
+            </div>
+            <div v-for="result in draft.results" :key="result.id">
+              <label class="block"
+                >Reviewed title
+                <input
+                  v-model="result.title"
+                  class="w-full rounded border border-default p-2" /></label
+              ><label v-if="draft.showFailures" class="block"
+                >Reviewed failure description
+                <textarea
+                  v-model="result.failure"
+                  class="w-full rounded border border-default p-2"
+                />
+              </label>
+            </div>
+          </div>
+          <label class="block"
             >Title <input v-model="draft.title" class="w-full rounded border border-default p-2"
           /></label>
           <label class="block"
@@ -249,7 +357,13 @@ watch(open, (value) => {
           </label>
         </div>
         <div v-else-if="report" class="space-y-4">
-          <TestRunRecipientReport :report="report" :draft="draft" />
+          <TestRunRecipientReport
+            :report="report"
+            :draft="draft"
+            :results="previewResults"
+            :show-results="draft.showResults"
+            :results-filtered="draft.results.length < sourceResults.length"
+          />
           <p>
             {{
               reviewed

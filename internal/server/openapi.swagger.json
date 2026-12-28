@@ -7134,6 +7134,22 @@
         },
         "recommendation": {
           "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "showResults": {
+          "type": "boolean"
+        },
+        "showFailures": {
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReviewedTestResult"
+          }
         }
       }
     },
@@ -9934,6 +9950,20 @@
     "v1ResetPasswordResponse": {
       "type": "object"
     },
+    "v1ReviewedTestResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "failure": {
+          "type": "string"
+        }
+      }
+    },
     "v1RevokeMySessionResponse": {
       "type": "object"
     },
@@ -10300,6 +10330,20 @@
         }
       }
     },
+    "v1SharedTestResult": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "failure": {
+          "type": "string"
+        }
+      }
+    },
     "v1SharedTestRunReport": {
       "type": "object",
       "properties": {
@@ -10345,6 +10389,19 @@
         "publishedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharedTestResult"
+          }
+        },
+        "resultsFiltered": {
+          "type": "boolean"
+        },
+        "showResults": {
+          "type": "boolean"
         }
       }
     },
@@ -10688,6 +10745,22 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1PublicationTextIssue"
+          }
+        },
+        "template": {
+          "type": "string"
+        },
+        "showResults": {
+          "type": "boolean"
+        },
+        "showFailures": {
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReviewedTestResult"
           }
         }
       }

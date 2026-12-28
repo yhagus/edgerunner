@@ -2,6 +2,9 @@
 const props = defineProps<{
   report: import('~/api/api-client').Schemas['TestRunReportPreview']
   draft: { title: string; summary: string; limitations: string; recommendation: string }
+  results?: { title: string; status: string; failure: string }[]
+  showResults?: boolean
+  resultsFiltered?: boolean
 }>()
 const unfinished = computed(() => {
   const { total, passed, failed, flaky, skipped } = props.report.counts
@@ -36,6 +39,18 @@ const interrupted = computed(
     <p v-if="report.resultsTruncated">
       Individual test details were truncated. Counts cover the full Test Run.
     </p>
+    <section v-if="showResults">
+      <h3>Individual results</h3>
+      <p v-if="resultsFiltered">This list is filtered. Counts cover the full Test Run.</p>
+      <p v-if="!results?.length">No individual details selected.</p>
+      <details v-for="(result, index) in results" :key="index">
+        <summary>
+          {{ result.title || 'Detail unavailable' }} — {{ result.status || 'unavailable' }}
+        </summary>
+        <p v-if="result.failure" class="whitespace-pre-wrap">{{ result.failure }}</p>
+        <p v-else>Failure detail unavailable or not selected.</p>
+      </details>
+    </section>
     <section v-if="draft.limitations">
       <h3>Known limitations</h3>
       <p class="whitespace-pre-wrap">{{ draft.limitations }}</p>

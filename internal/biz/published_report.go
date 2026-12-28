@@ -12,6 +12,8 @@ type PublishedTestRunReport struct {
 	ResultsTruncated                            bool
 	FailureCode, FailureMessage                 string
 	PublishedAt                                 time.Time
+	ShowResults, ResultsFiltered                bool
+	Results                                     []PublishedTestResult
 }
 
 // NewPublishedTestRunReport freezes a reviewed revision of a completed run.
