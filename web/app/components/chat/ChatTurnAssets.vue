@@ -19,7 +19,7 @@ const loss = computed(() => {
   const reason =
     status === 'limit_reached'
       ? 'There are too many files, or one is too large.'
-      : 'The platform failed to store them.'
+      : 'The platform failed to store them, or you had lost access to the Project.'
   const rescue = workspaceId
     ? ` For about a day, whoever runs this platform can recover them from the Workspace ${workspaceId}.`
     : ''
