@@ -54,6 +54,19 @@ message ProjectView {
   // Whether an administrator has to find a new owner: there is none, or the
   // account of the one above is deactivated.
   bool ownership_unresolved = 9;
+  SharingSettings sharing_settings = 10;
+}
+
+// SharingSettings sets the Project's boundaries for future Share Links.
+message SharingSettings {
+  bool enabled = 1;
+  bool qa_engineers_may_publish = 2;
+  bool require_passwords = 3;
+  int32 default_expiry_days = 4;
+  int32 max_expiry_days = 5;
+  bool allow_permanent = 6;
+  bool allow_evidence = 7;
+  bool allow_downloads = 8;
 }
 
 // ProjectAccess is what the caller may do in a Project.
@@ -94,6 +107,7 @@ message UpdateProjectRequest {
   optional string slug = 2 [(buf.validate.field).string = {pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" min_len: 2 max_len: 50}];
   optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
   optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+  SharingSettings sharing_settings = 5;
 }
 message DeleteProjectRequest { string id = 1; }
 message DeleteProjectResponse {}

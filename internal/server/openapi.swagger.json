@@ -6316,6 +6316,9 @@
         },
         "description": {
           "type": "string"
+        },
+        "sharingSettings": {
+          "$ref": "#/definitions/v1SharingSettings"
         }
       }
     },
@@ -9027,6 +9030,9 @@
         "ownershipUnresolved": {
           "type": "boolean",
           "description": "Whether an administrator has to find a new owner: there is none, or the\naccount of the one above is deactivated."
+        },
+        "sharingSettings": {
+          "$ref": "#/definitions/v1SharingSettings"
         }
       }
     },
@@ -9857,6 +9863,38 @@
           "type": "string"
         }
       }
+    },
+    "v1SharingSettings": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "qaEngineersMayPublish": {
+          "type": "boolean"
+        },
+        "requirePasswords": {
+          "type": "boolean"
+        },
+        "defaultExpiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxExpiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "allowPermanent": {
+          "type": "boolean"
+        },
+        "allowEvidence": {
+          "type": "boolean"
+        },
+        "allowDownloads": {
+          "type": "boolean"
+        }
+      },
+      "description": "SharingSettings sets the Project's boundaries for future Share Links."
     },
     "v1SkillSummary": {
       "type": "object",

@@ -17,8 +17,16 @@ type project struct {
 	Slug, Name, Description string
 	OwnerID                 *string
 	// These come from the users table.
-	OwnerName        *string `gorm:"->"`
-	OwnerDeactivated bool    `gorm:"->"`
+	OwnerName                *string `gorm:"->"`
+	OwnerDeactivated         bool    `gorm:"->"`
+	SharingEnabled           bool
+	SharingQAEngineers       bool `gorm:"default:true"`
+	SharingRequirePasswords  bool
+	SharingDefaultExpiryDays int32 `gorm:"default:7"`
+	SharingMaxExpiryDays     int32 `gorm:"default:90"`
+	SharingAllowPermanent    bool
+	SharingAllowEvidence     bool `gorm:"default:true"`
+	SharingAllowDownloads    bool `gorm:"default:true"`
 }
 
 // projectMember is a user that a Project is shared with, never its owner.
@@ -26,7 +34,8 @@ type projectMember struct{ ProjectID, UserID string }
 
 func (p project) entity() biz.Project {
 	return biz.Project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
-		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}, OwnerDeactivated: p.OwnerDeactivated}
+		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}, OwnerDeactivated: p.OwnerDeactivated,
+		SharingSettings: biz.SharingSettings{Enabled: p.SharingEnabled, QAEngineersMayPublish: p.SharingQAEngineers, RequirePasswords: p.SharingRequirePasswords, DefaultExpiryDays: p.SharingDefaultExpiryDays, MaxExpiryDays: p.SharingMaxExpiryDays, AllowPermanent: p.SharingAllowPermanent, AllowEvidence: p.SharingAllowEvidence, AllowDownloads: p.SharingAllowDownloads}}
 }
 
 func projectError(err error) error {
@@ -164,6 +173,16 @@ func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz
 		if value != nil {
 			changes[column] = *value
 		}
+	}
+	if v := patch.SharingSettings; v != nil {
+		changes["sharing_enabled"] = v.Enabled
+		changes["sharing_qa_engineers"] = v.QAEngineersMayPublish
+		changes["sharing_require_passwords"] = v.RequirePasswords
+		changes["sharing_default_expiry_days"] = v.DefaultExpiryDays
+		changes["sharing_max_expiry_days"] = v.MaxExpiryDays
+		changes["sharing_allow_permanent"] = v.AllowPermanent
+		changes["sharing_allow_evidence"] = v.AllowEvidence
+		changes["sharing_allow_downloads"] = v.AllowDownloads
 	}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// A new slug needs this strength, which must not be raised later: another

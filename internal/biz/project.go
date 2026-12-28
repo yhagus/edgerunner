@@ -18,14 +18,31 @@ type Project struct {
 	Owner UserRef
 	// OwnerDeactivated tells that the account of the owner is deactivated.
 	OwnerDeactivated bool
+	SharingSettings  SharingSettings
 }
 
 // OwnershipUnresolved reports whether nobody can act as the owner, so that an
 // administrator may assign another one.
 func (p Project) OwnershipUnresolved() bool { return p.Owner.ID == "" || p.OwnerDeactivated }
 
+// SharingSettings governs future publication in a Project.
+type SharingSettings struct {
+	Enabled, QAEngineersMayPublish, RequirePasswords bool
+	DefaultExpiryDays, MaxExpiryDays                 int32
+	AllowPermanent, AllowEvidence, AllowDownloads    bool
+}
+
+// Valid reports whether the expiry choices obey the Project limits.
+func (s SharingSettings) Valid() bool {
+	valid := func(n int32) bool { return n == 1 || n == 7 || n == 30 || n == 90 }
+	return valid(s.DefaultExpiryDays) && valid(s.MaxExpiryDays) && s.DefaultExpiryDays <= s.MaxExpiryDays
+}
+
 // ProjectPatch lists the changes to a Project; nil fields stay as they are.
-type ProjectPatch struct{ Slug, Name, Description *string }
+type ProjectPatch struct {
+	Slug, Name, Description *string
+	SharingSettings         *SharingSettings
+}
 
 // ProjectScope says which Projects a list is about.
 type ProjectScope string
