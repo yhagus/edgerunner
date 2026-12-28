@@ -17,16 +17,17 @@ type project struct {
 	Slug, Name, Description string
 	OwnerID                 *string
 	// These come from the users table.
-	OwnerName                *string `gorm:"->"`
-	OwnerDeactivated         bool    `gorm:"->"`
-	SharingEnabled           bool
-	SharingQAEngineers       bool `gorm:"default:true"`
-	SharingRequirePasswords  bool
-	SharingDefaultExpiryDays int32 `gorm:"default:7"`
-	SharingMaxExpiryDays     int32 `gorm:"default:90"`
-	SharingAllowPermanent    bool
-	SharingAllowEvidence     bool `gorm:"default:true"`
-	SharingAllowDownloads    bool `gorm:"default:true"`
+	OwnerName                                                                        *string `gorm:"->"`
+	OwnerDeactivated                                                                 bool    `gorm:"->"`
+	BrandOrganizationName, BrandAccentColor, BrandFooter, BrandConfidentialityNotice string
+	SharingEnabled                                                                   bool
+	SharingQAEngineers                                                               bool `gorm:"default:true"`
+	SharingRequirePasswords                                                          bool
+	SharingDefaultExpiryDays                                                         int32 `gorm:"default:7"`
+	SharingMaxExpiryDays                                                             int32 `gorm:"default:90"`
+	SharingAllowPermanent                                                            bool
+	SharingAllowEvidence                                                             bool `gorm:"default:true"`
+	SharingAllowDownloads                                                            bool `gorm:"default:true"`
 }
 
 // projectMember is a user that a Project is shared with, never its owner.
@@ -35,6 +36,7 @@ type projectMember struct{ ProjectID, UserID string }
 func (p project) entity() biz.Project {
 	return biz.Project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}, OwnerDeactivated: p.OwnerDeactivated,
+		ReportBranding:  biz.ReportBranding{OrganizationName: p.BrandOrganizationName, AccentColor: p.BrandAccentColor, Footer: p.BrandFooter, ConfidentialityNotice: p.BrandConfidentialityNotice},
 		SharingSettings: biz.SharingSettings{Enabled: p.SharingEnabled, QAEngineersMayPublish: p.SharingQAEngineers, RequirePasswords: p.SharingRequirePasswords, DefaultExpiryDays: p.SharingDefaultExpiryDays, MaxExpiryDays: p.SharingMaxExpiryDays, AllowPermanent: p.SharingAllowPermanent, AllowEvidence: p.SharingAllowEvidence, AllowDownloads: p.SharingAllowDownloads}}
 }
 
@@ -183,6 +185,12 @@ func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz
 		changes["sharing_allow_permanent"] = v.AllowPermanent
 		changes["sharing_allow_evidence"] = v.AllowEvidence
 		changes["sharing_allow_downloads"] = v.AllowDownloads
+	}
+	if v := patch.ReportBranding; v != nil {
+		changes["brand_organization_name"] = v.OrganizationName
+		changes["brand_accent_color"] = v.AccentColor
+		changes["brand_footer"] = v.Footer
+		changes["brand_confidentiality_notice"] = v.ConfidentialityNotice
 	}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// A new slug needs this strength, which must not be raised later: another

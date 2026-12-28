@@ -19,11 +19,14 @@ type Project struct {
 	// OwnerDeactivated tells that the account of the owner is deactivated.
 	OwnerDeactivated bool
 	SharingSettings  SharingSettings
+	ReportBranding   ReportBranding
 }
 
 // OwnershipUnresolved reports whether nobody can act as the owner, so that an
 // administrator may assign another one.
 func (p Project) OwnershipUnresolved() bool { return p.Owner.ID == "" || p.OwnerDeactivated }
+
+type ReportBranding struct{ OrganizationName, AccentColor, Footer, ConfidentialityNotice string }
 
 // SharingSettings governs future publication in a Project.
 type SharingSettings struct {
@@ -42,6 +45,7 @@ func (s SharingSettings) Valid() bool {
 type ProjectPatch struct {
 	Slug, Name, Description *string
 	SharingSettings         *SharingSettings
+	ReportBranding          *ReportBranding
 }
 
 // ProjectScope says which Projects a list is about.

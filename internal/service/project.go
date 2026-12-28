@@ -55,6 +55,9 @@ func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProject
 		}
 		patch.SharingSettings = &settings
 	}
+	if v := in.ReportBranding; v != nil {
+		patch.ReportBranding = &biz.ReportBranding{OrganizationName: v.OrganizationName, AccentColor: v.AccentColor, Footer: v.Footer, ConfidentialityNotice: v.ConfidentialityNotice}
+	}
 	p, err := s.Projects.Update(ctx, in.Id, Current(ctx).Profile.ID, patch)
 	if err != nil {
 		return nil, err
@@ -76,6 +79,8 @@ func projectView(p biz.Project, access biz.ProjectAccess) *v1.ProjectView {
 		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
 		OwnershipUnresolved: p.OwnershipUnresolved(),
 		Access:              &v1.ProjectAccess{Relationship: string(access.Relationship), Permissions: access.Permissions}}
+	b := p.ReportBranding
+	view.ReportBranding = &v1.ReportBranding{OrganizationName: b.OrganizationName, AccentColor: b.AccentColor, Footer: b.Footer, ConfidentialityNotice: b.ConfidentialityNotice}
 	v := p.SharingSettings
 	view.SharingSettings = &v1.SharingSettings{Enabled: v.Enabled, QaEngineersMayPublish: v.QAEngineersMayPublish, RequirePasswords: v.RequirePasswords, DefaultExpiryDays: v.DefaultExpiryDays, MaxExpiryDays: v.MaxExpiryDays, AllowPermanent: v.AllowPermanent, AllowEvidence: v.AllowEvidence, AllowDownloads: v.AllowDownloads}
 	if p.Owner.ID != "" {
