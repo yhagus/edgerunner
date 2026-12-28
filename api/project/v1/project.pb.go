@@ -185,7 +185,15 @@ func (x *ProjectAccess) GetPermissions() []string {
 }
 
 type ListProjectsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Page  *int32                 `protobuf:"varint,1,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	Limit *int32                 `protobuf:"varint,2,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	// owned, shared (those of others that the caller is a member of), accessible
+	// (both, the default) or all. Only administrators may list all Projects;
+	// others get 403.
+	Scope string `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	// A part of the name or slug, ignoring case.
+	Search        string `protobuf:"bytes,4,opt,name=search,proto3" json:"search,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -220,9 +228,41 @@ func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_project_proto_rawDescGZIP(), []int{2}
 }
 
+func (x *ListProjectsRequest) GetPage() int32 {
+	if x != nil && x.Page != nil {
+		return *x.Page
+	}
+	return 0
+}
+
+func (x *ListProjectsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ListProjectsRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ListProjectsRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
 type ListProjectsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*ProjectView         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*ProjectView         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// How many Projects match on all pages.
+	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Page          int32 `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	Limit         int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -262,6 +302,27 @@ func (x *ListProjectsResponse) GetItems() []*ProjectView {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *ListProjectsResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListProjectsResponse) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListProjectsResponse) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
 }
 
 type GetProjectRequest struct {
@@ -535,10 +596,20 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	"\x06access\x18\b \x01(\v2\x1d.api.project.v1.ProjectAccessR\x06access\"U\n" +
 	"\rProjectAccess\x12\"\n" +
 	"\frelationship\x18\x01 \x01(\tR\frelationship\x12 \n" +
-	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"\x15\n" +
-	"\x13ListProjectsRequest\"I\n" +
+	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"\xd1\x01\n" +
+	"\x13ListProjectsRequest\x12 \n" +
+	"\x04page\x18\x01 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x00R\x04page\x88\x01\x01\x12$\n" +
+	"\x05limit\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\x05limit\x88\x01\x01\x12=\n" +
+	"\x05scope\x18\x03 \x01(\tB'\xbaH$r\"R\x00R\x05ownedR\x06sharedR\n" +
+	"accessibleR\x03allR\x05scope\x12 \n" +
+	"\x06search\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x06searchB\a\n" +
+	"\x05_pageB\b\n" +
+	"\x06_limit\"\x89\x01\n" +
 	"\x14ListProjectsResponse\x121\n" +
-	"\x05items\x18\x01 \x03(\v2\x1b.api.project.v1.ProjectViewR\x05items\"#\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.api.project.v1.ProjectViewR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"#\n" +
 	"\x11GetProjectRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x9a\x01\n" +
 	"\x14CreateProjectRequest\x127\n" +
@@ -618,6 +689,7 @@ func file_api_project_v1_project_proto_init() {
 	if File_api_project_v1_project_proto != nil {
 		return
 	}
+	file_api_project_v1_project_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_project_v1_project_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

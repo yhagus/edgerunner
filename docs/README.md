@@ -220,9 +220,12 @@ who are neither can read any Project except its Chat Threads, and change nothing
 A Project without an owner, because it is older than ownership or the account was
 deleted, stays open to its members and to the oversight of administrators.
 
-`GET /api/v1/projects` lists only the Projects that the caller owns or that are
-shared with them. Each Project has its `owner` and the caller's `access`: their
-`relationship` and the `permissions` that hold there.
+`GET /api/v1/projects` returns pages of the Projects that the caller owns or that
+are shared with them, also to administrators. `scope` narrows that to `owned` or
+`shared`, or widens it to `all`, which only administrators may ask for; others
+get 403. `search` finds a part of the name or slug. `total` counts only what the
+caller may see in that scope. Each Project has its `owner` and the caller's
+`access`: their `relationship` and the `permissions` that hold there.
 
 The owner shares a Project with individual users
 (`api/project/v1/project_member.proto`). Whoever can read the Project sees its

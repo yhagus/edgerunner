@@ -15,19 +15,16 @@ type ProjectService struct {
 	Projects biz.ProjectUsecase
 }
 
-func (s *ProjectService) ListProjects(ctx context.Context, _ *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
+func (s *ProjectService) ListProjects(ctx context.Context, in *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
 	user := Current(ctx).Profile
-	projects, err := s.Projects.Repo.UserProjects(ctx, user.ID)
+	filter := biz.ProjectFilter{Scope: biz.ProjectScope(in.Scope), Search: in.Search}
+	projects, total, err := s.Projects.List(ctx, user, filter, offset(in), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ListProjectsResponse{}
+	out := &v1.ListProjectsResponse{Total: int32(total), Page: in.GetPage(), Limit: in.GetLimit()}
 	for _, p := range projects {
-		relationship := biz.ProjectMember
-		if p.Owner.ID == user.ID {
-			relationship = biz.ProjectOwner
-		}
-		out.Items = append(out.Items, projectView(p, biz.NewProjectAccess(user, relationship)))
+		out.Items = append(out.Items, projectView(p.Project, biz.NewProjectAccess(user, p.Relationship)))
 	}
 	return out, nil
 }
