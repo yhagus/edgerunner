@@ -51,6 +51,8 @@ const (
 	AuditProjectCreate        AuditAction = "project.create"
 	AuditProjectUpdate        AuditAction = "project.update"
 	AuditProjectDelete        AuditAction = "project.delete"
+	AuditProjectMemberInvite  AuditAction = "project_member.invite"
+	AuditProjectMemberRevoke  AuditAction = "project_member.revoke"
 	AuditGitCredentialCreate  AuditAction = "git_credential.create"
 	AuditGitCredentialUpdate  AuditAction = "git_credential.update"
 	AuditGitCredentialDelete  AuditAction = "git_credential.delete"

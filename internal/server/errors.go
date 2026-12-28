@@ -26,6 +26,9 @@ func describe(err error) problem {
 	if errors.Is(err, biz.UnknownPermission) {
 		err = violations{"permissions": {"Unknown permission"}}
 	}
+	if errors.Is(err, biz.UnknownUser) {
+		err = violations{"userId": {"No active user has this ID"}}
+	}
 	if errors.Is(err, biz.InvalidEndpoint) {
 		err = violations{"baseUrl": {biz.EndpointRules}}
 	}
@@ -57,7 +60,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.CannotDeactivateSelf, biz.RoleProtected,
 		biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken, biz.AgentProfileLimitReached, biz.MCPCatalogEntryDisabled,
-		biz.ProjectSlugTaken, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
+		biz.ProjectSlugTaken, biz.ProjectMemberExists, biz.ProjectOwnerNotRemovable, biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
 		biz.TrackedRepositoryNotSynced, biz.TestRunFinished, biz.TestRunHasNoPreview,
 		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,

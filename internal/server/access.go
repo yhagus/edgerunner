@@ -142,14 +142,23 @@ func permit(ctx context.Context, repo biz.ProjectAccessReader, access *policy.Ac
 		return ctx, biz.Forbidden
 	}
 	projectID, err := requestProject(ctx, access, req)
-	if err != nil || projectID == "" {
+	if err != nil {
 		return ctx, err
+	}
+	if projectID == "" {
+		if access.GetOwnerOnly() {
+			return ctx, biz.Forbidden
+		}
+		return ctx, nil
 	}
 	project, err := biz.FindProjectAccess(ctx, repo, user, projectID)
 	if err != nil {
 		return ctx, err
 	}
 	if !access.GetAuthenticated() && !project.May(permission) {
+		return ctx, biz.Forbidden
+	}
+	if access.GetOwnerOnly() && !project.Owner() {
 		return ctx, biz.Forbidden
 	}
 	return service.WithProject(ctx, projectID, project), nil

@@ -22,6 +22,7 @@ type Services struct {
 	AgentProfile *service.AgentProfileService
 
 	Projects            *service.ProjectService
+	ProjectMembers      *service.ProjectMemberService
 	GitCredentials      *service.GitCredentialService
 	TrackedRepositories *service.TrackedRepositoryService
 	RepositoryExplorer  *service.RepositoryExplorerService

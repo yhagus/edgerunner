@@ -6,8 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Share makes accounts members of the Project, which its owner cannot do
-// through the API yet. It leaves out the owner and those who are members.
+// Share makes accounts members of the Project, whoever owns it. It leaves out the owner and those who are members.
 func (s *Server) Share(t *testing.T, projectID string, accounts ...Account) {
 	t.Helper()
 	for _, account := range accounts {
@@ -21,6 +20,42 @@ func (s *Server) Unshare(t *testing.T, projectID string, accounts ...Account) {
 	t.Helper()
 	for _, account := range accounts {
 		s.stack.State.exec(t, "DELETE FROM project_members WHERE project_id = $1 AND user_id = $2", projectID, account.ID)
+	}
+}
+
+// ChangeOwner gives the Project to another account in a transaction that ends
+// only once request, which runs beside it, waits for a lock or has returned.
+func (s *State) ChangeOwner(t *testing.T, projectID string, to Account, request func()) {
+	t.Helper()
+	tx, err := s.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(t.Context(), "UPDATE projects SET owner_id = $2 WHERE id = $1", projectID, to.ID); err != nil {
+		t.Fatal(err)
+	}
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		request()
+	}()
+	Eventually(t, "the request waits or returns", func() bool {
+		select {
+		case <-returned:
+			return true
+		default:
+		}
+		var waiting bool
+		err := s.db.QueryRowContext(t.Context(), `SELECT EXISTS (SELECT FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return waiting
+	})
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
 	}
 }
 

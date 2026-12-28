@@ -14,7 +14,7 @@ import (
 func (s *Store) ListUsers(ctx context.Context, search string, offset, limit int) ([]biz.Profile, int64, error) {
 	db := s.db.WithContext(ctx).Model(&user{})
 	if search != "" {
-		db = db.Where("POSITION(LOWER(?) IN LOWER(email)) > 0 OR POSITION(LOWER(?) IN LOWER(name)) > 0", search, search)
+		db = matchingUsers(db, search)
 	}
 	var count int64
 	if err := db.Count(&count).Error; err != nil {
@@ -26,6 +26,12 @@ func (s *Store) ListUsers(ctx context.Context, search string, offset, limit int)
 	}
 	profiles, err := loadProfiles(s.db.WithContext(ctx), users)
 	return profiles, count, err
+}
+
+// matchingUsers narrows db to the users whose name or email address contains
+// search in any case.
+func matchingUsers(db *gorm.DB, search string) *gorm.DB {
+	return db.Where("POSITION(LOWER(?) IN LOWER(email)) > 0 OR POSITION(LOWER(?) IN LOWER(name)) > 0", search, search)
 }
 
 func loadProfiles(db *gorm.DB, users []user) ([]biz.Profile, error) {
