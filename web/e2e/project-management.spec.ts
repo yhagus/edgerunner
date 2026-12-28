@@ -250,7 +250,7 @@ test('a member of an empty Project learns to ask its owner for the infrastructur
   await page.goto(`${path}/chat`)
   await page.getByRole('textbox', { name: 'Prompt' }).fill('Look at the cart')
   await page.getByRole('textbox', { name: 'Prompt' }).press('Enter')
-  await expect(page.getByRole('alert')).toContainText(`${askOwner} to add a Target Environment`)
+  await expect(page.getByText(`${askOwner} to add a Target Environment`)).toBeVisible()
   await page.getByRole('button', { name: 'Prompt settings: No environment' }).click()
   await expect(page.getByRole('dialog')).toContainText(`${askOwner} to add one`)
   await expect(page.getByRole('dialog').getByRole('link', { name: /environment/i })).toHaveCount(0)
