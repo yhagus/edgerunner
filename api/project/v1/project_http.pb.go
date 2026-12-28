@@ -24,12 +24,16 @@ const OperationProjectServiceListProjects = "/api.project.v1.ProjectService/List
 const OperationProjectServiceUpdateProject = "/api.project.v1.ProjectService/UpdateProject"
 
 type ProjectServiceHTTPServer interface {
-	// CreateProject CreateProject also creates the Project's internal QA Asset repository.
+	// CreateProject CreateProject makes the caller the owner of a private Project. It also
+	// creates the Project's internal QA Asset repository.
 	CreateProject(context.Context, *CreateProjectRequest) (*ProjectView, error)
 	// DeleteProject DeleteProject also deletes the Project's Tracked Repositories, their
 	// mirrors and its QA Assets.
 	DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error)
+	// GetProject GetProject also lets administrators inspect the Projects of others.
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
+	// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
+	// also to administrators.
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
 }
@@ -148,12 +152,16 @@ func _ProjectService_DeleteProject0_HTTP_Handler(srv ProjectServiceHTTPServer) f
 }
 
 type ProjectServiceHTTPClient interface {
-	// CreateProject CreateProject also creates the Project's internal QA Asset repository.
+	// CreateProject CreateProject makes the caller the owner of a private Project. It also
+	// creates the Project's internal QA Asset repository.
 	CreateProject(ctx context.Context, req *CreateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	// DeleteProject DeleteProject also deletes the Project's Tracked Repositories, their
 	// mirrors and its QA Assets.
 	DeleteProject(ctx context.Context, req *DeleteProjectRequest, opts ...http.CallOption) (rsp *DeleteProjectResponse, err error)
+	// GetProject GetProject also lets administrators inspect the Projects of others.
 	GetProject(ctx context.Context, req *GetProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
+	// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
+	// also to administrators.
 	ListProjects(ctx context.Context, req *ListProjectsRequest, opts ...http.CallOption) (rsp *ListProjectsResponse, err error)
 	UpdateProject(ctx context.Context, req *UpdateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 }
@@ -166,7 +174,8 @@ func NewProjectServiceHTTPClient(client *http.Client) ProjectServiceHTTPClient {
 	return &ProjectServiceHTTPClientImpl{client}
 }
 
-// CreateProject CreateProject also creates the Project's internal QA Asset repository.
+// CreateProject CreateProject makes the caller the owner of a private Project. It also
+// creates the Project's internal QA Asset repository.
 func (c *ProjectServiceHTTPClientImpl) CreateProject(ctx context.Context, in *CreateProjectRequest, opts ...http.CallOption) (*ProjectView, error) {
 	var out ProjectView
 	pattern := "/api/v1/projects"
@@ -202,6 +211,7 @@ func (c *ProjectServiceHTTPClientImpl) DeleteProject(ctx context.Context, in *De
 	return &out, nil
 }
 
+// GetProject GetProject also lets administrators inspect the Projects of others.
 func (c *ProjectServiceHTTPClientImpl) GetProject(ctx context.Context, in *GetProjectRequest, opts ...http.CallOption) (*ProjectView, error) {
 	var out ProjectView
 	pattern := "/api/v1/projects/{id}"
@@ -218,6 +228,8 @@ func (c *ProjectServiceHTTPClientImpl) GetProject(ctx context.Context, in *GetPr
 	return &out, nil
 }
 
+// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
+// also to administrators.
 func (c *ProjectServiceHTTPClientImpl) ListProjects(ctx context.Context, in *ListProjectsRequest, opts ...http.CallOption) (*ListProjectsResponse, error) {
 	var out ListProjectsResponse
 	pattern := "/api/v1/projects"

@@ -65,6 +65,7 @@ func TestIndexFollowsEveryChange(t *testing.T) {
 	srv := stack.Start(t)
 	engineer, viewer := srv.SignIn(t, biz.RoleQAEngineer), srv.SignIn(t, biz.RoleViewer)
 	w := startTurn(t, stack, srv, engineer, nil)
+	srv.Share(t, w.projectID, viewer)
 
 	// The files of a new Project.
 	scenarios := index[scenario](t, w, srv, viewer, "scenarios", "")

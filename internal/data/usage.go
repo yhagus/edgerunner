@@ -134,6 +134,9 @@ func usageRecords(tx *gorm.DB, filter biz.UsageFilter) *gorm.DB {
 			q = q.Where(clause.IN{Column: clause.Column{Name: column}, Values: anySlice(ids)})
 		}
 	}
+	if filter.SharedWith != "" {
+		q = q.Where("project_id IN (?)", sharedProjects(tx, filter.SharedWith))
+	}
 	return q
 }
 

@@ -42,8 +42,14 @@ type RawRoute struct {
 	// Path is a gorilla/mux template such as /api/v1/test-runs/{id}/events.
 	// Serve reads its variables with mux.Vars.
 	Path string
-	// Permission is what the user must hold. An empty one denies everyone.
+	// Permission is what the user must hold, in the Project of the route. An
+	// empty one denies everyone.
 	Permission string
+	// Project returns the ID of the Project that the request with these path
+	// variables is about, or NotFound. A route without it has the ID in the
+	// variable projectId. One with neither is refused if its permission is about
+	// what belongs to a Project.
+	Project func(ctx context.Context, vars map[string]string) (string, error)
 	// Live marks a connection that stays open until the client leaves. The
 	// request context then also ends when the server shuts down and, within
 	// seconds, when the user loses access. Other handlers get the shutdown
@@ -64,10 +70,17 @@ var (
 )
 
 type (
-	signedTokenKey   struct{}
-	connectionKey    struct{}
-	rawPermissionKey struct{}
+	signedTokenKey struct{}
+	connectionKey  struct{}
+	rawAccessKey   struct{}
 )
+
+// rawAccess is what a request to a raw route needs.
+type rawAccess struct {
+	permission string
+	// project returns the ID of the Project of the request, or empty.
+	project func(ctx context.Context) (string, error)
+}
 
 // rawRequests prepares requests for raw routes. It runs inside the browser
 // controls and outside the router, which adds the request deadline.
@@ -131,7 +144,11 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 	return func(c khttp.Context) error {
 		khttp.SetOperation(c, route.Operation)
 		admit := c.Middleware(func(ctx context.Context, _ any) (any, error) { return ctx, nil })
-		admitted, err := admit(context.WithValue(c, rawPermissionKey{}, route.Permission), nil)
+		request := canonicalVars(c.Request())
+		needed := rawAccess{permission: route.Permission, project: func(ctx context.Context) (string, error) {
+			return route.project(ctx, mux.Vars(request))
+		}}
+		admitted, err := admit(context.WithValue(c, rawAccessKey{}, needed), nil)
 		if err != nil {
 			return err
 		}
@@ -149,7 +166,7 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 		}
 		w := &rawWriter{statusRecorder{ResponseWriter: c.Response(), status: http.StatusOK}}
 		defer w.release()
-		err = route.Serve(w, canonicalVars(c.Request().WithContext(ctx)))
+		err = route.Serve(w, mux.SetURLVars(c.Request().WithContext(ctx), mux.Vars(request)))
 		if err != nil && w.wroteHeader {
 			if ctx.Err() == nil {
 				slog.WarnContext(ctx, "response cut short", "operation", route.Operation, "error", err)
@@ -158,6 +175,19 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 		}
 		return err
 	}
+}
+
+// project returns the ID of the Project that a request to the route is about,
+// or empty.
+func (route RawRoute) project(ctx context.Context, vars map[string]string) (string, error) {
+	if route.Project != nil {
+		return route.Project(ctx, vars)
+	}
+	id, named := vars["projectId"]
+	if named && !validID(id) {
+		return "", biz.NotFound
+	}
+	return id, nil
 }
 
 // canonicalVars returns r with the IDs in its path as the platform writes them,
@@ -172,10 +202,11 @@ func canonicalVars(r *http.Request) *http.Request {
 	return mux.SetURLVars(r, vars)
 }
 
-// awaitLostAccess returns when the user of ctx may no longer use permission
-// or ctx ends. While that cannot be checked the connection stays.
+// awaitLostAccess returns when the user of ctx may no longer use permission in
+// the Project of ctx, or ctx ends. While that cannot be checked the connection stays.
 func awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, permission string) {
 	id := service.Current(ctx)
+	projectID, _ := service.CurrentProject(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -183,7 +214,7 @@ func awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, permission stri
 		case <-time.After(liveCheckInterval):
 		}
 		checkCtx, cancel := context.WithTimeout(ctx, liveCheckInterval)
-		err := auth.StillAllowed(checkCtx, id, permission)
+		err := auth.StillAllowed(checkCtx, id, projectID, permission)
 		cancel()
 		if errors.Is(err, biz.Unauthenticated) || errors.Is(err, biz.Forbidden) {
 			slog.InfoContext(ctx, "live connection closed", "reason", err)

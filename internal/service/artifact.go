@@ -22,6 +22,17 @@ type ArtifactService struct {
 // CreateArtifactLink implements v1.ArtifactServiceServer. The link of a
 // report also opens the files its page refers to.
 func (s *ArtifactService) CreateArtifactLink(ctx context.Context, in *v1.CreateArtifactLinkRequest) (*v1.CreateArtifactLinkResponse, error) {
+	projectID, err := s.Store.Project(ctx, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	access, err := biz.FindProjectAccess(ctx, s.Auth.Repo, Current(ctx).Profile, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if !access.May("test_runs:read") {
+		return nil, biz.Forbidden
+	}
 	a, err := s.Store.Find(ctx, in.Id)
 	if err != nil {
 		return nil, err

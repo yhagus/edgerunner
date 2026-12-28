@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package api.project.v1;
 
+import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -10,28 +11,32 @@ import "google/protobuf/timestamp.proto";
 option go_package = "api/project/v1;projectv1";
 
 service ProjectService {
+  // ListProjects returns the Projects that the caller owns or is a member of,
+  // also to administrators.
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
     option (google.api.http) = {get: "/api/v1/projects"};
-    option (api.policy.v1.access) = {permission: "projects:read"};
+    option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_OPERATION};
   }
+  // GetProject also lets administrators inspect the Projects of others.
   rpc GetProject(GetProjectRequest) returns (ProjectView) {
     option (google.api.http) = {get: "/api/v1/projects/{id}"};
-    option (api.policy.v1.access) = {permission: "projects:read"};
+    option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_ID};
   }
-  // CreateProject also creates the Project's internal QA Asset repository.
+  // CreateProject makes the caller the owner of a private Project. It also
+  // creates the Project's internal QA Asset repository.
   rpc CreateProject(CreateProjectRequest) returns (ProjectView) {
     option (google.api.http) = {post: "/api/v1/projects" body: "*"};
-    option (api.policy.v1.access) = {permission: "projects:create"};
+    option (api.policy.v1.access) = {permission: "projects:create" project: PROJECT_SOURCE_OPERATION};
   }
   rpc UpdateProject(UpdateProjectRequest) returns (ProjectView) {
     option (google.api.http) = {patch: "/api/v1/projects/{id}" body: "*"};
-    option (api.policy.v1.access) = {permission: "projects:update"};
+    option (api.policy.v1.access) = {permission: "projects:update" project: PROJECT_SOURCE_ID};
   }
   // DeleteProject also deletes the Project's Tracked Repositories, their
   // mirrors and its QA Assets.
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
     option (google.api.http) = {delete: "/api/v1/projects/{id}"};
-    option (api.policy.v1.access) = {permission: "projects:delete"};
+    option (api.policy.v1.access) = {permission: "projects:delete" project: PROJECT_SOURCE_ID};
   }
 }
 
@@ -42,6 +47,19 @@ message ProjectView {
   string description = 4;
   google.protobuf.Timestamp created_at = 5;
   google.protobuf.Timestamp updated_at = 6;
+  // null until an administrator assigns the Project to somebody, for example
+  // because the account of its owner was deleted.
+  api.common.v1.UserRef owner = 7;
+  ProjectAccess access = 8;
+}
+
+// ProjectAccess is what the caller may do in a Project.
+message ProjectAccess {
+  // owner, member, or administrator for one whom the Project is not shared with.
+  string relationship = 1;
+  // The permissions of the caller's roles that hold in this Project. An
+  // administrator outside it can only read, and no Chat Threads.
+  repeated string permissions = 2;
 }
 
 message ListProjectsRequest {}

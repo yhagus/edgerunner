@@ -78,6 +78,18 @@ func (s *Store) Artifact(ctx context.Context, id string, now time.Time) (biz.Art
 	return takeArtifact(s.readable(ctx, now).Where("id = ?", id))
 }
 
+// ArtifactProject implements biz.ArtifactRepo.
+func (s *Store) ArtifactProject(ctx context.Context, id string) (string, error) {
+	var run testRun
+	err := s.db.WithContext(ctx).Select("test_runs.project_id").
+		Joins("JOIN artifacts ON artifacts.owner_type = ? AND artifacts.owner_id = test_runs.id", biz.TestRunArtifacts).
+		Where("artifacts.id = ?", id).Take(&run).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", biz.NotFound
+	}
+	return run.ProjectID, err
+}
+
 // ArtifactFile implements biz.ArtifactRepo.
 func (s *Store) ArtifactFile(ctx context.Context, id, name string, now time.Time) (biz.Artifact, error) {
 	return takeArtifact(s.readable(ctx, now).Where("(id = ? OR report_id = ?) AND name = ?", id, id, name))

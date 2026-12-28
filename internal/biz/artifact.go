@@ -126,6 +126,9 @@ type ArtifactRepo interface {
 	PublishArtifact(ctx context.Context, id string, at time.Time, expiresAt *time.Time) (int, error)
 	// Artifact returns NotFound for an unknown id.
 	Artifact(ctx context.Context, id string, now time.Time) (Artifact, error)
+	// ArtifactProject returns the ID of the Project whose Test Run has the
+	// artifact, or NotFound when there is none.
+	ArtifactProject(ctx context.Context, id string) (projectID string, err error)
 	// ArtifactFile returns the artifact called name or, when it is a report,
 	// its additional file of that name. It returns NotFound for neither.
 	ArtifactFile(ctx context.Context, id, name string, now time.Time) (Artifact, error)
@@ -354,6 +357,15 @@ func (s *ArtifactStore) Find(ctx context.Context, id string) (Artifact, error) {
 		return Artifact{}, NotFound
 	}
 	return a, nil
+}
+
+// Project returns the ID of the Project that a Test Artifact belongs to. It
+// returns NotFound for anything else, such as a transcript.
+func (s *ArtifactStore) Project(ctx context.Context, id string) (string, error) {
+	if uuid.Validate(id) != nil {
+		return "", NotFound
+	}
+	return s.Repo.ArtifactProject(ctx, id)
 }
 
 // Open returns the file called name of the artifact id: the artifact itself

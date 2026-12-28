@@ -65,11 +65,20 @@ func (uc *AuthUsecase) AuthenticateResource(ctx context.Context, raw, path strin
 }
 
 // StillAllowed checks again, for a connection that stays open, that id's
-// Login Session is active and that the user still holds permission.
-func (uc *AuthUsecase) StillAllowed(ctx context.Context, id Identity, permission string) error {
+// Login Session is active and that the user still holds permission, in the
+// Project with projectID unless that is empty. It returns Unauthenticated or
+// Forbidden when not, and NotFound when the Project is gone.
+func (uc *AuthUsecase) StillAllowed(ctx context.Context, id Identity, projectID, permission string) error {
 	current, err := uc.sessionIdentity(ctx, id.Profile.ID, id.SessionID)
 	if err != nil {
 		return err
+	}
+	if projectID != "" {
+		stored, err := uc.Repo.ProjectRelationship(ctx, projectID, current.Profile.ID)
+		if err != nil {
+			return err
+		}
+		current.Profile.Permissions = NewProjectAccess(current.Profile, stored).Permissions
 	}
 	if !current.Profile.May(permission) {
 		return Forbidden

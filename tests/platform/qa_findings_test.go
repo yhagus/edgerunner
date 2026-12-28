@@ -122,7 +122,7 @@ func TestQAFindingLifecycle(t *testing.T) {
 	srv := support.NewStack(t, nil).Start(t)
 	tr := newTracker(t, srv)
 	stg := tr.environment(t, "stg")
-	viewer := srv.SignIn(t, biz.RoleViewer)
+	viewer := tr.member(t, srv.SignIn(t, biz.RoleViewer))
 
 	created := tr.report(t, map[string]any{"description": " The token\r\nworks for a day.\x1b[0m ", "steps": []string{"Sign in", "Wait an hour"}, "targetEnvironmentId": stg.id})
 	if created.Status != "open" || created.Origin != "user" || created.ProjectID != tr.project.ID || created.CreatedBy.ID != tr.account.ID ||

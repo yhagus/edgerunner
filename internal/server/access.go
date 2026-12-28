@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/go-kratos/kratos/v3/middleware"
@@ -54,16 +55,57 @@ func authenticateSigned(ctx context.Context, auth *biz.AuthUsecase, token string
 	return auth.AuthenticateResource(ctx, token, r.URL.Path)
 }
 
+// requestProject returns the ID of the Project that a request names, or empty
+// when it is about none.
+func requestProject(ctx context.Context, access *policy.Access, req any) (string, error) {
+	if raw, ok := ctx.Value(rawAccessKey{}).(rawAccess); ok {
+		id, err := raw.project(ctx)
+		if err != nil {
+			return "", err
+		}
+		if id == "" && biz.InProject(raw.permission) {
+			return "", biz.Forbidden
+		}
+		return id, nil
+	}
+	var name protoreflect.Name
+	switch access.GetProject() {
+	case policy.ProjectSource_PROJECT_SOURCE_OPERATION:
+		return "", nil
+	case policy.ProjectSource_PROJECT_SOURCE_ID:
+		name = "id"
+	default:
+		name = "project_id"
+	}
+	msg, ok := req.(proto.Message)
+	if !ok {
+		return "", biz.Forbidden
+	}
+	field := msg.ProtoReflect().Descriptor().Fields().ByName(name)
+	if field == nil {
+		if biz.InProject(access.GetPermission()) {
+			return "", biz.Forbidden
+		}
+		return "", nil
+	}
+	id := msg.ProtoReflect().Get(field).String()
+	if !validID(id) {
+		return "", badRequest
+	}
+	return biz.CanonicalID(id), nil
+}
+
 // authorize admits requests that satisfy the access policy of their operation
-// or the permission of their raw route.
+// or the permission of their raw route. When the request names a Project, the
+// permission has to hold there: to an outsider the Project does not exist.
 func authorize(auth *biz.AuthUsecase) middleware.Middleware {
 	return func(next middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req any) (any, error) {
 			tr, _ := transport.FromServerContext(ctx)
 			access := operationPolicy(tr.Operation())
-			permission, isRaw := ctx.Value(rawPermissionKey{}).(string)
+			raw, isRaw := ctx.Value(rawAccessKey{}).(rawAccess)
 			if isRaw {
-				access = &policy.Access{Requirement: &policy.Access_Permission{Permission: permission}}
+				access = &policy.Access{Requirement: &policy.Access_Permission{Permission: raw.permission}}
 			}
 			if access.GetPublic() {
 				return next(ctx, req)
@@ -79,12 +121,36 @@ func authorize(auth *biz.AuthUsecase) middleware.Middleware {
 				return nil, err
 			}
 			ctx = service.WithIdentity(ctx, id)
-			if !access.GetAuthenticated() && (access.GetPermission() == "" || !id.Profile.May(access.GetPermission())) {
-				err := biz.Forbidden
+			ctx, err = permit(ctx, auth.Repo, access, req)
+			if errors.Is(err, biz.Forbidden) {
 				auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditAccessDenied, Details: map[string]any{"operation": tr.Operation()}}, err)
+			}
+			if err != nil {
 				return nil, err
 			}
 			return next(ctx, req)
 		}
 	}
+}
+
+// permit checks access for the user of ctx, first by their roles alone, so that
+// who lacks the permission everywhere learns nothing about the Project. The
+// returned context has the Project of the request; it is ctx when that failed.
+func permit(ctx context.Context, repo biz.ProjectAccessReader, access *policy.Access, req any) (context.Context, error) {
+	user, permission := service.Current(ctx).Profile, access.GetPermission()
+	if !access.GetAuthenticated() && (permission == "" || !user.May(permission)) {
+		return ctx, biz.Forbidden
+	}
+	projectID, err := requestProject(ctx, access, req)
+	if err != nil || projectID == "" {
+		return ctx, err
+	}
+	project, err := biz.FindProjectAccess(ctx, repo, user, projectID)
+	if err != nil {
+		return ctx, err
+	}
+	if !access.GetAuthenticated() && !project.May(permission) {
+		return ctx, biz.Forbidden
+	}
+	return service.WithProject(ctx, projectID, project), nil
 }

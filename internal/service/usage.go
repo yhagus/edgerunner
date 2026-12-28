@@ -14,7 +14,8 @@ import (
 // UsageService serves what Chat Thread turns consumed.
 type UsageService struct {
 	v1.UnimplementedUsageServiceServer
-	Usage biz.UsageRepo
+	Usage    biz.UsageRepo
+	Projects biz.ProjectRepo
 }
 
 // usageNamePermissions says who may see the names of the groups. Users' names
@@ -34,16 +35,22 @@ func (s *UsageService) ListUsage(ctx context.Context, in *v1.ListUsageRequest) (
 	if filter.To, err = usageTime("to", in.To); err != nil {
 		return nil, err
 	}
+	user := Current(ctx).Profile
+	if !user.Administrator() {
+		filter.SharedWith = user.ID
+	}
 	report, err := s.Usage.Usage(ctx, by, filter, offset(in), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
-	needed := usageNamePermissions[by]
-	named := needed == "" || allowed(ctx, needed)
+	named, err := s.namesFor(ctx, by)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.ListUsageResponse{Totals: usageTotalsView(report.Totals), Total: int32(report.Count), Page: in.GetPage(), Limit: in.GetLimit()}
 	for _, group := range report.Groups {
 		item := &v1.UsageGroup{Id: group.ID, Deleted: group.Deleted, ProjectId: group.ProjectID, Totals: usageTotalsView(group.UsageTotals)}
-		if named {
+		if named(group) {
 			item.Name = group.Name
 		}
 		out.Items = append(out.Items, item)
@@ -51,7 +58,30 @@ func (s *UsageService) ListUsage(ctx context.Context, in *v1.ListUsageRequest) (
 	return out, nil
 }
 
-// allowed reports whether the current user has the permission.
+// namesFor returns which groups of a report show their names to the current
+// user.
+func (s *UsageService) namesFor(ctx context.Context, by biz.UsageGrouping) (func(biz.UsageGroup) bool, error) {
+	needed := usageNamePermissions[by]
+	permitted := needed == "" || allowed(ctx, needed)
+	if by != biz.UsageByChatThread || !permitted {
+		return func(biz.UsageGroup) bool { return permitted }, nil
+	}
+	// Administrators see the usage of Projects whose Chat Threads they may not
+	// read.
+	user := Current(ctx).Profile
+	projects, err := s.Projects.UserProjects(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	shared := make(map[string]bool, len(projects))
+	for _, p := range projects {
+		shared[p.ID] = true
+	}
+	return func(group biz.UsageGroup) bool { return shared[group.ProjectID] }, nil
+}
+
+// allowed reports whether the current user has the permission, in the
+// Project of the request if there is one.
 func allowed(ctx context.Context, permission string) bool {
 	return Current(ctx).Profile.May(permission)
 }

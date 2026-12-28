@@ -274,6 +274,7 @@ func TestQAAssetBrowsing(t *testing.T) {
 	p := revertProject{srv: srv, by: engineer}
 	var path string
 	path, p.repository = createAssetProject(t, stack, srv, engineer)
+	srv.Share(t, strings.TrimPrefix(path, "/api/v1/projects/"), viewer)
 	p.api = path + "/qa-assets"
 	added := p.edit(t, "POST", "notes/a.md", "one\ntwo\n")
 	changed := p.edit(t, "PUT", "notes/a.md", "one\nzwei\n")

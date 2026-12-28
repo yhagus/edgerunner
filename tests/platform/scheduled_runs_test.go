@@ -93,7 +93,7 @@ func TestScheduledRunLifecycle(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	dev := tr.environment(t, "dev")
-	viewer := tr.srv.SignIn(t, biz.RoleViewer)
+	viewer := tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 	nightly, smoke := dev.preset(t, "Nightly", nil), dev.preset(t, "Smoke", nil)
 	path := schedulesPath(tr.project)
 
@@ -322,7 +322,7 @@ func TestDispatchDuringAnOutage(t *testing.T) {
 	}
 }
 
-type brokenUsers struct{}
+type brokenUsers struct{ biz.ProjectAccessReader }
 
 func (brokenUsers) Profile(context.Context, string) (biz.Profile, error) {
 	return biz.Profile{}, errors.New("the database is down")
@@ -335,6 +335,7 @@ func TestScheduleActsForItsOwner(t *testing.T) {
 	srv := stack.Start(t)
 	dev := newTracker(t, srv).environment(t, "dev")
 	admin, owner := srv.SignIn(t, biz.RoleAdmin), srv.NewAccount(t, biz.RoleQAEngineer)
+	srv.Share(t, dev.project.ID, owner)
 	path := schedulesPath(dev.project)
 	preset := dev.preset(t, "API", nil)
 	var s scheduledRun
@@ -354,6 +355,9 @@ func TestScheduleActsForItsOwner(t *testing.T) {
 	srv.Do(t, "POST", "/api/v1/users/"+owner.ID+"/deactivate", admin.AccessToken, nil).Want(t, 200, nil)
 	expect("failed", "OWNER_DEACTIVATED")
 	srv.Do(t, "POST", "/api/v1/users/"+owner.ID+"/reactivate", admin.AccessToken, nil).Want(t, 200, nil)
+	srv.Unshare(t, dev.project.ID, owner)
+	expect("failed", "OWNER_NOT_PERMITTED")
+	srv.Share(t, dev.project.ID, owner)
 	if _, err := db.ExecContext(t.Context(), "UPDATE user_roles SET role_id = (SELECT id FROM roles WHERE name = 'viewer') WHERE user_id = $1", owner.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -383,6 +387,7 @@ func TestScheduleActsForItsOwner(t *testing.T) {
 	// Who may not launch Test Runs cannot have a schedule do it.
 	stack.State.ReplaceGrants(t, biz.RoleViewer, "scheduled_runs:create", "scheduled_runs:update", "scheduled_runs:read")
 	limited := srv.SignIn(t, biz.RoleViewer)
+	srv.Share(t, dev.project.ID, limited)
 	srv.Do(t, "POST", path, limited.AccessToken, map[string]any{"name": "Mine", "runPresetId": preset.ID, "cron": "0 2 * * *", "timeZone": "UTC"}).WantError(t, 403, "AUTH_FORBIDDEN")
 	srv.Do(t, "PATCH", path+"/"+s.ID, limited.AccessToken, map[string]any{"cron": "* * * * *"}).WantError(t, 403, "AUTH_FORBIDDEN")
 	srv.Do(t, "PATCH", path+"/"+s.ID, limited.AccessToken, map[string]any{"enabled": false}).Want(t, 200, &changed)

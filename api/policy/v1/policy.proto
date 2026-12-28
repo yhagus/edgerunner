@@ -12,6 +12,20 @@ message Access {
     bool authenticated = 2;
     string permission = 3;
   }
+  // Which Project a permission has to hold in.
+  ProjectSource project = 4;
+}
+
+// ProjectSource says how an operation names the Project it works on. The
+// caller's access to that Project is checked before the operation runs.
+enum ProjectSource {
+  // With the project_id of the request. An operation without that field is
+  // refused if its permission is about what belongs to a Project.
+  PROJECT_SOURCE_UNSPECIFIED = 0;
+  // With the id of the request, which is that of the Project itself.
+  PROJECT_SOURCE_ID = 1;
+  // Not at all: the operation applies the caller's access to Projects itself.
+  PROJECT_SOURCE_OPERATION = 2;
 }
 
 extend google.protobuf.MethodOptions {

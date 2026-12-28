@@ -49,6 +49,13 @@ func newTracker(t *testing.T, srv *support.Server) tracker {
 	return tr
 }
 
+// member shares the Project with account and returns it.
+func (tr tracker) member(t *testing.T, account support.Account) support.Account {
+	t.Helper()
+	tr.srv.Share(t, tr.project.ID, account)
+	return account
+}
+
 func (tr tracker) do(t *testing.T, method, path string, body any) support.Response {
 	t.Helper()
 	return tr.srv.Do(t, method, tr.path+path, tr.account.AccessToken, body)
@@ -420,7 +427,7 @@ func TestTrackedRepositoryChanges(t *testing.T) {
 	tr.srv.Do(t, "DELETE", credential, tr.account.AccessToken, nil).Want(t, 204, nil)
 
 	viewer := tr
-	viewer.account = tr.srv.SignIn(t, biz.RoleViewer)
+	viewer.account = tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 	viewer.do(t, "GET", "", nil).Want(t, 200, nil)
 	viewer.do(t, "GET", "/"+repo.ID, nil).Want(t, 200, nil)
 	viewer.do(t, "POST", "/"+repo.ID+"/sync", nil).WantError(t, 403, "AUTH_FORBIDDEN")

@@ -29,7 +29,7 @@ type AuthRepo interface {
 	Sessions(context.Context, string) ([]Session, error)
 	RotateRefresh(context.Context, []byte, func(*Session) error) (revokedID string, err error)
 	Credentials(context.Context, string) (User, error)
-	Profile(context.Context, string) (Profile, error)
+	ProjectAccessReader
 	CreateSession(context.Context, Session, User) (bool, error)
 	ActiveSession(context.Context, string, string) (bool, error)
 	RevokeSession(context.Context, string, string) (bool, error)

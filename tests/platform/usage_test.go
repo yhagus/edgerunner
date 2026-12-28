@@ -48,7 +48,7 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 	other := c
 	other.project = createProject(t, srv, c.account, "other")
 	other.environment = createEnvironment(t, srv, other.account, other.project, environmentInput("dev")).ID
-	admin, colleague := srv.SignIn(t, biz.RoleAdmin), srv.NewAccount(t, biz.RoleQAEngineer)
+	admin, colleague := srv.SignIn(t, biz.RoleAdmin), c.member(t, srv.NewAccount(t, biz.RoleQAEngineer))
 
 	stack.ScriptRunner(t, fake.Script{Match: "With cache", Turn: []fake.Step{{Text: "Reading"}, {WaitFor: "time-passed"}, {Result: map[string]any{"num_turns": 3,
 		"usage": map[string]any{"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 2_000_000_000}}}}})
@@ -104,7 +104,8 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 	}
 
 	// A viewer sees the turn, but not what it cost.
-	viewer := srv.SignIn(t, biz.RoleViewer)
+	viewer := c.member(t, srv.SignIn(t, biz.RoleViewer))
+	srv.Share(t, other.project.ID, viewer, admin)
 	var seen chatTurn
 	srv.Do(t, "GET", c.threads()+"/"+thread.ID+"/turns/"+first.ID, viewer.AccessToken, nil).Want(t, 200, &seen)
 	if seen.Usage.CostUsd != 0 || seen.Usage.CostKnown || seen.Usage.InputTokens != 100 {
@@ -150,8 +151,13 @@ func TestUsageOfATurnThatIsDeletedWhileItRuns(t *testing.T) {
 	turn := c.send(t, c.thread(t).ID, c.account, "Keep going")
 	c.await(t, turn, func(turn chatTurn) bool { return len(turn.Items) > 0 })
 	c.srv.Do(t, "DELETE", "/api/v1/projects/"+c.project.ID, c.account.AccessToken, nil).Want(t, 204, nil)
+	// Nobody is a member of a Project that is gone.
+	if report := usage(t, c.srv, c.account, nil); len(report.Items) != 0 {
+		t.Errorf("usage for the former owner = %+v, want none", report)
+	}
+	admin := c.srv.SignIn(t, biz.RoleAdmin)
 	for deadline := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
-		report := usage(t, c.srv, c.account, url.Values{"projectIds": {c.project.ID}})
+		report := usage(t, c.srv, admin, url.Values{"projectIds": {c.project.ID}})
 		if len(report.Items) == 1 {
 			if totals := report.Items[0].Totals; totals.Turns != 1 || totals.TotalTokens != 120 || !totals.near(0.01) || totals.DurationMs <= 0 {
 				t.Errorf("usage = %+v, want that of the answer that was cut off", totals)

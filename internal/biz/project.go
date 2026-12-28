@@ -13,6 +13,9 @@ type Project struct {
 	CreatedAt, UpdatedAt    time.Time
 	ID                      string
 	Slug, Name, Description string
+	// Owner is nobody, with an empty ID, until an administrator assigns the
+	// Project to somebody.
+	Owner UserRef
 }
 
 // ProjectPatch lists the changes to a Project; nil fields stay as they are.
@@ -23,6 +26,9 @@ type ProjectRepo interface {
 	// Projects returns the Project with the given ID, or every Project
 	// ordered by name when id is empty.
 	Projects(ctx context.Context, id string) ([]Project, error)
+	// UserProjects returns the Projects that the user owns or is a member of,
+	// ordered by name.
+	UserProjects(ctx context.Context, userID string) ([]Project, error)
 	// InsertProject stores p and keeps it only if provision succeeds.
 	InsertProject(ctx context.Context, p Project, provision func() error) (Project, error)
 	UpdateProject(ctx context.Context, id string, patch ProjectPatch) (Project, error)
@@ -50,8 +56,8 @@ type ProjectUsecase struct {
 	Logger  *slog.Logger
 }
 
-// Create stores a new Project and its QA Asset repository. When either
-// fails, neither remains.
+// Create stores a new Project and its QA Asset repository, both by creator, who
+// owns the Project. When either fails, neither remains.
 func (uc ProjectUsecase) Create(ctx context.Context, p Project, creator AssetAuthor) (_ Project, err error) {
 	event := AuditEvent{Action: AuditProjectCreate, TargetType: TargetProject, Details: map[string]any{"slug": p.Slug, "name": p.Name}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -60,6 +66,7 @@ func (uc ProjectUsecase) Create(ctx context.Context, p Project, creator AssetAut
 		return Project{}, err
 	}
 	p.ID, event.TargetID = id.String(), id.String()
+	p.Owner = UserRef{ID: creator.UserID, Name: creator.Name}
 	return uc.Repo.InsertProject(ctx, p, func() error { return uc.Assets.Create(p.ID, creator) })
 }
 

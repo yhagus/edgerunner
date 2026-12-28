@@ -28,7 +28,8 @@ const (
 //
 // UsageService reports what the turns of all Chat Threads consumed. Every turn
 // that a worker started counts, however it ended. Usage stays when the turn,
-// its Chat Thread, Project or user is deleted.
+// its Chat Thread, Project or user is deleted. Callers get the usage of the
+// Projects that they own or are a member of; administrators get all of it.
 type UsageServiceClient interface {
 	// ListUsage adds up turns by Project, user or Chat Thread, the most tokens
 	// first.
@@ -59,7 +60,8 @@ func (c *usageServiceClient) ListUsage(ctx context.Context, in *ListUsageRequest
 //
 // UsageService reports what the turns of all Chat Threads consumed. Every turn
 // that a worker started counts, however it ended. Usage stays when the turn,
-// its Chat Thread, Project or user is deleted.
+// its Chat Thread, Project or user is deleted. Callers get the usage of the
+// Projects that they own or are a member of; administrators get all of it.
 type UsageServiceServer interface {
 	// ListUsage adds up turns by Project, user or Chat Thread, the most tokens
 	// first.

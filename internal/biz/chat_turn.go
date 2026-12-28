@@ -136,7 +136,7 @@ type ChatTurnRepo interface {
 	// ChatThread returns a thread of the Project, or NotFound.
 	ChatThread(ctx context.Context, projectID, id string) (ChatThread, error)
 	TargetEnvironments(ctx context.Context, projectID, id string) ([]TargetEnvironment, error)
-	Profile(ctx context.Context, userID string) (Profile, error)
+	ProjectAccessReader
 }
 
 // ChatTurnRunner executes the turns that ChatUsecase queues. A turn never runs
@@ -425,7 +425,7 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 	if turn.User.ID == "" {
 		return preparation{}, Forbidden
 	}
-	user, err := uc.Repo.Profile(ctx, turn.User.ID)
+	user, err := ProjectProfile(ctx, uc.Repo, turn.ProjectID, turn.User.ID)
 	if errors.Is(err, NotFound) || err == nil && !user.May("chat_threads:prompt") {
 		return preparation{}, Forbidden
 	}

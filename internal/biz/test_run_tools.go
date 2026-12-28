@@ -24,11 +24,6 @@ const (
 // testTag matches a tag as Playwright defines it.
 var testTag = regexp.MustCompile(`^@[A-Za-z0-9_:./-]{1,60}$`)
 
-// ProfileReader reads the current permissions of a user, as UserRepo does.
-type ProfileReader interface {
-	Profile(ctx context.Context, userID string) (Profile, error)
-}
-
 // ForTurn is a TurnTools: it makes run_playwright_ui, run_playwright_api and
 // browser_explore. Each call of the first two is a Test Run of the Project, linked to the Chat Thread, in a
 // runner of its own, because that of the turn is busy. It tests a copy of what
@@ -146,7 +141,7 @@ func (uc TestRunUsecase) beginForTurn(ctx, work context.Context, scope TurnScope
 		LaunchedBy: scope.User.ID, ChatThreadID: scope.ThreadID}
 	var run TestRun
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
-	user, err := uc.Users.Profile(ctx, scope.User.ID)
+	user, err := ProjectProfile(ctx, uc.Users, scope.ProjectID, scope.User.ID)
 	if errors.Is(err, NotFound) || err == nil && !user.May("test_runs:create") {
 		return turnRun{}, Forbidden
 	}

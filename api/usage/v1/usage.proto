@@ -11,7 +11,8 @@ option go_package = "api/usage/v1;usagev1";
 
 // UsageService reports what the turns of all Chat Threads consumed. Every turn
 // that a worker started counts, however it ended. Usage stays when the turn,
-// its Chat Thread, Project or user is deleted.
+// its Chat Thread, Project or user is deleted. Callers get the usage of the
+// Projects that they own or are a member of; administrators get all of it.
 service UsageService {
   // ListUsage adds up turns by Project, user or Chat Thread, the most tokens
   // first.
@@ -27,7 +28,8 @@ message UsageGroup {
   string id = 1;
   // The name of the Project or user, or the title of the Chat Thread. Empty
   // when it was deleted, for a thread without a title, and for callers without
-  // projects:read or chat_threads:read respectively.
+  // projects:read or chat_threads:read respectively. Administrators do not get
+  // the titles of Projects that are not shared with them.
   string name = 2;
   bool deleted = 3;
   // Set for a Chat Thread, also after it was deleted.

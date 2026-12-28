@@ -169,7 +169,7 @@ type ScheduledRunRepo interface {
 type ScheduledRunUsecase struct {
 	Repo    ScheduledRunRepo
 	Presets RunPresetUsecase
-	Users   ProfileReader
+	Users   ProjectAccessReader
 	Cipher  *SecretCipher
 	Audit   *Auditor
 	// AllowLocalWebhooks accepts webhooks on a loopback address, for tests.
@@ -398,7 +398,7 @@ func (uc ScheduledRunUsecase) launch(ctx context.Context, s ScheduledRun) (DueRe
 	default:
 		return DueResult{Outcome: DueSkipped, Reason: DuePreviousActive}, nil
 	}
-	reason, err := uc.checkOwner(ctx, s.Owner.ID)
+	reason, err := uc.checkOwner(ctx, s.ProjectID, s.Owner.ID)
 	if err != nil {
 		return DueResult{}, err
 	}
@@ -443,8 +443,9 @@ func scheduledMode(mode PlaywrightMode) PlaywrightMode {
 	return PlaywrightHeadless
 }
 
-// checkOwner returns why the user may not launch Test Runs now, or empty.
-func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, id string) (DueReason, error) {
+// checkOwner returns why the user may not launch Test Runs in the Project now, or
+// empty.
+func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, projectID, id string) (DueReason, error) {
 	if id == "" {
 		return DueOwnerDeleted, nil
 	}
@@ -456,8 +457,10 @@ func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, id string) (DueRea
 		return "", err
 	case !owner.Active():
 		return DueOwnerDeactivated, nil
-	case !owner.May("test_runs:create"):
+	}
+	access, err := FindProjectAccess(ctx, uc.Users, owner, projectID)
+	if errors.Is(err, NotFound) || err == nil && !access.May("test_runs:create") {
 		return DueOwnerNotPermitted, nil
 	}
-	return "", nil
+	return "", err
 }

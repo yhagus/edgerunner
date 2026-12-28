@@ -54,7 +54,7 @@ func TestRunPresetLifecycle(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	dev, stg := tr.environment(t, "dev"), tr.environment(t, "stg")
-	viewer := tr.srv.SignIn(t, biz.RoleViewer)
+	viewer := tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 	path := presetsPath(tr.project)
 
 	created := dev.preset(t, " Nightly ", map[string]any{"description": "All of it", "mode": "ui_headless", "tags": []string{"@regression"},

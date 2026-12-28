@@ -106,7 +106,7 @@ func TestRunPresetSignsIn(t *testing.T) {
 
 	// Who may not use a state cannot have a preset or a schedule do it.
 	p.stack.State.ReplaceGrants(t, biz.RoleViewer, "run_presets:update", "run_presets:read", "test_runs:create", "test_runs:read", "scheduled_runs:update")
-	limited := p.api.SignIn(t, biz.RoleViewer)
+	limited := p.member(t, p.api.SignIn(t, biz.RoleViewer))
 	p.api.Do(t, "POST", path+"/"+preset.ID+"/launch", limited.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
 	p.api.Do(t, "POST", testRunsPath(p.project), limited.AccessToken, map[string]any{"targetEnvironmentId": p.id, "mode": "api_only", "authStateId": state.ID}).WantError(t, 403, "AUTH_FORBIDDEN")
 	p.api.Do(t, "PATCH", path+"/"+preset.ID, limited.AccessToken, map[string]any{"authStateId": state.ID}).WantError(t, 403, "AUTH_FORBIDDEN")

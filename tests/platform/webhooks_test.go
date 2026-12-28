@@ -99,7 +99,7 @@ func TestFailedScheduledRunsAreReported(t *testing.T) {
 	db := stack.OpenDB(t)
 	dev := newTracker(t, stack.Start(t)).environment(t, "dev")
 	dev.createSecret(t, "QA_PASSWORD", envSecret).Want(t, 201, nil)
-	viewer := dev.srv.SignIn(t, biz.RoleViewer)
+	viewer := dev.member(t, dev.srv.SignIn(t, biz.RoleViewer))
 	receivers := map[string]*receiver{}
 	schedules := map[string]scheduledRun{}
 	for _, kind := range []string{"generic", "slack", "discord"} {
@@ -319,7 +319,7 @@ func TestDueTimesWithoutARunAreReported(t *testing.T) {
 	db := stack.OpenDB(t)
 	srv := stack.Start(t)
 	dev := newTracker(t, srv).environment(t, "dev")
-	admin, owner := srv.SignIn(t, biz.RoleAdmin), srv.NewAccount(t, biz.RoleQAEngineer)
+	admin, owner := srv.SignIn(t, biz.RoleAdmin), dev.member(t, srv.NewAccount(t, biz.RoleQAEngineer))
 	preset := dev.preset(t, "API", nil)
 	hook := newReceiver(t)
 	var s scheduledRun
