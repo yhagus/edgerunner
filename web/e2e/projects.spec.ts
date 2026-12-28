@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
+import { roleAccounts } from './support/accounts'
 import { holdRequests } from './support/held-requests'
-import { createProject } from './support/projects'
+import { createPrivateProject, createProject } from './support/projects'
 import { expect, test } from './support/test'
 
 function projectCard(page: Page, name: string) {
@@ -26,6 +27,7 @@ test('creates a Project, opens it and changes it', async ({ signIn }) => {
   await form.getByLabel('Description').fill('Licences and royalties')
   await form.getByRole('button', { name: 'Create' }).click()
 
+  await page.getByRole('searchbox', { name: 'Search Projects' }).fill(`rights-engine-${id}`)
   const card = projectCard(page, `rights-engine-${id}`)
   await expect(card).toContainText('Licences and royalties')
 
@@ -45,8 +47,9 @@ test('creates a Project, opens it and changes it', async ({ signIn }) => {
 })
 
 test('Back returns to Projects and Forward reopens the project', async ({ adminApi, signIn }) => {
-  const { name } = await createProject(adminApi)
-  const page = await signIn('qa_engineer', '/projects')
+  const { name, slug } = await createProject(adminApi)
+  const list = `/projects?search=${slug}`
+  const page = await signIn('qa_engineer', list)
   const link = page.getByRole('link', { name, exact: true })
   await link.click()
   const heading = page.getByRole('heading', { name, exact: true, level: 1 })
@@ -54,7 +57,7 @@ test('Back returns to Projects and Forward reopens the project', async ({ adminA
   const section = page.url()
 
   await page.goBack()
-  await expect(page).toHaveURL(/\/projects$/)
+  await expect(page).toHaveURL(list)
   await expect(link).toBeVisible()
   await page.goForward()
   await expect(page).toHaveURL(section)
@@ -78,11 +81,11 @@ test('explains that a short name is taken and keeps what was entered', async ({
 })
 
 test('stays open until the answer is there, so that it cannot close another form', async ({
-  adminApi,
+  apiAs,
   signIn,
 }) => {
-  const { id, name } = await createProject(adminApi)
-  const page = await signIn('qa_engineer', '/projects')
+  const { id, name, slug } = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
+  const page = await signIn('qa_engineer', `/projects?search=${slug}`)
   const saving = await holdRequests(page, 'PATCH', new RegExp(`/projects/${id}$`))
   await chooseAction(page, name, 'Edit')
   const form = page.getByRole('dialog', { name: `Edit ${name}` })
@@ -98,9 +101,9 @@ test('stays open until the answer is there, so that it cannot close another form
   await expect(projectCard(page, name)).toContainText('Licences')
 })
 
-test('shows why a deletion failed, however long the answer took', async ({ adminApi, signIn }) => {
-  const { id, name } = await createProject(adminApi)
-  const page = await signIn('qa_engineer', '/projects')
+test('shows why a deletion failed, however long the answer took', async ({ apiAs, signIn }) => {
+  const { id, name, slug } = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
+  const page = await signIn('qa_engineer', `/projects?search=${slug}`)
   const deleting = await holdRequests(page, 'DELETE', new RegExp(`/projects/${id}$`))
   await chooseAction(page, name, 'Delete')
   const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
@@ -113,9 +116,9 @@ test('shows why a deletion failed, however long the answer took', async ({ admin
   await expect(confirmation).toBeHidden()
 })
 
-test('names what a deleted Project takes with it', async ({ adminApi, signIn }) => {
-  const { id, name } = await createProject(adminApi)
-  const page = await signIn('qa_engineer', '/projects')
+test('names what a deleted Project takes with it', async ({ apiAs, signIn }) => {
+  const { id, name, slug } = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
+  const page = await signIn('qa_engineer', `/projects?search=${slug}`)
 
   await chooseAction(page, name, 'Delete')
   const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
@@ -137,7 +140,11 @@ test('lets a viewer look at Projects without changing them', async ({ adminApi, 
   const { name } = await createProject(adminApi)
   const page = await signIn('viewer')
 
-  await page.getByRole('link', { name: 'Projects' }).click()
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Projects' })
+    .click()
+  await page.getByRole('searchbox', { name: 'Search Projects' }).fill(name)
   await expect(projectCard(page, name)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create Project' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
