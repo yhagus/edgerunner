@@ -394,7 +394,7 @@ func TestSkippedDueTimeIsNotReported(t *testing.T) {
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{{WaitFor: "go on"}}})
 	s := dev.schedule(t, dev.preset(t, "Slow", nil), "Slow", map[string]any{"webhook": map[string]any{"kind": "generic", "url": hook.URL}})
 	makeDue(t, db, s.ID, time.Now())
-	dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool { return s.LastRun != nil })
+	dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool { return s.LastDue != nil }) // Its run is there a moment earlier.
 	makeDue(t, db, s.ID, time.Now())
 	if got := dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool { return s.LastDue.Outcome == "skipped" }); got.Webhook.LastDelivery != nil {
 		t.Errorf("delivery = %+v, want none", got.Webhook.LastDelivery)
