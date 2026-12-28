@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The Chat Threads of a Project, as links. */
+/** The Chat Threads that the user has in a Project, as links. */
 defineProps<{
   /** Undefined while they load. */
   threads: ChatThread[] | undefined
@@ -48,17 +48,16 @@ const projectId = useProject().value.id
               class="flex items-center gap-1 text-xs text-muted"
             >
               <UIcon name="i-lucide-clock" class="shrink-0" />
-              <span class="truncate">{{ thread.activeTurn.user.name }} is waiting</span>
+              <span class="truncate">Waiting</span>
             </span>
             <span
               v-else-if="thread.activeTurn"
               class="flex items-center gap-1 text-xs text-primary"
             >
               <UIcon name="i-lucide-loader-circle" class="shrink-0 animate-spin" />
-              <span class="truncate">{{ thread.activeTurn.user.name }} is working</span>
+              <span class="truncate">Working</span>
             </span>
             <span v-else class="block truncate text-xs text-muted">
-              {{ thread.createdBy.name }} ·
               <NuxtTime :datetime="thread.updatedAt" relative numeric="auto" title />
             </span>
           </NuxtLink>

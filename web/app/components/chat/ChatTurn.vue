@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** One prompt with everything the agent did about it. */
+/**
+ * One prompt with everything the agent did about it. It names who sent it: in a
+ * thread from before they were private, that can be somebody else.
+ */
 const props = defineProps<{
   turn: ChatTurn
   /** Whether the turn ends while the user watches, so that a failure is news to screen readers. */

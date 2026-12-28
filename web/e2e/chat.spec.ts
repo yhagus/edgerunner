@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { createAccount, logIn, newAccount, roleAccounts } from './support/accounts'
-import { createChatStage } from './support/chats'
+import { changeRole, createAccount, newAccount, roleAccounts } from './support/accounts'
+import { createChatStage, setChatThreadCreator } from './support/chats'
 import { createEmptyGitRemote } from './support/git-remote'
-import { createSyncedRepository, shareProject } from './support/projects'
+import { createSyncedRepository } from './support/projects'
 import { holdRequests } from './support/held-requests'
 import { createQaAsset, updateQaAsset } from './support/qa-assets'
 import { runnerRequests, scriptRunner, signalRunner } from './support/runner'
@@ -34,12 +34,13 @@ async function sendPrompt(page: Page, prompt: string) {
   await page.getByRole('button', { name: 'Send' }).click()
 }
 
-test('everyone watches the answer grow before the turn ends', async ({
+test('every device of the creator shows the answer grow before the turn ends', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Look at the cart')
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
@@ -53,21 +54,21 @@ test('everyone watches the answer grow before the turn ends', async ({
       { text: 'It has no limit.' },
     ],
   })
-  const [engineer, viewer] = await Promise.all([
+  const [laptop, phone] = await Promise.all([
     signIn('qa_engineer', chat.path),
-    signIn('viewer', chat.path),
+    signIn('qa_engineer', chat.path),
   ])
-  await expect(viewer.getByText('No prompt yet')).toBeVisible()
-  await chooseAuthProfile(engineer, chat.authProfile.name)
-  await sendPrompt(engineer, prompt)
+  await expect(phone.getByText('No prompt yet')).toBeVisible()
+  await chooseAuthProfile(laptop, chat.authProfile.name)
+  await sendPrompt(laptop, prompt)
 
-  for (const page of [engineer, viewer]) {
+  for (const page of [laptop, phone]) {
     await expect(turn(page, 1)).toContainText('Quinn Engineer')
     await expect(turn(page, 1).getByText('I will read', { exact: true })).toBeVisible()
-    await expect(page.getByText('The agent is working for Quinn Engineer')).toBeVisible()
+    await expect(page.getByText('The agent is working', { exact: true })).toBeVisible()
   }
   await signalRunner(stack.runnerDirectory, `${prompt} 1`)
-  for (const page of [engineer, viewer]) {
+  for (const page of [laptop, phone]) {
     await expect(turn(page, 1).getByText('the cart first.')).toBeVisible()
     const activity = turn(page, 1).getByRole('button', { name: '2 tool calls' })
     await expect(activity).toHaveAttribute('aria-expanded', 'false')
@@ -75,23 +76,24 @@ test('everyone watches the answer grow before the turn ends', async ({
     await expect(turn(page, 1).getByRole('button', { name: 'Glob src/*.ts' })).toBeVisible()
     await turn(page, 1).getByRole('button', { name: 'Read src/cart.ts' }).click()
     await expect(turn(page, 1).getByText('const items = []')).toBeVisible()
-    await expect(page.getByText('The agent is working for Quinn Engineer')).toBeVisible()
+    await expect(page.getByText('The agent is working', { exact: true })).toBeVisible()
   }
   await signalRunner(stack.runnerDirectory, `${prompt} 2`)
-  for (const page of [engineer, viewer]) {
+  for (const page of [laptop, phone]) {
     await expect(turn(page, 1).getByText('It has no limit.')).toBeVisible()
     await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
     await expect(turn(page, 1).getByText(/tokens read/)).toHaveCount(0)
-    await expect(page.getByText('The agent is working for Quinn Engineer')).toBeHidden()
+    await expect(page.getByText('The agent is working', { exact: true })).toBeHidden()
   }
 })
 
 test('an answer that starts before the prompt is confirmed stays', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Look at the cart')
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
@@ -111,10 +113,11 @@ test('an answer that starts before the prompt is confirmed stays', async ({
 
 test('new text does not pull a reader back who has just scrolled up', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Look at the cart')
   const lines = Array.from({ length: 60 }, (_, index) => `Line ${index + 1}.`)
   await scriptRunner(stack.runnerDirectory, {
@@ -126,7 +129,7 @@ test('new text does not pull a reader back who has just scrolled up', async ({
       { waitFor: `${prompt} 2` },
     ],
   })
-  const page = await signIn('viewer', chat.path)
+  const page = await signIn('qa_engineer', chat.path)
   await chat.sendPrompt(prompt)
   await expect(page.getByText('Line 60.')).toBeInViewport()
 
@@ -143,12 +146,13 @@ test('new text does not pull a reader back who has just scrolled up', async ({
   await signalRunner(stack.runnerDirectory, `${prompt} 2`)
 })
 
-test('a watcher who loses the connection misses and repeats nothing', async ({
+test('a reader who loses the connection misses and repeats nothing', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Count')
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
@@ -161,7 +165,7 @@ test('a watcher who loses the connection misses and repeats nothing', async ({
       { waitFor: `${prompt} 3` },
     ],
   })
-  const page = await signIn('viewer', chat.path)
+  const page = await signIn('qa_engineer', chat.path)
   await chat.sendPrompt(prompt)
   await expect(turn(page, 1).getByText('one')).toBeVisible()
 
@@ -172,28 +176,26 @@ test('a watcher who loses the connection misses and repeats nothing', async ({
   await signalRunner(stack.runnerDirectory, `${prompt} 2`)
   await expect(turn(page, 1).getByText('three')).toBeVisible()
 
-  await expect(page.getByText('The agent is working for Administrator')).toBeVisible()
+  await expect(page.getByText('The agent is working', { exact: true })).toBeVisible()
   await expect(turn(page, 1).getByText(/^(one|two|three)$/)).toHaveText(['one', 'two', 'three'])
   await signalRunner(stack.runnerDirectory, `${prompt} 3`)
   await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
   await expect(turn(page, 1).getByText(/^(one|two|three)$/)).toHaveText(['one', 'two', 'three'])
 })
 
-test('a teammate goes on with a thread using an Auth Profile of their own', async ({
+test('the creator goes on with an old thread of several users, using their own Auth Profile', async ({
   adminApi,
-  playwright,
+  engineerApi,
   signIn,
   stack,
 }) => {
   const chat = await createChatStage(adminApi)
   await chat.sendPrompt(uniqueText('Look at the cart'))
   await chat.waitUntilIdle()
+  await setChatThreadCreator(chat.thread.id, roleAccounts.qa_engineer)
   const authToken = `sk-own-${randomUUID()}`
   const ownProfile = uniqueText('Own gateway')
-  const engineerApi = await playwright.request.newContext({ baseURL: stack.url })
-  const { accessToken } = await logIn(engineerApi, roleAccounts.qa_engineer)
   const created = await engineerApi.post('/api/v1/auth-profiles/personal', {
-    headers: { Authorization: `Bearer ${accessToken}` },
     data: {
       name: ownProfile,
       baseUrl: 'https://own.example.com',
@@ -203,7 +205,6 @@ test('a teammate goes on with a thread using an Auth Profile of their own', asyn
     },
   })
   expect(created.status(), await created.text()).toBe(201)
-  await engineerApi.dispose()
 
   const page = await signIn('qa_engineer', chat.path)
   await expect(turn(page, 1)).toContainText('Administrator')
@@ -228,32 +229,36 @@ test('a teammate goes on with a thread using an Auth Profile of their own', asyn
   await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('claude-opus')
 })
 
-test('a teammate goes on with a thread using an Agent Profile of their own', async ({
+test('the creator goes on with an old thread of several users, using their own Agent Profile', async ({
   adminApi,
   apiAs,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
-  const [starter, teammate] = await Promise.all(
-    ['Sari Starter', 'Tono Teammate'].map((name) =>
+  const [creator, formerTeammate] = await Promise.all(
+    ['Citra Creator', 'Tono Teammate'].map((name) =>
       createAccount(adminApi, newAccount(name), 'qa_engineer'),
     ),
   )
-  if (!starter || !teammate) throw new Error('an account is missing')
-  await shareProject(adminApi, chat.project.id, starter, teammate)
-  const starterApi = await apiAs(starter)
-  const teammateApi = await apiAs(teammate)
-  await starterApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Dutch.' } })
-  await teammateApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Thai.' } })
+  if (!creator || !formerTeammate) throw new Error('an account is missing')
+  const creatorApi = await apiAs(creator)
+  const teammateApi = await apiAs(formerTeammate)
+  await teammateApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Dutch.' } })
+  await creatorApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Thai.' } })
+  const chat = await createChatStage(adminApi, {
+    creatorApi: teammateApi,
+    members: [creator, formerTeammate],
+  })
   const [firstPrompt, nextPrompt] = [uniqueText('Look at the cart'), uniqueText('Go on')]
-  await chat.sendPrompt(firstPrompt, starterApi)
+  await chat.sendPrompt(firstPrompt)
   await chat.waitUntilIdle()
+  await setChatThreadCreator(chat.thread.id, creator)
 
-  const page = await signIn(teammate, chat.path)
+  const page = await signIn(creator, chat.path)
+  await expect(turn(page, 1)).toContainText('Tono Teammate')
   await chooseAuthProfile(page, chat.authProfile.name)
   await sendPrompt(page, nextPrompt)
-  await expect(turn(page, 2)).toContainText('Tono Teammate')
+  await expect(turn(page, 2)).toContainText('Citra Creator')
   await expect(turn(page, 2).getByText(`You said: ${nextPrompt}`)).toBeVisible()
 
   const [first] = await runnerRequests(stack.runnerDirectory, firstPrompt)
@@ -264,12 +269,13 @@ test('a teammate goes on with a thread using an Agent Profile of their own', asy
   expect(JSON.stringify(next)).not.toContain('Answer in Dutch.')
 })
 
-test('keeps the prompt of a user who was too late, and names who is busy', async ({
+test('keeps a prompt that another device was faster with', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const busyPrompt = uniqueText('Take your time')
   await scriptRunner(stack.runnerDirectory, {
     match: busyPrompt,
@@ -277,13 +283,14 @@ test('keeps the prompt of a user who was too late, and names who is busy', async
   })
   const page = await signIn('qa_engineer', chat.path)
   await chooseAuthProfile(page, chat.authProfile.name)
-  // Two users send at the same moment: this page does not know of the other turn yet.
+  // Two devices send at the same moment: this page does not know of the other turn yet.
   stack.dashboard.cutEventStreams({ refusals: Infinity })
   await chat.sendPrompt(busyPrompt)
   await sendPrompt(page, 'My own question')
 
   const alert = page.getByRole('alert').filter({ hasText: 'The agent is working' })
-  await expect(alert).toContainText('Administrator')
+  await expect(alert).toBeVisible()
+  await expect(alert).not.toContainText('Quinn Engineer')
   await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('My own question')
 
   await expect(turn(page, 1)).toContainText(busyPrompt)
@@ -295,12 +302,13 @@ test('keeps the prompt of a user who was too late, and names who is busy', async
   await expect(turn(page, 2).getByText('You said: My own question')).toBeVisible()
 })
 
-test('a teammate cancels a turn, and what the agent did is kept', async ({
+test('cancels a turn of another device, and what the agent did is kept', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Never end')
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
@@ -317,11 +325,11 @@ test('a teammate cancels a turn, and what the agent did is kept', async ({
   await expect(page.getByRole('button', { name: 'Cancel turn' })).toBeHidden()
 })
 
-test('says why a turn failed', async ({ adminApi, signIn, stack }) => {
-  const chat = await createChatStage(adminApi)
+test('says why a turn failed', async ({ adminApi, engineerApi, signIn, stack }) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Fall over')
   await scriptRunner(stack.runnerDirectory, { match: prompt, turn: [{ crash: true }] })
-  const page = await signIn('viewer', chat.path)
+  const page = await signIn('qa_engineer', chat.path)
   await expect(page.getByText('No prompt yet')).toBeVisible()
   await chat.sendPrompt(prompt)
 
@@ -339,10 +347,11 @@ test('says why a turn failed', async ({ adminApi, signIn, stack }) => {
 
 test('retries the last failed prompt with its files only when the draft is empty', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const page = await signIn('qa_engineer', chat.path)
   await chooseAuthProfile(page, chat.authProfile.name)
   const prompt = uniqueText('Retry this file')
@@ -373,10 +382,14 @@ test('retries the last failed prompt with its files only when the draft is empty
   expect(requests[1]?.stdin).toBe(requests[0]?.stdin)
 })
 
-test('stops asking for a Chat Thread that the user has left', async ({ adminApi, signIn }) => {
-  const chat = await createChatStage(adminApi)
+test('stops asking for a Chat Thread that the user has left', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+}) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const thread = new RegExp(`/chat-threads/${chat.thread.id}$`)
-  const page = await signIn('viewer')
+  const page = await signIn('qa_engineer')
   await page.clock.install()
   // Makes the page load everything again, which fails when the user is gone.
   await page.route(/\/chat-threads\/[^/]+\/events/, (route) =>
@@ -404,10 +417,11 @@ test('stops asking for a Chat Thread that the user has left', async ({ adminApi,
 
 test('attributes QA Assets that the agent wrote to the user and the thread', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Write a test')
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
@@ -429,10 +443,11 @@ test('attributes QA Assets that the agent wrote to the user and the thread', asy
 
 test('shows which files of the agent clashed or were left out', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const path = 'tests/api/price.spec.ts'
   await createQaAsset(adminApi, chat.project.id, path, 'export const price = 1\n')
   const prompt = uniqueText('Change the price')
@@ -445,7 +460,7 @@ test('shows which files of the agent clashed or were left out', async ({
       { waitFor: prompt },
     ],
   })
-  const page = await signIn('viewer', chat.path)
+  const page = await signIn('qa_engineer', chat.path)
   await chat.sendPrompt(prompt)
   await expect(turn(page, 1).getByText('Written')).toBeVisible()
   await updateQaAsset(adminApi, chat.project.id, path, 'export const price = 3\n')
@@ -462,10 +477,11 @@ test('shows which files of the agent clashed or were left out', async ({
 
 test('a citation opens the lines of the commit that the agent saw', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const remote = await createEmptyGitRemote(stack.storage)
   const lines = Array.from({ length: 300 }, (_, index) => `const line${index + 1} = 0\n`)
   const commit = await remote.commit('main', {
@@ -479,7 +495,7 @@ test('a citation opens the lines of the commit that the agent saw', async ({
     match: prompt,
     turn: [{ text: `The limit is in ${citation}, see also \`${name}/README.md:1\`.` }],
   })
-  const page = await signIn('viewer', chat.path)
+  const page = await signIn('qa_engineer', chat.path)
   await chat.sendPrompt(prompt)
 
   await expect(turn(page, 1).getByRole('link', { name: `${name}/README.md:1` })).toBeVisible()
@@ -495,8 +511,12 @@ test('a citation opens the lines of the commit that the agent saw', async ({
 })
 
 /** Creates a thread in a Project with one repository, which has a branch and an older commit. */
-async function createStageWithBranches(adminApi: APIRequestContext, storage: string) {
-  const chat = await createChatStage(adminApi)
+async function createStageWithBranches(
+  adminApi: APIRequestContext,
+  creatorApi: APIRequestContext,
+  storage: string,
+) {
+  const chat = await createChatStage(adminApi, { creatorApi })
   const remote = await createEmptyGitRemote(storage)
   const olderCommit = await remote.commit('main', { 'src/old.ts': 'export {}\n' })
   await remote.commit('main', { 'src/new.ts': 'export {}\n' })
@@ -524,7 +544,7 @@ test('uses a different default branch for each repository in the selected enviro
     defaults.push({ branch, commit, name: repository.name })
   }
 
-  const page = await signIn('qa_engineer', chat.path)
+  const page = await signIn('admin', chat.path)
   await page.getByRole('button', { name: /Prompt settings/ }).click()
   await page.getByRole('button', { name: 'Branches' }).click()
   const opened = page.waitForEvent('popup')
@@ -546,8 +566,12 @@ test('uses a different default branch for each repository in the selected enviro
   }
 })
 
-test('overrides a branch for one thread', async ({ adminApi, signIn, stack }) => {
-  const { chat, repositoryName } = await createStageWithBranches(adminApi, stack.storage)
+test('overrides a branch for one thread', async ({ adminApi, engineerApi, signIn, stack }) => {
+  const { chat, repositoryName } = await createStageWithBranches(
+    adminApi,
+    engineerApi,
+    stack.storage,
+  )
   const page = await signIn('qa_engineer', chat.path)
   await chooseAuthProfile(page, chat.authProfile.name)
 
@@ -561,16 +585,17 @@ test('overrides a branch for one thread', async ({ adminApi, signIn, stack }) =>
   await expect(turn(page, 1)).toContainText('Read the login')
   await expect(turn(page, 1)).not.toContainText('feature/login')
 
-  // The thread keeps it, for teammates too.
-  const teammate = await signIn('admin', chat.path)
-  await teammate.getByRole('button', { name: /Prompt settings/ }).click()
-  await teammate.getByRole('button', { name: '1 override' }).click()
-  await expect(branchPicker(teammate, repositoryName)).toContainText('feature/login')
+  // The thread keeps it, for other devices too.
+  const phone = await signIn('qa_engineer', chat.path)
+  await phone.getByRole('button', { name: /Prompt settings/ }).click()
+  await phone.getByRole('button', { name: '1 override' }).click()
+  await expect(branchPicker(phone, repositoryName)).toContainText('feature/login')
 })
 
-test('lets the agent read an older commit', async ({ adminApi, signIn, stack }) => {
+test('lets the agent read an older commit', async ({ adminApi, engineerApi, signIn, stack }) => {
   const { chat, olderCommit, repositoryName } = await createStageWithBranches(
     adminApi,
+    engineerApi,
     stack.storage,
   )
   const page = await signIn('qa_engineer', chat.path)
@@ -585,12 +610,16 @@ test('lets the agent read an older commit', async ({ adminApi, signIn, stack }) 
   await sendPrompt(page, 'Read the older code')
 
   await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
-  const history = await adminApi.get(`${chat.apiPath}/turns`)
+  const history = await engineerApi.get(`${chat.apiPath}/turns`)
   expect((await history.json()).items[0].repositories[0].commit).toBe(olderCommit)
 })
 
-test('names the repositories whose code the agent cannot read', async ({ adminApi, signIn }) => {
-  const chat = await createChatStage(adminApi)
+test('names the repositories whose code the agent cannot read', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+}) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const data = { name: 'Backend', remoteUrl: 'file:///no/such/repository.git' }
   const created = await adminApi.post(`/api/v1/projects/${chat.project.id}/tracked-repositories`, {
     data,
@@ -608,9 +637,10 @@ test('names the repositories whose code the agent cannot read', async ({ adminAp
 
 test('sends the first prompt from the project chat with history hidden', async ({
   adminApi,
+  engineerApi,
   signIn,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const page = await signIn('qa_engineer', `/projects/${chat.project.id}/chat`)
   await page.getByRole('button', { name: 'Hide sidebar' }).click()
   await expect(page.getByRole('navigation', { name: 'Chat Threads' })).toBeHidden()
@@ -628,9 +658,10 @@ test('sends the first prompt from the project chat with history hidden', async (
 
 test('retries a rejected first prompt in the same thread with its settings', async ({
   adminApi,
+  engineerApi,
   signIn,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const page = await signIn('qa_engineer', `/projects/${chat.project.id}/chat`)
   await chooseAuthProfile(page, chat.authProfile.name)
   await page.getByRole('combobox', { name: 'Model' }).click()
@@ -659,8 +690,8 @@ test('retries a rejected first prompt in the same thread with its settings', asy
   await expect(page).toHaveURL(url)
 })
 
-test('starts, renames and deletes a thread', async ({ adminApi, signIn }) => {
-  const chat = await createChatStage(adminApi)
+test('starts, renames and deletes a thread', async ({ adminApi, engineerApi, signIn }) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const page = await signIn('qa_engineer', `/projects/${chat.project.id}`)
   const threads = page.getByRole('navigation', { name: 'Chat Threads' })
   await expect(threads.getByRole('link', { name: 'Cart review' })).toBeVisible()
@@ -675,33 +706,45 @@ test('starts, renames and deletes a thread', async ({ adminApi, signIn }) => {
   await expect(threads.getByRole('link', { name: 'Which risks has the login?' })).toBeVisible()
   await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
 
-  const viewer = await signIn('viewer', new URL(page.url()).pathname)
-  await expect(turn(viewer, 1)).toBeVisible()
+  const phone = await signIn('qa_engineer', new URL(page.url()).pathname)
+  await expect(turn(phone, 1)).toBeVisible()
   await page.getByRole('button', { name: 'Actions for this Chat Thread' }).click()
   await page.getByRole('menuitem', { name: 'Rename' }).click()
   const rename = page.getByRole('dialog', { name: 'Rename Chat Thread' })
   await rename.getByLabel('Title').fill('Login risks')
   await rename.getByRole('button', { name: 'Save' }).click()
   await expect(threads.getByRole('link', { name: 'Login risks' })).toBeVisible()
-  await expect(viewer.getByRole('heading', { name: 'Login risks' })).toBeVisible()
+  await expect(phone.getByRole('heading', { name: 'Login risks' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Actions for this Chat Thread' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Delete Chat Thread' }).click()
   await expect(threads.getByRole('link', { name: 'Login risks' })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Prompt' })).toBeVisible()
-  await expect(viewer.getByText('This Chat Thread no longer exists')).toBeVisible()
+  await expect(phone.getByText('This Chat Thread no longer exists')).toBeVisible()
 })
 
-test('a viewer reads and watches only', async ({ adminApi, signIn, stack }) => {
-  const chat = await createChatStage(adminApi)
+test('a creator whose role no longer allows prompts reads and watches only', async ({
+  adminApi,
+  apiAs,
+  signIn,
+  stack,
+}) => {
+  const account = await createAccount(adminApi, newAccount('Rina Reader'), 'qa_engineer')
+  const chat = await createChatStage(adminApi, {
+    creatorApi: await apiAs(account),
+    members: [account],
+  })
   const prompt = uniqueText('Look around')
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
     turn: [{ text: 'Looking' }, { waitFor: prompt }],
   })
   await chat.sendPrompt(prompt)
-  const page = await signIn('viewer', `/projects/${chat.project.id}`)
+  const engineer = await signIn(account, chat.path)
+  await expect(turn(engineer, 1).getByText('Looking')).toBeVisible()
+  await changeRole(adminApi, account, 'viewer')
+  const page = await signIn(account, `/projects/${chat.project.id}`)
   await page.getByRole('link', { name: /Cart review/ }).click()
 
   await expect(turn(page, 1).getByText('Looking')).toBeVisible()
@@ -714,12 +757,61 @@ test('a viewer reads and watches only', async ({ adminApi, signIn, stack }) => {
   await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
 })
 
+test('hides a Chat Thread from every other member, even with a known link', async ({
+  adminApi,
+  apiAs,
+  engineerApi,
+  signIn,
+}) => {
+  const owner = await createAccount(adminApi, newAccount('Oki Owner'), 'qa_engineer')
+  const chat = await createChatStage(adminApi, {
+    creatorApi: engineerApi,
+    ownerApi: await apiAs(owner),
+    members: [roleAccounts.admin],
+  })
+  const prompt = uniqueText('Look at the cart')
+  await chat.sendPrompt(prompt)
+  await chat.waitUntilIdle()
+
+  for (const account of [owner, roleAccounts.viewer, roleAccounts.admin]) {
+    const page = await signIn(account, chat.path)
+    await expect(page.getByText('This Chat Thread no longer exists')).toBeVisible()
+    await expect(page.getByText('or it is not one of yours')).toBeVisible()
+    await expect(page.getByText('No chats yet')).toBeVisible()
+    await expect(page.getByText('Cart review')).toHaveCount(0)
+    await expect(page.getByText(prompt)).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Actions for this Chat Thread' })).toHaveCount(0)
+  }
+  const creator = await signIn('qa_engineer', chat.path)
+  await expect(turn(creator, 1)).toContainText(prompt)
+})
+
+test('says that chats are private, and lists them without names', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+}) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
+  const page = await signIn('qa_engineer', `/projects/${chat.project.id}/chat`)
+
+  await expect(page.getByText('Only you can see your chats')).toBeVisible()
+  const link = page.getByRole('link', { name: /Cart review/ })
+  await expect(link).toBeVisible()
+  await expect(link).not.toContainText('Quinn Engineer')
+  await page.getByRole('button', { name: 'New Chat Thread' }).click()
+  await expect(page.getByRole('dialog', { name: 'New Chat Thread' })).toContainText(
+    'Only you can open it',
+  )
+})
+
 test('hostile text of the agent loads nothing and runs nothing', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = uniqueText('Read the web page')
   const hostile = [
     '![pixel](https://evil.example/pixel.png)',
@@ -736,7 +828,7 @@ test('hostile text of the agent loads nothing and runs nothing', async ({
       { text: 'The end' },
     ],
   })
-  const page = await signIn('viewer', chat.path)
+  const page = await signIn('qa_engineer', chat.path)
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   await chat.sendPrompt(prompt)
@@ -762,10 +854,11 @@ test('hostile text of the agent loads nothing and runs nothing', async ({
 
 test('sends a screenshot and notes to the model and reopens them from history', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const page = await signIn('qa_engineer', chat.path)
   await chooseAuthProfile(page, chat.authProfile.name)
   const prompt = uniqueText('Compare the screenshot to the expected result')
@@ -794,7 +887,7 @@ test('sends a screenshot and notes to the model and reopens them from history', 
     source: { type: 'base64', media_type: 'image/png', data: png },
   })
   expect(request.stdin).toContain('Add two items')
-  const history = await adminApi.get(`${chat.apiPath}/turns`)
+  const history = await engineerApi.get(`${chat.apiPath}/turns`)
   expect((await history.json()).items[0].attachments[0]).not.toHaveProperty('data')
   await page.reload()
   const download = page.waitForEvent('download')
@@ -809,9 +902,10 @@ test('sends a screenshot and notes to the model and reopens them from history', 
 
 test('pastes and removes a screenshot and rejects oversized text without losing the draft', async ({
   adminApi,
+  engineerApi,
   signIn,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const page = await signIn('qa_engineer', chat.path)
   await page.setViewportSize({ width: 390, height: 844 })
   const prompt = page.getByRole('textbox', { name: 'Prompt' })

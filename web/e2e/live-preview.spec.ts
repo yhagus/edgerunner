@@ -41,8 +41,12 @@ async function launchWatchedRun(adminApi: APIRequestContext, runnerDirectory: st
  * Creates a Chat Thread with a long answer, whose agent opens a browser at the
  * signal `open` and closes it at `close`.
  */
-async function createExploringChat(adminApi: APIRequestContext, runnerDirectory: string) {
-  const chat = await createChatStage(adminApi)
+async function createExploringChat(
+  adminApi: APIRequestContext,
+  creatorApi: APIRequestContext,
+  runnerDirectory: string,
+) {
+  const chat = await createChatStage(adminApi, { creatorApi })
   const prompt = `Explore the shop ${randomUUID().slice(0, 8)}`
   const paragraphs = Array.from(
     { length: 40 },
@@ -260,10 +264,11 @@ test('slow motion of a Test Run reaches the API', async ({ adminApi, signIn, sta
 
 test('the browser of the agent opens beside the conversation and closes again', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createExploringChat(adminApi, stack.runnerDirectory)
+  const chat = await createExploringChat(adminApi, engineerApi, stack.runnerDirectory)
   const page = await signIn('qa_engineer', chat.path)
   await page.setViewportSize({ width: 1280, height: 720 })
   await chat.sendPrompt(chat.prompt)
@@ -302,17 +307,18 @@ test('the browser of the agent opens beside the conversation and closes again', 
   await chat.signal('close')
   await expect(preview).toBeHidden()
   expect(Math.abs((await middleOf(reading)) - readingAgainAt)).toBeLessThan(5)
-  await expect(page.getByText('The agent is working for Administrator')).toBeVisible()
+  await expect(page.getByText('The agent is working', { exact: true })).toBeVisible()
   await chat.signal('over')
 })
 
 test('on a phone the conversation stays usable below the browser', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createExploringChat(adminApi, stack.runnerDirectory)
-  const page = await signIn('viewer', chat.path)
+  const chat = await createExploringChat(adminApi, engineerApi, stack.runnerDirectory)
+  const page = await signIn('qa_engineer', chat.path)
   await page.setViewportSize({ width: 390, height: 844 })
   await chat.sendPrompt(chat.prompt)
   const conversation = page.getByRole('region', { name: 'Conversation' })
@@ -342,10 +348,11 @@ test('on a phone the conversation stays usable below the browser', async ({
 
 test('a prompt in slow motion slows the browser of the agent down', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createExploringChat(adminApi, stack.runnerDirectory)
+  const chat = await createExploringChat(adminApi, engineerApi, stack.runnerDirectory)
   const page = await signIn('qa_engineer', chat.path)
   await page.getByRole('button', { name: /Prompt settings/ }).click()
   await page.getByRole('combobox', { name: 'Auth Profile' }).click()

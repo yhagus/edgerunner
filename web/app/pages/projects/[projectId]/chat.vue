@@ -42,7 +42,7 @@ const { threads, updateThread, removeThread } = useChatThreadList()
       </h2>
       <ChatComposer :turns="[]" :is-busy="false" @created="updateThread" />
       <p class="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
-        <UIcon name="i-lucide-users" /> Chats are shared with the project team
+        <UIcon name="i-lucide-lock" /> Only you can see your chats
       </p>
     </div>
   </div>
@@ -52,6 +52,10 @@ const { threads, updateThread, removeThread } = useChatThreadList()
     class="flex-1"
     icon="i-lucide-messages-square"
     :title="threads?.length === 0 ? 'No Chat Threads yet' : 'Open a project chat'"
-    description="Choose a chat from the sidebar to read along and watch the agent work."
+    :description="
+      threads?.length === 0
+        ? 'Your access to this Project does not allow starting one.'
+        : 'Choose one of your chats from the sidebar to read it.'
+    "
   />
 </template>

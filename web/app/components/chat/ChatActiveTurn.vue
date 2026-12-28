@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { describeError } from '~/api/api-error'
 
-/** Names who keeps the agent busy, and lets users who may prompt cancel the turn. */
+/** Says that the agent is busy, and lets the user cancel the turn if their role allows it. */
 const props = defineProps<{ turn: ChatTurn; cancel: (turnId: string) => Promise<void> }>()
 
 const { can } = useProjectPermissions()
@@ -31,10 +31,10 @@ const isQueued = computed(() => props.turn.status === 'queued')
     <div role="status" class="min-w-0 flex-1 wrap-anywhere">
       <template v-if="isCancelling">Stopping the agent…</template>
       <template v-else-if="isQueued">
-        The prompt of {{ turn.user.name }} is queued
+        The prompt is queued
         <RunnerWait v-if="turn.waitingForRunnerSince" :since="turn.waitingForRunnerSince" />
       </template>
-      <template v-else>The agent is working for {{ turn.user.name }}</template>
+      <template v-else>The agent is working</template>
     </div>
     <UButton
       v-if="can('chat_threads:prompt')"

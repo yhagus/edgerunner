@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { createAccount, newAccount, roleAccounts } from './support/accounts'
 import { changeDatabase } from './support/database'
+import { createChatThread } from './support/chats'
 import { createPrivateProject, shareProject } from './support/projects'
 import { createTargetEnvironment } from './support/target-environments'
 import { expect, test } from './support/test'
@@ -85,10 +86,13 @@ test('refuses an administrator outside a Project its chats and forms', async ({
   apiAs,
   signIn,
 }) => {
-  const project = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
+  const ownerApi = await apiAs(roleAccounts.qa_engineer)
+  const project = await createPrivateProject(ownerApi)
+  const environment = await createTargetEnvironment(ownerApi, project.id, { name: 'staging' })
+  const thread = await createChatThread(ownerApi, environment, 'Cart review')
   const page = await signIn('admin')
 
-  for (const path of ['chat', 'test-runs/new', 'qa-findings/new']) {
+  for (const path of ['chat', `chat/${thread.id}`, 'test-runs/new', 'qa-findings/new']) {
     await page.goto(`/projects/${project.id}/${path}`)
     await expect(page.getByText('You do not have access to this page')).toBeVisible()
     await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0)

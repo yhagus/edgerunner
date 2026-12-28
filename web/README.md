@@ -273,7 +273,8 @@ Agent turns and Test Runs use fake runners: script one with
 `takeControl` from `e2e/support/takeovers.ts` prepare an Interactive Takeover, and
 `followScreenInput` tells which keys and clicks reached the browser.
 `createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
-a prompt needs. `stack.dashboard.cutEventStreams({ refusals })` breaks live
+a prompt needs. Only its creator can open it, so pass `creatorApi` for whoever
+signs in, such as the fixture `engineerApi`. `stack.dashboard.cutEventStreams({ refusals })` breaks live
 streams, as an expired signed URL does. `createTestRunStage` from
 `e2e/support/test-runs.ts` creates a Project whose Test Runs follow your script,
 and `createSampleTestRun` gives a run the real report, trace, video and

@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { apiErrorOf } from '~/api/api-error'
 import type { ChatTakeoverEvent } from '~/utils/chat-event'
 
-/** An open Chat Thread: its turns, live, and for those who may the next prompt. */
+/** An open Chat Thread of the user: its turns, live, and the next prompt if their role allows it. */
 const props = defineProps<{ threadId: string; browserView: AgentBrowserView }>()
 const emit = defineEmits<{
   changed: [thread: ChatThread]
@@ -106,7 +106,7 @@ async function deleteOpenThread() {
       variant="naked"
       icon="i-lucide-message-square-off"
       title="This Chat Thread no longer exists"
-      description="Someone deleted it with all of its turns. QA Assets that the agent changed are still there."
+      description="It was deleted with all of its turns, or it is not one of yours. QA Assets that the agent changed are still there."
       :actions="[
         {
           label: 'All Chat Threads',
@@ -164,7 +164,7 @@ async function deleteOpenThread() {
     <ConfirmModal
       v-model:open="deletionOpen"
       :title="`Delete ${title}?`"
-      description="All of its prompts and answers are deleted for the whole team, and nobody can bring them back. QA Assets that the agent changed stay."
+      description="All of its prompts and answers are deleted, and nobody can bring them back. QA Assets that the agent changed stay."
       confirm-label="Delete Chat Thread"
       :error-messages="chatErrors"
       :action="deleteOpenThread"
