@@ -31,7 +31,9 @@ const (
 //
 // InteractiveTakeoverService gives one user at a time control of the browser of
 // a live Test Run, ui_live or exploratory. The automation stops before its next
-// action, and the keyboard and pointer of the holder's live preview count.
+// action, and the keyboard and pointer of the holder's live preview count. Only
+// the Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and
+// goes on watching.
 //
 // Control belongs to a user in one tab: to the takeover_id that only the claim
 // returns, and to the preview of its viewer_id. It lasts as long as that preview
@@ -113,7 +115,9 @@ func (c *interactiveTakeoverServiceClient) ReleaseTakeover(ctx context.Context, 
 //
 // InteractiveTakeoverService gives one user at a time control of the browser of
 // a live Test Run, ui_live or exploratory. The automation stops before its next
-// action, and the keyboard and pointer of the holder's live preview count.
+// action, and the keyboard and pointer of the holder's live preview count. Only
+// the Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and
+// goes on watching.
 //
 // Control belongs to a user in one tab: to the takeover_id that only the claim
 // returns, and to the preview of its viewer_id. It lasts as long as that preview

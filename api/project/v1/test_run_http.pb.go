@@ -29,7 +29,8 @@ const OperationTestRunServiceListTestRuns = "/api.project.v1.TestRunService/List
 type TestRunServiceHTTPServer interface {
 	// CancelTestRun CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
-	// that has ended is a conflict, TEST_RUN_FINISHED.
+	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
+	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error)
 	// CreateTestRun CreateTestRun queues a run and returns it at once.
 	CreateTestRun(context.Context, *CreateTestRunRequest) (*TestRunView, error)
@@ -242,7 +243,8 @@ func _TestRunService_CreateTestRunPreviewLink0_HTTP_Handler(srv TestRunServiceHT
 type TestRunServiceHTTPClient interface {
 	// CancelTestRun CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
-	// that has ended is a conflict, TEST_RUN_FINISHED.
+	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
+	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(ctx context.Context, req *CancelTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// CreateTestRun CreateTestRun queues a run and returns it at once.
 	CreateTestRun(ctx context.Context, req *CreateTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
@@ -274,7 +276,8 @@ func NewTestRunServiceHTTPClient(client *http.Client) TestRunServiceHTTPClient {
 
 // CancelTestRun CancelTestRun cancels a queued run at once. It asks a running one to stop,
 // which takes a few seconds: until then cancel_requested_at is set. A run
-// that has ended is a conflict, TEST_RUN_FINISHED.
+// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
+// anybody else gets AUTH_FORBIDDEN.
 func (c *TestRunServiceHTTPClientImpl) CancelTestRun(ctx context.Context, in *CancelTestRunRequest, opts ...http.CallOption) (*TestRunView, error) {
 	var out TestRunView
 	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/cancel"

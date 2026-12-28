@@ -55,7 +55,8 @@ service TestRunService {
   }
   // CancelTestRun cancels a queued run at once. It asks a running one to stop,
   // which takes a few seconds: until then cancel_requested_at is set. A run
-  // that has ended is a conflict, TEST_RUN_FINISHED.
+  // that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
+  // anybody else gets AUTH_FORBIDDEN.
   rpc CancelTestRun(CancelTestRunRequest) returns (TestRunView) {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/cancel" body: "*"};
     option (api.policy.v1.access) = {permission: "test_runs:cancel"};
@@ -113,7 +114,9 @@ message TestRunView {
   // The Chat Thread whose agent launched the run. Empty for any other run, and
   // after the thread was deleted, which the run survives.
   string chat_thread_id = 12;
-  // null after the user was deleted.
+  // The Test Run Owner: who launched the run, prompted the agent that did, or
+  // was the last to save the Scheduled Run before the launch. It never changes.
+  // null after the user was deleted: then nobody controls the run.
   api.common.v1.UserRef launched_by = 13;
   TestRunCounts counts = 14;
   // From the start to the end, 0 before that.
@@ -158,6 +161,11 @@ message TestRunView {
   // For how long Interactive Takeovers held the automation. It is part of
   // duration_ms, and no part of the durations of the tests.
   double paused_ms = 33;
+  // Whether the caller may control the run, which only its Test Run Owner may
+  // while they have the Project: cancel it, take over its browser and save a
+  // Browser Auth State from it. Each of these also needs its own permission. It
+  // does not depend on the status of the run. Everybody else only watches.
+  bool can_control = 34;
 }
 
 message TestRunAuthState {
