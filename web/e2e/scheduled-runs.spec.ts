@@ -80,7 +80,7 @@ test('explains an expression that the server refuses', async ({ adminApi, signIn
   await chooseAction(page, 'Weekly', 'Edit')
   const form = page.getByRole('dialog', { name: 'Edit Weekly' })
   await expect(form).toContainText(
-    'Its Test Runs use the permission of Administrator. After saving, they use yours.',
+    'Its Test Runs use the permission of Administrator. Saving makes the next ones yours: they use your permission, and only you can control them.',
   )
   await form.getByLabel('When').fill('@daily')
   await expect(form.getByRole('region', { name: 'Next times' })).toContainText('Enter five fields')

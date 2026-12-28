@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The live browser of a Test Run, of which one user at a time can take control.
+ * The live browser of a Test Run, of which its owner can take control, in one tab at a time.
  * Control ends soon after this is gone, because it needs the connection.
  */
 const props = defineProps<{

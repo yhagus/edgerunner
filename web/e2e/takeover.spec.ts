@@ -31,12 +31,15 @@ async function silenceEvents(page: Page) {
   })
 }
 
-test('one person takes control while everybody else watches, and hands it back', async ({
+test('the owner takes control while everybody else watches, and hands it back', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+  })
   const holder = await signIn('qa_engineer', live.run.path)
   const colleague = await signIn('admin', live.run.path)
   const viewer = await signIn('viewer', live.run.path)
@@ -66,16 +69,25 @@ test('one person takes control while everybody else watches, and hands it back',
   await preview.getByRole('button', { name: 'Hand back' }).click()
   for (const page of [holder, colleague, viewer]) await expectScreen(livePreview(page), blue)
   await expect(livePreview(viewer)).toContainText('Quinn Engineer handed control back')
-  await expect(livePreview(viewer).getByRole('button', { name: 'Take control' })).toBeHidden()
-  await expect(livePreview(colleague).getByRole('button', { name: 'Take control' })).toBeVisible()
+  for (const page of [colleague, viewer]) {
+    await expect(livePreview(page).getByRole('button', { name: 'Take control' })).toBeHidden()
+  }
+  await expect(preview.getByRole('button', { name: 'Take control' })).toBeVisible()
   await live.signal('over')
 })
 
-test('names the holder to somebody who was too late', async ({ adminApi, signIn, stack }) => {
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+test('says so on a device of the owner that was too late', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+  })
   const holder = await signIn('qa_engineer', live.run.path)
   await expectScreen(livePreview(holder), red)
-  const late = await signIn('admin')
+  const late = await signIn('qa_engineer')
   await silenceEvents(late)
   await late.goto(live.run.path)
   await expectScreen(livePreview(late), red)
@@ -86,7 +98,9 @@ test('names the holder to somebody who was too late', async ({ adminApi, signIn,
   await expect(
     late.getByText('Quinn Engineer has control of the browser.', { exact: true }),
   ).toBeVisible()
-  await expect(livePreview(late)).toContainText('Quinn Engineer has control.')
+  await expect(livePreview(late)).toContainText(
+    'You have control in another tab or on another device. Here you only watch.',
+  )
   await expect(livePreview(holder)).toContainText('You have control.')
   await live.signal('acted')
   await live.signal('over')
@@ -94,10 +108,13 @@ test('names the holder to somebody who was too late', async ({ adminApi, signIn,
 
 test('a second tab of the holder only watches, and leaving the page hands control back', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+  })
   const page = await signIn('qa_engineer', live.run.path)
   await takeControl(page)
   const input = await followScreenInput(stack.runnerDirectory)
@@ -106,7 +123,7 @@ test('a second tab of the holder only watches, and leaving the page hands contro
   await secondTab.goto(live.run.path)
   await expectScreen(livePreview(secondTab), red)
   await expect(livePreview(secondTab)).toContainText(
-    'You have control in another tab. This one only watches.',
+    'You have control in another tab or on another device. Here you only watch.',
   )
   await expect(livePreview(secondTab).getByRole('button', { name: 'Hand back' })).toBeHidden()
   await livePreview(secondTab).locator('canvas').click({ force: true })
@@ -132,8 +149,15 @@ test('a second tab of the holder only watches, and leaving the page hands contro
   await live.signal('over')
 })
 
-test('goes on typing after the connection broke', async ({ adminApi, signIn, stack }) => {
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+test('goes on typing after the connection broke', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+  })
   const page = await signIn('qa_engineer', live.run.path)
   await takeControl(page)
   const preview = livePreview(page)
@@ -156,10 +180,13 @@ test('goes on typing after the connection broke', async ({ adminApi, signIn, sta
 
 test('takes control, types and leaves the screen with the keyboard alone', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+  })
   const page = await signIn('qa_engineer', live.run.path)
   const preview = livePreview(page)
   const controls = preview.getByRole('group', { name: 'Control of the browser' })
@@ -193,10 +220,13 @@ test('takes control, types and leaves the screen with the keyboard alone', async
 
 test('sends a text and single keys, for what cannot be pasted', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+  })
   const page = await signIn('qa_engineer', live.run.path)
   await takeControl(page)
   const preview = livePreview(page)
@@ -315,7 +345,7 @@ test("follows control of the agent's browser with the events of the chat alone",
   await expectScreen(holderPreview, red)
   await expectScreen(otherPreview, red)
 
-  const watching = 'You have control in another tab. This one only watches.'
+  const watching = 'You have control in another tab or on another device. Here you only watch.'
   const pausing = `${watching} The agent waits after the step that is under way.`
   await holderPreview.getByRole('button', { name: 'Take control' }).click()
   await expect(otherPreview).toContainText(pausing)
@@ -339,8 +369,15 @@ test("follows control of the agent's browser with the events of the chat alone",
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
 
-  test('taps on the screen and types in a field', async ({ adminApi, signIn, stack }) => {
-    const live = await launchControllableRun(adminApi, stack.runnerDirectory)
+  test('taps on the screen and types in a field', async ({
+    adminApi,
+    engineerApi,
+    signIn,
+    stack,
+  }) => {
+    const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+      launcherApi: engineerApi,
+    })
     const page = await signIn('qa_engineer', live.run.path)
     await takeControl(page)
     const preview = livePreview(page)

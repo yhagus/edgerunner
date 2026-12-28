@@ -33,7 +33,8 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
       holder.value !== undefined &&
       claimed.value.claimedAt === Date.parse(holder.value.claimedAt),
   )
-  const isHeldInOtherTab = computed(
+  /** The user has control, but from another tab or another device. The API does not tell which. */
+  const isHeldElsewhere = computed(
     () =>
       !isHolder.value && holder.value !== undefined && holder.value.user.id === profile.value?.id,
   )
@@ -138,7 +139,7 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     automation: computed(() => takeover.value?.automation ?? 'none'),
     endText,
     isHolder,
-    isHeldInOtherTab,
+    isHeldElsewhere,
     timeLimitAt: computed(() => timeLimitAt.value),
     refresh,
     claim,

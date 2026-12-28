@@ -67,7 +67,7 @@ test('a prompt and a Test Run can be cancelled while they wait', async ({
   const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const runs = await createTestRunStage(adminApi, stack.runnerDirectory)
   await chat.sendPrompt('Wait for your turn')
-  const run = await runs.launch()
+  const run = await runs.launch({}, engineerApi)
   const [chatPage, runPage] = await Promise.all([
     signIn('qa_engineer', chat.path),
     signIn('qa_engineer', run.path),
