@@ -472,3 +472,60 @@ func TestPublicationDraftCanBeSavedAndResumed(t *testing.T) {
 	env.srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
 	env.srv.Do(t, "GET", path, member.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 }
+
+func TestPublicationTextReview(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "sensitive")
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct {
+		Revision, Summary string
+		Reviewed          bool
+		TextIssues        []struct {
+			Section string
+			Blocked bool
+		}
+	}
+	save := func(summary string) {
+		t.Helper()
+		env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"summary": summary}).Want(t, 200, &draft)
+	}
+	review := func(ack bool) {
+		t.Helper()
+		env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision, "acknowledgePersonalInformation": ack}).Want(t, 200, &draft)
+	}
+	save("Contact person@example.com")
+	review(false)
+	if draft.Reviewed || len(draft.TextIssues) != 1 || draft.TextIssues[0].Blocked {
+		t.Fatalf("warning review = %+v", draft)
+	}
+	review(true)
+	if !draft.Reviewed {
+		t.Fatal("acknowledged warning was not reviewed")
+	}
+	save("contains xy")
+	review(false)
+	if !draft.Reviewed {
+		t.Fatal("initial review was not recorded")
+	}
+	env.createSecret(t, "QA_SHORT", "xy").Want(t, 201, nil)
+	draft.Reviewed = false
+	draft.Summary = ""
+	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Summary != "" {
+		t.Fatal("new secret did not invalidate review or was echoed")
+	}
+	review(true)
+	if draft.Reviewed || len(draft.TextIssues) != 1 || !draft.TextIssues[0].Blocked {
+		t.Fatalf("known secret review = %+v", draft)
+	}
+	save("No sensitive text")
+	review(false)
+	if !draft.Reviewed {
+		t.Fatal("corrected text was not reviewed")
+	}
+}

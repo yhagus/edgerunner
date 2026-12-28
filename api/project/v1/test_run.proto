@@ -123,11 +123,17 @@ message TestRunPublicationDraft {
   string recommendation = 5;
   string revision = 6;
   bool reviewed = 7;
+  repeated PublicationTextIssue text_issues = 8;
+}
+message PublicationTextIssue {
+  string section = 1;
+  bool blocked = 2;
 }
 message ReviewTestRunPublicationDraftRequest {
   string project_id = 1;
   string id = 2;
   string revision = 3;
+  bool acknowledge_personal_information = 4;
 }
 message SaveTestRunPublicationDraftRequest {
   string project_id = 1;
