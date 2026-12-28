@@ -107,7 +107,7 @@ test('says that a Test Run without an owner is read-only', async ({
 }) => {
   const launcher = await createAccount(adminApi, newAccount('Former Engineer'), 'qa_engineer')
   const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
-  await shareProject(stage.project.id, launcher)
+  await shareProject(adminApi, stage.project.id, launcher)
   const run = await stage.launch({}, await apiAs(launcher))
   await stage.waitUntilOver(run.id)
   await deleteAccount(adminApi, launcher.email)
