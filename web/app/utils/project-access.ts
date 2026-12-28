@@ -15,3 +15,8 @@ export function hasProjectPermission({ access }: Project, permission: Permission
 export function projectOwnerLabel({ owner }: Project): string {
   return owner ? `Owner: ${owner.name}` : 'No owner'
 }
+
+/** Tells whether the current user may invite and remove members, which only the owner may. */
+export function mayShareProject(project: Project): boolean {
+  return project.access.relationship === 'owner' && hasProjectPermission(project, 'projects:update')
+}
