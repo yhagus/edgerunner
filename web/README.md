@@ -103,7 +103,8 @@ their components. Tracked Repositories have `order: 60`. `/projects/<id>` opens
 the first tab that the user may see.
 
 **Permissions.** Hide or disable write actions with
-`usePermissions().can('projects:create')`. Never check a role name.
+`usePermissions().can('projects:create')`. Never check a role name:
+`usePermissions().isAdministrator` is only for what the API reserves for administrators.
 Below `pages/projects/[projectId].vue`, use `useProjectPermissions().can(...)`
 instead: there, what the user may do also depends on whether they own the Project,
 are a member of it, or look at it as an administrator. Page guards and the
@@ -115,8 +116,8 @@ owner only, whatever the permissions say: ask `mayShareProject(project)`.
 
 ```ts
 const api = useApi()
-const { data, error, status, refresh } = useAsyncData('projects', () =>
-  unwrap(api.GET('/api/v1/projects')),
+const { data, error, status, refresh } = useAsyncData('git-credentials', () =>
+  unwrap(api.GET('/api/v1/git-credentials')),
 )
 ```
 

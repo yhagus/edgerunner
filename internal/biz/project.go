@@ -27,6 +27,33 @@ func (p Project) OwnershipUnresolved() bool { return p.Owner.ID == "" || p.Owner
 // ProjectPatch lists the changes to a Project; nil fields stay as they are.
 type ProjectPatch struct{ Slug, Name, Description *string }
 
+// ProjectScope says which Projects a list is about.
+type ProjectScope string
+
+// The scopes of a list of Projects.
+const (
+	ProjectsAccessible ProjectScope = "accessible" // Those owned and those shared.
+	ProjectsOwned      ProjectScope = "owned"
+	ProjectsShared     ProjectScope = "shared" // Those of others that the user is a member of.
+	ProjectsAll        ProjectScope = "all"    // Those of everybody, for administrators.
+)
+
+// ProjectFilter narrows a list of Projects.
+type ProjectFilter struct {
+	// Scope is ProjectsAccessible when empty.
+	Scope ProjectScope
+	// Search is a part of the name or slug in any case. An empty one matches
+	// every Project.
+	Search string
+}
+
+// RelatedProject is a Project with what a user is to it as stored:
+// ProjectOwner, ProjectMember or, for anybody else, empty.
+type RelatedProject struct {
+	Project
+	Relationship ProjectRelationship
+}
+
 // ProjectRepo stores Projects.
 type ProjectRepo interface {
 	// Projects returns the Project with the given ID, or every Project
@@ -35,6 +62,10 @@ type ProjectRepo interface {
 	// UserProjects returns the Projects that the user owns or is a member of,
 	// ordered by name.
 	UserProjects(ctx context.Context, userID string) ([]Project, error)
+	// ListProjects returns the Projects that match filter for the user, ordered
+	// by name, from offset on and at most limit of them. It also returns how
+	// many match in total. It does not check who may use the scope.
+	ListProjects(ctx context.Context, userID string, filter ProjectFilter, offset, limit int) ([]RelatedProject, int, error)
 	// InsertProject stores p and keeps it only if provision succeeds.
 	InsertProject(ctx context.Context, p Project, provision func() error) (Project, error)
 	UpdateProject(ctx context.Context, id string, patch ProjectPatch) (Project, error)
@@ -60,6 +91,16 @@ type ProjectUsecase struct {
 	Mirrors MirrorRemover
 	Audit   *Auditor
 	Logger  *slog.Logger
+}
+
+// List returns one page of the Projects that match filter for user, and how many
+// match in total. It returns Forbidden when anybody but an administrator asks
+// for ProjectsAll.
+func (uc ProjectUsecase) List(ctx context.Context, user Profile, filter ProjectFilter, offset, limit int) ([]RelatedProject, int, error) {
+	if filter.Scope == ProjectsAll && !user.Administrator() {
+		return nil, 0, Forbidden
+	}
+	return uc.Repo.ListProjects(ctx, user.ID, filter, offset, limit)
 }
 
 // Create stores a new Project and its QA Asset repository, both by creator, who

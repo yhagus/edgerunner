@@ -15,7 +15,7 @@ function projectCard(page: Page, name: string) {
 
 test('gives the owner of a Project every action in it', async ({ apiAs, signIn }) => {
   const project = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
-  const page = await signIn('qa_engineer', '/projects')
+  const page = await signIn('qa_engineer', `/projects?search=${project.slug}`)
   await expect(page.getByRole('button', { name: `Actions for ${project.name}` })).toBeVisible()
 
   await page.getByRole('link', { name: project.name, exact: true }).click()
@@ -32,10 +32,8 @@ test('hides a Project from somebody outside it, even when they know its address'
   signIn,
 }) => {
   const project = await createPrivateProject(adminApi)
-  const page = await signIn('qa_engineer', '/projects')
-  await expect(page.getByRole('button', { name: 'Create Project' }).first()).toBeVisible()
-  await expect(page.getByText('Loading Projects')).toHaveCount(0)
-  await expect(page.getByText(project.name)).toHaveCount(0)
+  const page = await signIn('qa_engineer', `/projects?search=${project.slug}`)
+  await expect(page.getByText(`No Project matches “${project.slug}”`)).toBeVisible()
 
   for (const path of ['', '/test-runs', '/chat']) {
     await page.goto(`/projects/${project.id}${path}`)
@@ -52,8 +50,8 @@ test('lets an administrator outside a Project read all but its chats', async ({
   const ownerApi = await apiAs(roleAccounts.qa_engineer)
   const project = await createPrivateProject(ownerApi)
   const environment = await createTargetEnvironment(ownerApi, project.id, { name: 'staging' })
-  const page = await signIn('admin', '/projects')
-  await expect(page.getByText(project.name)).toHaveCount(0)
+  const page = await signIn('admin', `/projects?search=${project.slug}`)
+  await expect(page.getByText(`No Project matches “${project.slug}”`)).toBeVisible()
 
   await page.goto(`/projects/${project.id}`)
 
@@ -106,7 +104,7 @@ test('names the owner of a shared Project, and lets a member who is an administr
   const ownerApi = await apiAs(roleAccounts.qa_engineer)
   const project = await createPrivateProject(ownerApi)
   await shareProject(ownerApi, project.id, roleAccounts.admin)
-  const page = await signIn('admin', '/projects')
+  const page = await signIn('admin', `/projects?search=${project.slug}`)
 
   const card = projectCard(page, project.name)
   await expect(card).toContainText('Owner: Quinn Engineer')
