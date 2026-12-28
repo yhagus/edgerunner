@@ -12,7 +12,7 @@ option go_package = "api/project/v1;projectv1";
 
 service ProjectService {
   // ListProjects returns the Projects that the caller owns or is a member of,
-  // also to administrators.
+  // ordered by name. Administrators get the same, unless they ask for all.
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
     option (google.api.http) = {get: "/api/v1/projects"};
     option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_OPERATION};
@@ -65,8 +65,23 @@ message ProjectAccess {
   repeated string permissions = 2;
 }
 
-message ListProjectsRequest {}
-message ListProjectsResponse { repeated ProjectView items = 1; }
+message ListProjectsRequest {
+  optional int32 page = 1 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // owned, shared (those of others that the caller is a member of), accessible
+  // (both, the default) or all. Only administrators may list all Projects;
+  // others get 403.
+  string scope = 3 [(buf.validate.field).string = {in: ["", "owned", "shared", "accessible", "all"]}];
+  // A part of the name or slug, ignoring case.
+  string search = 4 [(buf.validate.field).string.max_len = 200];
+}
+message ListProjectsResponse {
+  repeated ProjectView items = 1;
+  // How many Projects match on all pages.
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
 message GetProjectRequest { string id = 1; }
 message CreateProjectRequest {
   // Unique short name for links, such as rights-engine.

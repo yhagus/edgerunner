@@ -41,9 +41,8 @@ func TestProjectLifecycle(t *testing.T) {
 	want.Slug, want.Description = "rights", ""
 	var read project
 	srv.Do(t, "GET", path, viewer.AccessToken, nil).Want(t, 200, &read)
-	var list []project
-	srv.Do(t, "GET", "/api/v1/projects", viewer.AccessToken, nil).Want(t, 200, &list)
-	if read != want || len(list) != 1 || list[0] != want {
+	list := listProjects(t, srv, viewer)
+	if read != want || len(list) != 1 || list[0].project != want {
 		t.Errorf("project = %+v, list = %+v, want %+v in both", read, list, want)
 	}
 
@@ -93,9 +92,7 @@ func TestProjectNeedsItsAssetRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.Do(t, "POST", "/api/v1/projects", admin.AccessToken, map[string]string{"slug": "rights", "name": "Rights"}).WantError(t, 500, "INTERNAL_ERROR")
-	var list []project
-	srv.Do(t, "GET", "/api/v1/projects", admin.AccessToken, nil).Want(t, 200, &list)
-	if len(list) != 0 {
+	if list := listProjects(t, srv, admin); len(list) != 0 {
 		t.Errorf("projects = %+v, want none", list)
 	}
 }

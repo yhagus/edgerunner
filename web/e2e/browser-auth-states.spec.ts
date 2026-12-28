@@ -32,11 +32,15 @@ function details(page: Page) {
 
 test('saves the login of a live browser, and Test Runs start signed in with it', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
   const secret = 'e2e-only-session-cookie'
-  const live = await launchControllableRun(adminApi, stack.runnerDirectory, sessionWith(secret))
+  const live = await launchControllableRun(adminApi, stack.runnerDirectory, {
+    launcherApi: engineerApi,
+    authState: sessionWith(secret),
+  })
   const page = await signIn('qa_engineer')
   const apiResponses = recordApiResponses(page)
   await page.goto(live.run.path)

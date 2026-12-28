@@ -49,13 +49,14 @@ const timeZones = computed(() => [
   ...new Set([...(props.schedule ? [props.schedule.timeZone] : []), ...timeZoneChoices()]),
 ])
 
-/** Whose rights the Test Runs have, as saving changes that. */
+/** Whose the Test Runs are, as saving changes that for the next ones. */
 const ownership = computed(() => {
   const { schedule } = props
-  if (!schedule) return 'Its Test Runs use your permission.'
-  if (schedule.owner?.id === profile.value?.id) return 'Its Test Runs keep using your permission.'
+  const yours = 'yours: they use your permission, and only you can control them.'
+  if (!schedule) return `Its Test Runs will be ${yours}`
+  if (schedule.owner?.id === profile.value?.id) return `Its next Test Runs stay ${yours}`
   const now = schedule.owner?.name ?? deletedUserName
-  return `Its Test Runs use the permission of ${now}. After saving, they use yours.`
+  return `Its Test Runs use the permission of ${now}. Saving makes the next ones ${yours}`
 })
 
 async function handleSubmit({ data }: FormSubmitEvent<ScheduleInput>) {

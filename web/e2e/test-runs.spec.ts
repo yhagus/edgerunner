@@ -200,11 +200,16 @@ test('keeps the chosen refs when a Test Run is launched again, and says which ar
   )
 })
 
-test('cancels a Test Run and launches the same again', async ({ adminApi, signIn, stack }) => {
+test('cancels a Test Run and launches the same again', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
   const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
   const slow = { title: 'waits forever' }
   await stage.script([testsFound(3), testStarted(slow), { hang: 'until_cancelled' }])
-  const run = await stage.launch({ retries: 1 })
+  const run = await stage.launch({ retries: 1 }, engineerApi)
   const page = await signIn('qa_engineer', run.path)
   await expect(page.getByRole('list', { name: 'Running now' })).toContainText('waits forever')
 
@@ -283,7 +288,7 @@ test('names a Target Environment that was deleted since', async ({ adminApi, sig
   await expect(details(page)).toContainText('old (deleted)')
 })
 
-test('lets a viewer watch a Test Run without any way to change it', async ({
+test('lets a viewer watch the Test Run of somebody else without any way to change it', async ({
   adminApi,
   signIn,
   stack,

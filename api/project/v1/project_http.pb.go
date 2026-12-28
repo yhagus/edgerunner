@@ -33,7 +33,7 @@ type ProjectServiceHTTPServer interface {
 	// GetProject GetProject also lets administrators inspect the Projects of others.
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
 	// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
-	// also to administrators.
+	// ordered by name. Administrators get the same, unless they ask for all.
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
 }
@@ -161,7 +161,7 @@ type ProjectServiceHTTPClient interface {
 	// GetProject GetProject also lets administrators inspect the Projects of others.
 	GetProject(ctx context.Context, req *GetProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 	// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
-	// also to administrators.
+	// ordered by name. Administrators get the same, unless they ask for all.
 	ListProjects(ctx context.Context, req *ListProjectsRequest, opts ...http.CallOption) (rsp *ListProjectsResponse, err error)
 	UpdateProject(ctx context.Context, req *UpdateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 }
@@ -229,7 +229,7 @@ func (c *ProjectServiceHTTPClientImpl) GetProject(ctx context.Context, in *GetPr
 }
 
 // ListProjects ListProjects returns the Projects that the caller owns or is a member of,
-// also to administrators.
+// ordered by name. Administrators get the same, unless they ask for all.
 func (c *ProjectServiceHTTPClientImpl) ListProjects(ctx context.Context, in *ListProjectsRequest, opts ...http.CallOption) (*ListProjectsResponse, error) {
 	var out ListProjectsResponse
 	pattern := "/api/v1/projects"
