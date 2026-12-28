@@ -53,7 +53,9 @@ type TestRunView struct {
 	// The Chat Thread whose agent launched the run. Empty for any other run, and
 	// after the thread was deleted, which the run survives.
 	ChatThreadId string `protobuf:"bytes,12,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
-	// null after the user was deleted.
+	// The Test Run Owner: who launched the run, prompted the agent that did, or
+	// was the last to save the Scheduled Run before the launch. It never changes.
+	// null after the user was deleted: then nobody controls the run.
 	LaunchedBy *v1.UserRef    `protobuf:"bytes,13,opt,name=launched_by,json=launchedBy,proto3" json:"launched_by,omitempty"`
 	Counts     *TestRunCounts `protobuf:"bytes,14,opt,name=counts,proto3" json:"counts,omitempty"`
 	// From the start to the end, 0 before that.
@@ -97,7 +99,12 @@ type TestRunView struct {
 	TimeLimitAt *timestamppb.Timestamp `protobuf:"bytes,32,opt,name=time_limit_at,json=timeLimitAt,proto3" json:"time_limit_at,omitempty"`
 	// For how long Interactive Takeovers held the automation. It is part of
 	// duration_ms, and no part of the durations of the tests.
-	PausedMs      float64 `protobuf:"fixed64,33,opt,name=paused_ms,json=pausedMs,proto3" json:"paused_ms,omitempty"`
+	PausedMs float64 `protobuf:"fixed64,33,opt,name=paused_ms,json=pausedMs,proto3" json:"paused_ms,omitempty"`
+	// Whether the caller may control the run, which only its Test Run Owner may
+	// while they have the Project: cancel it, take over its browser and save a
+	// Browser Auth State from it. Each of these also needs its own permission. It
+	// does not depend on the status of the run. Everybody else only watches.
+	CanControl    bool `protobuf:"varint,34,opt,name=can_control,json=canControl,proto3" json:"can_control,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -361,6 +368,13 @@ func (x *TestRunView) GetPausedMs() float64 {
 		return x.PausedMs
 	}
 	return 0
+}
+
+func (x *TestRunView) GetCanControl() bool {
+	if x != nil {
+		return x.CanControl
+	}
+	return false
 }
 
 type TestRunAuthState struct {
@@ -1920,7 +1934,7 @@ var File_api_project_v1_test_run_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\v\n" +
+	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\f\n" +
 	"\vTestRunView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1962,7 +1976,9 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\n" +
 	"auth_state\x18\x1f \x01(\v2 .api.project.v1.TestRunAuthStateR\tauthState\x12>\n" +
 	"\rtime_limit_at\x18  \x01(\v2\x1a.google.protobuf.TimestampR\vtimeLimitAt\x12\x1b\n" +
-	"\tpaused_ms\x18! \x01(\x01R\bpausedMs\"8\n" +
+	"\tpaused_ms\x18! \x01(\x01R\bpausedMs\x12\x1f\n" +
+	"\vcan_control\x18\" \x01(\bR\n" +
+	"canControl\"8\n" +
 	"\x10TestRunAuthState\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\"\xec\x01\n" +

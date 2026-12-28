@@ -90,10 +90,9 @@ func (e takeoverEvent) same(other takeoverEvent) bool {
 
 func equalValues[T comparable](a, b *T) bool { return a == b || a != nil && b != nil && *a == *b }
 
-// AccessChecker tells whether a user may still do something, as AuthUsecase
-// does.
+// AccessChecker tells what a user may still do, as AuthUsecase does.
 type AccessChecker interface {
-	StillAllowed(ctx context.Context, id Identity, projectID, permission string) error
+	CurrentProfile(ctx context.Context, id Identity, projectID string) (Profile, error)
 }
 
 // browserControl decides whether people or the automation use the browser of
@@ -515,7 +514,10 @@ func (s *steering) checkAccess(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, accessInterval)
 	defer cancel()
-	err := s.worker.Access.StillAllowed(ctx, Identity{SessionID: h.SessionID, Profile: Profile{User: User{ID: h.User.ID}}}, s.run.ProjectID, PermissionTakeover)
+	user, err := s.worker.Access.CurrentProfile(ctx, Identity{SessionID: h.SessionID, Profile: Profile{User: User{ID: h.User.ID}}}, s.run.ProjectID)
+	if err == nil {
+		err = s.run.CheckControl(user, PermissionTakeover)
+	}
 	if !errors.Is(err, Unauthenticated) && !errors.Is(err, Forbidden) {
 		return // Including when nobody can tell.
 	}

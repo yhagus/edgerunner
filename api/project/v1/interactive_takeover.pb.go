@@ -165,8 +165,8 @@ func (x *TakeoverHolder) GetClaimedAt() *timestamppb.Timestamp {
 type TakeoverEnd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// released; expired (no sign of life); disconnected (the preview closed and
-	// did not come back); access_lost (signed out, deactivated or without the
-	// permission); or run_ended.
+	// did not come back); access_lost (signed out, deactivated, or without the
+	// permission or the Project); or run_ended.
 	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Who had control.
 	User          *v1.UserRef `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`

@@ -18,8 +18,8 @@ type TestRun struct {
 	// Environment is what the Target Environment was when the run started. Its
 	// ID is empty after it was deleted.
 	Environment TargetEnvironment
-	// LaunchedBy is the user behind the run, zero after the account was
-	// deleted.
+	// LaunchedBy is the Test Run Owner, who alone controls the run: see
+	// CheckControl. It never changes, but is zero after the account was deleted.
 	LaunchedBy UserRef
 	// ChatThreadID is the Chat Thread whose agent launched the run, or empty.
 	ChatThreadID string
@@ -478,15 +478,16 @@ func (uc TestRunUsecase) Watch(ctx context.Context, projectID, id string) (subje
 // at the same moment. It can do so twice.
 const cancelAttempts = 3
 
-// Cancel ends a queued run, and asks a running one to stop. The run it
-// returns may still be running. It returns TestRunFinished for one that has
-// ended, and Unavailable for one that keeps changing.
-func (uc TestRunUsecase) Cancel(ctx context.Context, projectID, id string) (_ TestRun, err error) {
+// Cancel ends a queued run for its owner by, and asks a running one to stop.
+// The run it returns may still be running. It returns Forbidden to anybody else,
+// TestRunFinished for one that has ended, and Unavailable for one that keeps
+// changing.
+func (uc TestRunUsecase) Cancel(ctx context.Context, by Profile, projectID, id string) (_ TestRun, err error) {
 	defer func() {
 		uc.Audit.Result(ctx, projectEvent(AuditTestRunCancel, TargetTestRun, projectID, id), err)
 	}()
 	for range cancelAttempts {
-		run, err := uc.Find(ctx, projectID, id)
+		run, err := uc.findControlled(ctx, by, projectID, id, PermissionCancelRun)
 		if err != nil {
 			return TestRun{}, err
 		}

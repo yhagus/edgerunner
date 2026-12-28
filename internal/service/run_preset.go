@@ -72,7 +72,7 @@ func (s *RunPresetService) LaunchRunPreset(ctx context.Context, in *v1.LaunchRun
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run), nil
+	return testRunView(run, Current(ctx).Profile), nil
 }
 
 // captureSettings returns nil for a request that leaves them out.

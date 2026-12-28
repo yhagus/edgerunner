@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"edgerunner/internal/biz"
 	"edgerunner/internal/runner/fake"
 	"edgerunner/internal/runner/protocol"
 	"edgerunner/tests/support"
@@ -110,12 +111,14 @@ func TestAgentWaitsWhileAPersonHasControl(t *testing.T) {
 	c.srv.Do(t, "GET", testRunsPath(c.project)+"/"+run.ID+"/takeover", c.account.AccessToken, nil).Want(t, http.StatusOK, nil)
 }
 
-// Whoever reads a Chat Thread learns who has control of the agent's browser
-// without a stream of the run.
+// The creator of a Chat Thread learns who has control of the agent's browser
+// without a stream of the run. That can only be themselves, for the run is theirs.
 func TestThreadTellsWhoHasControlOfTheAgentsBrowser(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	c := newChatStage(t, stack, stack.Start(t))
+	projectOwner, admin := c.account, c.member(t, c.srv.SignIn(t, biz.RoleAdmin))
+	c.account = c.member(t, c.srv.NewAccount(t, biz.RoleQAEngineer))
 	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{paint("#ff0000"), view(protocol.Answer{Title: "Login"})}})
 	stack.ScriptRunner(t, fake.Script{Match: "Look", Turn: []fake.Step{explore(map[string]any{}), {WaitFor: "over"}}})
 	thread := c.thread(t)
@@ -145,7 +148,13 @@ func TestThreadTellsWhoHasControlOfTheAgentsBrowser(t *testing.T) {
 		}
 	}
 	p := previewStage{environment: c.target(), stack: stack, api: c.srv}
+	p.wantCanControl(t, run.ID, c.account, true)
 	held := p.claim(t, run, c.account, "")
+	for _, observer := range []support.Account{projectOwner, admin} {
+		p.wantCanControl(t, run.ID, observer, false)
+		p.wantNoControl(t, run.ID, observer, held.TakeoverID, http.StatusForbidden, "AUTH_FORBIDDEN")
+		p.wantReadable(t, run.ID, observer)
+	}
 	if view := next("paused", ""); view.Holder == nil || view.Holder.User.ID != c.account.ID {
 		t.Errorf("event = %+v", view)
 	}
@@ -154,4 +163,10 @@ func TestThreadTellsWhoHasControlOfTheAgentsBrowser(t *testing.T) {
 		t.Errorf("event = %+v", view)
 	}
 	stack.SignalRunner(t, "over")
+	if ended := c.await(t, turn, chatTurn.ended); ended.Status != "completed" {
+		t.Errorf("turn = %+v, want the agent to end its own run", ended)
+	}
+	if got := p.awaitRun(t, run.ID, finished); got.LaunchedBy == nil || got.LaunchedBy.ID != c.account.ID || got.CancelRequestedAt != nil {
+		t.Errorf("run = %+v, want it to belong to who prompted the agent", got)
+	}
 }
