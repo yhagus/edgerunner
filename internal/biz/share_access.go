@@ -5,16 +5,16 @@ import "time"
 // ShareAccess is the live state needed to authorize access to one Snapshot.
 // Callers must load this state afresh for each recipient request.
 type ShareAccess struct {
-	LinkID, SnapshotID                                          string
-	ProjectSharingEnabled, PublisherAuthorized, SourceAvailable bool
-	Revoked, PasswordRequired                                   bool
-	ExpiresAt                                                   *time.Time
+	LinkID, SnapshotID                                                               string
+	PublicAccessEnabled, ProjectSharingEnabled, PublisherAuthorized, SourceAvailable bool
+	Revoked, PasswordRequired                                                        bool
+	ExpiresAt                                                                        *time.Time
 }
 
 // Allows denies password-protected links until password verification is available.
 func (a ShareAccess) Allows(snapshotID string, now time.Time) bool {
 	return a.LinkID != "" && a.SnapshotID != "" && snapshotID == a.SnapshotID &&
-		a.ProjectSharingEnabled && a.PublisherAuthorized && a.SourceAvailable && !a.Revoked &&
+		a.PublicAccessEnabled && a.ProjectSharingEnabled && a.PublisherAuthorized && a.SourceAvailable && !a.Revoked &&
 		!a.PasswordRequired && (a.ExpiresAt == nil || now.Before(*a.ExpiresAt))
 }
 

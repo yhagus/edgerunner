@@ -10,13 +10,14 @@ import (
 func TestShareAccessRequiresLiveLinkAndMatchingSnapshot(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	future := now.Add(time.Hour)
-	valid := ShareAccess{LinkID: "link", SnapshotID: "snapshot", ProjectSharingEnabled: true, PublisherAuthorized: true, SourceAvailable: true, ExpiresAt: &future}
+	valid := ShareAccess{LinkID: "link", SnapshotID: "snapshot", PublicAccessEnabled: true, ProjectSharingEnabled: true, PublisherAuthorized: true, SourceAvailable: true, ExpiresAt: &future}
 	if !valid.Allows("snapshot", now) {
 		t.Fatal("active link should allow its current snapshot")
 	}
 	cases := map[string]func(*ShareAccess){
 		"missing link":      func(a *ShareAccess) { a.LinkID = "" },
 		"missing snapshot":  func(a *ShareAccess) { a.SnapshotID = "" },
+		"rollout disabled":  func(a *ShareAccess) { a.PublicAccessEnabled = false },
 		"sharing disabled":  func(a *ShareAccess) { a.ProjectSharingEnabled = false },
 		"publisher removed": func(a *ShareAccess) { a.PublisherAuthorized = false },
 		"source deleted":    func(a *ShareAccess) { a.SourceAvailable = false },
