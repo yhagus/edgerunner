@@ -40,7 +40,9 @@ func (a Assets) History(ctx context.Context, projectID, path string, limit int, 
 		}
 		out := biz.AssetHistory{Next: page.Next, Commits: make([]biz.AssetCommit, len(page.Commits))}
 		for i, c := range page.Commits {
-			out.Commits[i] = describeAssetCommit(c)
+			if out.Commits[i], err = describeAssetCommit(repo, c); err != nil {
+				return biz.AssetHistory{}, err
+			}
 		}
 		return out, nil
 	})
@@ -49,8 +51,16 @@ func (a Assets) History(ctx context.Context, projectID, path string, limit int, 
 // CommitDiff returns a commit with what it changed. A path limits the diff to
 // one file or folder.
 func (a Assets) CommitDiff(ctx context.Context, projectID, commit, path string) (biz.AssetCommit, biz.GitDiff, error) {
-	out, err := readAssets(a, projectID, func(repo *git.Repository) (biz.CommitDiff, error) { return DiffCommit(ctx, repo, commit, path) })
-	return describeAssetCommit(out.Commit), out.Diff, err
+	var described biz.AssetCommit
+	diff, err := readAssets(a, projectID, func(repo *git.Repository) (biz.GitDiff, error) {
+		out, err := DiffCommit(ctx, repo, commit, path)
+		if err != nil {
+			return biz.GitDiff{}, err
+		}
+		described, err = describeAssetCommit(repo, out.Commit)
+		return out.Diff, err
+	})
+	return described, diff, err
 }
 
 // maxIndexedFile is the largest file that WalkLatest reads.

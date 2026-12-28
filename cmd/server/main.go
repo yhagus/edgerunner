@@ -149,7 +149,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		InteractiveTakeovers: testRuns.takeovers, BrowserAuthStates: testRuns.authStates,
 
 		ChatThreads:    chat.threads,
-		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store, Projects: store},
+		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
 		QAFindings: findings,
 		Scenarios:  &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
 		RunPresets: schedules.presets, ScheduledRuns: schedules.service,

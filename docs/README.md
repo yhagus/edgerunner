@@ -698,8 +698,11 @@ mirrors, it cannot be fetched again. It starts with the files in
 `internal/gitstore/template`, whose README explains the folders. Every edit in
 the dashboard, agent turn and revert is one commit there, made by the platform
 and never pushed anywhere. The last paragraph of its message names the user
-(`Actor-Id`), the Chat Thread (`Chat-Thread-Id`) and the commit a revert undid
-(`Reverts-Commit`). Commits of one Project wait for each other on its database
+(`Actor-Id`) and the commit a revert undid (`Reverts-Commit`). The history is
+shared, so it says nothing about the Chat Thread of an agent turn: the API tells
+only the creator of the thread, from the database. Commits of earlier versions
+quote the prompt and name the thread (`Chat-Thread-Id`). They stay as they are, and
+the API shows `Agent turn` instead, also in reverts of them. Commits of one Project wait for each other on its database
 row, so don't commit to the repository by other means.
 
 A Project has at most 5000 QA Asset files. The dashboard saves text up to
@@ -924,7 +927,9 @@ in `RunnerSpec.Reservation`. Without that it can block the turn.
 `GET /api/v1/usage` adds up the tokens, cost and duration of Chat Thread turns
 by Project, user or Chat Thread, for a period, and needs `usage:read`. It covers
 the Projects that the caller owns or is a member of, and for administrators
-everything, including deleted Projects. Every
+everything, including deleted Projects. Chat Threads are private: by Chat Thread
+callers see their own, and one group per Project for all others, without an ID or
+title. A filter with the thread of somebody else matches nothing. Every
 turn that a worker started counts in the moment it ended, also when it failed or
 was cancelled. The tokens include those of an answer that was cut off. What
 Claude Code did not report is counted as unknown, never as zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
@@ -942,6 +947,10 @@ worker executes it in a runner of its own as soon as the
   worker holds a lease in Redis while it runs. When a worker is stopped, it ends
   its runs as `WORKER_STOPPED`. When it crashes, another worker ends them as
   `WORKER_LOST` within a minute and removes their Workspaces.
+- Running the tests of a colleague again is an ordinary launch with the
+  configuration of their run. It belongs to whoever asks for it, needs their
+  permissions for all that it uses, such as a Browser Auth State, and leaves the
+  first run, its Chat Thread and its Run Preset alone.
 - The run does not see product code. The refs of the Tracked Repositories are
   recorded at the launch, and one that cannot be resolved blocks nothing.
 - The agent launches runs with `run_playwright_ui` and `run_playwright_api`.
@@ -1146,7 +1155,9 @@ elements for the next steps, and with a locator for each element that was used.
 - The session is one Test Run of the mode `exploratory`, linked to the Chat
   Thread, with a trace, a video, screenshots and a log of its steps. Its artifact
   `agent-transcript.txt` (`agent_log`) has every call: the steps that the agent asked
-  for and what it got to see. The runs of `run_playwright_*` have none, since the agent
+  for and what it got to see. It is part of the conversation: only the creator of the
+  Chat Thread can list, link or open it, nobody once the thread is deleted, and it
+  cannot be evidence of a QA Finding. The other artifacts are shared. The runs of `run_playwright_*` have none, since the agent
   does nothing while they run: `run.log` and the results tell what happened, and the
   Chat Thread why.
 - The agent can use the browser and nothing else: it sends no scripts, and opens
@@ -1321,7 +1332,10 @@ worker runs it in a runner of its own, within the [guardrails](#guardrails).
 - The agent cites code as `<folder>/<path>:<line>` or
   `<folder>/<path>:<first>-<last>`. `repositories` of the turn maps each folder
   to its Tracked Repository and commit.
-- After a turn its QA Asset changes are committed with the user and the thread.
+- After a turn its QA Asset changes are committed for the user, without the prompt.
+- What a turn leaves is shared in the Project: QA Assets, QA Findings, Test Runs and
+  usage. Only the creator of the thread learns that it came from there.
+  `biz.FindChatThreadRefs` decides that; use it for every new reference to a thread.
   `assets` reports clashes, skipped files and a commit over the limit; files
   that were not committed stay in the named Workspace for at least a day.
 - A turn never runs twice. When its worker stops or dies it ends as failed with

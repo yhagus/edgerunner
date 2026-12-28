@@ -21,7 +21,8 @@ const OperationUsageServiceListUsage = "/api.usage.v1.UsageService/ListUsage"
 
 type UsageServiceHTTPServer interface {
 	// ListUsage ListUsage adds up turns by Project, user or Chat Thread, the most tokens
-	// first.
+	// first. By Chat Thread, all threads of a Project that the caller may not tell
+	// apart are one group, and so are deleted ones.
 	ListUsage(context.Context, *ListUsageRequest) (*ListUsageResponse, error)
 }
 
@@ -51,7 +52,8 @@ func _UsageService_ListUsage0_HTTP_Handler(srv UsageServiceHTTPServer) func(ctx 
 
 type UsageServiceHTTPClient interface {
 	// ListUsage ListUsage adds up turns by Project, user or Chat Thread, the most tokens
-	// first.
+	// first. By Chat Thread, all threads of a Project that the caller may not tell
+	// apart are one group, and so are deleted ones.
 	ListUsage(ctx context.Context, req *ListUsageRequest, opts ...http.CallOption) (rsp *ListUsageResponse, err error)
 }
 
@@ -64,7 +66,8 @@ func NewUsageServiceHTTPClient(client *http.Client) UsageServiceHTTPClient {
 }
 
 // ListUsage ListUsage adds up turns by Project, user or Chat Thread, the most tokens
-// first.
+// first. By Chat Thread, all threads of a Project that the caller may not tell
+// apart are one group, and so are deleted ones.
 func (c *UsageServiceHTTPClientImpl) ListUsage(ctx context.Context, in *ListUsageRequest, opts ...http.CallOption) (*ListUsageResponse, error) {
 	var out ListUsageResponse
 	pattern := "/api/v1/usage"

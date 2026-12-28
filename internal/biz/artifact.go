@@ -27,7 +27,9 @@ const (
 	ArtifactVideo      ArtifactKind = "video"
 	ArtifactScreenshot ArtifactKind = "screenshot"
 	ArtifactLog        ArtifactKind = "log"
-	ArtifactAgentLog   ArtifactKind = "agent_log" // readable agent transcript of a Test Run
+	// ArtifactAgentLog is the readable transcript of the agent in an exploratory
+	// run. It belongs to the Chat Thread of the run: see CheckReader.
+	ArtifactAgentLog ArtifactKind = "agent_log"
 	// ArtifactAttachment is any other file that a test left.
 	ArtifactAttachment ArtifactKind = "attachment"
 	// ArtifactThreadTranscript is the raw transcript a Chat Thread resumes
@@ -35,8 +37,8 @@ const (
 	ArtifactThreadTranscript ArtifactKind = "thread_transcript"
 )
 
-// testArtifactKinds are the Test Artifacts, which test_runs:read lets a user
-// view and download.
+// testArtifactKinds are what a Test Run stores. test_runs:read lets a user view
+// and download it, except for an ArtifactAgentLog.
 var testArtifactKinds = map[ArtifactKind]bool{
 	ArtifactReport: true, ArtifactTrace: true, ArtifactVideo: true,
 	ArtifactScreenshot: true, ArtifactLog: true, ArtifactAgentLog: true, ArtifactAttachment: true,
@@ -129,6 +131,10 @@ type ArtifactRepo interface {
 	// ArtifactProject returns the ID of the Project whose Test Run has the
 	// artifact, or NotFound when there is none.
 	ArtifactProject(ctx context.Context, id string) (projectID string, err error)
+	// ArtifactChatThread returns the ID of the Chat Thread whose agent launched
+	// the Test Run that has the artifact. It is empty when there is none.
+	ArtifactChatThread(ctx context.Context, id string) (threadID string, err error)
+	ChatThreadOwners
 	// ArtifactFile returns the artifact called name or, when it is a report,
 	// its additional file of that name. It returns NotFound for neither.
 	ArtifactFile(ctx context.Context, id, name string, now time.Time) (Artifact, error)
@@ -357,6 +363,36 @@ func (s *ArtifactStore) Find(ctx context.Context, id string) (Artifact, error) {
 		return Artifact{}, NotFound
 	}
 	return a, nil
+}
+
+// CheckReader returns nil if user, who may read the Test Runs of its Project,
+// may also read the artifact, and NotFound otherwise. A transcript of the agent
+// is part of a private conversation, so only the creator of the Chat Thread may.
+// Nobody can once the thread was deleted. user has the permissions that they
+// hold in the Project.
+func (s *ArtifactStore) CheckReader(ctx context.Context, user Profile, id string) error {
+	a, err := s.Find(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !a.Kind.TestArtifact() {
+		return NotFound
+	}
+	if a.Kind != ArtifactAgentLog {
+		return nil
+	}
+	threadID, err := s.Repo.ArtifactChatThread(ctx, id)
+	if err != nil {
+		return err
+	}
+	refs, err := FindChatThreadRefs(ctx, s.Repo, user, threadID)
+	if err != nil {
+		return err
+	}
+	if refs.Visible(threadID) == "" {
+		return NotFound
+	}
+	return nil
 }
 
 // Project returns the ID of the Project that a Test Artifact belongs to. It
