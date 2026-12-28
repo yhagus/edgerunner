@@ -115,8 +115,10 @@ func checkOutFile(repo *git.Repository, root *os.Root, name string, hash plumbin
 // goes to the conflicts folder.
 //
 // It returns biz.AssetLimitReached, and commits nothing, when the turn left
-// too many files or too much data.
-func (a Assets) CommitTurn(ctx context.Context, projectID string, turn biz.AssetTurn) (biz.AssetTurnResult, error) {
+// too many files or too much data. When there is something to commit, it calls
+// allowed with the Project locked, and commits nothing if that returns an error,
+// which it passes on.
+func (a Assets) CommitTurn(ctx context.Context, projectID string, turn biz.AssetTurn, allowed func(context.Context) error) (biz.AssetTurnResult, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), turnCommitTimeout)
 	defer cancel()
 	repo, err := a.Open(projectID)
@@ -141,6 +143,9 @@ func (a Assets) CommitTurn(ctx context.Context, projectID string, turn biz.Asset
 	}
 	entry := assetEntry{author: turn.Author, message: agentTurnMessage}
 	commitID, created, err := a.commit(ctx, projectID, entry, func(repo *git.Repository, files assetFiles) (assetFiles, error) {
+		if err := allowed(ctx); err != nil {
+			return nil, err
+		}
 		conflicts, err := files.apply(repo, changes)
 		if err != nil {
 			return nil, err

@@ -187,9 +187,9 @@ func suspendForOutsider(tx *gorm.DB, r *biz.ScheduledRun) error {
 	return nil
 }
 
-// suspendScheduledRuns disables the schedules that act for a user who does not
-// take part in their Project. An empty projectID or userID stands for all. A due
-// time that a worker is handling is given up.
+// suspendScheduledRuns disables the schedules in the Project that act for the
+// user, unless they take part in it. A due time that a worker is handling is given
+// up.
 func suspendScheduledRuns(tx *gorm.DB, projectID, userID string) error {
 	return outsiders(tx.Model(&scheduledRun{}), "scheduled_runs.project_id", "scheduled_runs.owner_id", projectID, userID).Where("enabled").
 		UpdateColumns(map[string]any{"enabled": false, "suspended_reason": biz.SuspendedOwnerRemoved, "next_run_at": nil,

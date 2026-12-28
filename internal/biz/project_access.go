@@ -100,6 +100,19 @@ func FindProjectAccess(ctx context.Context, repo ProjectAccessReader, user Profi
 	return access, nil
 }
 
+// RequireProjectPermission is FindProjectAccess for what needs permission in the
+// Project. It returns Forbidden to a user who has access without it.
+func RequireProjectPermission(ctx context.Context, repo ProjectAccessReader, user Profile, projectID, permission string) (ProjectAccess, error) {
+	access, err := FindProjectAccess(ctx, repo, user, projectID)
+	if err != nil {
+		return ProjectAccess{}, err
+	}
+	if !access.May(permission) {
+		return ProjectAccess{}, Forbidden
+	}
+	return access, nil
+}
+
 // ProjectProfile returns the user with the permissions they have now in the
 // Project, for work that goes on without them. It returns NotFound when the
 // user or the Project is gone, the user is deactivated or has no access.

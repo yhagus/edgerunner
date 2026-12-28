@@ -47,7 +47,7 @@ func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProject
 }
 
 func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {
-	p, err := s.Projects.Update(ctx, in.Id, biz.ProjectPatch{Slug: in.Slug, Name: in.Name, Description: in.Description})
+	p, err := s.Projects.Update(ctx, in.Id, Current(ctx).Profile.ID, biz.ProjectPatch{Slug: in.Slug, Name: in.Name, Description: in.Description})
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProject
 }
 
 func (s *ProjectService) DeleteProject(ctx context.Context, in *v1.DeleteProjectRequest) (*v1.DeleteProjectResponse, error) {
-	if err := s.Projects.Delete(ctx, in.Id); err != nil {
+	if err := s.Projects.Delete(ctx, in.Id, Current(ctx).Profile.ID); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteProjectResponse{}, nil

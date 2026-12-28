@@ -55,33 +55,24 @@ func sharedProjects(db *gorm.DB, userID string) *gorm.DB {
 	return db.Raw("SELECT id FROM projects WHERE owner_id = ? UNION SELECT project_id FROM project_members WHERE user_id = ?", userID, userID)
 }
 
-func findProjects(q *gorm.DB) ([]biz.Project, error) {
+// Projects implements biz.ProjectRepo.
+func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) {
+	q := projectsWithOwners(s.db.WithContext(ctx))
+	if id != "" {
+		q = q.Where("projects.id = ?", id)
+	}
 	var rows []project
 	if err := q.Order("projects.name, projects.id").Find(&rows).Error; err != nil {
 		return nil, err
+	}
+	if id != "" && len(rows) == 0 {
+		return nil, biz.NotFound
 	}
 	projects := make([]biz.Project, len(rows))
 	for i, row := range rows {
 		projects[i] = row.entity()
 	}
 	return projects, nil
-}
-
-func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) {
-	q := projectsWithOwners(s.db.WithContext(ctx))
-	if id != "" {
-		q = q.Where("projects.id = ?", id)
-	}
-	projects, err := findProjects(q)
-	if err == nil && id != "" && len(projects) == 0 {
-		return nil, biz.NotFound
-	}
-	return projects, err
-}
-
-func (s *Store) UserProjects(ctx context.Context, userID string) ([]biz.Project, error) {
-	db := s.db.WithContext(ctx)
-	return findProjects(projectsWithOwners(db).Where("projects.id IN (?)", sharedProjects(db, userID)))
 }
 
 // projectsInScope selects the Projects of scope for the user. One that it does
@@ -166,19 +157,24 @@ func (s *Store) InsertProject(ctx context.Context, p biz.Project, provision func
 	return row.entity(), nil
 }
 
-func (s *Store) UpdateProject(ctx context.Context, id string, patch biz.ProjectPatch) (biz.Project, error) {
+// UpdateProject implements biz.ProjectRepo.
+func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz.ProjectPatch) (biz.Project, error) {
 	changes := map[string]any{"updated_at": time.Now().UTC()}
 	for column, value := range map[string]*string{"slug": patch.Slug, "name": patch.Name, "description": patch.Description} {
 		if value != nil {
 			changes[column] = *value
 		}
 	}
-	result := s.db.WithContext(ctx).Model(&project{}).Where("id = ?", id).Updates(changes)
-	if result.Error != nil {
-		return biz.Project{}, projectError(result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return biz.Project{}, biz.NotFound
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// A new slug needs this strength, which must not be raised later: another
+		// transaction could wait for it meanwhile.
+		if err := lockOwnedProject(tx, "UPDATE", id, ownerID); err != nil {
+			return err
+		}
+		return projectError(tx.Model(&project{}).Where("id = ?", id).Updates(changes).Error)
+	})
+	if err != nil {
+		return biz.Project{}, err
 	}
 	updated, err := s.Projects(ctx, id)
 	if err != nil {
@@ -187,14 +183,14 @@ func (s *Store) UpdateProject(ctx context.Context, id string, patch biz.ProjectP
 	return updated[0], nil
 }
 
-func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) {
+// DeleteProject implements biz.ProjectRepo.
+func (s *Store) DeleteProject(ctx context.Context, id, ownerID string) ([]string, error) {
 	var repositoryIDs []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Holding the row keeps a Tracked Repository from being added after
 		// the list below.
-		var row project
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error; err != nil {
-			return projectError(err)
+		if err := lockOwnedProject(tx, "UPDATE", id, ownerID); err != nil {
+			return err
 		}
 		if err := tx.Model(&trackedRepository{}).Where("project_id = ?", id).Pluck("id", &repositoryIDs).Error; err != nil {
 			return err
@@ -202,7 +198,7 @@ func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) 
 		if err := expireTestRunArtifacts(tx, id); err != nil {
 			return err
 		}
-		return tx.Delete(&row).Error
+		return tx.Where("id = ?", id).Delete(&project{}).Error
 	})
 	return repositoryIDs, err
 }

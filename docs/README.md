@@ -291,7 +291,8 @@ was launched, and nowhere else:
   read-only access of administrators: Test Runs and previews, but no Chat Threads
   and no control.
 - Their queued and running turns and Test Runs are cancelled, and they lose
-  control of a browser at once.
+  control of a browser at once. What a turn had changed in the QA Assets is not
+  committed.
 - Their Scheduled Runs are [suspended](#run-presets-and-scheduled-runs), in the
   transaction that removes the member. An invitation does not enable them again.
 
@@ -303,7 +304,8 @@ can be called again.
 Other ways to lose access stop less. After a change of roles or a deactivation
 nothing new starts, and an open connection or the control of a browser ends within
 seconds, but a turn or run that has started goes on to its end. The same goes for a
-deleted account.
+deleted account. The QA Asset changes of such a turn are committed only if its user
+may still prompt in the Project.
 
 The owner can transfer the Project to a member
 (`POST /api/v1/projects/{id}/transfer`) and stays as one. While the ownership is
@@ -1402,6 +1404,8 @@ worker runs it in a runner of its own, within the [guardrails](#guardrails).
   `<folder>/<path>:<first>-<last>`. `repositories` of the turn maps each folder
   to its Tracked Repository and commit.
 - After a turn its QA Asset changes are committed for the user, without the prompt.
+  This also holds for a turn that was cancelled or failed, but not when the user
+  may no longer prompt in the Project by then: `assets` is `failed`.
 - What a turn leaves is shared in the Project: QA Assets, QA Findings, Test Runs and
   usage. Only the creator of the thread learns that it came from there.
   `biz.FindChatThreadRefs` decides that; use it for every new reference to a thread.

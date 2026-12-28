@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"database/sql"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -208,6 +209,61 @@ func TestRevocationStopsTestRuns(t *testing.T) {
 			if role == biz.RoleAdmin {
 				project.wantReadable(t, run.ID, member)
 				project.wantNoControl(t, run.ID, member, held.TakeoverID, 403, "AUTH_FORBIDDEN")
+			}
+		})
+	}
+}
+
+// removalDuringCommit removes a member as RemoveProjectMember does, which holds
+// the Project until the transaction ends.
+const removalDuringCommit = `DELETE FROM project_members USING (SELECT id FROM projects WHERE id = $1 FOR SHARE) held
+	WHERE project_id = held.id AND user_id = $2`
+
+// What a turn wrote stays out of the shared QA Assets when its user was removed
+// before it was committed, whatever ended the turn.
+func TestTurnOfARemovedMemberCommitsNothing(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		remove func(t *testing.T, c chatStage, worker *support.Server, owner support.Account)
+		status string
+	}{
+		"while it runs": {status: "cancelled", remove: func(t *testing.T, c chatStage, _ *support.Server, owner support.Account) {
+			revoke(t, c.srv, owner, c.project.ID, c.account)
+		}},
+		"while it is about to commit": {status: "completed", remove: func(t *testing.T, c chatStage, _ *support.Server, _ support.Account) {
+			c.stack.State.During(t, func() {
+				c.stack.SignalRunner(t, "removing")
+				<-t.Context().Done() // Only the wait for the Project ends the removal.
+			}, removalDuringCommit, c.project.ID, c.account.ID)
+		}},
+		"after its worker died": {status: "failed", remove: func(t *testing.T, c chatStage, worker *support.Server, owner support.Account) {
+			worker.Kill(t)
+			revoke(t, c.srv, owner, c.project.ID, c.account)
+			c.stack.Start(t, "worker")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stack := support.NewStack(t, nil)
+			c := newChatStage(t, stack, stack.Start(t, "api"))
+			worker, owner := stack.Start(t, "worker"), c.account
+			c.account = c.member(t, c.srv.NewAccount(t, biz.RoleQAEngineer))
+			stack.ScriptRunner(t, fake.Script{Match: "Write it", Turn: []fake.Step{
+				{Write: &fake.File{Path: "tests/api/theirs.spec.ts", Content: "// theirs\n"}}, {WaitFor: "removing"}}})
+			repository := filepath.Join(stack.Env["QA_ASSET_ROOT"], c.project.ID)
+			before := support.Git(t, repository, "rev-parse", "main")
+			turn := c.send(t, c.thread(t).ID, c.account, "Write it")
+			c.await(t, turn, func(turn chatTurn) bool { return len(turn.Items) == 1 && turn.Items[0].Tool.Status == "succeeded" })
+
+			test.remove(t, c, worker, owner)
+			stack.State.SetChatThreadCreator(t, turn.ThreadID, owner.ID) // To read it.
+			c.account = owner
+			turn = c.await(t, turn, chatTurn.ended)
+			if after := support.Git(t, repository, "rev-parse", "main"); after != before {
+				t.Errorf("the turn committed %s", support.Git(t, repository, "show", "--stat", after))
+			}
+			if turn.Status != test.status || turn.Assets.Status != "failed" || turn.Assets.CommitSha != "" || turn.Assets.WorkspaceID == "" {
+				t.Errorf("turn = %+v, want it %s with its files left in the Workspace", turn, test.status)
 			}
 		})
 	}
