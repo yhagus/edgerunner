@@ -17,6 +17,7 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationQaFindingServiceChangeFindingShareLinkExpiry = "/api.project.v1.QaFindingService/ChangeFindingShareLinkExpiry"
 const OperationQaFindingServiceCreateQaFinding = "/api.project.v1.QaFindingService/CreateQaFinding"
 const OperationQaFindingServiceDeleteQaFinding = "/api.project.v1.QaFindingService/DeleteQaFinding"
 const OperationQaFindingServiceExportQaFinding = "/api.project.v1.QaFindingService/ExportQaFinding"
@@ -31,6 +32,7 @@ const OperationQaFindingServiceSaveFindingPublicationDraft = "/api.project.v1.Qa
 const OperationQaFindingServiceUpdateQaFinding = "/api.project.v1.QaFindingService/UpdateQaFinding"
 
 type QaFindingServiceHTTPServer interface {
+	ChangeFindingShareLinkExpiry(context.Context, *ChangeFindingShareLinkExpiryRequest) (*ChangeShareLinkExpiryResponse, error)
 	// CreateQaFinding CreateQaFinding resolves every code reference to a commit and keeps a copy
 	// of the lines. Linking code also needs tracked_repositories:read, a Test
 	// Run or its Test Artifacts test_runs:read, and a Target Environment
@@ -62,6 +64,7 @@ func RegisterQaFindingServiceHTTPServer(s *http.Server, srv QaFindingServiceHTTP
 	r.Handle("PUT", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft", _QaFindingService_SaveFindingPublicationDraft0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/review", _QaFindingService_ReviewFindingPublicationDraft0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/publish", _QaFindingService_PublishFindingReport0_HTTP_Handler(srv))
+	r.Handle("PATCH", "/api/v1/projects/{project_id}/qa-findings/{id}/shared-reports/{share_id}", _QaFindingService_ChangeFindingShareLinkExpiry0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/shared-findings/{token}", _QaFindingService_GetSharedFindingReport0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/qa-findings", _QaFindingService_CreateQaFinding0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/qa-findings/{id}", _QaFindingService_UpdateQaFinding0_HTTP_Handler(srv))
@@ -223,6 +226,28 @@ func _QaFindingService_PublishFindingReport0_HTTP_Handler(srv QaFindingServiceHT
 	}
 }
 
+func _QaFindingService_ChangeFindingShareLinkExpiry0_HTTP_Handler(srv QaFindingServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ChangeFindingShareLinkExpiryRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationQaFindingServiceChangeFindingShareLinkExpiry)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ChangeFindingShareLinkExpiry(ctx, req.(*ChangeFindingShareLinkExpiryRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ChangeShareLinkExpiryResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _QaFindingService_GetSharedFindingReport0_HTTP_Handler(srv QaFindingServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in GetSharedTestRunReportRequest
@@ -334,6 +359,7 @@ func _QaFindingService_ExportQaFinding0_HTTP_Handler(srv QaFindingServiceHTTPSer
 }
 
 type QaFindingServiceHTTPClient interface {
+	ChangeFindingShareLinkExpiry(ctx context.Context, req *ChangeFindingShareLinkExpiryRequest, opts ...http.CallOption) (rsp *ChangeShareLinkExpiryResponse, err error)
 	// CreateQaFinding CreateQaFinding resolves every code reference to a commit and keeps a copy
 	// of the lines. Linking code also needs tracked_repositories:read, a Test
 	// Run or its Test Artifacts test_runs:read, and a Target Environment
@@ -362,6 +388,23 @@ type QaFindingServiceHTTPClientImpl struct {
 
 func NewQaFindingServiceHTTPClient(client *http.Client) QaFindingServiceHTTPClient {
 	return &QaFindingServiceHTTPClientImpl{client}
+}
+
+func (c *QaFindingServiceHTTPClientImpl) ChangeFindingShareLinkExpiry(ctx context.Context, in *ChangeFindingShareLinkExpiryRequest, opts ...http.CallOption) (*ChangeShareLinkExpiryResponse, error) {
+	var out ChangeShareLinkExpiryResponse
+	pattern := "/api/v1/projects/{project_id}/qa-findings/{id}/shared-reports/{share_id}"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationQaFindingServiceChangeFindingShareLinkExpiry),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PATCH", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // CreateQaFinding CreateQaFinding resolves every code reference to a commit and keeps a copy

@@ -13,6 +13,9 @@ const revision = ref(''),
   error = ref(''),
   step = ref('Content'),
   publishedURL = ref('')
+const publishedID = ref('')
+const expiresAt = ref('')
+const managing = ref(false)
 const acknowledge = ref(false)
 const issues = ref<{ section: string; blocked: boolean }[]>([])
 const expiryDays = ref(project.value.sharingSettings.defaultExpiryDays)
@@ -158,9 +161,25 @@ async function publish() {
       }),
     )
     publishedURL.value = result.url
+    publishedID.value = result.id
+    expiresAt.value = result.expiresAt ?? ''
     error.value = ''
   } catch {
     error.value = 'The report could not be published. Check your access and review again.'
+  }
+}
+async function changeExpiry() {
+  try {
+    const result = await unwrap(
+      api.PATCH('/api/v1/projects/{projectId}/qa-findings/{id}/shared-reports/{shareId}', {
+        params: { path: { ...path, shareId: publishedID.value } },
+        body: { expiryDays: expiryDays.value },
+      }),
+    )
+    expiresAt.value = result.expiresAt ?? ''
+    error.value = ''
+  } catch {
+    error.value = 'The expiry could not be changed.'
   }
 }
 async function copyLink() {
@@ -277,6 +296,18 @@ async function copyLink() {
               rel="noopener noreferrer"
               >Open report</a
             >
+            <UButton label="Manage link" @click="managing = !managing" />
+            <div v-if="managing">
+              <p>Expires: {{ expiresAt ? new Date(expiresAt).toLocaleString() : 'Never' }}</p>
+              <label
+                >New expiry<select v-model.number="expiryDays">
+                  <option v-for="days in expiryChoices" :key="days" :value="days">
+                    {{ days === 0 ? 'Never' : `${days} days` }}
+                  </option>
+                </select></label
+              >
+              <UButton label="Change expiry" @click="changeExpiry" />
+            </div>
           </div>
         </div>
       </div>

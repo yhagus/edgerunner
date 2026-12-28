@@ -1,6 +1,6 @@
 import { expect, test } from './support/test'
 import { createQaFinding } from './support/qa-findings'
-import { createProject } from './support/projects'
+import { createProject, createPrivateProject } from './support/projects'
 import { createSampleTestRun } from './support/test-runs'
 import { changeDatabase } from './support/database'
 
@@ -36,6 +36,12 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   const preview = await dialog.locator('article').innerText()
   await dialog.getByRole('button', { name: 'Confirm review' }).click()
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Manage link' }).click()
+  const expiry = dialog.getByText(/^Expires:/)
+  const previous = await expiry.textContent()
+  await dialog.getByLabel('New expiry').selectOption('30')
+  await dialog.getByRole('button', { name: 'Change expiry' }).click()
+  await expect(expiry).not.toHaveText(previous ?? '')
   const url = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
   if (!url) throw new Error('Missing report URL')
   const recipient = await browser.newContext()
@@ -137,4 +143,68 @@ test('only publishes a permitted, available related run summary', async ({
     data: { revision: staleDraft.revision, expiryDays: 7 },
   })
   expect(rejected.ok()).toBe(false)
+})
+
+test('requires membership and prevents publishing agent drafts and inaccessible related runs', async ({
+  adminApi,
+  engineerApi,
+  stack,
+}) => {
+  const privateProject = await createPrivateProject(adminApi)
+  const privateFinding = await createQaFinding(adminApi, privateProject.id)
+  const denied = await engineerApi.get(
+    `/api/v1/projects/${privateProject.id}/qa-findings/${privateFinding.id}/publication-draft`,
+  )
+  expect(denied.ok()).toBe(false)
+
+  const stage = await createSampleTestRun(adminApi, stack.runnerDirectory)
+  const { project, run } = stage
+  await adminApi.patch(`/api/v1/projects/${project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  const finding = await createQaFinding(adminApi, project.id, { testRunId: run.id })
+  const path = `/api/v1/projects/${project.id}/qa-findings/${finding.id}/publication-draft`
+  const saved = await adminApi.put(path, { data: { title: 'Reviewed' } })
+  const draft = await saved.json()
+  await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
+  await changeDatabase(
+    stack.database,
+    `UPDATE qa_findings SET status = 'draft', origin = 'agent' WHERE id = '${finding.id}'`,
+  )
+  const rejectedDraft = await adminApi.post(`${path}/publish`, {
+    data: { revision: draft.revision, expiryDays: 7 },
+  })
+  expect(rejectedDraft.ok()).toBe(false)
+  await changeDatabase(
+    stack.database,
+    `UPDATE qa_findings SET status = 'open' WHERE id = '${finding.id}'`,
+  )
+  await changeDatabase(
+    stack.database,
+    "DELETE FROM role_permissions WHERE permission = 'test_runs:read' AND role_id IN (SELECT id FROM roles WHERE name = 'qa_engineer' AND is_system)",
+  )
+  const own = await engineerApi.put(path, {
+    data: { title: 'Reviewed by engineer', relatedRunId: run.id },
+  })
+  expect(own.status(), await own.text()).toBe(200)
+  const ownDraft = await own.json()
+  await engineerApi.post(`${path}/review`, { data: { revision: ownDraft.revision } })
+  const deniedRun = await engineerApi.post(`${path}/publish`, {
+    data: { revision: ownDraft.revision, expiryDays: 7 },
+  })
+  expect(deniedRun.ok()).toBe(false)
+  const withoutRun = await engineerApi.put(path, { data: { title: 'Reviewed by engineer' } })
+  const safe = await withoutRun.json()
+  await engineerApi.post(`${path}/review`, { data: { revision: safe.revision } })
+  const allowed = await engineerApi.post(`${path}/publish`, {
+    data: { revision: safe.revision, expiryDays: 7 },
+  })
+  expect(allowed.status(), await allowed.text()).toBe(200)
 })

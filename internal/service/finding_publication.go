@@ -132,6 +132,7 @@ func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in
 type findingShareRepo interface {
 	CreateFindingShareLink(context.Context, biz.StoredFindingShareLink, *biz.SecretCipher) error
 	RecipientFindingShareLink(context.Context, string, time.Time) (biz.PublishedFindingReport, error)
+	ChangeFindingShareLinkExpiry(context.Context, string, string, string, string, int32, time.Time) (*time.Time, error)
 }
 
 func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.PublishFindingReportRequest) (*v1.PublishTestRunReportResponse, error) {
@@ -214,4 +215,13 @@ func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.Ge
 		out.RelatedRun = &v1.SharedFindingRunSummary{Status: r.RelatedRun.Status, DurationMs: float64(r.RelatedRun.DurationMS), Counts: &v1.TestRunCounts{Total: int32(c.Total), Passed: int32(c.Passed), Failed: int32(c.Failed), Flaky: int32(c.Flaky), Skipped: int32(c.Skipped)}}
 	}
 	return out, nil
+}
+
+func (s *QAFindingService) ChangeFindingShareLinkExpiry(ctx context.Context, in *v1.ChangeFindingShareLinkExpiryRequest) (*v1.ChangeShareLinkExpiryResponse, error) {
+	expiry, err := s.Shares.ChangeFindingShareLinkExpiry(ctx, in.ProjectId, in.Id, in.ShareId, Current(ctx).Profile.ID, in.ExpiryDays, time.Now().UTC())
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.ShareId, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ChangeShareLinkExpiryResponse{ExpiresAt: optionalTime(expiry)}, nil
 }

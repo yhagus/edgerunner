@@ -52,6 +52,10 @@ service QaFindingService {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/publish" body: "*"};
     option (api.policy.v1.access) = {permission: "qa_findings:read"};
   }
+  rpc ChangeFindingShareLinkExpiry(ChangeFindingShareLinkExpiryRequest) returns (ChangeShareLinkExpiryResponse) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/qa-findings/{id}/shared-reports/{share_id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
   rpc GetSharedFindingReport(GetSharedTestRunReportRequest) returns (SharedFindingReport) {
     option (google.api.http) = {get: "/api/v1/shared-findings/{token}"};
     option (api.policy.v1.access) = {public: true};
@@ -351,4 +355,11 @@ message SharedFindingReport {
   string actual = 8;
   google.protobuf.Timestamp published_at = 9;
   SharedFindingRunSummary related_run = 10;
+}
+
+message ChangeFindingShareLinkExpiryRequest {
+  string project_id = 1;
+  string id = 2;
+  string share_id = 3;
+  int32 expiry_days = 4;
 }

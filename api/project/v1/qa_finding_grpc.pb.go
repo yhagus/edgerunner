@@ -26,6 +26,7 @@ const (
 	QaFindingService_SaveFindingPublicationDraft_FullMethodName    = "/api.project.v1.QaFindingService/SaveFindingPublicationDraft"
 	QaFindingService_ReviewFindingPublicationDraft_FullMethodName  = "/api.project.v1.QaFindingService/ReviewFindingPublicationDraft"
 	QaFindingService_PublishFindingReport_FullMethodName           = "/api.project.v1.QaFindingService/PublishFindingReport"
+	QaFindingService_ChangeFindingShareLinkExpiry_FullMethodName   = "/api.project.v1.QaFindingService/ChangeFindingShareLinkExpiry"
 	QaFindingService_GetSharedFindingReport_FullMethodName         = "/api.project.v1.QaFindingService/GetSharedFindingReport"
 	QaFindingService_CreateQaFinding_FullMethodName                = "/api.project.v1.QaFindingService/CreateQaFinding"
 	QaFindingService_UpdateQaFinding_FullMethodName                = "/api.project.v1.QaFindingService/UpdateQaFinding"
@@ -56,6 +57,7 @@ type QaFindingServiceClient interface {
 	SaveFindingPublicationDraft(ctx context.Context, in *SaveFindingPublicationDraftRequest, opts ...grpc.CallOption) (*FindingPublicationDraft, error)
 	ReviewFindingPublicationDraft(ctx context.Context, in *ReviewFindingPublicationDraftRequest, opts ...grpc.CallOption) (*FindingPublicationDraft, error)
 	PublishFindingReport(ctx context.Context, in *PublishFindingReportRequest, opts ...grpc.CallOption) (*PublishTestRunReportResponse, error)
+	ChangeFindingShareLinkExpiry(ctx context.Context, in *ChangeFindingShareLinkExpiryRequest, opts ...grpc.CallOption) (*ChangeShareLinkExpiryResponse, error)
 	GetSharedFindingReport(ctx context.Context, in *GetSharedTestRunReportRequest, opts ...grpc.CallOption) (*SharedFindingReport, error)
 	// CreateQaFinding resolves every code reference to a commit and keeps a copy
 	// of the lines. Linking code also needs tracked_repositories:read, a Test
@@ -148,6 +150,16 @@ func (c *qaFindingServiceClient) PublishFindingReport(ctx context.Context, in *P
 	return out, nil
 }
 
+func (c *qaFindingServiceClient) ChangeFindingShareLinkExpiry(ctx context.Context, in *ChangeFindingShareLinkExpiryRequest, opts ...grpc.CallOption) (*ChangeShareLinkExpiryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChangeShareLinkExpiryResponse)
+	err := c.cc.Invoke(ctx, QaFindingService_ChangeFindingShareLinkExpiry_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *qaFindingServiceClient) GetSharedFindingReport(ctx context.Context, in *GetSharedTestRunReportRequest, opts ...grpc.CallOption) (*SharedFindingReport, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SharedFindingReport)
@@ -221,6 +233,7 @@ type QaFindingServiceServer interface {
 	SaveFindingPublicationDraft(context.Context, *SaveFindingPublicationDraftRequest) (*FindingPublicationDraft, error)
 	ReviewFindingPublicationDraft(context.Context, *ReviewFindingPublicationDraftRequest) (*FindingPublicationDraft, error)
 	PublishFindingReport(context.Context, *PublishFindingReportRequest) (*PublishTestRunReportResponse, error)
+	ChangeFindingShareLinkExpiry(context.Context, *ChangeFindingShareLinkExpiryRequest) (*ChangeShareLinkExpiryResponse, error)
 	GetSharedFindingReport(context.Context, *GetSharedTestRunReportRequest) (*SharedFindingReport, error)
 	// CreateQaFinding resolves every code reference to a commit and keeps a copy
 	// of the lines. Linking code also needs tracked_repositories:read, a Test
@@ -263,6 +276,9 @@ func (UnimplementedQaFindingServiceServer) ReviewFindingPublicationDraft(context
 }
 func (UnimplementedQaFindingServiceServer) PublishFindingReport(context.Context, *PublishFindingReportRequest) (*PublishTestRunReportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PublishFindingReport not implemented")
+}
+func (UnimplementedQaFindingServiceServer) ChangeFindingShareLinkExpiry(context.Context, *ChangeFindingShareLinkExpiryRequest) (*ChangeShareLinkExpiryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChangeFindingShareLinkExpiry not implemented")
 }
 func (UnimplementedQaFindingServiceServer) GetSharedFindingReport(context.Context, *GetSharedTestRunReportRequest) (*SharedFindingReport, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSharedFindingReport not implemented")
@@ -426,6 +442,24 @@ func _QaFindingService_PublishFindingReport_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _QaFindingService_ChangeFindingShareLinkExpiry_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChangeFindingShareLinkExpiryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QaFindingServiceServer).ChangeFindingShareLinkExpiry(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QaFindingService_ChangeFindingShareLinkExpiry_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QaFindingServiceServer).ChangeFindingShareLinkExpiry(ctx, req.(*ChangeFindingShareLinkExpiryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _QaFindingService_GetSharedFindingReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetSharedTestRunReportRequest)
 	if err := dec(in); err != nil {
@@ -550,6 +584,10 @@ var QaFindingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PublishFindingReport",
 			Handler:    _QaFindingService_PublishFindingReport_Handler,
+		},
+		{
+			MethodName: "ChangeFindingShareLinkExpiry",
+			Handler:    _QaFindingService_ChangeFindingShareLinkExpiry_Handler,
 		},
 		{
 			MethodName: "GetSharedFindingReport",

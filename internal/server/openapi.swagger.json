@@ -2986,6 +2986,56 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/shared-reports/{shareId}": {
+      "patch": {
+        "operationId": "QaFindingService_ChangeFindingShareLinkExpiry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeShareLinkExpiryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceChangeFindingShareLinkExpiryBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/qa-findings/{id}/sharing-eligibility": {
       "get": {
         "operationId": "QaFindingService_GetQaFindingSharingEligibility",
@@ -6902,6 +6952,15 @@
         },
         "message": {
           "type": "string"
+        }
+      }
+    },
+    "QaFindingServiceChangeFindingShareLinkExpiryBody": {
+      "type": "object",
+      "properties": {
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },

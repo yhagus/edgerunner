@@ -131,3 +131,47 @@ func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now ti
 	err = json.Unmarshal(row.Report, &report)
 	return report, err
 }
+
+// ChangeFindingShareLinkExpiry applies current policy to an owned finding link.
+func (s *Store) ChangeFindingShareLinkExpiry(ctx context.Context, projectID, findingID, snapshotID, actorID string, days int32, now time.Time) (*time.Time, error) {
+	var expiry *time.Time
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var p project
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", projectID).Take(&p).Error; err != nil {
+			return projectError(err)
+		}
+		var link findingShareLink
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND finding_id = ? AND snapshot_id = ? AND revoked = false", projectID, findingID, snapshotID).Take(&link).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return biz.NotFound
+		} else if err != nil {
+			return err
+		}
+		owner := value(p.OwnerID) == actorID
+		if !owner && actorID != link.PublisherID {
+			return biz.Forbidden
+		}
+		if !owner {
+			var count int64
+			if err := tx.Model(&projectMember{}).Where("project_id = ? AND user_id = ?", projectID, actorID).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 1 || !p.SharingQAEngineers {
+				return biz.Forbidden
+			}
+		}
+		var report biz.PublishedFindingReport
+		if err := json.Unmarshal(link.Report, &report); err != nil {
+			return err
+		}
+		if err := lockFindingSharePublisher(tx, actorID, !owner, report.Environment != "", report.RelatedRun != nil); err != nil {
+			return err
+		}
+		var ok bool
+		expiry, ok = biz.ShareExpiry(p.entity().SharingSettings, days, owner, now)
+		if !ok {
+			return biz.Forbidden
+		}
+		return tx.Model(&findingShareLink{}).Where("id = ?", link.ID).Update("expires_at", expiry).Error
+	})
+	return expiry, err
+}
