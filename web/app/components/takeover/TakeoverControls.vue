@@ -15,7 +15,6 @@ const emit = defineEmits<{
 
 const toast = useToast()
 const { can } = useProjectPermissions()
-const { profile } = useSession()
 const {
   automation,
   claim,
@@ -48,7 +47,7 @@ const who = computed(() => {
   return endText.value ?? 'Nobody has control of the browser.'
 })
 const what = computed(() => {
-  if (!holder.value) return testRunControlNote(props.run, profile.value?.id)
+  if (!holder.value) return undefined
   if (isHolder.value && !props.isLive) {
     return 'Your connection broke. You keep control if it is back within a few seconds.'
   }

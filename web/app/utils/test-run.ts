@@ -98,11 +98,15 @@ export function isActiveTestRun({ status }: Pick<TestRun, 'status'>): boolean {
   return status === 'queued' || status === 'running'
 }
 
-/** Tells a user who controls a Test Run in their place, or undefined if it is theirs. */
+/**
+ * Tells a user who controls a live Test Run in their place. Returns undefined if
+ * it is theirs, or over: then nothing is left to control.
+ */
 export function testRunControlNote(
-  { launchedBy }: Pick<TestRun, 'launchedBy'>,
+  { launchedBy, status }: Pick<TestRun, 'launchedBy' | 'status'>,
   userId: string | undefined,
 ): string | undefined {
+  if (!isActiveTestRun({ status })) return undefined
   if (!launchedBy) return 'It has no owner, so it is read-only.'
   if (launchedBy.id === userId) return undefined
   return `Only its owner, ${launchedBy.name}, can control it.`

@@ -205,7 +205,8 @@ preview with `v-show` while `isHolder`. The screen gets every key of the holder,
 Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
 Only the Test Run Owner can control a run: show cancelling, taking control and saving
 a Browser Auth State only with `run.canControl`, together with the permission and the
-status that the action needs. `testRunControlNote` tells everybody else whose run it is.
+status that the action needs. While a run is live, `testRunControlNote` tells everybody else
+whose it is; `<TestRunHeader>` shows it, so do not repeat it beside the preview.
 
 **Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,
 and `useBrowserAuthStates` lists, saves and deletes them. After a deletion, a Test Run
