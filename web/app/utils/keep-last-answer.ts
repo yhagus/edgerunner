@@ -18,6 +18,8 @@ export function keepLastAnswer<Question, Answer>(
       return answer
     } catch (error) {
       if (last && last.question === asked && isTemporary(error)) return last.answer
+      // An outage after a refusal must not bring back what was refused.
+      last = undefined
       throw error
     }
   }

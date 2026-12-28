@@ -188,12 +188,9 @@ test('says so when the user may no longer watch', async ({ adminApi, signIn, sta
   const [user] = (await found.json()).items
   const changed = await adminApi.patch(`/api/v1/users/${user.id}`, { data: { roleIds: [] } })
   expect(changed.ok(), await changed.text()).toBe(true)
-  await expect(
-    livePreview(page).getByRole('status', { name: 'State of the screen' }),
-  ).toContainText(
-    'You can no longer watch this browser',
-    { timeout: 15_000 }, // The API looks every few seconds.
-  )
+  // The API looks every few seconds.
+  await expect(page.getByText('Your role does not allow this.')).toBeVisible({ timeout: 15_000 })
+  await expect(livePreview(page)).toHaveCount(0)
   await watched.signal('over')
 })
 

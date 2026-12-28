@@ -6,7 +6,7 @@ const channelName = 'edgerunner'
 /** Longer than a refresh takes to answer, short enough to wait for. */
 const refreshSettleMilliseconds = 2000
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin((nuxtApp) => {
   const baseUrl = useRuntimeConfig().public.apiBaseUrl
   const publicApi = createApiClient({ baseUrl })
 
@@ -35,6 +35,7 @@ export default defineNuxtPlugin(() => {
       void useSession()
         .reloadProfile()
         .catch(() => undefined),
+    onProjectRefusal: (projectId) => void nuxtApp.callHook('project:refusal', projectId),
   })
 
   return { provide: { api, publicApi, accessTokens } }

@@ -28,4 +28,18 @@ describe('keepLastAnswer', () => {
 
     await expect(ask('run')).rejects.toBe(forbidden)
   })
+
+  it('forgets the answer after a refusal, so that an outage does not bring it back', async () => {
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce('a run')
+      .mockRejectedValueOnce(forbidden)
+      .mockRejectedValue(unreachable())
+    const ask = keepLastAnswer(load)
+
+    await ask('run')
+    await expect(ask('run')).rejects.toBe(forbidden)
+
+    await expect(ask('run')).rejects.toThrow('No answer from the server')
+  })
 })

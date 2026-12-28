@@ -109,7 +109,7 @@ async function removeMember() {
     <ConfirmModal
       v-model:open="removalOpen"
       :title="`Remove ${removedMember?.user.name}?`"
-      description="They lose access to this Project at once, though administrators can still read it. Everything they made here is kept, including their private Chat Threads. They find it again if you invite them again."
+      description="They lose access to this Project at once, though administrators can still read it. Their running chats and Test Runs stop, and their Scheduled Runs are paused until somebody enables them again. Everything they made here is kept, including their private Chat Threads. They find it again if you invite them again."
       confirm-label="Remove"
       :error-messages="{
         AUTH_FORBIDDEN: 'Only the owner of the Project can remove members.',

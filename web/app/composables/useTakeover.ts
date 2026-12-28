@@ -12,6 +12,7 @@ const retryMilliseconds = 1_000
 export function useTakeover(runId: string, latest: () => Takeover | undefined) {
   const api = useApi()
   const { profile } = useSession()
+  const refreshProject = useProjectRefresh()
   const path = '/api/v1/projects/{projectId}/test-runs/{id}/takeover'
   const params = { path: { projectId: useProject().value.id, id: runId } }
 
@@ -64,6 +65,9 @@ export function useTakeover(runId: string, latest: () => Takeover | undefined) {
     await ownClaim?.catch(() => undefined)
     if (told !== latest()) return // A newer one waits as well.
     learn(told)
+    if (told.ended?.reason === 'access_lost' && told.ended.user.id === profile.value?.id) {
+      void refreshProject()
+    }
     if (!timeLimitAt.value) void refresh()
   })
   takeover.value = latest()

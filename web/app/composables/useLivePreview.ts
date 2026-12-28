@@ -23,6 +23,7 @@ export function useLivePreview({
   onViewer,
 }: LivePreviewSetup) {
   const { apiBaseUrl } = useRuntimeConfig().public
+  const refreshProject = useProjectRefresh()
   const status = ref<LivePreviewStatus>('connecting')
   let NoVnc: typeof RFB | undefined
   let preview: LivePreview | undefined
@@ -82,6 +83,11 @@ export function useLivePreview({
       onStatus: (newStatus) => (status.value = newStatus),
     })
   }
+
+  // The connection says so itself, without a request that is refused.
+  watch(status, (newStatus) => {
+    if (newStatus === 'refused') void refreshProject()
+  })
 
   function stop() {
     preview?.close()

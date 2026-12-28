@@ -11,9 +11,10 @@ export function hasProjectPermission({ access }: Project, permission: Permission
   return access.permissions.includes(permission)
 }
 
-/** Names who to ask about a Project. */
-export function projectOwnerLabel({ owner }: Project): string {
-  return owner ? `Owner: ${owner.name}` : 'No owner'
+/** Names who to ask about a Project, and says when they cannot answer any more. */
+export function projectOwnerLabel({ owner, ownershipUnresolved }: Project): string {
+  if (!owner) return 'No owner'
+  return ownershipUnresolved ? `Owner: ${owner.name} (account deactivated)` : `Owner: ${owner.name}`
 }
 
 /**
