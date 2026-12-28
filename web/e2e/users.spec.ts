@@ -92,13 +92,14 @@ test('says when a search finds nobody', async ({ signIn }) => {
 
   await expect(page.getByText('No user matches “nobody-has-this-name”')).toBeVisible()
   await page.getByRole('button', { name: 'Clear search' }).click()
-  await expect(page.getByRole('row').filter({ hasText: 'admin@e2e.test' })).toBeVisible()
+  // Accounts of other tests can push any given one off the first page.
+  await expect(page.getByRole('button', { name: /^Actions for / }).first()).toBeVisible()
 })
 
 test('keeps letters that are typed while the search goes into the address', async ({ signIn }) => {
   const page = await signIn('admin', '/admin/users')
   const search = page.getByRole('searchbox', { name: 'Search users' })
-  await expect(page.getByRole('row').filter({ hasText: 'admin@e2e.test' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Actions for / }).first()).toBeVisible()
   // The next letter comes right after the address changed, which no real typing hits reliably.
   await search.evaluate((field) => {
     if (!(field instanceof HTMLInputElement)) return
