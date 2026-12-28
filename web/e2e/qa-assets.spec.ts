@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
 import { createProject } from './support/projects'
+import { createChatStage } from './support/chats'
 import { commitAgentTurn, createQaAsset, readQaAsset, updateQaAsset } from './support/qa-assets'
+import { scriptRunner } from './support/runner'
 import { expect, test } from './support/test'
 
 function qaAssetsPath(projectId: string, query: Record<string, string> = {}): string {
@@ -119,26 +121,32 @@ test('keeps the text when somebody else changed the file', async ({ adminApi, si
   await expect(commits.getByRole('listitem')).toHaveCount(3)
 })
 
-test('attributes commits to users and Chat Threads', async ({ adminApi, signIn, stack }) => {
-  const project = await createProject(adminApi)
-  const threadId = '01930000-0000-7000-8000-0000beefcafe'
-  await commitAgentTurn(stack.storage, project.id, {
-    threadId,
-    user: { id: '01930000-0000-7000-8000-000000000001', name: 'Ada Prompter' },
-    message: 'Cover the checkout',
-    files: { 'tests/browser/checkout.spec.ts': 'export {}\n' },
+test('attributes commits to users, and to a Chat Thread for its creator', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
+  const prompt = `Cover the checkout of ${chat.thread.id}`
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ write: { path: 'tests/browser/checkout.spec.ts', content: 'export {}\n' } }],
   })
-  const page = await signIn('viewer', qaAssetsPath(project.id))
+  await chat.sendPrompt(prompt)
+  await chat.waitUntilIdle()
+  const page = await signIn('qa_engineer', qaAssetsPath(chat.project.id))
 
   await page.getByRole('link', { name: 'History', exact: true }).click()
 
+  const attribution = `Quinn Engineer in Chat Thread ${chat.thread.id.slice(-8)}`
   const commits = page.getByRole('list', { name: 'Commits' }).getByRole('listitem')
   await expect(commits).toHaveCount(2)
-  await expect(commits.first()).toContainText('Ada Prompter in Chat Thread beefcafe')
+  await expect(commits.first()).toContainText(attribution)
   await expect(commits.last()).toContainText('Administrator')
   await expect(commits.last()).not.toContainText('Chat Thread')
-  await commits.first().getByRole('link', { name: 'Cover the checkout' }).click()
-  await expect(page.getByText('Ada Prompter in Chat Thread')).toBeVisible()
+  await commits.first().getByRole('link', { name: 'Agent turn' }).click()
+  await expect(page.getByRole('main')).toContainText(attribution)
 })
 
 test('shows what a commit changed and reverts it', async ({ adminApi, signIn }) => {

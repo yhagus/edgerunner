@@ -11,7 +11,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ saved: [preset: RunPreset] }>()
 
-const captureSchema = v.picklist(captureChoices)
 const schema = v.object({
   ...testRunSettingsSchema.entries,
   name: nameSchema,
@@ -20,12 +19,12 @@ const schema = v.object({
     v.trim(),
     v.maxLength(maxPresetDescriptionLength, `Use at most ${maxPresetDescriptionLength} characters`),
   ),
-  capture: v.object({ trace: captureSchema, video: captureSchema, screenshots: captureSchema }),
 })
 type PresetInput = v.InferOutput<typeof schema>
 
 const { createPreset, projectId, updatePreset } = useRunPresets()
 
+const deletedEnvironment = deletedEnvironmentName(props.draft ?? {}, props.environments)
 const input = ref(props.preset ? inputOf(props.preset) : newInput())
 
 function newInput(): PresetInput {
@@ -33,17 +32,11 @@ function newInput(): PresetInput {
     ...testRunSettingsOf(props.draft ?? {}, props.environments),
     name: '',
     description: '',
-    capture: {
-      trace: 'project_default',
-      video: 'project_default',
-      screenshots: 'project_default',
-    },
   }
 }
 
 function inputOf(preset: RunPreset): PresetInput {
-  const { name, description, targetEnvironmentId, authState, files, tags, retries, capture } =
-    preset
+  const { name, description, targetEnvironmentId, authState, files, tags, retries } = preset
   return {
     name,
     description,
@@ -51,15 +44,11 @@ function inputOf(preset: RunPreset): PresetInput {
     targetEnvironmentId,
     authState,
     mode: isLaunchMode(preset.mode) ? preset.mode : 'ui_headless',
-    isSlowMotion: preset.slowMotionMs > 0,
+    slowMotionMs: preset.slowMotionMs,
     files: [...files],
     tags: [...tags],
     retries,
-    capture: {
-      trace: captureChoiceOf(capture.trace),
-      video: captureChoiceOf(capture.video),
-      screenshots: captureChoiceOf(capture.screenshots),
-    },
+    capture: captureChoicesOf(preset.capture),
   }
 }
 
@@ -77,11 +66,8 @@ async function handleSubmit({ data }: FormSubmitEvent<PresetInput>) {
   })
 }
 
-function save({ isSlowMotion, authState, ...data }: PresetInput) {
-  // Keeps a pause that somebody set to another length through the API.
-  const pause = props.preset?.slowMotionMs || slowMotionMilliseconds
-  const authStateId = authState?.id ?? ''
-  const body = { ...data, authStateId, slowMotionMs: isSlowMotion ? pause : 0 }
+function save({ authState, ...data }: PresetInput) {
+  const body = { ...data, authStateId: authState?.id ?? '' }
   return props.preset ? updatePreset(props.preset.id, body) : createPreset(body)
 }
 </script>
@@ -102,8 +88,12 @@ function save({ isSlowMotion, authState, ...data }: PresetInput) {
       <UTextarea v-model="input.description" :rows="2" autoresize class="w-full" />
     </UFormField>
 
-    <TestRunSettingsFields v-model="input" :environments="environments" is-preset />
-    <RunPresetCapture v-model="input.capture" />
+    <TestRunSettingsFields
+      v-model="input"
+      :environments="environments"
+      :deleted-environment="deletedEnvironment"
+      is-preset
+    />
 
     <div class="flex flex-wrap gap-2">
       <UButton type="submit" :label="preset ? 'Save' : 'Create Run Preset'" :loading="saving" />

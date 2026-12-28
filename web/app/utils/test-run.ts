@@ -9,11 +9,9 @@ export const maxTestRunFiles = 200
 export const maxTestRunTags = 20
 export const maxTestRunRetries = 5
 
-/**
- * How long a browser in slow motion waits before each action. The API takes up
- * to 2000 and recommends this.
- */
+/** How long a browser in slow motion waits before each action. The API recommends this. */
 export const slowMotionMilliseconds = 500
+export const maxSlowMotionMilliseconds = 2000
 
 /** Wording for the codes that Test Runs can answer with. */
 export const testRunErrors = {
