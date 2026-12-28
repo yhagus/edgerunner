@@ -55,7 +55,7 @@
     },
     {
       "name": "InteractiveTakeoverService",
-      "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
+      "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count. Only\nthe Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and\ngoes on watching.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
     },
     {
       "name": "ProjectService"
@@ -4100,7 +4100,7 @@
     },
     "/api/v1/projects/{projectId}/test-runs/{id}/cancel": {
       "post": {
-        "summary": "CancelTestRun cancels a queued run at once. It asks a running one to stop,\nwhich takes a few seconds: until then cancel_requested_at is set. A run\nthat has ended is a conflict, TEST_RUN_FINISHED.",
+        "summary": "CancelTestRun cancels a queued run at once. It asks a running one to stop,\nwhich takes a few seconds: until then cancel_requested_at is set. A run\nthat has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:\nanybody else gets AUTH_FORBIDDEN.",
         "operationId": "TestRunService_CancelTestRun",
         "responses": {
           "200": {
@@ -4461,7 +4461,7 @@
     },
     "/api/v1/projects/{projectId}/test-runs/{testRunId}/auth-states": {
       "post": {
-        "summary": "CreateBrowserAuthState saves the session of the browser of a live Test Run\nfor the run's Target Environment. The user also needs\ninteractive_takeover:claim. While somebody has control, only they can save:\nthe request has their takeover_id, or fails with TAKEOVER_HELD or\nTAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no\npage is open), BROWSER_AUTH_STATE_EMPTY (no cookies and no storage),\nBROWSER_AUTH_STATE_TOO_LARGE (over 1 MiB) and\nBROWSER_AUTH_STATE_LABEL_TAKEN.",
+        "summary": "CreateBrowserAuthState saves the session of the browser of a live Test Run\nfor the run's Target Environment. Only the Test Run Owner may, who also needs\ninteractive_takeover:claim. While somebody has control, only they can save:\nthe request has their takeover_id, or fails with TAKEOVER_HELD or\nTAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no\npage is open), BROWSER_AUTH_STATE_EMPTY (no cookies and no storage),\nBROWSER_AUTH_STATE_TOO_LARGE (over 1 MiB) and\nBROWSER_AUTH_STATE_LABEL_TAKEN.",
         "operationId": "BrowserAuthStateService_CreateBrowserAuthState",
         "responses": {
           "200": {
@@ -9655,7 +9655,7 @@
       "properties": {
         "reason": {
           "type": "string",
-          "description": "released; expired (no sign of life); disconnected (the preview closed and\ndid not come back); access_lost (signed out, deactivated or without the\npermission); or run_ended."
+          "description": "released; expired (no sign of life); disconnected (the preview closed and\ndid not come back); access_lost (signed out, deactivated, or without the\npermission or the Project); or run_ended."
         },
         "user": {
           "$ref": "#/definitions/v1UserRef",
@@ -9991,7 +9991,7 @@
         },
         "launchedBy": {
           "$ref": "#/definitions/v1UserRef",
-          "description": "null after the user was deleted."
+          "description": "The Test Run Owner: who launched the run, prompted the agent that did, or\nwas the last to save the Scheduled Run before the launch. It never changes.\nnull after the user was deleted: then nobody controls the run."
         },
         "counts": {
           "$ref": "#/definitions/v1TestRunCounts"
@@ -10079,6 +10079,10 @@
           "type": "number",
           "format": "double",
           "description": "For how long Interactive Takeovers held the automation. It is part of\nduration_ms, and no part of the durations of the tests."
+        },
+        "canControl": {
+          "type": "boolean",
+          "description": "Whether the caller may control the run, which only its Test Run Owner may\nwhile they have the Project: cancel it, take over its browser and save a\nBrowser Auth State from it. Each of these also needs its own permission. It\ndoes not depend on the status of the run. Everybody else only watches."
         }
       }
     },

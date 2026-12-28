@@ -191,7 +191,8 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 	if view.Holder.User.ID != engineer.ID || view.Holder.User.Name == "" {
 		t.Errorf("event = %+v", view)
 	}
-	for _, account := range []support.Account{engineer, admin} { // Also from another tab.
+	elsewhere := p.api.SignIn(t, biz.RoleQAEngineer)
+	for _, account := range []support.Account{engineer, elsewhere} { // From another tab and from another session.
 		res := p.api.Do(t, "POST", p.path(run)+"/takeover", account.AccessToken, nil)
 		res.WantError(t, 409, "TAKEOVER_HELD")
 		var problem struct {
@@ -205,11 +206,9 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 			t.Errorf("problem = %+v", problem)
 		}
 	}
-	// The ID does not help another user, nor another session of the same one.
-	for _, account := range []support.Account{admin, p.api.SignIn(t, biz.RoleQAEngineer)} {
-		p.api.Do(t, "PUT", p.path(run)+"/takeover", account.AccessToken, map[string]string{"takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
-		p.release(t, run, account, held.TakeoverID)
-	}
+	// The ID does not help another session.
+	p.api.Do(t, "PUT", p.path(run)+"/takeover", elsewhere.AccessToken, map[string]string{"takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
+	p.release(t, run, elsewhere, held.TakeoverID)
 	if got := p.takeover(t, run, onlooker); got.Holder == nil || got.Holder.User.ID != engineer.ID || got.Automation != "pausing" {
 		t.Errorf("during the takeover = %+v", got)
 	}
@@ -265,32 +264,53 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 
 func TestTakeoverEndsByItself(t *testing.T) {
 	t.Parallel()
+	setRole := func(t *testing.T, p previewStage, by support.Account, role string) {
+		t.Helper()
+		if _, err := p.stack.OpenDB(t).ExecContext(t.Context(), "UPDATE user_roles SET role_id = (SELECT id FROM roles WHERE name = $2) WHERE user_id = $1", by.ID, role); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, c := range map[string]struct {
 		end        func(t *testing.T, p previewStage, run testRun, by support.Account, tab *support.Preview)
 		automation string
 		reason     string
+		// next is what the owner gets who claims again, after a new sign-in. It
+		// is 0 for one who cannot sign in.
+		next int
+		// watches tells that the owner still sees the browser.
+		watches bool
 	}{
 		"closed tab": {func(_ *testing.T, _ previewStage, _ testRun, _ support.Account, tab *support.Preview) {
 			tab.Close()
-		}, "running", "disconnected"},
+		}, "running", "disconnected", 200, false},
 		"crash of the API": {func(t *testing.T, p previewStage, _ testRun, _ support.Account, _ *support.Preview) {
 			p.api.Kill(t)
-		}, "running", "expired"},
+		}, "running", "expired", 200, false},
 		"signed out": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
 			p.api.Do(t, "POST", "/api/v1/auth/logout", by.AccessToken, nil).Want(t, 204, nil)
-		}, "running", "access_lost"},
+		}, "running", "access_lost", 200, false},
 		"deactivated user": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
 			p.api.Do(t, "POST", "/api/v1/users/"+by.ID+"/deactivate", p.api.SignIn(t, biz.RoleAdmin).AccessToken, nil).Want(t, 200, nil)
-		}, "running", "access_lost"},
+		}, "running", "access_lost", 0, false},
+		"lost permission": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
+			setRole(t, p, by, biz.RoleViewer)
+		}, "running", "access_lost", 403, true},
+		// They keep the oversight that administrators have of every Project.
+		"administrator removed from the Project": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
+			setRole(t, p, by, biz.RoleAdmin)
+			p.api.Unshare(t, p.project.ID, by)
+		}, "running", "access_lost", 403, true},
 		"cancelled run": {func(t *testing.T, p previewStage, run testRun, _ support.Account, _ *support.Preview) {
 			p.api.Do(t, "POST", p.path(run)+"/cancel", p.account.AccessToken, nil).Want(t, 200, nil)
-		}, "none", "run_ended"},
+		}, "none", "run_ended", 409, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p := newTakeoverStage(t)
 			p.stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{paint("#ff0000"), {WaitFor: "action"}, paint("#0000ff"), {Hang: fake.HangUntilCancelled}}})
-			run, by := p.launchLive(t), p.member(t, p.api.NewAccount(t, biz.RoleQAEngineer))
+			by := p.member(t, p.api.NewAccount(t, biz.RoleQAEngineer))
+			p.environment = p.as(by)
+			run := p.launchLive(t)
 			// This stream belongs to a process that goes on.
 			second := p.stack.Start(t, "api")
 			watched := p
@@ -323,12 +343,14 @@ func TestTakeoverEndsByItself(t *testing.T) {
 				p.awaitInput(t, "the release of x", contains(fake.Input{Key: 'x'}))
 				onlooker.Await(t, "blue", support.Shows(1, 1, blue))
 			}
-			// Whoever comes next can have it, unless there is nothing left.
-			next := watched.member(t, second.SignIn(t, biz.RoleAdmin))
-			if res := second.Do(t, "POST", p.path(run)+"/takeover", next.AccessToken, nil); c.automation == "running" {
-				res.Want(t, 200, nil)
-			} else {
-				res.WantError(t, 409, "TEST_RUN_NOT_LIVE")
+			if c.watches {
+				screen.Await(t, "blue", support.Shows(1, 1, blue))
+			}
+			// Only the owner can have it again.
+			second.Do(t, "POST", p.path(run)+"/takeover", watched.member(t, second.SignIn(t, biz.RoleAdmin)).AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
+			if c.next != 0 {
+				owner := second.Login(t, by.Email, by.Password)
+				second.Do(t, "POST", p.path(run)+"/takeover", owner.AccessToken, nil).Want(t, c.next, nil)
 			}
 		})
 	}
