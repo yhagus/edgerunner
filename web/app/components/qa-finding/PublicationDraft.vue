@@ -5,8 +5,12 @@ const props = defineProps<{ projectId: string; sourceId: string; finding: QaFind
 const api = useApi()
 const project = useProject()
 const refreshProject = useProjectRefresh()
+const previewBranding = ref({ ...project.value.reportBranding })
 async function selectStep(name: string) {
-  if (name === 'Preview') await refreshProject()
+  if (name === 'Preview') {
+    await refreshProject()
+    previewBranding.value = { ...project.value.reportBranding }
+  }
   step.value = name
 }
 const path = { projectId: props.projectId, id: props.sourceId }
@@ -145,7 +149,11 @@ async function review() {
     const result = await unwrap(
       api.POST('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/review', {
         params: { path },
-        body: { revision: rev, acknowledgePersonalInformation: acknowledge.value },
+        body: {
+          revision: rev,
+          acknowledgePersonalInformation: acknowledge.value,
+          branding: previewBranding.value,
+        },
       }),
     )
     if (version === current && revision.value === rev) {
@@ -270,7 +278,7 @@ async function copyLink() {
         </div>
         <div v-else class="space-y-4">
           <QaFindingRecipientReport
-            :branding="project.reportBranding"
+            :branding="previewBranding"
             :report="preview"
             :related-run="draft.relatedRunId ? relatedRun : null"
           />

@@ -98,3 +98,16 @@ func projectView(p biz.Project, access biz.ProjectAccess) *v1.ProjectView {
 func brandingView(b biz.ReportBranding) *v1.ReportBranding {
 	return &v1.ReportBranding{OrganizationName: b.OrganizationName, AccentColor: b.AccentColor, Footer: b.Footer, ConfidentialityNotice: b.ConfidentialityNotice, LogoDataUrl: b.LogoDataURL}
 }
+
+// reviewedBrandingMatches ensures the review covers exactly the branding shown.
+func reviewedBrandingMatches(ctx context.Context, projects biz.ProjectRepo, projectID string, displayed *v1.ReportBranding) (bool, error) {
+	rows, err := projects.Projects(ctx, projectID)
+	if err != nil {
+		return false, err
+	}
+	if len(rows) != 1 {
+		return false, biz.NotFound
+	}
+	b := biz.ReportBranding{OrganizationName: displayed.GetOrganizationName(), AccentColor: displayed.GetAccentColor(), Footer: displayed.GetFooter(), ConfidentialityNotice: displayed.GetConfidentialityNotice(), LogoDataURL: displayed.GetLogoDataUrl()}
+	return rows[0].ReportBranding == b, nil
+}

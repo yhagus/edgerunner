@@ -82,7 +82,9 @@ test('checks branding text and invalidates review after branding changes', async
   const path = `${projectPath}/test-runs/${run.id}/publication-draft`
   const draft = await (await adminApi.put(path, { data: { title: 'Release report' } })).json()
   const blocked = await (
-    await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
+    await adminApi.post(`${path}/review`, {
+      data: { revision: draft.revision, branding: { footer: 'token: synthetic-secret' } },
+    })
   ).json()
   expect(blocked.reviewed).toBe(false)
   expect(blocked.textIssues).toContainEqual({ section: 'branding.footer', blocked: true })
@@ -90,8 +92,14 @@ test('checks branding text and invalidates review after branding changes', async
   const stale = await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
   expect(stale.status()).toBe(409)
   const updated = await (await adminApi.get(path)).json()
+  const stalePreview = await adminApi.post(`${path}/review`, {
+    data: { revision: updated.revision, branding: { footer: 'token: synthetic-secret' } },
+  })
+  expect(stalePreview.status()).toBe(409)
   const reviewed = await (
-    await adminApi.post(`${path}/review`, { data: { revision: updated.revision } })
+    await adminApi.post(`${path}/review`, {
+      data: { revision: updated.revision, branding: { footer: 'Public footer' } },
+    })
   ).json()
   expect(reviewed.reviewed).toBe(true)
   await adminApi.patch(projectPath, {

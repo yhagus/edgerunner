@@ -5,8 +5,12 @@ const props = defineProps<{ projectId: string; sourceId: string }>()
 const api = useApi()
 const project = useProject()
 const refreshProject = useProjectRefresh()
+const previewBranding = ref({ ...project.value.reportBranding })
 async function selectStep(name: string) {
-  if (name === 'Preview') await refreshProject()
+  if (name === 'Preview') {
+    await refreshProject()
+    previewBranding.value = { ...project.value.reportBranding }
+  }
   step.value = name
 }
 const open = ref(false)
@@ -192,6 +196,7 @@ async function confirmReview() {
         params: { path },
         body: {
           revision: reviewing,
+          branding: previewBranding.value,
           acknowledgePersonalInformation: acknowledgePersonalInformation.value,
         },
       }),
@@ -386,7 +391,7 @@ watch(open, (value) => {
         </div>
         <div v-else-if="report" class="space-y-4">
           <TestRunRecipientReport
-            :branding="project.reportBranding"
+            :branding="previewBranding"
             :report="report"
             :draft="draft"
             :results="previewResults"

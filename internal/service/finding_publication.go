@@ -116,6 +116,13 @@ func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in
 	if d.Revision == "" || d.Revision != in.Revision {
 		return nil, biz.DraftChanged
 	}
+	matches, err := reviewedBrandingMatches(ctx, s.Projects, in.ProjectId, in.Branding)
+	if err != nil {
+		return nil, err
+	}
+	if !matches {
+		return nil, biz.DraftChanged
+	}
 	issues, err := s.findingDraftIssues(ctx, in.ProjectId, d)
 	if err != nil {
 		return nil, err
