@@ -75,16 +75,20 @@ func (t usageTotals) entity() biz.UsageTotals {
 }
 
 type usageGroup struct {
-	ID     *string
-	Totals usageTotals `gorm:"embedded"`
+	ID        *string
+	ProjectID *string
+	Totals    usageTotals `gorm:"embedded"`
 }
 
-// usageSources says for each grouping which column it adds up by, and which
-// table and column have the names.
-var usageSources = map[biz.UsageGrouping]struct{ column, table, name string }{
-	biz.UsageByProject:    {"project_id", "projects", "name"},
-	biz.UsageByUser:       {"user_id", "users", "name"},
-	biz.UsageByChatThread: {"chat_thread_id", "chat_threads", "title"},
+// usageSource says how a grouping adds up usage records: by which columns, with
+// which of them as the ID, and which table and column have the names.
+type usageSource struct{ groupBy, id, projectID, table, name string }
+
+var usageSources = map[biz.UsageGrouping]usageSource{
+	biz.UsageByProject: {"project_id", "project_id", "NULL", "projects", "name"},
+	biz.UsageByUser:    {"user_id", "user_id", "NULL", "users", "name"},
+	// own_thread_id is NULL for the threads that the report must not tell apart.
+	biz.UsageByChatThread: {"own_thread_id, project_id", "own_thread_id", "project_id", "chat_threads", "title"},
 }
 
 // Usage implements biz.UsageRepo.
@@ -100,36 +104,51 @@ func (s *Store) Usage(ctx context.Context, by biz.UsageGrouping, filter biz.Usag
 			Totals usageTotals `gorm:"embedded"`
 			Groups int
 		}
-		// NULL is a group too, which count(DISTINCT ...) leaves out.
-		groups := fmt.Sprintf(", (count(DISTINCT %[1]s) + count(DISTINCT 1) FILTER (WHERE %[1]s IS NULL)) AS groups", source.column)
-		if err := usageRecords(tx, filter).Select(usageSums + groups).Scan(&totals).Error; err != nil {
+		// ROW makes NULL count as a group too.
+		if err := usageRecords(tx, filter).Select(usageSums + ", count(DISTINCT ROW(" + source.groupBy + ")) AS groups").Scan(&totals).Error; err != nil {
 			return err
 		}
 		report.Totals, report.Count = totals.Totals.entity(), totals.Groups
 		var rows []usageGroup
-		if err := usageRecords(tx, filter).Select(source.column + " AS id, " + usageSums).Group(source.column).
-			Order("sum(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC, count(*) DESC, " + source.column).
+		if err := usageRecords(tx, filter).Select(source.id + " AS id, " + source.projectID + " AS project_id, " + usageSums).Group(source.groupBy).
+			Order("sum(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC, count(*) DESC, " + source.groupBy).
 			Offset(offset).Limit(limit).Scan(&rows).Error; err != nil {
 			return err
 		}
 		report.Groups = make([]biz.UsageGroup, len(rows))
 		for i, row := range rows {
-			report.Groups[i] = biz.UsageGroup{ID: value(row.ID), Deleted: true, UsageTotals: row.Totals.entity()}
+			report.Groups[i] = biz.UsageGroup{ID: value(row.ID), Deleted: true, ProjectID: value(row.ProjectID), UsageTotals: row.Totals.entity()}
+			if by == biz.UsageByChatThread {
+				report.Groups[i].Deleted = false // Deleted threads are among the others.
+			}
 		}
-		return nameUsageGroups(tx, by, report.Groups)
+		return nameUsageGroups(tx, source, report.Groups)
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	return report, err
 }
 
+// ownUsageThreads selects the IDs of the Chat Threads that a report may tell
+// apart: see biz.UsageFilter.ThreadsOf.
+func ownUsageThreads(tx *gorm.DB, userID string) *gorm.DB {
+	if userID == "" {
+		return tx.Raw("SELECT NULL::uuid WHERE false")
+	}
+	return tx.Raw("SELECT id FROM chat_threads WHERE created_by = ? AND project_id IN (?)", userID, sharedProjects(tx, userID))
+}
+
+// usageRecords selects the records of a report, with the additional column
+// own_thread_id.
 func usageRecords(tx *gorm.DB, filter biz.UsageFilter) *gorm.DB {
-	q := tx.Model(&usageRecord{})
+	records := tx.Model(&usageRecord{}).
+		Select("*, CASE WHEN chat_thread_id IN (?) THEN chat_thread_id END AS own_thread_id", ownUsageThreads(tx, filter.ThreadsOf))
+	q := tx.Table("(?) AS usage_records", records)
 	if filter.From != nil {
 		q = q.Where("ended_at >= ?", *filter.From)
 	}
 	if filter.To != nil {
 		q = q.Where("ended_at < ?", *filter.To)
 	}
-	for column, ids := range map[string][]string{"project_id": filter.ProjectIDs, "user_id": filter.UserIDs, "chat_thread_id": filter.ChatThreadIDs} {
+	for column, ids := range map[string][]string{"project_id": filter.ProjectIDs, "user_id": filter.UserIDs, "own_thread_id": filter.ChatThreadIDs} {
 		if len(ids) > 0 {
 			q = q.Where(clause.IN{Column: clause.Column{Name: column}, Values: anySlice(ids)})
 		}
@@ -148,9 +167,8 @@ func anySlice(ids []string) []any {
 	return out
 }
 
-// nameUsageGroups completes the groups whose record still exists. A Chat
-// Thread keeps its Project also after it was deleted.
-func nameUsageGroups(tx *gorm.DB, by biz.UsageGrouping, groups []biz.UsageGroup) error {
+// nameUsageGroups completes the groups whose record still exists.
+func nameUsageGroups(tx *gorm.DB, source usageSource, groups []biz.UsageGroup) error {
 	ids := make([]string, 0, len(groups))
 	index := make(map[string]int, len(groups))
 	for i, group := range groups {
@@ -161,7 +179,6 @@ func nameUsageGroups(tx *gorm.DB, by biz.UsageGrouping, groups []biz.UsageGroup)
 	if len(ids) == 0 {
 		return nil
 	}
-	source := usageSources[by]
 	var names []struct{ ID, Name string }
 	if err := tx.Table(source.table).Select("id, "+source.name+" AS name").Where("id IN ?", ids).Scan(&names).Error; err != nil {
 		return err
@@ -169,16 +186,6 @@ func nameUsageGroups(tx *gorm.DB, by biz.UsageGrouping, groups []biz.UsageGroup)
 	for _, named := range names {
 		group := &groups[index[named.ID]]
 		group.Name, group.Deleted = named.Name, false
-	}
-	if by != biz.UsageByChatThread {
-		return nil
-	}
-	var projects []struct{ ChatThreadID, ProjectID string }
-	if err := tx.Model(&usageRecord{}).Distinct("chat_thread_id", "project_id").Where("chat_thread_id IN ?", ids).Scan(&projects).Error; err != nil {
-		return err
-	}
-	for _, of := range projects {
-		groups[index[of.ChatThreadID]].ProjectID = of.ProjectID
 	}
 	return nil
 }

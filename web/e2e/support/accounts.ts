@@ -46,11 +46,33 @@ export async function changeRole(
   { email }: Account,
   roleName: string,
 ) {
-  const found = await adminApi.get('/api/v1/users', { params: { search: email } })
-  const [user] = (await found.json()).items
   const roleIds = await roleIdsOf(adminApi, roleName)
-  const changed = await adminApi.patch(`/api/v1/users/${user.id}`, { data: { roleIds } })
+  const path = await userPath(adminApi, email)
+  const changed = await adminApi.patch(path, { data: { roleIds } })
   expect(changed.ok(), await changed.text()).toBe(true)
+}
+
+export async function deactivateAccount(adminApi: APIRequestContext, { email }: Account) {
+  const path = await userPath(adminApi, email)
+  const deactivated = await adminApi.post(`${path}/deactivate`, { data: {} })
+  expect(deactivated.ok(), await deactivated.text()).toBe(true)
+}
+
+export async function reactivateAccount(adminApi: APIRequestContext, { email }: Account) {
+  const path = await userPath(adminApi, email)
+  const reactivated = await adminApi.post(`${path}/reactivate`, { data: {} })
+  expect(reactivated.ok(), await reactivated.text()).toBe(true)
+}
+
+export async function deleteAccount(adminApi: APIRequestContext, { email }: Account) {
+  const deleted = await adminApi.delete(await userPath(adminApi, email))
+  expect(deleted.ok(), await deleted.text()).toBe(true)
+}
+
+async function userPath(adminApi: APIRequestContext, email: string): Promise<string> {
+  const found = await adminApi.get('/api/v1/users', { params: { search: email } })
+  const { items }: Schemas['ListUsersResponse'] = await found.json()
+  return `/api/v1/users/${items.find((user) => user.email === email)?.id}`
 }
 
 async function roleIdsOf(adminApi: APIRequestContext, roleName: string): Promise<string[]> {

@@ -50,6 +50,9 @@ func ArtifactRoutes(store *biz.ArtifactStore, dashboards []string) []RawRoute {
 		Project: func(ctx context.Context, vars map[string]string) (string, error) {
 			return store.Project(ctx, vars["id"])
 		},
+		Check: func(ctx context.Context, vars map[string]string) error {
+			return store.CheckReader(ctx, service.Current(ctx).Profile, vars["id"])
+		},
 	}}
 }
 
@@ -66,9 +69,6 @@ func (f artifactFiles) serve(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer content.Close()
-	if !a.Kind.TestArtifact() {
-		return biz.NotFound
-	}
 
 	mediaType, _, _ := mime.ParseMediaType(a.ContentType) // ArtifactStore checked it.
 	download := r.URL.Query().Get("download") == "true"

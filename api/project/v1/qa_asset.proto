@@ -87,13 +87,15 @@ message QaAssetCommit {
   string sha = 1;
   // Empty for the first commit.
   string parent_sha = 2;
+  // "Agent turn" for a change of the agent, whose prompt is private.
   string message = 3;
   // The user who made the change, or whose prompt made the agent do it, with
   // the name at that time. The ID is empty when the platform did not make the
   // commit.
   api.common.v1.UserRef author = 4;
-  // The Chat Thread whose turn made the change. Empty for an edit in the
-  // dashboard.
+  // The Chat Thread whose turn made the change, for its creator while they may
+  // read it. Empty for everybody else, for an edit in the dashboard, and after
+  // the thread was deleted.
   string chat_thread_id = 5;
   // The commit that this one undid. Empty for others.
   string reverted_sha = 6;

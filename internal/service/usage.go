@@ -14,15 +14,7 @@ import (
 // UsageService serves what Chat Thread turns consumed.
 type UsageService struct {
 	v1.UnimplementedUsageServiceServer
-	Usage    biz.UsageRepo
-	Projects biz.ProjectRepo
-}
-
-// usageNamePermissions says who may see the names of the groups. Users' names
-// show up all over a Project.
-var usageNamePermissions = map[biz.UsageGrouping]string{
-	biz.UsageByProject:    "projects:read",
-	biz.UsageByChatThread: "chat_threads:read", // A title quotes a prompt.
+	Usage biz.UsageRepo
 }
 
 func (s *UsageService) ListUsage(ctx context.Context, in *v1.ListUsageRequest) (*v1.ListUsageResponse, error) {
@@ -39,45 +31,25 @@ func (s *UsageService) ListUsage(ctx context.Context, in *v1.ListUsageRequest) (
 	if !user.Administrator() {
 		filter.SharedWith = user.ID
 	}
+	if allowed(ctx, biz.PermissionReadChats) {
+		filter.ThreadsOf = user.ID
+	}
 	report, err := s.Usage.Usage(ctx, by, filter, offset(in), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
-	named, err := s.namesFor(ctx, by)
-	if err != nil {
-		return nil, err
-	}
+	// Users' names show up all over a Project, and a report has no other Chat
+	// Threads than those that the caller can open.
+	named := by != biz.UsageByProject || allowed(ctx, "projects:read")
 	out := &v1.ListUsageResponse{Totals: usageTotalsView(report.Totals), Total: int32(report.Count), Page: in.GetPage(), Limit: in.GetLimit()}
 	for _, group := range report.Groups {
 		item := &v1.UsageGroup{Id: group.ID, Deleted: group.Deleted, ProjectId: group.ProjectID, Totals: usageTotalsView(group.UsageTotals)}
-		if named(group) {
+		if named {
 			item.Name = group.Name
 		}
 		out.Items = append(out.Items, item)
 	}
 	return out, nil
-}
-
-// namesFor returns which groups of a report show their names to the current
-// user.
-func (s *UsageService) namesFor(ctx context.Context, by biz.UsageGrouping) (func(biz.UsageGroup) bool, error) {
-	needed := usageNamePermissions[by]
-	permitted := needed == "" || allowed(ctx, needed)
-	if by != biz.UsageByChatThread || !permitted {
-		return func(biz.UsageGroup) bool { return permitted }, nil
-	}
-	// Administrators see the usage of Projects whose Chat Threads they may not
-	// read.
-	user := Current(ctx).Profile
-	projects, err := s.Projects.UserProjects(ctx, user.ID)
-	if err != nil {
-		return nil, err
-	}
-	shared := make(map[string]bool, len(projects))
-	for _, p := range projects {
-		shared[p.ID] = true
-	}
-	return func(group biz.UsageGroup) bool { return shared[group.ProjectID] }, nil
 }
 
 // allowed reports whether the current user has the permission, in the

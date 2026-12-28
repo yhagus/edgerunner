@@ -29,8 +29,6 @@ const (
 	maxTranscript = 128 << 20
 	// maxReportedAssets bounds the conflicts and the skipped files of a turn.
 	maxReportedAssets = 100
-	// maxCommitPrompt is how much of a prompt its commit repeats.
-	maxCommitPrompt = 100
 	// ChatTranscriptOwner is the type of a transcript's owner.
 	ChatTranscriptOwner = "chat_thread"
 )
@@ -411,7 +409,7 @@ func (uc *ChatTurnRunner) execute(ctx context.Context, turn ChatTurn, conversati
 	if destroyErr != nil {
 		uc.Logger.ErrorContext(ctx, "runner of a chat turn not removed", "turn_id", turn.ID, "runner", runner.ID(), "error", destroyErr)
 	}
-	end.Assets = uc.commit(ctx, turn, workspace, prepared.redact)
+	end.Assets = uc.commit(ctx, turn, workspace)
 	// A runner that may still exist uses the Workspace, which is cleaned up
 	// later, like one that keeps files.
 	if destroyErr == nil && end.Assets.WorkspaceID == "" {
@@ -599,10 +597,9 @@ func (uc *ChatTurnRunner) keepTranscript(ctx context.Context, turn ChatTurn, res
 }
 
 // commit commits the QA Assets that a turn changed and reports what happened.
-func (uc *ChatTurnRunner) commit(ctx context.Context, turn ChatTurn, workspace Workspace, hide *redact.Redactor) ChatAssets {
-	message := fmt.Sprintf("Agent turn %d: %s", turn.Number, hide.String(firstLine(turn.Prompt, maxCommitPrompt)))
-	result, err := uc.Assets.CommitTurn(ctx, turn.ProjectID, AssetTurn{Dir: workspace.AssetsDir, Base: workspace.AssetsCommit, Message: message,
-		Author: AssetAuthor{UserID: turn.User.ID, Name: turn.User.Name, ThreadID: turn.ThreadID}})
+func (uc *ChatTurnRunner) commit(ctx context.Context, turn ChatTurn, workspace Workspace) ChatAssets {
+	result, err := uc.Assets.CommitTurn(ctx, turn.ProjectID, AssetTurn{Dir: workspace.AssetsDir, Base: workspace.AssetsCommit,
+		Author: AssetAuthor{UserID: turn.User.ID, Name: turn.User.Name}})
 	if err != nil {
 		uc.Logger.ErrorContext(ctx, "QA Assets of a chat turn not committed", "turn_id", turn.ID, "workspace_id", workspace.ID, "error", err)
 		status := ChatAssetsFailed
@@ -668,7 +665,7 @@ func (uc *ChatTurnRunner) abandon(ctx context.Context, id string) error {
 	workspace, err := uc.Workspaces.Find(turn.WorkspaceID)
 	if err == nil {
 		workspace.AssetsCommit = turn.AssetsCommit
-		if end.Assets = uc.commit(ctx, turn, workspace, &redact.Redactor{}); end.Assets.WorkspaceID == "" {
+		if end.Assets = uc.commit(ctx, turn, workspace); end.Assets.WorkspaceID == "" {
 			uc.removeWorkspace(ctx, turn, workspace)
 		}
 	} else if !errors.Is(err, NotFound) {

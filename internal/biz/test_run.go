@@ -469,12 +469,31 @@ func (uc TestRunUsecase) Results(ctx context.Context, projectID, id string, stat
 	return uc.Repo.TestRunResults(ctx, id, status, offset, limit)
 }
 
-// StoredArtifacts returns the Test Artifacts of a run that have not expired.
-func (uc TestRunUsecase) StoredArtifacts(ctx context.Context, projectID, id string) ([]Artifact, error) {
-	if _, err := uc.Find(ctx, projectID, id); err != nil {
+// StoredArtifacts returns the Test Artifacts of a run that have not expired and
+// that user may read: see ArtifactStore.CheckReader.
+func (uc TestRunUsecase) StoredArtifacts(ctx context.Context, user Profile, projectID, id string) ([]Artifact, error) {
+	run, err := uc.Find(ctx, projectID, id)
+	if err != nil {
 		return nil, err
 	}
-	return uc.Artifacts.List(ctx, testRunOwner(id))
+	artifacts, err := uc.Artifacts.List(ctx, testRunOwner(id))
+	if err != nil {
+		return nil, err
+	}
+	refs, err := FindChatThreadRefs(ctx, uc.Artifacts.Repo, user, run.ChatThreadID)
+	if err != nil {
+		return nil, err
+	}
+	if refs.Visible(run.ChatThreadID) == "" {
+		artifacts = withoutAgentLogs(artifacts)
+	}
+	return artifacts, nil
+}
+
+// withoutAgentLogs returns those of artifacts that are not part of a private
+// conversation.
+func withoutAgentLogs(artifacts []Artifact) []Artifact {
+	return slices.DeleteFunc(artifacts, func(a Artifact) bool { return a.Kind == ArtifactAgentLog })
 }
 
 // Watch returns the subject of the live events of a run of the Project, or

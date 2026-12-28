@@ -32,7 +32,10 @@ type TestRunServiceHTTPServer interface {
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
 	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error)
-	// CreateTestRun CreateTestRun queues a run and returns it at once.
+	// CreateTestRun CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(context.Context, *CreateTestRunRequest) (*TestRunView, error)
 	// CreateTestRunEventLink CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
@@ -43,7 +46,9 @@ type TestRunServiceHTTPServer interface {
 	CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error)
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(context.Context, *ListTestRunArtifactsRequest) (*ListTestRunArtifactsResponse, error)
 	// ListTestRunResults ListTestRunResults returns the tests in the order in which they started,
 	// also while the run is going on.
@@ -246,7 +251,10 @@ type TestRunServiceHTTPClient interface {
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
 	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(ctx context.Context, req *CancelTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
-	// CreateTestRun CreateTestRun queues a run and returns it at once.
+	// CreateTestRun CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(ctx context.Context, req *CreateTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// CreateTestRunEventLink CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
@@ -257,7 +265,9 @@ type TestRunServiceHTTPClient interface {
 	CreateTestRunPreviewLink(ctx context.Context, req *CreateTestRunPreviewLinkRequest, opts ...http.CallOption) (rsp *CreateTestRunPreviewLinkResponse, err error)
 	GetTestRun(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(ctx context.Context, req *ListTestRunArtifactsRequest, opts ...http.CallOption) (rsp *ListTestRunArtifactsResponse, err error)
 	// ListTestRunResults ListTestRunResults returns the tests in the order in which they started,
 	// also while the run is going on.
@@ -295,7 +305,10 @@ func (c *TestRunServiceHTTPClientImpl) CancelTestRun(ctx context.Context, in *Ca
 	return &out, nil
 }
 
-// CreateTestRun CreateTestRun queues a run and returns it at once.
+// CreateTestRun CreateTestRun queues a run and returns it at once. To run the tests of
+// another run again, send its configuration as TestRunView has it: the new run
+// belongs to the caller, whose permissions decide about all that it uses, and
+// has no other tie to the first one.
 func (c *TestRunServiceHTTPClientImpl) CreateTestRun(ctx context.Context, in *CreateTestRunRequest, opts ...http.CallOption) (*TestRunView, error) {
 	var out TestRunView
 	pattern := "/api/v1/projects/{project_id}/test-runs"
@@ -369,7 +382,9 @@ func (c *TestRunServiceHTTPClientImpl) GetTestRun(ctx context.Context, in *GetTe
 }
 
 // ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
-// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+// agent_log is part of a private Chat Thread, and exists only for the creator
+// of the thread while they may read it.
 func (c *TestRunServiceHTTPClientImpl) ListTestRunArtifacts(ctx context.Context, in *ListTestRunArtifactsRequest, opts ...http.CallOption) (*ListTestRunArtifactsResponse, error) {
 	var out ListTestRunArtifactsResponse
 	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/artifacts"

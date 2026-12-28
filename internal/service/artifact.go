@@ -26,19 +26,21 @@ func (s *ArtifactService) CreateArtifactLink(ctx context.Context, in *v1.CreateA
 	if err != nil {
 		return nil, err
 	}
-	access, err := biz.FindProjectAccess(ctx, s.Auth.Repo, Current(ctx).Profile, projectID)
+	user := Current(ctx).Profile
+	access, err := biz.FindProjectAccess(ctx, s.Auth.Repo, user, projectID)
 	if err != nil {
 		return nil, err
 	}
 	if !access.May("test_runs:read") {
 		return nil, biz.Forbidden
 	}
+	user.Permissions = access.Permissions
+	if err := s.Store.CheckReader(ctx, user, in.Id); err != nil {
+		return nil, err
+	}
 	a, err := s.Store.Find(ctx, in.Id)
 	if err != nil {
 		return nil, err
-	}
-	if !a.Kind.TestArtifact() {
-		return nil, biz.NotFound
 	}
 	files := ArtifactFilesPath + a.ID + "/files"
 	url, expiresAt, err := SignedURL(ctx, s.Auth, files, files+"/"+a.Name)

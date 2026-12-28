@@ -35,7 +35,7 @@ func startTurn(t *testing.T, stack *support.Stack, srv *support.Server, by suppo
 	t.Helper()
 	path, repository := createAssetProject(t, stack, srv, by)
 	w := &assetWorkspace{assets: stack.QAAssets(t), projectID: filepath.Base(repository), repository: repository,
-		files: path + "/qa-assets/file", author: biz.AssetAuthor{UserID: by.ID, Name: "Ada", ThreadID: turnThread}, dir: t.TempDir()}
+		files: path + "/qa-assets/file", author: biz.AssetAuthor{UserID: by.ID, Name: "Ada"}, dir: t.TempDir()}
 	for name, content := range files {
 		srv.Do(t, "POST", w.files, by.AccessToken, map[string]string{"path": name, "content": content}).Want(t, 201, nil)
 	}
@@ -114,8 +114,9 @@ func TestAgentTurnCommitsQAAssets(t *testing.T) {
 	if got := support.Git(t, w.repository, "log", "-1", "--format=%an|%ae|%s", "main"); got != want {
 		t.Errorf("commit = %q, want %q", got, want)
 	}
-	if got := support.Git(t, w.repository, "log", "-1", "--format=%(trailers:key=Chat-Thread-Id,valueonly)", "main"); got != turnThread {
-		t.Errorf("Chat Thread = %q, want %q", got, turnThread)
+	// The history is shared, and the Chat Thread is private.
+	if got := support.Git(t, w.repository, "log", "-1", "--format=%(trailers:key=Chat-Thread-Id,valueonly)", "main"); got != "" {
+		t.Errorf("Chat Thread = %q, want none", got)
 	}
 	if again := w.commit(t, t.Context()); again.CommitID != "" {
 		t.Errorf("committing the turn again = %+v, want no commit", again)
@@ -286,23 +287,19 @@ func TestQAAssetAttributionCannotBeForged(t *testing.T) {
 	w.author.Name = "Eve <" + other + "@users.invalid> 0 +0000\nauthor Mallory"
 
 	w.write(t, "a.md", "a")
-	result, err := w.assets.CommitTurn(t.Context(), w.projectID,
-		biz.AssetTurn{Dir: w.dir, Base: w.base, Author: w.author, Message: "Subject\r\n\n" + forged + "\n\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv.Do(t, "POST", w.files, engineer.AccessToken, map[string]string{"path": "b.md", "content": "b", "message": forged}).Want(t, 201, nil)
+	result := w.commit(t, t.Context())
+	srv.Do(t, "POST", w.files, engineer.AccessToken, map[string]string{"path": "b.md", "content": "b", "message": "Subject\r\n\n" + forged + "\n\n"}).Want(t, 201, nil)
 
 	history, err := w.assets.History(t.Context(), w.projectID, "", 10, "")
 	if err != nil || len(history.Commits) != 3 {
 		t.Fatalf("history = %+v, %v; want 3 commits", history, err)
 	}
 	edit, turn := history.Commits[0], history.Commits[1]
-	if want := (biz.AssetAuthor{UserID: engineer.ID, Name: "qa_engineer"}); edit.Author != want || edit.RevertedID != "" || edit.Message != forged {
+	if want := (biz.AssetAuthor{UserID: engineer.ID, Name: "qa_engineer"}); edit.Author != want || edit.RevertedID != "" || edit.Message != "Subject\n\n"+forged {
 		t.Errorf("edit = %+v, want author %+v", edit, want)
 	}
-	want := biz.AssetAuthor{UserID: engineer.ID, Name: "Eve " + other + "@users.invalid 0 +0000author Mallory", ThreadID: turnThread}
-	if turn.ID != result.CommitID || turn.Author != want || turn.RevertedID != "" || turn.Message != "Subject\n\n"+forged {
+	want := biz.AssetAuthor{UserID: engineer.ID, Name: "Eve " + other + "@users.invalid 0 +0000author Mallory"}
+	if turn.ID != result.CommitID || turn.Author != want || turn.RevertedID != "" || turn.Message != "Agent turn" {
 		t.Errorf("turn = %+v, want author %+v", turn, want)
 	}
 	support.Git(t, w.repository, "fsck", "--strict")

@@ -82,12 +82,15 @@ func (row qaFinding) entity() biz.QAFinding {
 		Steps: row.Steps,
 		Environment: biz.TargetEnvironment{ID: value(row.EnvironmentID), ProjectID: row.ProjectID, Name: row.EnvironmentName,
 			WebBaseURL: row.WebBaseURL, APIBaseURL: row.APIBaseURL},
-		TestRun:   biz.FindingTestRun{ID: row.TestRun.ID, Mode: row.TestRun.Mode, Status: row.TestRun.Status, CreatedAt: row.TestRun.CreatedAt},
-		Artifacts: make([]biz.FindingArtifact, len(row.Artifacts)), CodeReferences: make([]biz.CodeReference, len(row.CodeReferences)),
-		Origin: row.Origin, ChatThreadID: value(row.ChatThreadID), ChatTurnID: value(row.ChatTurnID),
+		TestRun:        biz.FindingTestRun{ID: row.TestRun.ID, Mode: row.TestRun.Mode, Status: row.TestRun.Status, CreatedAt: row.TestRun.CreatedAt},
+		CodeReferences: make([]biz.CodeReference, len(row.CodeReferences)),
+		Origin:         row.Origin, ChatThreadID: value(row.ChatThreadID), ChatTurnID: value(row.ChatTurnID),
 		CreatedBy: biz.UserRef{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
-	for i, a := range row.Artifacts {
-		f.Artifacts[i] = biz.FindingArtifact{ID: a.ID, Kind: a.Kind, Name: a.Name}
+	for _, a := range row.Artifacts {
+		// Findings from before transcripts of the agent were private can have one.
+		if a.Kind != biz.ArtifactAgentLog {
+			f.Artifacts = append(f.Artifacts, biz.FindingArtifact{ID: a.ID, Kind: a.Kind, Name: a.Name})
+		}
 	}
 	for i, r := range row.CodeReferences {
 		f.CodeReferences[i] = biz.CodeReference{
@@ -143,7 +146,7 @@ func (s *Store) QAFindings(ctx context.Context, projectID string, filter biz.QAF
 	}
 	var rows []qaFindingSummary
 	err := q.Select("id, project_id, title, severity, status, origin, environment_name, created_by, created_by_name, created_at, updated_at, " +
-		"COALESCE(test_run->>'id', '') AS test_run_id, jsonb_array_length(artifacts) AS artifact_count, jsonb_array_length(code_references) AS reference_count").
+		"COALESCE(test_run->>'id', '') AS test_run_id, (SELECT count(*) FROM jsonb_array_elements(artifacts) a WHERE a->>'kind' <> 'agent_log') AS artifact_count, jsonb_array_length(code_references) AS reference_count").
 		Order("created_at DESC, id DESC").Offset(offset).Limit(limit).Scan(&rows).Error
 	if err != nil {
 		return nil, 0, err

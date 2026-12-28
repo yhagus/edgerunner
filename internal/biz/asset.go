@@ -9,8 +9,6 @@ import (
 type AssetAuthor struct {
 	// UserID is required.
 	UserID, Name string
-	// ThreadID is the Chat Thread whose turn made the change, or empty.
-	ThreadID string
 }
 
 // AssetEdit is one edit of a QA Asset file in the dashboard.
@@ -40,7 +38,9 @@ type AssetCommit struct {
 	ID string
 	// ParentID is empty for the first commit.
 	ParentID string
-	Message  string
+	// Message never quotes a prompt: the history is shared, and Chat Threads are
+	// not.
+	Message string
 	// Author is empty when the platform did not make the commit.
 	Author AssetAuthor
 	// RevertedID is the commit that this one undid, or empty.
@@ -128,10 +128,8 @@ type AssetTurn struct {
 	Dir string
 	// Base is the commit that was checked out into Dir. Empty when there was
 	// none yet.
-	Base string
-	// Message describes the turn in the history. It may be empty.
-	Message string
-	Author  AssetAuthor
+	Base   string
+	Author AssetAuthor
 }
 
 // AssetTurnResult says what became of a turn's changes.

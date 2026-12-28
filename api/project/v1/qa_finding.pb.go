@@ -49,8 +49,9 @@ type QaFindingView struct {
 	CodeReferences []*QaFindingCodeReference `protobuf:"bytes,11,rep,name=code_references,json=codeReferences,proto3" json:"code_references,omitempty"`
 	// user, or agent for one that the agent drafted.
 	Origin string `protobuf:"bytes,12,opt,name=origin,proto3" json:"origin,omitempty"`
-	// The Chat Thread and turn in which the agent drafted it. Empty for any
-	// other finding, and after the thread was deleted.
+	// The Chat Thread and turn in which the agent drafted it, for the creator of
+	// the thread while they may read it. Empty for everybody else, for any other
+	// finding, and after the thread was deleted.
 	ChatThreadId string `protobuf:"bytes,13,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
 	ChatTurnId   string `protobuf:"bytes,14,opt,name=chat_turn_id,json=chatTurnId,proto3" json:"chat_turn_id,omitempty"`
 	// The author, or the user whose prompt made the agent draft it.
@@ -1010,7 +1011,8 @@ type CreateQaFindingRequest struct {
 	// environment of that run is accepted.
 	TargetEnvironmentId string `protobuf:"bytes,7,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
 	TestRunId           string `protobuf:"bytes,8,opt,name=test_run_id,json=testRunId,proto3" json:"test_run_id,omitempty"`
-	// Test Artifacts of the Test Run, as ListTestRunArtifacts returns them.
+	// Test Artifacts of the Test Run, as ListTestRunArtifacts returns them. An
+	// agent_log is private and cannot be one of them.
 	ArtifactIds    []string                       `protobuf:"bytes,9,rep,name=artifact_ids,json=artifactIds,proto3" json:"artifact_ids,omitempty"`
 	CodeReferences []*QaFindingCodeReferenceInput `protobuf:"bytes,10,rep,name=code_references,json=codeReferences,proto3" json:"code_references,omitempty"`
 	unknownFields  protoimpl.UnknownFields

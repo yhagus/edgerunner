@@ -99,7 +99,7 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
 			Audit: audit, Logger: logger, AllowLocalRemotes: cfg.GitAllowLocalRemotes}},
-		assets:   &service.QAAssetService{Assets: biz.AssetUsecase{Reader: assets, Writer: assets, Audit: audit}},
+		assets:   &service.QAAssetService{Assets: biz.AssetUsecase{Reader: assets, Writer: assets, Audit: audit}, Chats: store},
 		explorer: &service.RepositoryExplorerService{Explorer: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: mirrors}},
 		environments: &service.TargetEnvironmentService{
 			Environments: biz.TargetEnvironmentUsecase{Repo: store, Audit: audit},
