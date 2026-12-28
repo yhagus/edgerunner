@@ -78,3 +78,23 @@ func TestFindingPublicationRejectsStaleEnvironment(t *testing.T) {
 		t.Fatal("deleted environment accepted")
 	}
 }
+
+func TestFindingRelatedRunMustBeCurrentAndPermitted(t *testing.T) {
+	f := QAFinding{ID: "f", ProjectID: "p", Status: FindingOpen, TestRun: FindingTestRun{ID: "run"}}
+	d := FindingPublicationDraft{ProjectID: "p", FindingID: "f", PublisherID: "u", Revision: "v1", Reviewed: true, RelatedRunID: "run"}
+	run := TestRun{ID: "run", ProjectID: "p", Status: TestRunStatus("passed"), Counts: TestCounts{Passed: 3}}
+	report, ok := NewPublishedFindingReport(f, d, "v1", time.Now())
+	if !ok {
+		t.Fatal("finding rejected")
+	}
+	if AddFindingRelatedRun(&report, f, d, run, false) {
+		t.Fatal("inaccessible run accepted")
+	}
+	if !AddFindingRelatedRun(&report, f, d, run, true) || report.RelatedRun.Counts.Passed != 3 {
+		t.Fatal("permitted run rejected")
+	}
+	run.ID = "stale"
+	if AddFindingRelatedRun(&report, f, d, run, true) {
+		t.Fatal("stale selection accepted")
+	}
+}
