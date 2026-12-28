@@ -35,7 +35,7 @@
     },
     {
       "name": "ChatThreadService",
-      "description": "ChatThreadService manages the Chat Threads of a Project and the turns in\nthem. Everything below another Project is NOT_FOUND.\n\nGET /api/v1/projects/{projectId}/chat-threads/{id}/events streams what\nhappens in a thread as server-sent events. CreateChatEventLink returns a URL\nfor EventSource, which cannot send an Authorization header. See \"Chat\nThreads\" in the README for the events."
+      "description": "ChatThreadService manages the Chat Threads of a Project and the turns in\nthem. A thread is private to the user who created it: for everybody else, the\nProject Owner and administrators included, it is NOT_FOUND like an unknown one.\nSo is a thread whose creator was deleted, for everybody.\n\nGET /api/v1/projects/{projectId}/chat-threads/{id}/events streams what\nhappens in a thread as server-sent events. CreateChatEventLink returns a URL\nfor EventSource, which cannot send an Authorization header. See \"Chat\nThreads\" in the README for the events."
     },
     {
       "name": "McpCatalogService",
@@ -1615,7 +1615,7 @@
     },
     "/api/v1/projects/{projectId}/chat-threads": {
       "get": {
-        "summary": "ListChatThreads returns the threads with the latest activity first.",
+        "summary": "ListChatThreads returns the threads that the caller created, with the latest\nactivity first.",
         "operationId": "ChatThreadService_ListChatThreads",
         "responses": {
           "200": {
@@ -1810,7 +1810,7 @@
     },
     "/api/v1/projects/{projectId}/chat-threads/{id}/cancel": {
       "post": {
-        "summary": "CancelChatTurn ends the active turn of a thread, whoever sent it. A queued\nturn is cancelled at once. A running one is asked to stop and returned as\nit is: it ends within seconds, and keeps what the agent did until then. It\nfails with CHAT_THREAD_IDLE when there is no such turn.",
+        "summary": "CancelChatTurn ends the active turn of a thread. A queued turn is cancelled\nat once. A running one is asked to stop and returned as it is: it ends\nwithin seconds, and keeps what the agent did until then. It fails with\nCHAT_THREAD_IDLE when there is no such turn.",
         "operationId": "ChatThreadService_CancelChatTurn",
         "responses": {
           "200": {
@@ -6876,11 +6876,11 @@
         },
         "createdBy": {
           "$ref": "#/definitions/v1UserRef",
-          "description": "With the name at that time, as all users of a thread."
+          "description": "The caller, with the name at that time, as all users of a thread."
         },
         "activeTurn": {
           "$ref": "#/definitions/v1ActiveChatTurn",
-          "description": "The queued or running turn, which keeps others from sending one; null when\nthere is none."
+          "description": "The queued or running turn, which keeps the next from being sent; null when\nthere is none."
         },
         "createdAt": {
           "type": "string",

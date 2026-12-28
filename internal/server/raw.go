@@ -50,6 +50,11 @@ type RawRoute struct {
 	// variable projectId. One with neither is refused if its permission is about
 	// what belongs to a Project.
 	Project func(ctx context.Context, vars map[string]string) (string, error)
+	// Check, unless nil, decides whether the user of ctx may reach what the path
+	// variables name, beyond holding Permission. It runs before Serve and, while
+	// a live connection is open, with every check of the user's access: the
+	// connection ends when it returns Unauthenticated, Forbidden or NotFound.
+	Check func(ctx context.Context, vars map[string]string) error
 	// Live marks a connection that stays open until the client leaves. The
 	// request context then also ends when the server shuts down and, within
 	// seconds, when the user loses access. Other handlers get the shutdown
@@ -157,10 +162,15 @@ func (route RawRoute) handler(auth *biz.AuthUsecase, closing context.Context) kh
 		ctx, cancel := context.WithCancelCause(context.WithoutCancel(admitted.(context.Context)))
 		defer cancel(nil)
 		defer context.AfterFunc(c.Value(connectionKey{}).(context.Context), func() { cancel(nil) })()
+		if route.Check != nil {
+			if err := route.Check(ctx, mux.Vars(request)); err != nil {
+				return err
+			}
+		}
 		if route.Live {
 			defer context.AfterFunc(closing, func() { cancel(errShuttingDown) })()
 			go func() {
-				awaitLostAccess(ctx, auth, route.Permission)
+				route.awaitLostAccess(ctx, auth, mux.Vars(request))
 				cancel(errAccessLost)
 			}()
 		}
@@ -202,9 +212,9 @@ func canonicalVars(r *http.Request) *http.Request {
 	return mux.SetURLVars(r, vars)
 }
 
-// awaitLostAccess returns when the user of ctx may no longer use permission in
+// awaitLostAccess returns when the user of ctx may no longer use the route in
 // the Project of ctx, or ctx ends. While that cannot be checked the connection stays.
-func awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, permission string) {
+func (route RawRoute) awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, vars map[string]string) {
 	id := service.Current(ctx)
 	projectID, _ := service.CurrentProject(ctx)
 	for {
@@ -214,9 +224,14 @@ func awaitLostAccess(ctx context.Context, auth *biz.AuthUsecase, permission stri
 		case <-time.After(liveCheckInterval):
 		}
 		checkCtx, cancel := context.WithTimeout(ctx, liveCheckInterval)
-		err := auth.StillAllowed(checkCtx, id, projectID, permission)
+		err := auth.StillAllowed(checkCtx, id, projectID, route.Permission)
+		lost := errors.Is(err, biz.Unauthenticated) || errors.Is(err, biz.Forbidden)
+		if err == nil && route.Check != nil {
+			err = route.Check(checkCtx, vars)
+			lost = errors.Is(err, biz.Unauthenticated) || errors.Is(err, biz.Forbidden) || errors.Is(err, biz.NotFound)
+		}
 		cancel()
-		if errors.Is(err, biz.Unauthenticated) || errors.Is(err, biz.Forbidden) {
+		if lost {
 			slog.InfoContext(ctx, "live connection closed", "reason", err)
 			return
 		}
