@@ -1,3 +1,146 @@
+# v0.2.1
+
+#### Notable changes
+
+**Upgrade**
+* **Breaking:** Projects become private. Back up the database, retain the project.create audit records and stop old servers and workers before migration. Tell owners to invite collaborators again. Previous activity does not grant membership. – [ac7c753](https://github.com/yhagus/edgerunner/commit/ac7c7531e32e7eee8e587fa18d5a4ad538f9a007), [421db4d](https://github.com/yhagus/edgerunner/commit/421db4d8ef79d9a6f138b5fdbf99500c821a3f56)
+* Compose now runs setup before the API starts. It applies migrations, updates system roles and creates an administrator only if no account has the admin role. Check docker compose logs setup if startup fails. Outside Compose, run make db-migrate and make db-seed. The development image now uses the standard Go image instead of Alpine. – [85bf0bd](https://github.com/yhagus/edgerunner/commit/85bf0bd94ac1be7e37ec83964c6d9898573d98b0), [d4a17ee](https://github.com/yhagus/edgerunner/commit/d4a17ee431d742b580534a644d1288fe6bce701d)
+* Apply migrations 00173, 00174, 00178 and 00179 for chat attachments, ownership, membership and schedule suspension. The database stores uploaded files and membership records. The upgrade assigns a Project only when its creation records identify one eligible creator. In All Projects, assign missing owners and review suspended schedules. Rolling back 00179 leaves assignments and suspensions in place. Rolling back 00174 removes all ownership and membership records. – [d4a17ee](https://github.com/yhagus/edgerunner/commit/d4a17ee431d742b580534a644d1288fe6bce701d), [ac7c753](https://github.com/yhagus/edgerunner/commit/ac7c7531e32e7eee8e587fa18d5a4ad538f9a007), [fc1ad55](https://github.com/yhagus/edgerunner/commit/fc1ad55f8930fb318b52e7f3925945a4e808300a), [421db4d](https://github.com/yhagus/edgerunner/commit/421db4d8ef79d9a6f138b5fdbf99500c821a3f56), [c3db95c](https://github.com/yhagus/edgerunner/commit/c3db95c82543ac0fdfc85d56befb6a458f35602b)
+* **Breaking:** Clients must page through GET /api/v1/projects. Check access.permissions for each Project. Inaccessible Projects and private conversations return 404. Update clients that assume every reader can control a Test Run. – [1c6efbd](https://github.com/yhagus/edgerunner/commit/1c6efbdf9b8cb4842ae4b7ad0b9967229e314aff), [ac7c753](https://github.com/yhagus/edgerunner/commit/ac7c7531e32e7eee8e587fa18d5a4ad538f9a007), [53c5e41](https://github.com/yhagus/edgerunner/commit/53c5e41381477d863efa4838c30484b022d0ec21), [e848b71](https://github.com/yhagus/edgerunner/commit/e848b71c7a0a438f6e4441a3c6c6c7cee5578cfd)
+
+**Projects and members**
+* Search Projects by name or slug. The default list includes owned and shared Projects. Filter by owned or shared, or use scope=all as an administrator. The dashboard shows only sections you can open and identifies read-only access. – [1c6efbd](https://github.com/yhagus/edgerunner/commit/1c6efbdf9b8cb4842ae4b7ad0b9967229e314aff), [3eafdaf](https://github.com/yhagus/edgerunner/commit/3eafdafd45ef43116d7dbf8718b91b9a2b59b32e), [c7475eb](https://github.com/yhagus/edgerunner/commit/c7475eb4d974c814eee995be2904f7fb82ddeb81), [ac7c753](https://github.com/yhagus/edgerunner/commit/ac7c7531e32e7eee8e587fa18d5a4ad538f9a007)
+* Only the current owner can edit or delete a Project and manage its repositories, environments, secrets and branch mappings. The dashboard directs members to the owner and warns that deletion removes history for everyone. – [f431274](https://github.com/yhagus/edgerunner/commit/f43127405f3275afd04b8063814f93b911ceeacd), [593b01f](https://github.com/yhagus/edgerunner/commit/593b01ff754edc70e00f266070f52e44243ecc57), [be07012](https://github.com/yhagus/edgerunner/commit/be070122a0a04912ad273d70e5f00ef096c44ef3), [e374e3a](https://github.com/yhagus/edgerunner/commit/e374e3a8fe56331733d5e1b285e824d564e18389)
+* Owners can search active users, invite them and remove them in Project Members. Search results use UserMatch. Members can see the list, but only the owner sees email addresses. The API returns null for hidden addresses. – [d9b1240](https://github.com/yhagus/edgerunner/commit/d9b12403438a853aea02d037b4085f9d6c1adf22), [34feac1](https://github.com/yhagus/edgerunner/commit/34feac1826bead01bc945d23e5a785b9c28b8b33), [8f7768c](https://github.com/yhagus/edgerunner/commit/8f7768c276ef2371d35080dc09833c9642534edc), [8725c74](https://github.com/yhagus/edgerunner/commit/8725c74594109ec446f7b54750c6818ebc012a84)
+* Transfer ownership to an eligible member and stay as a member. Administrators can assign a replacement when an owner is missing or deactivated. Recipients need an active account and permission to create, update and delete Projects. The dashboard flags both cases, makes the notice easier to read and no longer marks assignment as destructive. – [a22fd3a](https://github.com/yhagus/edgerunner/commit/a22fd3a6267f38294cdec15dc7459d249f8af063), [c3db95c](https://github.com/yhagus/edgerunner/commit/c3db95c82543ac0fdfc85d56befb6a458f35602b), [0374ad5](https://github.com/yhagus/edgerunner/commit/0374ad53fad06f67f528404b3719567d4bf8b011), [6a6331e](https://github.com/yhagus/edgerunner/commit/6a6331e38a19c17dc90cd438f8b9083816a5bb40), [5c906b6](https://github.com/yhagus/edgerunner/commit/5c906b6ad3840479a4d53aea20c7faf22d18ebad), [dbd4ede](https://github.com/yhagus/edgerunner/commit/dbd4edeab096d4881fe7214f60fce2f58f464b90)
+
+**Loss of access and Scheduled Runs**
+* Removing a member stops their queued and active turns and Test Runs in that Project. Streams and browser control end. Queued and newly started work reports why it stopped, even when the preview detects the loss first. Cancellation already in progress continues. – [3a38753](https://github.com/yhagus/edgerunner/commit/3a387536511c257f2293c5eed5f5041b719ad7e8), [5a9411f](https://github.com/yhagus/edgerunner/commit/5a9411f122cccb1bca885520cd89a5ad69a8da35), [512859b](https://github.com/yhagus/edgerunner/commit/512859b04bdda1f9a3b4d9a4f6672c90f56e7c8b), [4992f3f](https://github.com/yhagus/edgerunner/commit/4992f3fc05b9ff4341f080a7bb98741166976389), [ec385ec](https://github.com/yhagus/edgerunner/commit/ec385ec85e4e3a39d7700219e1e8f96dbcd8ba85)
+* The dashboard responds when membership ends and warns that pending file changes will be lost. The agent discards uncommitted QA Asset edits if the user can no longer send prompts. Previously committed work remains available. – [77c0f2b](https://github.com/yhagus/edgerunner/commit/77c0f2b9a2eff3083c04019f3e6a2536ddb51dff), [0db1557](https://github.com/yhagus/edgerunner/commit/0db1557e038d72ccbabfa8782c5aba1605693e0c), [e1b6b87](https://github.com/yhagus/edgerunner/commit/e1b6b87e6acf446adea146d645657536cf982052)
+* Removing a member suspends their Scheduled Runs with OWNER_REMOVED. The upgrade uses OWNER_WITHOUT_ACCESS for schedules whose owners lack access. Restoring access does not restart schedules. Enable them explicitly. The removal dialog warns about suspension, and the schedule shows whose access changed in a higher-contrast notice. – [fc1ad55](https://github.com/yhagus/edgerunner/commit/fc1ad55f8930fb318b52e7f3925945a4e808300a), [421db4d](https://github.com/yhagus/edgerunner/commit/421db4d8ef79d9a6f138b5fdbf99500c821a3f56), [be5e36d](https://github.com/yhagus/edgerunner/commit/be5e36def0615f4f9596e368f8f4282b1b87e3d0), [77c0f2b](https://github.com/yhagus/edgerunner/commit/77c0f2b9a2eff3083c04019f3e6a2536ddb51dff), [c474288](https://github.com/yhagus/edgerunner/commit/c4742889bf7620b4d6c40d6b5e7fce88e8a5908a), [16c0782](https://github.com/yhagus/edgerunner/commit/16c0782f2a49f329a803b40f8d04a4127e911eb4)
+
+**Chat Threads and privacy**
+* Only the creator can open or continue a Chat Thread, including earlier conversations with contributions from others. The creator still needs Project access. Threads of deleted accounts stay closed. Other members and administrators cannot see private threads in navigation or shared results. – [53c5e41](https://github.com/yhagus/edgerunner/commit/53c5e41381477d863efa4838c30484b022d0ec21), [3440bcb](https://github.com/yhagus/edgerunner/commit/3440bcb08f2f39a6aae374f20af104717754f0ee), [ac0fa8e](https://github.com/yhagus/edgerunner/commit/ac0fa8efdcbbf5ce65d550e3444ab4105e3aa4b0), [5a4a0c6](https://github.com/yhagus/edgerunner/commit/5a4a0c62b7b21e026352105f7523c865993bd591)
+* Test Runs, QA Findings and QA Assets remain shared. Only the thread creator can open agent transcripts, which cannot serve as finding evidence. New QA Asset commits omit prompts and thread IDs. The API masks earlier prompts, but existing Git history is unchanged. Usage groups other people’s threads by Project without titles or IDs. – [5a4a0c6](https://github.com/yhagus/edgerunner/commit/5a4a0c62b7b21e026352105f7523c865993bd591)
+* Attach, drop or paste up to five files per prompt. PNG, JPEG, GIF, PDF and UTF-8 text share a 2 MiB limit, including at most 128 KiB of text. The agent and model provider receive the files. Remove sensitive data first. Deleting the thread deletes its attachments. API clients send name and base64 data in attachments and request includeAttachments=true to retrieve file contents. – [d4a17ee](https://github.com/yhagus/edgerunner/commit/d4a17ee431d742b580534a644d1288fe6bce701d)
+* Ask the agent to read public links with WebFetch. It follows runner network restrictions and does not use the browser login. Choose default branches per environment or override them in chat settings for the next prompt without deploying code. Retry a failed prompt with the current settings. – [d4a17ee](https://github.com/yhagus/edgerunner/commit/d4a17ee431d742b580534a644d1288fe6bce701d)
+
+**Test Runs**
+* Open run history and results in chat. Replay recordings, inspect traces, read available transcripts or open the full run without searching the Project history. – [6b047d8](https://github.com/yhagus/edgerunner/commit/6b047d8b1346f1fd52579341b89b3fe17feeb274)
+* Readers can watch a run. Only its launcher can cancel it, take browser control or save a Browser Auth State with the required permissions. Check canControl before showing controls. The dashboard explains control restrictions once, only on live runs. – [e848b71](https://github.com/yhagus/edgerunner/commit/e848b71c7a0a438f6e4441a3c6c6c7cee5578cfd), [69a742c](https://github.com/yhagus/edgerunner/commit/69a742c77c761dbedf5ab6164772127f6a28f96c), [d844322](https://github.com/yhagus/edgerunner/commit/d84432231435370da8be62e5dd8c5cc3052ba3b0)
+* Run a colleague’s configuration again under your own permissions. The new run belongs to you. The launch API accepts capture settings and defaults to the Project settings when omitted. – [99a63e3](https://github.com/yhagus/edgerunner/commit/99a63e3090a2b07bb775f669984d345cbaa09a91), [e2dd53e](https://github.com/yhagus/edgerunner/commit/e2dd53e985edcf598504bab513d529b7269a5515)
+* A timeout while waiting for a runner slot during a Redis call now reports a deadline instead of a service outage. – [c419419](https://github.com/yhagus/edgerunner/commit/c41941948292d7783a03a6f5a090575b4dde999f)
+
+**Dashboard**
+* Open Changelog in the dashboard or Project header to read the latest highlights. Select **View all releases** for the full history and commit links. The dashboard bundles CHANGELOG.md at build time – [ef602c4](https://github.com/yhagus/edgerunner/commit/ef602c4d543c33310c6893237c9881d03873b949)
+* The sidebar uses shorter labels, including Shared credentials, Personal credentials and Agent settings. Chat Usage has more compact totals, aligned filters and fewer navigation hints. – [ba96ead](https://github.com/yhagus/edgerunner/commit/ba96ead3a5e89e88b46015cdebb8da1fa9005799), [61f8355](https://github.com/yhagus/edgerunner/commit/61f835599834a19594924da6374d8af96c77d4c4)
+
+#### Features
+* `api`
+  * [e848b71](https://github.com/yhagus/edgerunner/commit/e848b71c7a0a438f6e4441a3c6c6c7cee5578cfd) feat(api): reserve control of a test run for its owner
+* `general`
+  * [85bf0bd](https://github.com/yhagus/edgerunner/commit/85bf0bd94ac1be7e37ec83964c6d9898573d98b0) feat: migrate and seed the database on compose startup
+  * [421db4d](https://github.com/yhagus/edgerunner/commit/421db4d8ef79d9a6f138b5fdbf99500c821a3f56) feat: assign owners to existing projects on upgrade
+  * [99a63e3](https://github.com/yhagus/edgerunner/commit/99a63e3090a2b07bb775f669984d345cbaa09a91) feat: launch a colleague's test run configuration again
+  * [5a4a0c6](https://github.com/yhagus/edgerunner/commit/5a4a0c62b7b21e026352105f7523c865993bd591) feat: hide private chat threads behind shared results
+  * [3a38753](https://github.com/yhagus/edgerunner/commit/3a387536511c257f2293c5eed5f5041b719ad7e8) feat: stop the work of a removed project member
+  * [fc1ad55](https://github.com/yhagus/edgerunner/commit/fc1ad55f8930fb318b52e7f3925945a4e808300a) feat: suspend the schedules of a removed project member
+  * [a22fd3a](https://github.com/yhagus/edgerunner/commit/a22fd3a6267f38294cdec15dc7459d249f8af063) feat: transfer projects and recover those without an owner
+  * [f431274](https://github.com/yhagus/edgerunner/commit/f43127405f3275afd04b8063814f93b911ceeacd) feat: leave project management to the owner
+  * [53c5e41](https://github.com/yhagus/edgerunner/commit/53c5e41381477d863efa4838c30484b022d0ec21) feat: keep chat threads private to their creators
+  * [d9b1240](https://github.com/yhagus/edgerunner/commit/d9b12403438a853aea02d037b4085f9d6c1adf22) feat: let project owners invite and remove members
+  * [ac7c753](https://github.com/yhagus/edgerunner/commit/ac7c7531e32e7eee8e587fa18d5a4ad538f9a007) feat: give each project a private owner and enforce access
+* `projects`
+  * [1c6efbd](https://github.com/yhagus/edgerunner/commit/1c6efbdf9b8cb4842ae4b7ad0b9967229e314aff) feat(projects): list projects by scope with search and pages
+* `web`
+  * [ef602c4](https://github.com/yhagus/edgerunner/commit/ef602c4d543c33310c6893237c9881d03873b949) feat(web): show the latest release and full changelog from the dashboard header
+  * [6b047d8](https://github.com/yhagus/edgerunner/commit/6b047d8b1346f1fd52579341b89b3fe17feeb274) feat(web): show test run history and results in chat
+  * [6a6331e](https://github.com/yhagus/edgerunner/commit/6a6331e38a19c17dc90cd438f8b9083816a5bb40) feat(web): mark projects whose owner is deactivated (#31)
+  * [77c0f2b](https://github.com/yhagus/edgerunner/commit/77c0f2b9a2eff3083c04019f3e6a2536ddb51dff) feat(web): follow a revoked membership and show suspended schedules
+  * [e2dd53e](https://github.com/yhagus/edgerunner/commit/e2dd53e985edcf598504bab513d529b7269a5515) feat(web): run a colleague's test run again as one's own
+  * [ac0fa8e](https://github.com/yhagus/edgerunner/commit/ac0fa8efdcbbf5ce65d550e3444ab4105e3aa4b0) feat(web): show private chat threads only to their creators
+  * [c3db95c](https://github.com/yhagus/edgerunner/commit/c3db95c82543ac0fdfc85d56befb6a458f35602b) feat(web): transfer projects and assign owners to those without one
+  * [69a742c](https://github.com/yhagus/edgerunner/commit/69a742c77c761dbedf5ab6164772127f6a28f96c) feat(web): let only the owner of a test run control it
+  * [be07012](https://github.com/yhagus/edgerunner/commit/be070122a0a04912ad273d70e5f00ef096c44ef3) feat(web): point members to the owner for project infrastructure
+  * [e374e3a](https://github.com/yhagus/edgerunner/commit/e374e3a8fe56331733d5e1b285e824d564e18389) feat(web): warn that deleting a project takes everyone's history
+  * [3eafdaf](https://github.com/yhagus/edgerunner/commit/3eafdafd45ef43116d7dbf8718b91b9a2b59b32e) feat(web): list projects by scope with search and pages
+  * [3440bcb](https://github.com/yhagus/edgerunner/commit/3440bcb08f2f39a6aae374f20af104717754f0ee) feat(web): treat chat threads as private conversations
+  * [34feac1](https://github.com/yhagus/edgerunner/commit/34feac1826bead01bc945d23e5a785b9c28b8b33) feat(web): invite and remove members on a page of the project
+  * [c7475eb](https://github.com/yhagus/edgerunner/commit/c7475eb4d974c814eee995be2904f7fb82ddeb81) feat(web): gate project pages on access to the project
+
+#### Bug fixes
+* `general`
+  * [8725c74](https://github.com/yhagus/edgerunner/commit/8725c74594109ec446f7b54750c6818ebc012a84) fix: answer null for the hidden email address of a project member
+  * [593b01f](https://github.com/yhagus/edgerunner/commit/593b01ff754edc70e00f266070f52e44243ecc57) fix: let only the present owner update or delete a project
+  * [e1b6b87](https://github.com/yhagus/edgerunner/commit/e1b6b87e6acf446adea146d645657536cf982052) fix: leave out the file changes of a user who lost access
+  * [512859b](https://github.com/yhagus/edgerunner/commit/512859b04bdda1f9a3b4d9a4f6672c90f56e7c8b) fix: let work that just started say why its user may not run it
+  * [5a9411f](https://github.com/yhagus/edgerunner/commit/5a9411f122cccb1bca885520cd89a5ad69a8da35) fix: let queued work of removed members say why it ends
+  * [0374ad5](https://github.com/yhagus/edgerunner/commit/0374ad53fad06f67f528404b3719567d4bf8b011) fix: list projects of a deactivated owner as unresolved
+  * [ec385ec](https://github.com/yhagus/edgerunner/commit/ec385ec85e4e3a39d7700219e1e8f96dbcd8ba85) fix: leave test runs alone that are being cancelled
+  * [4992f3f](https://github.com/yhagus/edgerunner/commit/4992f3fc05b9ff4341f080a7bb98741166976389) fix: say that access was lost when a preview notices it first
+  * [c419419](https://github.com/yhagus/edgerunner/commit/c41941948292d7783a03a6f5a090575b4dde999f) fix: report a deadline during a redis call as such
+* `web`
+  * [0db1557](https://github.com/yhagus/edgerunner/commit/0db1557e038d72ccbabfa8782c5aba1605693e0c) fix(web): say that file changes are lost with the access to a project
+  * [dbd4ede](https://github.com/yhagus/edgerunner/commit/dbd4edeab096d4881fe7214f60fce2f58f464b90) fix(web): do not show assigning an owner as destructive
+  * [5c906b6](https://github.com/yhagus/edgerunner/commit/5c906b6ad3840479a4d53aea20c7faf22d18ebad) fix(web): make the notice about a missing owner readable
+  * [d844322](https://github.com/yhagus/edgerunner/commit/d84432231435370da8be62e5dd8c5cc3052ba3b0) fix(web): say once, and only on a live run, who can control it
+  * [be5e36d](https://github.com/yhagus/edgerunner/commit/be5e36def0615f4f9596e368f8f4282b1b87e3d0) fix(web): say that the schedules of a removed member are suspended
+  * [c474288](https://github.com/yhagus/edgerunner/commit/c4742889bf7620b4d6c40d6b5e7fce88e8a5908a) fix(web): say once whose missing access suspended a schedule
+
+#### Refactors
+* `general`
+  * [8f7768c](https://github.com/yhagus/edgerunner/commit/8f7768c276ef2371d35080dc09833c9642534edc) refactor: name the users that a search finds neutrally
+  * [99c2441](https://github.com/yhagus/edgerunner/commit/99c2441c93bbde8d475a198c87ea543dbe4614a2) refactor: define once which artifacts are private
+  * [71390c1](https://github.com/yhagus/edgerunner/commit/71390c1762b879035ada77798b1b222c59f8fe98) refactor: name the permission to launch test runs in schedules
+  * [39ce7b9](https://github.com/yhagus/edgerunner/commit/39ce7b949add2f10d6cd7abac6a7260e47dfe381) refactor: check permissions in a project in one place
+  * [aa7e4df](https://github.com/yhagus/edgerunner/commit/aa7e4df4a063eb8af90b9b85097141d91b8eb34e) refactor: stop only the work of one user in one project
+  * [8419d68](https://github.com/yhagus/edgerunner/commit/8419d68288c54051e06af19b47e636105afb4d20) refactor: remove the unused list of a user's projects
+* `web`
+  * [61f8355](https://github.com/yhagus/edgerunner/commit/61f835599834a19594924da6374d8af96c77d4c4) refactor(web): compact usage totals and align filters
+  * [55efd17](https://github.com/yhagus/edgerunner/commit/55efd1734c57d3b861e8e29fd00873915d3ea3c3) refactor(web): use the neutral type of a found user
+  * [aae6956](https://github.com/yhagus/edgerunner/commit/aae6956f69f91da948dd80ecf7b097390066b2bd) refactor(web): read capture choices in one place
+  * [e90a94e](https://github.com/yhagus/edgerunner/commit/e90a94e3cc34c67114788bdc19da807a77d5faf8) refactor(web): name the reference to a Chat Thread after what it shows
+  * [030c65c](https://github.com/yhagus/edgerunner/commit/030c65cdc52a2563180580e3cd2eb1d986beb60b) refactor(web): share the change of owner between transfer and recovery
+  * [2666c44](https://github.com/yhagus/edgerunner/commit/2666c443985fcc27735b3d9b4f98ec24fd7b7ebb) refactor(web): share the administrator check with project recovery
+
+#### Docs
+* `general`
+  * [657ea60](https://github.com/yhagus/edgerunner/commit/657ea604694643b82e0d37c8492e6960dc2f56f6) docs: rewrap the live preview section
+  * [0e31584](https://github.com/yhagus/edgerunner/commit/0e315847d3165625cf12c373c17b6425e013edc1) docs: say how a streaming route checks its resource
+  * [e24dc6e](https://github.com/yhagus/edgerunner/commit/e24dc6edd6016712ca77fecc309c03f5d8697589) docs: say which projects usage covers
+* `web`
+  * [43d3a88](https://github.com/yhagus/edgerunner/commit/43d3a88908593421c0e28b32d496a1064d1f20a0) docs(web): describe the sidebar that replaced the project tabs
+
+#### Tests
+* `general`
+  * [b37506c](https://github.com/yhagus/edgerunner/commit/b37506c3f0582e78e649a5ddc09c21abf7c8c918) test: wait for the outcome of a due time before reading it
+  * [f0f22c0](https://github.com/yhagus/edgerunner/commit/f0f22c0484f5ec612d9ba9a9b197e5b06a8be4a5) test: check that a deleted project takes all its parts with it
+  * [92933e4](https://github.com/yhagus/edgerunner/commit/92933e47ca8079aea58c52ba9b8db775eb42ab54) test: check the rollback in the ownership change helper
+* `web`
+  * [5f0f02d](https://github.com/yhagus/edgerunner/commit/5f0f02d3e3581174e500839090cf03d08ee7047f) test(web): share the locators of Projects and members
+  * [79f75a4](https://github.com/yhagus/edgerunner/commit/79f75a43d74f9a166a48d81945e6e3d25777ef53) test(web): do not expect one account on the first page of users
+  * [6d6f948](https://github.com/yhagus/edgerunner/commit/6d6f948571d7dbe4761a3b1d6c5f8158f2abfbc7) test(web): cover the rollout of private projects (#31)
+  * [979d223](https://github.com/yhagus/edgerunner/commit/979d223ce779b65af7ad9a39cce68f2674fefe0a) test(web): expect the missing project once access is lost
+  * [dc1d778](https://github.com/yhagus/edgerunner/commit/dc1d7787e7eca3186e9a1601eb58478271cd8650) test(web): let the agent finish before looking at its results
+  * [71b0cfa](https://github.com/yhagus/edgerunner/commit/71b0cfac5a0c03671171f03b4276e5d6df9df432) test(web): wait for the environments before sending a prompt
+  * [5e5afa5](https://github.com/yhagus/edgerunner/commit/5e5afa5530f6039490627b5892da27ff5f8f1d56) test(web): find the advice in the composer by its text
+  * [a3a4603](https://github.com/yhagus/edgerunner/commit/a3a46030c030b4413f57ca5fbb4829ed7f0bb486) test(web): find the advice to join by its text
+  * [3a054dc](https://github.com/yhagus/edgerunner/commit/3a054dc7ca1fb5bf900249dabaa357ca584b26c9) test(web): wait for the first section of a project before leaving
+  * [7231193](https://github.com/yhagus/edgerunner/commit/723119334ca5b8ffce545efac4864059974d73b9) test(web): share projects through the api in the ownership spec
+
+#### Chores
+* `general`
+  * [101d648](https://github.com/yhagus/edgerunner/commit/101d6489ab25d4a9f6e245fb6a7cb0246fc4c433) style: format the private artifact kinds
+  * [d4a17ee](https://github.com/yhagus/edgerunner/commit/d4a17ee431d742b580534a644d1288fe6bce701d) chore: snapshot chat attachments and dashboard work in progress
+* `web`
+  * [16c0782](https://github.com/yhagus/edgerunner/commit/16c0782f2a49f329a803b40f8d04a4127e911eb4) style(web): make the suspension of a schedule readable
+
+#### Other
+* `general`
+  * [ba96ead](https://github.com/yhagus/edgerunner/commit/ba96ead3a5e89e88b46015cdebb8da1fa9005799) Simplify sidebar labels and update navigation tests
+
+**Full Changelog**: https://github.com/yhagus/edgerunner/compare/v0.1.0...v0.2.1
+
 # v0.1.0
 
 #### Notable changes
