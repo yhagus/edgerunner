@@ -27,8 +27,13 @@ async function expireFirstLink(page: Page) {
 
 test.afterEach(({ stack }) => forgetAgentBrowser(stack.runnerDirectory))
 
-test('shows what the agent did and saw in an exploration', async ({ adminApi, signIn, stack }) => {
-  const chat = await createChatStage(adminApi)
+test('shows the creator of a Chat Thread what the agent did and saw in an exploration', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = `Explore the shop of ${chat.thread.id}`
   await scriptAgentBrowser(stack.runnerDirectory, [
     { answer: { url: 'https://dev.acme.test/', title: 'Shop', snapshot: '- button "Buy"' } },
@@ -43,7 +48,7 @@ test('shows what the agent did and saw in an exploration', async ({ adminApi, si
   await chat.sendPrompt(prompt)
   await chat.waitUntilIdle()
 
-  const page = await signIn('viewer', `/projects/${chat.project.id}/test-runs`)
+  const page = await signIn('qa_engineer', `/projects/${chat.project.id}/test-runs`)
   await page
     .getByRole('row')
     .filter({ hasText: 'Exploration by the agent' })

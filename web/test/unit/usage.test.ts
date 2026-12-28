@@ -35,6 +35,7 @@ describe('names in the usage', () => {
     ['user', { id, name: '', deleted: true }, 'Deleted user deadbeef'],
     ['user', { id: '', name: '', deleted: true }, 'Users deleted before their turns started'],
     ['chat_thread', { id, name: '', deleted: false }, 'Chat Thread deadbeef'],
+    ['chat_thread', { id: '', name: '', deleted: false }, 'Other Chat Threads'],
   ] as const)('names a %s %j', (grouping, group, name) => {
     expect(usageGroupName(grouping, group)).toBe(name)
   })
