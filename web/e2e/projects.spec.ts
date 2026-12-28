@@ -56,6 +56,8 @@ test('Back returns to Projects and Forward reopens the project', async ({ adminA
   await link.click()
   const heading = page.getByRole('heading', { name, exact: true, level: 1 })
   await expect(heading).toBeVisible()
+  // The Project opens its first section a moment after its heading shows.
+  await expect(page).toHaveURL(/\/chat$/)
   const section = page.url()
 
   await page.goBack()
