@@ -16,10 +16,18 @@ export interface ApiClientOptions {
   tokens?: Pick<AccessTokens, 'current' | 'replace'>
   /** Runs when the user lacks a permission, so their profile may be outdated. */
   onForbidden?: () => void
+  /**
+   * Runs when a request about something inside a Project got 403 or 404: the
+   * user may have lost their access to the Project.
+   */
+  onProjectRefusal?: (projectId: string) => void
 }
 
+/** Matches everything below a Project, but not the Project itself. */
+const insideProject = /\/api\/v1\/projects\/([^/?]+)\/./
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
-  const { tokens, onForbidden } = options
+  const { tokens, onForbidden, onProjectRefusal } = options
   const sendRequest = options.fetch ?? ((request: Request) => fetch(request))
 
   async function send(request: Request, token?: string): Promise<Response> {
@@ -53,6 +61,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const response = await (tokens ? sendAuthenticated(request, tokens) : send(request))
       if (response.ok) return response
       if (response.status === 403) onForbidden?.()
+      if (response.status === 403 || response.status === 404) {
+        const projectId = insideProject.exec(request.url)?.[1]
+        if (projectId) onProjectRefusal?.(projectId)
+      }
       throw await failureOf(response)
     },
   })

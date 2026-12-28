@@ -113,6 +113,11 @@ are a member of it, or look at it as an administrator. Page guards and the
 owner only, whatever the permissions say: ask `mayShareProject(project)`.
 After a change to the open Project or to the user's access, call the function
 that `useProjectRefresh()` returns, and navigation and actions follow at once.
+A request or stream that the API refuses with 403 or 404 inside the Project does
+this by itself (`onProjectRefusal` in `app/api/api-client.ts`). So a page that is
+open when its user is removed shows that the Project is gone, or read-only to an
+administrator, with the next request. Chats, live Test Runs and previews notice within
+seconds, all other pages when the list of chats is loaded again, every 30 seconds.
 
 **API calls.** Every call rejects with an `ApiError` when it fails:
 
@@ -286,6 +291,7 @@ Agent turns and Test Runs use fake runners: script one with
 `followScreenInput` tells which keys and clicks reached the browser.
 Only the launcher of a run can control it, so pass `launcherApi` for whoever does that
 on a page, by default the administrator.
+`shareProject` and `removeMember` from `e2e/support/projects.ts` invite and remove members.
 `createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
 a prompt needs. Only its creator can open it, so pass `creatorApi` for whoever
 signs in, such as the fixture `engineerApi`. `stack.dashboard.cutEventStreams({ refusals })` breaks live

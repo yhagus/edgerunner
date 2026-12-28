@@ -141,9 +141,8 @@ test('stops asking once the Project is gone', async ({ adminApi, signIn }) => {
 
   expect((await adminApi.delete(`/api/v1/projects/${id}`)).status()).toBe(204)
 
-  await expect(
-    page.getByRole('dialog', { name: 'Remote Repository' }).getByText('This no longer exists'),
-  ).toBeVisible()
+  await expect(page.getByRole('main').getByText('This no longer exists')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Remote Repository' })).toHaveCount(0)
   expect(await requestsInMinute()).toBe(0)
   await host.close()
 })

@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { components } from '../../app/api/schema.gen'
+import type { Account } from './accounts'
 import { livePreview } from './live-preview'
+import { shareProject } from './projects'
 import { createTestRunStage, testEnded, testStarted, testsFound } from './test-runs'
 
 type Schemas = components['schemas']
@@ -9,6 +11,8 @@ type Schemas = components['schemas']
 interface ControllableRunOptions {
   /** Who launches the run, and so the only one who can control it. */
   launcherApi?: APIRequestContext
+  /** Members of the Project besides those that `createProject` adds. */
+  members?: Account[]
   /** What saving its session captures, by default one cookie and one entry in the storage. */
   authState?: Record<string, unknown>
 }
@@ -21,9 +25,10 @@ interface ControllableRunOptions {
 export async function launchControllableRun(
   adminApi: APIRequestContext,
   runnerDirectory: string,
-  { launcherApi = adminApi, authState }: ControllableRunOptions = {},
+  { launcherApi = adminApi, members = [], authState }: ControllableRunOptions = {},
 ) {
   const stage = await createTestRunStage(adminApi, runnerDirectory)
+  await shareProject(adminApi, stage.project.id, ...members)
   const signingIn = { title: 'signs in' }
   const steps = [
     testsFound(1),
