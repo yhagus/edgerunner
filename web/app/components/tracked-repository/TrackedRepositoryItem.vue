@@ -12,11 +12,15 @@ const emit = defineEmits<{ syncRequested: []; edit: []; delete: [] }>()
 
 const api = useApi()
 const toast = useToast()
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
 const headingId = useId()
 
 const syncProblem = computed(
   () => props.repository.syncError && describeSyncError(props.repository.syncError),
+)
+
+const syncAdvice = computed(() =>
+  can('tracked_repositories:update') ? syncProblem.value?.advice : askOwner('look into it'),
 )
 
 const hasDetails = computed(() => {
@@ -105,7 +109,7 @@ const actions = computed(() => {
       variant="subtle"
       icon="i-lucide-circle-alert"
       :title="syncProblem.title"
-      :description="syncProblem.advice"
+      :description="syncAdvice"
       :ui="{ description: 'max-w-prose' }"
     />
 

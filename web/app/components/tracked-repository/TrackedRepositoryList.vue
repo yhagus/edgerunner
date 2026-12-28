@@ -7,9 +7,15 @@ const props = defineProps<{
 
 const api = useApi()
 const toast = useToast()
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
 const { can: canOutsideProjects } = usePermissions()
 const projectId = useProject().value.id
+
+const emptyText = computed(() =>
+  can('tracked_repositories:create')
+    ? 'Register the repositories of this product, such as its web frontend and its API backend.'
+    : askOwner('register the repositories of this product'),
+)
 
 const { data: gitCredentials, refresh: refreshGitCredentials } = useGitCredentials()
 
@@ -82,7 +88,7 @@ function gitCredentialName({ gitCredentialId }: TrackedRepository): string | und
       variant="outline"
       icon="i-lucide-folder-git-2"
       title="No remote repositories yet"
-      description="Register the repositories of this product, such as its web frontend and its API backend."
+      :description="emptyText"
     />
     <ul v-else role="list" class="divide-y divide-default rounded-md border border-default">
       <TrackedRepositoryItem

@@ -7,8 +7,21 @@ const emit = defineEmits<{
 }>()
 
 const { linkTo, readTree } = useQaAssets()
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
+const project = useProject()
 const mayEdit = can('qa_assets:update')
+/** Why the user may not add a file. An administrator outside the Project has the role, but no part in it. */
+const refusal = computed(() =>
+  project.value.access.relationship === 'administrator'
+    ? {
+        title: 'Only members of this Project can add QA Assets',
+        description: askOwner('share it with you'),
+      }
+    : {
+        title: 'Your role does not allow adding QA Assets',
+        description: 'An administrator can give you a role that does.',
+      },
+)
 
 const { nodes, expanded, reveal } = useRepositoryTree(
   () => props.root,
@@ -56,8 +69,7 @@ const readView = computed(() =>
         role="alert"
         variant="naked"
         icon="i-lucide-lock"
-        title="Your role does not allow adding QA Assets"
-        description="An administrator can give you a role that does."
+        v-bind="refusal"
       />
       <QaAssetEdit
         v-else-if="view.view === 'edit' && mayEdit"

@@ -17,7 +17,7 @@ const projectId = useProject().value.id
 const { repositories, error, refresh } = useTrackedRepositories(projectId)
 
 const empty = computed(() => !error.value && repositories.value?.length === 0)
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
 const view = computed(() => explorerViewOf(query.value))
 const repository = computed(() =>
   query.value.repo
@@ -125,12 +125,13 @@ watch(
           {{
             can('tracked_repositories:create')
               ? 'Connect a Git repository to browse files, commits and branches.'
-              : 'Your team’s repositories will appear here.'
+              : askOwner('connect a Git repository')
           }}
         </p>
         <UButton
+          v-if="can('tracked_repositories:create')"
           label="Remote Repository"
-          :icon="can('tracked_repositories:create') ? 'i-lucide-plus' : 'i-lucide-folder-git-2'"
+          icon="i-lucide-plus"
           color="neutral"
           variant="outline"
           size="md"

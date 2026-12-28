@@ -2,6 +2,8 @@
 /** Takes the place of the code until a Tracked Repository has synced once. */
 const props = defineProps<{ repository: TrackedRepository }>()
 
+const { can, askOwner } = useProjectPermissions()
+
 const state = computed(() => {
   const { syncError, syncStatus } = props.repository
   if (isSyncing(props.repository)) {
@@ -13,7 +15,8 @@ const state = computed(() => {
   }
   if (syncStatus === 'failed' && syncError) {
     const { title, advice } = describeSyncError(syncError)
-    return { icon: 'i-lucide-circle-alert', title, description: advice }
+    const description = can('tracked_repositories:update') ? advice : askOwner('look into it')
+    return { icon: 'i-lucide-circle-alert', title, description }
   }
   return {
     icon: 'i-lucide-refresh-cw-off',

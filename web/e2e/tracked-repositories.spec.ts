@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { createGitCredential, newPrivateKey } from './support/git-credentials'
-import { createProject, createSyncedRepository } from './support/projects'
+import { createPrivateProject, createProject, createSyncedRepository } from './support/projects'
 import { startStalledHost } from './support/stalled-host'
 import type { StalledHost } from './support/stalled-host'
 import { expect, test } from './support/test'
@@ -55,11 +55,11 @@ async function registerRepository(page: Page, name: string, remoteUrl: string) {
 }
 
 test('registers two repositories and follows their first sync', async ({
-  adminApi,
+  engineerApi,
   newGitRemote,
   signIn,
 }) => {
-  const { id } = await createProject(adminApi)
+  const { id } = await createPrivateProject(engineerApi)
   const [web, backend] = await Promise.all([newGitRemote(), newGitRemote()])
   const webCommit = await web.commit('main', { 'src/app.ts': 'export {}\n' })
   const page = await signIn('qa_engineer', `/projects/${id}`)
@@ -78,10 +78,10 @@ test('registers two repositories and follows their first sync', async ({
   await expect(repositoryItem(page, 'Backend').getByRole('status')).toHaveText('Synced')
 })
 
-test('syncs on request and shows the new commit', async ({ adminApi, newGitRemote, signIn }) => {
-  const { id } = await createProject(adminApi)
+test('syncs on request and shows the new commit', async ({ engineerApi, newGitRemote, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
   const remote = await newGitRemote()
-  const { name } = await createSyncedRepository(adminApi, id, remote.url)
+  const { name } = await createSyncedRepository(engineerApi, id, remote.url)
   const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
   const item = repositoryItem(page, name)
   await expect(item.getByRole('status')).toHaveText('Synced')
@@ -92,10 +92,10 @@ test('syncs on request and shows the new commit', async ({ adminApi, newGitRemot
   await expect(item).toContainText(commit.slice(0, 8))
 })
 
-test('follows a long sync until it settles, then stops asking', async ({ adminApi, signIn }) => {
+test('follows a long sync until it settles, then stops asking', async ({ engineerApi, signIn }) => {
   const host = await startStalledHost()
-  const { id } = await createProject(adminApi)
-  await trackSlowRepository(adminApi, id, host)
+  const { id } = await createPrivateProject(engineerApi)
+  await trackSlowRepository(engineerApi, id, host)
   const path = `/api/v1/projects/${id}/tracked-repositories`
   const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
   const requestsInMinute = countRequests(page, path)
@@ -148,8 +148,8 @@ test('stops asking once the Project is gone', async ({ adminApi, signIn }) => {
   await host.close()
 })
 
-test('says what to do about a repository that does not exist', async ({ adminApi, signIn }) => {
-  const { id } = await createProject(adminApi)
+test('says what to do about a repository that does not exist', async ({ engineerApi, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
   const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
 
   await registerRepository(page, 'Typo', 'file:///no/such/repository.git')
@@ -161,11 +161,11 @@ test('says what to do about a repository that does not exist', async ({ adminApi
   await expect(item).not.toContainText('Last synced')
 })
 
-test('changes and deletes a repository', async ({ adminApi, newGitRemote, signIn }) => {
-  const { id } = await createProject(adminApi)
+test('changes and deletes a repository', async ({ engineerApi, newGitRemote, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
   const [remote, movedRemote] = await Promise.all([newGitRemote(), newGitRemote()])
   const movedCommit = await movedRemote.commit('main', { 'MOVED.md': 'Moved here\n' })
-  const { name } = await createSyncedRepository(adminApi, id, remote.url)
+  const { name } = await createSyncedRepository(engineerApi, id, remote.url)
   const page = await signIn('qa_engineer', `/projects/${id}/tracked-repositories`)
 
   await chooseAction(page, name, 'Edit')
@@ -183,13 +183,13 @@ test('changes and deletes a repository', async ({ adminApi, newGitRemote, signIn
 })
 
 test('shows the trusted SSH host key and warns when the host presents another', async ({
-  adminApi,
+  engineerApi,
   newGitRemote,
   signIn,
 }) => {
-  const { id } = await createProject(adminApi)
+  const { id } = await createPrivateProject(engineerApi)
   const remote = await newGitRemote()
-  const repository = await createSyncedRepository(adminApi, id, remote.url)
+  const repository = await createSyncedRepository(engineerApi, id, remote.url)
   // The server's own tests cover a real SSH host. Here only its answer matters.
   const sshHostKeyFingerprint = 'SHA256:uNiVztksCsDhcc0u9e8BrDXkOH9eXsAC8GkbDpoBEJU'
   const syncError = { code: 'SSH_HOST_KEY_CHANGED', message: 'The host key changed.' }

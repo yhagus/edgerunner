@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { createProject, createSyncedRepository } from './support/projects'
+import { createPrivateProject, createSyncedRepository } from './support/projects'
 import { createTargetEnvironment, mapBranch } from './support/target-environments'
 import { expect, test } from './support/test'
 
@@ -19,15 +19,15 @@ async function openBranchPicker(page: Page, repositoryName: string) {
 }
 
 test('maps a branch found by searching, then follows the default branch again', async ({
-  adminApi,
+  engineerApi,
   newGitRemote,
   signIn,
 }) => {
-  const { id } = await createProject(adminApi)
+  const { id } = await createPrivateProject(engineerApi)
   const remote = await newGitRemote()
   const stagingCommit = await remote.commit('staging', { 'src/price.ts': 'export {}\n' })
-  const { name } = await createSyncedRepository(adminApi, id, remote.url)
-  const stg = await createTargetEnvironment(adminApi, id)
+  const { name } = await createSyncedRepository(engineerApi, id, remote.url)
+  const stg = await createTargetEnvironment(engineerApi, id)
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
   const item = mappingItem(page, name)
   await expect(item).toContainText('Uses repository default')
@@ -52,15 +52,15 @@ test('maps a branch found by searching, then follows the default branch again', 
 })
 
 test('keeps showing a mapped branch that is missing until another is chosen', async ({
-  adminApi,
+  engineerApi,
   newGitRemote,
   signIn,
 }) => {
-  const { id } = await createProject(adminApi)
+  const { id } = await createPrivateProject(engineerApi)
   const remote = await newGitRemote()
-  const repository = await createSyncedRepository(adminApi, id, remote.url)
-  const stg = await createTargetEnvironment(adminApi, id)
-  await mapBranch(adminApi, stg, repository.id, 'release/9')
+  const repository = await createSyncedRepository(engineerApi, id, remote.url)
+  const stg = await createTargetEnvironment(engineerApi, id)
+  await mapBranch(engineerApi, stg, repository.id, 'release/9')
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
 
   const item = mappingItem(page, repository.name)
@@ -73,12 +73,12 @@ test('keeps showing a mapped branch that is missing until another is chosen', as
   await expect(item).not.toContainText('Branch missing')
 })
 
-test('maps a branch by name before the repository is synced', async ({ adminApi, signIn }) => {
-  const { id } = await createProject(adminApi)
+test('maps a branch by name before the repository is synced', async ({ engineerApi, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
   const data = { name: 'Backend', remoteUrl: 'file:///no/such/repository.git' }
-  const created = await adminApi.post(`/api/v1/projects/${id}/tracked-repositories`, { data })
+  const created = await engineerApi.post(`/api/v1/projects/${id}/tracked-repositories`, { data })
   expect(created.status(), await created.text()).toBe(201)
-  const stg = await createTargetEnvironment(adminApi, id)
+  const stg = await createTargetEnvironment(engineerApi, id)
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
   const item = mappingItem(page, 'Backend')
   await expect(item).toContainText('Not synced yet')
