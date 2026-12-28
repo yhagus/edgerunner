@@ -109,7 +109,7 @@ const { data: ownThread } = useAsyncData(
       @update:model-value="(value) => choose('schedule', value)"
     />
     <p v-if="ownThread" class="flex items-center gap-1 text-sm text-muted">
-      <QaAssetChatThread :thread-id="ownThread.id" />
+      <ChatThreadReference :thread-id="ownThread.id" />
       <UButton
         icon="i-lucide-x"
         color="neutral"

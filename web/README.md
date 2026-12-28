@@ -214,7 +214,7 @@ or Run Preset has an empty ID with the old label: ask the user for another one, 
 none, and never start signed out without asking.
 
 **Private Chat Threads.** Usage, QA Assets, QA Findings and Test Runs are shared, but the
-API names a Chat Thread on them only to its creator. Show `<QaAssetChatThread>` when there
+API names a Chat Thread on them only to its creator. Show `<ChatThreadReference>` when there
 is an ID, and nothing in its place otherwise: nobody else may learn that there was one.
 `isPrivateArtifact` marks the transcript of the agent, which is no evidence for a QA Finding.
 
