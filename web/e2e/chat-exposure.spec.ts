@@ -29,7 +29,7 @@ async function createAgentResults(
       { write: { path: 'tests/api/discount.spec.ts', content: 'export {}\n' } },
       { tool: { name: 'browser_explore', input: {} } },
       { tool: { name: 'browser_explore', input: { close: true } } },
-      { tool: { name: 'run_playwright_api', input: {} } },
+      { tool: { name: 'run_playwright_api', input: { retries: 1 } } },
       {
         tool: {
           name: 'create_qa_finding_draft',
@@ -49,7 +49,7 @@ function runRow(page: Page, name: string) {
 }
 
 function threadLinks(page: Page) {
-  return page.getByRole('main').getByRole('link', { name: /Chat Thread/ })
+  return page.getByRole('main').getByRole('link', { name: /^Chat Thread/ })
 }
 
 async function openFinding(page: Page, projectPath: string) {
@@ -82,7 +82,7 @@ test('leads the creator of a Chat Thread from its results back to it', async ({
   const page = await signIn('qa_engineer', `${chat.projectPath}/test-runs?thread=${chat.thread.id}`)
 
   await expect(
-    page.getByRole('search', { name: 'Test Runs' }).getByRole('link', { name: 'Chat Thread' }),
+    page.getByRole('search', { name: 'Test Runs' }).getByRole('link', { name: /^Chat Thread/ }),
   ).toBeVisible()
   await expect(runRow(page, 'API only on dev')).toContainText('by the agent for Quinn Engineer')
   await openArtifactsOfExploration(page)
@@ -149,7 +149,7 @@ for (const { who, accountOf } of observers) {
     await page.goto(`/usage?project=${chat.project.id}&group=user`)
     await expect(runRow(page, 'Quinn Engineer')).toContainText('120')
     await expect(page.getByRole('table').getByRole('link')).toHaveCount(0)
-    await page.getByRole('radio', { name: 'Chat Thread' }).check()
+    await page.getByRole('radio', { name: 'Chat Thread' }).click()
     await expect(runRow(page, 'Other Chat Threads')).toContainText(`in ${chat.project.name}`)
     await expect(runRow(page, 'Other Chat Threads')).toContainText('120')
     await expect(page.getByRole('table').getByRole('link')).toHaveCount(0)
