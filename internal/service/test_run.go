@@ -18,6 +18,7 @@ type TestRunService struct {
 	Auth     *biz.AuthUsecase
 	Chats    biz.ChatThreadOwners
 	Projects biz.ProjectRepo
+	Drafts   biz.PublicationDraftRepo
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
@@ -105,6 +106,43 @@ func (s *TestRunService) GetTestRunSharingEligibility(ctx context.Context, in *v
 		return &v1.SharingEligibility{Reason: "run_unfinished"}, nil
 	}
 	return result, nil
+}
+
+func (s *TestRunService) publicationDraftAllowed(ctx context.Context, projectID, id string) error {
+	eligibility, err := s.GetTestRunSharingEligibility(ctx, &v1.GetTestRunRequest{ProjectId: projectID, Id: id})
+	if err != nil {
+		return err
+	}
+	if !eligibility.Eligible {
+		return biz.Forbidden
+	}
+	return nil
+}
+
+func (s *TestRunService) GetTestRunPublicationDraft(ctx context.Context, in *v1.GetTestRunRequest) (*v1.TestRunPublicationDraft, error) {
+	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	draft, err := s.Drafts.PublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	return publicationDraftView(draft), nil
+}
+
+func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1.SaveTestRunPublicationDraftRequest) (*v1.TestRunPublicationDraft, error) {
+	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	draft := biz.PublicationDraft{ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Summary: in.Summary, Limitations: in.Limitations, Recommendation: in.Recommendation}
+	if err := s.Drafts.SavePublicationDraft(ctx, draft); err != nil {
+		return nil, err
+	}
+	return publicationDraftView(draft), nil
+}
+
+func publicationDraftView(draft biz.PublicationDraft) *v1.TestRunPublicationDraft {
+	return &v1.TestRunPublicationDraft{InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation}
 }
 
 // GetTestRunReportPreview returns only facts suitable for the report summary.
