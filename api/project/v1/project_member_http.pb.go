@@ -20,7 +20,11 @@ const _ = http.SupportPackageIsVersion3
 const OperationProjectMemberServiceInviteProjectMember = "/api.project.v1.ProjectMemberService/InviteProjectMember"
 const OperationProjectMemberServiceListInvitableUsers = "/api.project.v1.ProjectMemberService/ListInvitableUsers"
 const OperationProjectMemberServiceListProjectMembers = "/api.project.v1.ProjectMemberService/ListProjectMembers"
+const OperationProjectMemberServiceListRecoveryRecipients = "/api.project.v1.ProjectMemberService/ListRecoveryRecipients"
+const OperationProjectMemberServiceListTransferRecipients = "/api.project.v1.ProjectMemberService/ListTransferRecipients"
+const OperationProjectMemberServiceRecoverProject = "/api.project.v1.ProjectMemberService/RecoverProject"
 const OperationProjectMemberServiceRevokeProjectMember = "/api.project.v1.ProjectMemberService/RevokeProjectMember"
+const OperationProjectMemberServiceTransferProject = "/api.project.v1.ProjectMemberService/TransferProject"
 
 type ProjectMemberServiceHTTPServer interface {
 	// InviteProjectMember InviteProjectMember gives the user access at once.
@@ -34,12 +38,33 @@ type ProjectMemberServiceHTTPServer interface {
 	// ListProjectMembers ListProjectMembers returns the owner first, if the Project has one, and
 	// then the others by name. Whoever can read the Project sees who takes part.
 	ListProjectMembers(context.Context, *ListProjectMembersRequest) (*ListProjectMembersResponse, error)
+	// ListRecoveryRecipients ListRecoveryRecipients returns the first 10 users by name whose name or
+	// email address contains the search text and who can be given the Project.
+	ListRecoveryRecipients(context.Context, *ListRecoveryRecipientsRequest) (*ListRecoveryRecipientsResponse, error)
+	// ListTransferRecipients ListTransferRecipients returns the first 10 members by name to whom the
+	// owner can transfer the Project.
+	ListTransferRecipients(context.Context, *ListTransferRecipientsRequest) (*ListTransferRecipientsResponse, error)
+	// RecoverProject RecoverProject lets an administrator give a Project whose ownership is
+	// unresolved to a user, who need not be a member. A deactivated owner becomes
+	// a member. The administrator does not become one.
+	//
+	// Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409
+	// PROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles
+	// that grant creating, updating and deleting Projects.
+	RecoverProject(context.Context, *RecoverProjectRequest) (*RecoverProjectResponse, error)
 	// RevokeProjectMember RevokeProjectMember ends the access of the user at once. What they made
 	// stays, and they find it again when they are invited anew.
 	//
 	// Errors: 404 NOT_FOUND when they are no member, 409
 	// PROJECT_OWNER_NOT_REMOVABLE for the owner.
 	RevokeProjectMember(context.Context, *RevokeProjectMemberRequest) (*RevokeProjectMemberResponse, error)
+	// TransferProject TransferProject makes a member the owner, and the caller a member. Chat
+	// Threads and Test Runs stay with those who made them.
+	//
+	// Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with
+	// an active account and roles that grant creating, updating and deleting
+	// Projects.
+	TransferProject(context.Context, *TransferProjectRequest) (*TransferProjectResponse, error)
 }
 
 func RegisterProjectMemberServiceHTTPServer(s *http.Server, srv ProjectMemberServiceHTTPServer) {
@@ -48,6 +73,10 @@ func RegisterProjectMemberServiceHTTPServer(s *http.Server, srv ProjectMemberSer
 	r.Handle("POST", "/api/v1/projects/{project_id}/members", _ProjectMemberService_InviteProjectMember0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/members/{user_id}", _ProjectMemberService_RevokeProjectMember0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/invitable-users", _ProjectMemberService_ListInvitableUsers0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/transfer", _ProjectMemberService_TransferProject0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/transfer-recipients", _ProjectMemberService_ListTransferRecipients0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/recover", _ProjectMemberService_RecoverProject0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/recovery-recipients", _ProjectMemberService_ListRecoveryRecipients0_HTTP_Handler(srv))
 }
 
 func _ProjectMemberService_ListProjectMembers0_HTTP_Handler(srv ProjectMemberServiceHTTPServer) func(ctx http.Context) error {
@@ -138,6 +167,94 @@ func _ProjectMemberService_ListInvitableUsers0_HTTP_Handler(srv ProjectMemberSer
 	}
 }
 
+func _ProjectMemberService_TransferProject0_HTTP_Handler(srv ProjectMemberServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in TransferProjectRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectMemberServiceTransferProject)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.TransferProject(ctx, req.(*TransferProjectRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*TransferProjectResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProjectMemberService_ListTransferRecipients0_HTTP_Handler(srv ProjectMemberServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListTransferRecipientsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectMemberServiceListTransferRecipients)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListTransferRecipients(ctx, req.(*ListTransferRecipientsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListTransferRecipientsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProjectMemberService_RecoverProject0_HTTP_Handler(srv ProjectMemberServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RecoverProjectRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectMemberServiceRecoverProject)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RecoverProject(ctx, req.(*RecoverProjectRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RecoverProjectResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProjectMemberService_ListRecoveryRecipients0_HTTP_Handler(srv ProjectMemberServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListRecoveryRecipientsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectMemberServiceListRecoveryRecipients)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListRecoveryRecipients(ctx, req.(*ListRecoveryRecipientsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListRecoveryRecipientsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type ProjectMemberServiceHTTPClient interface {
 	// InviteProjectMember InviteProjectMember gives the user access at once.
 	//
@@ -150,12 +267,33 @@ type ProjectMemberServiceHTTPClient interface {
 	// ListProjectMembers ListProjectMembers returns the owner first, if the Project has one, and
 	// then the others by name. Whoever can read the Project sees who takes part.
 	ListProjectMembers(ctx context.Context, req *ListProjectMembersRequest, opts ...http.CallOption) (rsp *ListProjectMembersResponse, err error)
+	// ListRecoveryRecipients ListRecoveryRecipients returns the first 10 users by name whose name or
+	// email address contains the search text and who can be given the Project.
+	ListRecoveryRecipients(ctx context.Context, req *ListRecoveryRecipientsRequest, opts ...http.CallOption) (rsp *ListRecoveryRecipientsResponse, err error)
+	// ListTransferRecipients ListTransferRecipients returns the first 10 members by name to whom the
+	// owner can transfer the Project.
+	ListTransferRecipients(ctx context.Context, req *ListTransferRecipientsRequest, opts ...http.CallOption) (rsp *ListTransferRecipientsResponse, err error)
+	// RecoverProject RecoverProject lets an administrator give a Project whose ownership is
+	// unresolved to a user, who need not be a member. A deactivated owner becomes
+	// a member. The administrator does not become one.
+	//
+	// Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409
+	// PROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles
+	// that grant creating, updating and deleting Projects.
+	RecoverProject(ctx context.Context, req *RecoverProjectRequest, opts ...http.CallOption) (rsp *RecoverProjectResponse, err error)
 	// RevokeProjectMember RevokeProjectMember ends the access of the user at once. What they made
 	// stays, and they find it again when they are invited anew.
 	//
 	// Errors: 404 NOT_FOUND when they are no member, 409
 	// PROJECT_OWNER_NOT_REMOVABLE for the owner.
 	RevokeProjectMember(ctx context.Context, req *RevokeProjectMemberRequest, opts ...http.CallOption) (rsp *RevokeProjectMemberResponse, err error)
+	// TransferProject TransferProject makes a member the owner, and the caller a member. Chat
+	// Threads and Test Runs stay with those who made them.
+	//
+	// Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with
+	// an active account and roles that grant creating, updating and deleting
+	// Projects.
+	TransferProject(ctx context.Context, req *TransferProjectRequest, opts ...http.CallOption) (rsp *TransferProjectResponse, err error)
 }
 
 type ProjectMemberServiceHTTPClientImpl struct {
@@ -223,6 +361,66 @@ func (c *ProjectMemberServiceHTTPClientImpl) ListProjectMembers(ctx context.Cont
 	return &out, nil
 }
 
+// ListRecoveryRecipients ListRecoveryRecipients returns the first 10 users by name whose name or
+// email address contains the search text and who can be given the Project.
+func (c *ProjectMemberServiceHTTPClientImpl) ListRecoveryRecipients(ctx context.Context, in *ListRecoveryRecipientsRequest, opts ...http.CallOption) (*ListRecoveryRecipientsResponse, error) {
+	var out ListRecoveryRecipientsResponse
+	pattern := "/api/v1/projects/{project_id}/recovery-recipients"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProjectMemberServiceListRecoveryRecipients),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListTransferRecipients ListTransferRecipients returns the first 10 members by name to whom the
+// owner can transfer the Project.
+func (c *ProjectMemberServiceHTTPClientImpl) ListTransferRecipients(ctx context.Context, in *ListTransferRecipientsRequest, opts ...http.CallOption) (*ListTransferRecipientsResponse, error) {
+	var out ListTransferRecipientsResponse
+	pattern := "/api/v1/projects/{project_id}/transfer-recipients"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProjectMemberServiceListTransferRecipients),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RecoverProject RecoverProject lets an administrator give a Project whose ownership is
+// unresolved to a user, who need not be a member. A deactivated owner becomes
+// a member. The administrator does not become one.
+//
+// Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409
+// PROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles
+// that grant creating, updating and deleting Projects.
+func (c *ProjectMemberServiceHTTPClientImpl) RecoverProject(ctx context.Context, in *RecoverProjectRequest, opts ...http.CallOption) (*RecoverProjectResponse, error) {
+	var out RecoverProjectResponse
+	pattern := "/api/v1/projects/{project_id}/recover"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProjectMemberServiceRecoverProject),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RevokeProjectMember RevokeProjectMember ends the access of the user at once. What they made
 // stays, and they find it again when they are invited anew.
 //
@@ -238,6 +436,29 @@ func (c *ProjectMemberServiceHTTPClientImpl) RevokeProjectMember(ctx context.Con
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// TransferProject TransferProject makes a member the owner, and the caller a member. Chat
+// Threads and Test Runs stay with those who made them.
+//
+// Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with
+// an active account and roles that grant creating, updating and deleting
+// Projects.
+func (c *ProjectMemberServiceHTTPClientImpl) TransferProject(ctx context.Context, in *TransferProjectRequest, opts ...http.CallOption) (*TransferProjectResponse, error) {
+	var out TransferProjectResponse
+	pattern := "/api/v1/projects/{project_id}/transfer"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProjectMemberServiceTransferProject),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

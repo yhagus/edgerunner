@@ -368,7 +368,7 @@ func (x *ListInvitableUsersRequest) GetSearch() string {
 	return ""
 }
 
-// InvitableUser is what an owner needs to recognise a person.
+// InvitableUser is what one needs to recognise a person.
 type InvitableUser struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -473,6 +473,379 @@ func (x *ListInvitableUsersResponse) GetItems() []*InvitableUser {
 	return nil
 }
 
+type TransferProjectRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// The new owner.
+	UserId        string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferProjectRequest) Reset() {
+	*x = TransferProjectRequest{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferProjectRequest) ProtoMessage() {}
+
+func (x *TransferProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferProjectRequest.ProtoReflect.Descriptor instead.
+func (*TransferProjectRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *TransferProjectRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *TransferProjectRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type TransferProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferProjectResponse) Reset() {
+	*x = TransferProjectResponse{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferProjectResponse) ProtoMessage() {}
+
+func (x *TransferProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferProjectResponse.ProtoReflect.Descriptor instead.
+func (*TransferProjectResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{10}
+}
+
+type ListTransferRecipientsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// Narrows the list to those whose name or email address contains it, in
+	// upper or lower case. Empty lists all.
+	Search        string `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTransferRecipientsRequest) Reset() {
+	*x = ListTransferRecipientsRequest{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTransferRecipientsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTransferRecipientsRequest) ProtoMessage() {}
+
+func (x *ListTransferRecipientsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTransferRecipientsRequest.ProtoReflect.Descriptor instead.
+func (*ListTransferRecipientsRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListTransferRecipientsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListTransferRecipientsRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+type ListTransferRecipientsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*InvitableUser       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTransferRecipientsResponse) Reset() {
+	*x = ListTransferRecipientsResponse{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTransferRecipientsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTransferRecipientsResponse) ProtoMessage() {}
+
+func (x *ListTransferRecipientsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTransferRecipientsResponse.ProtoReflect.Descriptor instead.
+func (*ListTransferRecipientsResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListTransferRecipientsResponse) GetItems() []*InvitableUser {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type RecoverProjectRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// The new owner.
+	UserId        string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoverProjectRequest) Reset() {
+	*x = RecoverProjectRequest{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverProjectRequest) ProtoMessage() {}
+
+func (x *RecoverProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverProjectRequest.ProtoReflect.Descriptor instead.
+func (*RecoverProjectRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RecoverProjectRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *RecoverProjectRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RecoverProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoverProjectResponse) Reset() {
+	*x = RecoverProjectResponse{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverProjectResponse) ProtoMessage() {}
+
+func (x *RecoverProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverProjectResponse.ProtoReflect.Descriptor instead.
+func (*RecoverProjectResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{14}
+}
+
+type ListRecoveryRecipientsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// Upper and lower case are the same.
+	Search        string `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRecoveryRecipientsRequest) Reset() {
+	*x = ListRecoveryRecipientsRequest{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRecoveryRecipientsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRecoveryRecipientsRequest) ProtoMessage() {}
+
+func (x *ListRecoveryRecipientsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRecoveryRecipientsRequest.ProtoReflect.Descriptor instead.
+func (*ListRecoveryRecipientsRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListRecoveryRecipientsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListRecoveryRecipientsRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+type ListRecoveryRecipientsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*InvitableUser       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRecoveryRecipientsResponse) Reset() {
+	*x = ListRecoveryRecipientsResponse{}
+	mi := &file_api_project_v1_project_member_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRecoveryRecipientsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRecoveryRecipientsResponse) ProtoMessage() {}
+
+func (x *ListRecoveryRecipientsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_member_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRecoveryRecipientsResponse.ProtoReflect.Descriptor instead.
+func (*ListRecoveryRecipientsResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_member_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListRecoveryRecipientsResponse) GetItems() []*InvitableUser {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_api_project_v1_project_member_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_project_member_proto_rawDesc = "" +
@@ -506,12 +879,38 @@ const file_api_project_v1_project_member_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\"Q\n" +
 	"\x1aListInvitableUsersResponse\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items2\xf8\x05\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items\"Z\n" +
+	"\x16TransferProjectRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
+	"\auser_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06userId\"\x19\n" +
+	"\x17TransferProjectResponse\"_\n" +
+	"\x1dListTransferRecipientsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\x06search\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18dR\x06search\"U\n" +
+	"\x1eListTransferRecipientsResponse\x123\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items\"Y\n" +
+	"\x15RecoverProjectRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
+	"\auser_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06userId\"\x18\n" +
+	"\x16RecoverProjectResponse\"a\n" +
+	"\x1dListRecoveryRecipientsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
+	"\x06search\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x02\x18dR\x06search\"U\n" +
+	"\x1eListRecoveryRecipientsResponse\x123\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.api.project.v1.InvitableUserR\x05items2\xe6\v\n" +
 	"\x14ProjectMemberService\x12\xad\x01\n" +
 	"\x12ListProjectMembers\x12).api.project.v1.ListProjectMembersRequest\x1a*.api.project.v1.ListProjectMembersResponse\"@\xca\xf3\x18\x0f\x1a\rprojects:read\x82\xd3\xe4\x93\x02'\x12%/api/v1/projects/{project_id}/members\x12\xb2\x01\n" +
 	"\x13InviteProjectMember\x12*.api.project.v1.InviteProjectMemberRequest\x1a!.api.project.v1.ProjectMemberView\"L\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1/projects/{project_id}/members\x12\xbe\x01\n" +
 	"\x13RevokeProjectMember\x12*.api.project.v1.RevokeProjectMemberRequest\x1a+.api.project.v1.RevokeProjectMemberResponse\"N\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\x82\xd3\xe4\x93\x021*//api/v1/projects/{project_id}/members/{user_id}\x12\xb9\x01\n" +
-	"\x12ListInvitableUsers\x12).api.project.v1.ListInvitableUsersRequest\x1a*.api.project.v1.ListInvitableUsersResponse\"L\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\x82\xd3\xe4\x93\x02/\x12-/api/v1/projects/{project_id}/invitable-usersB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"\x12ListInvitableUsers\x12).api.project.v1.ListInvitableUsersRequest\x1a*.api.project.v1.ListInvitableUsersResponse\"L\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\x82\xd3\xe4\x93\x02/\x12-/api/v1/projects/{project_id}/invitable-users\x12\xac\x01\n" +
+	"\x0fTransferProject\x12&.api.project.v1.TransferProjectRequest\x1a'.api.project.v1.TransferProjectResponse\"H\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\x82\xd3\xe4\x93\x02+:\x01*\"&/api/v1/projects/{project_id}/transfer\x12\xc9\x01\n" +
+	"\x16ListTransferRecipients\x12-.api.project.v1.ListTransferRecipientsRequest\x1a..api.project.v1.ListTransferRecipientsResponse\"P\xca\xf3\x18\x13(\x01\x1a\x0fprojects:update\x82\xd3\xe4\x93\x023\x121/api/v1/projects/{project_id}/transfer-recipients\x12\xa6\x01\n" +
+	"\x0eRecoverProject\x12%.api.project.v1.RecoverProjectRequest\x1a&.api.project.v1.RecoverProjectResponse\"E\xca\xf3\x18\x110\x01\x1a\rprojects:read\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1/projects/{project_id}/recover\x12\xc7\x01\n" +
+	"\x16ListRecoveryRecipients\x12-.api.project.v1.ListRecoveryRecipientsRequest\x1a..api.project.v1.ListRecoveryRecipientsResponse\"N\xca\xf3\x18\x110\x01\x1a\rprojects:read\x82\xd3\xe4\x93\x023\x121/api/v1/projects/{project_id}/recovery-recipientsB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_project_member_proto_rawDescOnce sync.Once
@@ -525,36 +924,54 @@ func file_api_project_v1_project_member_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_project_member_proto_rawDescData
 }
 
-var file_api_project_v1_project_member_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_api_project_v1_project_member_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_api_project_v1_project_member_proto_goTypes = []any{
-	(*ProjectMemberView)(nil),           // 0: api.project.v1.ProjectMemberView
-	(*ListProjectMembersRequest)(nil),   // 1: api.project.v1.ListProjectMembersRequest
-	(*ListProjectMembersResponse)(nil),  // 2: api.project.v1.ListProjectMembersResponse
-	(*InviteProjectMemberRequest)(nil),  // 3: api.project.v1.InviteProjectMemberRequest
-	(*RevokeProjectMemberRequest)(nil),  // 4: api.project.v1.RevokeProjectMemberRequest
-	(*RevokeProjectMemberResponse)(nil), // 5: api.project.v1.RevokeProjectMemberResponse
-	(*ListInvitableUsersRequest)(nil),   // 6: api.project.v1.ListInvitableUsersRequest
-	(*InvitableUser)(nil),               // 7: api.project.v1.InvitableUser
-	(*ListInvitableUsersResponse)(nil),  // 8: api.project.v1.ListInvitableUsersResponse
-	(*v1.UserRef)(nil),                  // 9: api.common.v1.UserRef
+	(*ProjectMemberView)(nil),              // 0: api.project.v1.ProjectMemberView
+	(*ListProjectMembersRequest)(nil),      // 1: api.project.v1.ListProjectMembersRequest
+	(*ListProjectMembersResponse)(nil),     // 2: api.project.v1.ListProjectMembersResponse
+	(*InviteProjectMemberRequest)(nil),     // 3: api.project.v1.InviteProjectMemberRequest
+	(*RevokeProjectMemberRequest)(nil),     // 4: api.project.v1.RevokeProjectMemberRequest
+	(*RevokeProjectMemberResponse)(nil),    // 5: api.project.v1.RevokeProjectMemberResponse
+	(*ListInvitableUsersRequest)(nil),      // 6: api.project.v1.ListInvitableUsersRequest
+	(*InvitableUser)(nil),                  // 7: api.project.v1.InvitableUser
+	(*ListInvitableUsersResponse)(nil),     // 8: api.project.v1.ListInvitableUsersResponse
+	(*TransferProjectRequest)(nil),         // 9: api.project.v1.TransferProjectRequest
+	(*TransferProjectResponse)(nil),        // 10: api.project.v1.TransferProjectResponse
+	(*ListTransferRecipientsRequest)(nil),  // 11: api.project.v1.ListTransferRecipientsRequest
+	(*ListTransferRecipientsResponse)(nil), // 12: api.project.v1.ListTransferRecipientsResponse
+	(*RecoverProjectRequest)(nil),          // 13: api.project.v1.RecoverProjectRequest
+	(*RecoverProjectResponse)(nil),         // 14: api.project.v1.RecoverProjectResponse
+	(*ListRecoveryRecipientsRequest)(nil),  // 15: api.project.v1.ListRecoveryRecipientsRequest
+	(*ListRecoveryRecipientsResponse)(nil), // 16: api.project.v1.ListRecoveryRecipientsResponse
+	(*v1.UserRef)(nil),                     // 17: api.common.v1.UserRef
 }
 var file_api_project_v1_project_member_proto_depIdxs = []int32{
-	9, // 0: api.project.v1.ProjectMemberView.user:type_name -> api.common.v1.UserRef
-	0, // 1: api.project.v1.ListProjectMembersResponse.items:type_name -> api.project.v1.ProjectMemberView
-	7, // 2: api.project.v1.ListInvitableUsersResponse.items:type_name -> api.project.v1.InvitableUser
-	1, // 3: api.project.v1.ProjectMemberService.ListProjectMembers:input_type -> api.project.v1.ListProjectMembersRequest
-	3, // 4: api.project.v1.ProjectMemberService.InviteProjectMember:input_type -> api.project.v1.InviteProjectMemberRequest
-	4, // 5: api.project.v1.ProjectMemberService.RevokeProjectMember:input_type -> api.project.v1.RevokeProjectMemberRequest
-	6, // 6: api.project.v1.ProjectMemberService.ListInvitableUsers:input_type -> api.project.v1.ListInvitableUsersRequest
-	2, // 7: api.project.v1.ProjectMemberService.ListProjectMembers:output_type -> api.project.v1.ListProjectMembersResponse
-	0, // 8: api.project.v1.ProjectMemberService.InviteProjectMember:output_type -> api.project.v1.ProjectMemberView
-	5, // 9: api.project.v1.ProjectMemberService.RevokeProjectMember:output_type -> api.project.v1.RevokeProjectMemberResponse
-	8, // 10: api.project.v1.ProjectMemberService.ListInvitableUsers:output_type -> api.project.v1.ListInvitableUsersResponse
-	7, // [7:11] is the sub-list for method output_type
-	3, // [3:7] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	17, // 0: api.project.v1.ProjectMemberView.user:type_name -> api.common.v1.UserRef
+	0,  // 1: api.project.v1.ListProjectMembersResponse.items:type_name -> api.project.v1.ProjectMemberView
+	7,  // 2: api.project.v1.ListInvitableUsersResponse.items:type_name -> api.project.v1.InvitableUser
+	7,  // 3: api.project.v1.ListTransferRecipientsResponse.items:type_name -> api.project.v1.InvitableUser
+	7,  // 4: api.project.v1.ListRecoveryRecipientsResponse.items:type_name -> api.project.v1.InvitableUser
+	1,  // 5: api.project.v1.ProjectMemberService.ListProjectMembers:input_type -> api.project.v1.ListProjectMembersRequest
+	3,  // 6: api.project.v1.ProjectMemberService.InviteProjectMember:input_type -> api.project.v1.InviteProjectMemberRequest
+	4,  // 7: api.project.v1.ProjectMemberService.RevokeProjectMember:input_type -> api.project.v1.RevokeProjectMemberRequest
+	6,  // 8: api.project.v1.ProjectMemberService.ListInvitableUsers:input_type -> api.project.v1.ListInvitableUsersRequest
+	9,  // 9: api.project.v1.ProjectMemberService.TransferProject:input_type -> api.project.v1.TransferProjectRequest
+	11, // 10: api.project.v1.ProjectMemberService.ListTransferRecipients:input_type -> api.project.v1.ListTransferRecipientsRequest
+	13, // 11: api.project.v1.ProjectMemberService.RecoverProject:input_type -> api.project.v1.RecoverProjectRequest
+	15, // 12: api.project.v1.ProjectMemberService.ListRecoveryRecipients:input_type -> api.project.v1.ListRecoveryRecipientsRequest
+	2,  // 13: api.project.v1.ProjectMemberService.ListProjectMembers:output_type -> api.project.v1.ListProjectMembersResponse
+	0,  // 14: api.project.v1.ProjectMemberService.InviteProjectMember:output_type -> api.project.v1.ProjectMemberView
+	5,  // 15: api.project.v1.ProjectMemberService.RevokeProjectMember:output_type -> api.project.v1.RevokeProjectMemberResponse
+	8,  // 16: api.project.v1.ProjectMemberService.ListInvitableUsers:output_type -> api.project.v1.ListInvitableUsersResponse
+	10, // 17: api.project.v1.ProjectMemberService.TransferProject:output_type -> api.project.v1.TransferProjectResponse
+	12, // 18: api.project.v1.ProjectMemberService.ListTransferRecipients:output_type -> api.project.v1.ListTransferRecipientsResponse
+	14, // 19: api.project.v1.ProjectMemberService.RecoverProject:output_type -> api.project.v1.RecoverProjectResponse
+	16, // 20: api.project.v1.ProjectMemberService.ListRecoveryRecipients:output_type -> api.project.v1.ListRecoveryRecipientsResponse
+	13, // [13:21] is the sub-list for method output_type
+	5,  // [5:13] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_project_member_proto_init() }
@@ -569,7 +986,7 @@ func file_api_project_v1_project_member_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_project_member_proto_rawDesc), len(file_api_project_v1_project_member_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

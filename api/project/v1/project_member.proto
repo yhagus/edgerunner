@@ -42,6 +42,39 @@ service ProjectMemberService {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/invitable-users"};
     option (api.policy.v1.access) = {permission: "projects:update" owner_only: true};
   }
+  // TransferProject makes a member the owner, and the caller a member. Chat
+  // Threads and Test Runs stay with those who made them.
+  //
+  // Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with
+  // an active account and roles that grant creating, updating and deleting
+  // Projects.
+  rpc TransferProject(TransferProjectRequest) returns (TransferProjectResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/transfer" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:update" owner_only: true};
+  }
+  // ListTransferRecipients returns the first 10 members by name to whom the
+  // owner can transfer the Project.
+  rpc ListTransferRecipients(ListTransferRecipientsRequest) returns (ListTransferRecipientsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/transfer-recipients"};
+    option (api.policy.v1.access) = {permission: "projects:update" owner_only: true};
+  }
+  // RecoverProject lets an administrator give a Project whose ownership is
+  // unresolved to a user, who need not be a member. A deactivated owner becomes
+  // a member. The administrator does not become one.
+  //
+  // Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409
+  // PROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles
+  // that grant creating, updating and deleting Projects.
+  rpc RecoverProject(RecoverProjectRequest) returns (RecoverProjectResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/recover" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:read" recovery: true};
+  }
+  // ListRecoveryRecipients returns the first 10 users by name whose name or
+  // email address contains the search text and who can be given the Project.
+  rpc ListRecoveryRecipients(ListRecoveryRecipientsRequest) returns (ListRecoveryRecipientsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/recovery-recipients"};
+    option (api.policy.v1.access) = {permission: "projects:read" recovery: true};
+  }
 }
 
 message ProjectMemberView {
@@ -68,10 +101,35 @@ message ListInvitableUsersRequest {
   // Upper and lower case are the same.
   string search = 2 [(buf.validate.field).string = {min_len: 2 max_len: 100}];
 }
-// InvitableUser is what an owner needs to recognise a person.
+// InvitableUser is what one needs to recognise a person.
 message InvitableUser {
   string id = 1;
   string name = 2;
   string email = 3;
 }
 message ListInvitableUsersResponse { repeated InvitableUser items = 1; }
+message TransferProjectRequest {
+  string project_id = 1;
+  // The new owner.
+  string user_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message TransferProjectResponse {}
+message ListTransferRecipientsRequest {
+  string project_id = 1;
+  // Narrows the list to those whose name or email address contains it, in
+  // upper or lower case. Empty lists all.
+  string search = 2 [(buf.validate.field).string.max_len = 100];
+}
+message ListTransferRecipientsResponse { repeated InvitableUser items = 1; }
+message RecoverProjectRequest {
+  string project_id = 1;
+  // The new owner.
+  string user_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message RecoverProjectResponse {}
+message ListRecoveryRecipientsRequest {
+  string project_id = 1;
+  // Upper and lower case are the same.
+  string search = 2 [(buf.validate.field).string = {min_len: 2 max_len: 100}];
+}
+message ListRecoveryRecipientsResponse { repeated InvitableUser items = 1; }

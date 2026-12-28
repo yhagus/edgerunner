@@ -89,7 +89,11 @@ type Access struct {
 	Project ProjectSource `protobuf:"varint,4,opt,name=project,proto3,enum=api.policy.v1.ProjectSource" json:"project,omitempty"`
 	// Only the owner of that Project may call the operation, and no
 	// administrator in their place. They still need the permission.
-	OwnerOnly     bool `protobuf:"varint,5,opt,name=owner_only,json=ownerOnly,proto3" json:"owner_only,omitempty"`
+	OwnerOnly bool `protobuf:"varint,5,opt,name=owner_only,json=ownerOnly,proto3" json:"owner_only,omitempty"`
+	// Only administrators may call the operation, whether or not they are a
+	// member of that Project. It is for giving a Project that lost its owner to
+	// somebody, the one change that they make to the Projects of others.
+	Recovery      bool `protobuf:"varint,6,opt,name=recovery,proto3" json:"recovery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -172,6 +176,13 @@ func (x *Access) GetOwnerOnly() bool {
 	return false
 }
 
+func (x *Access) GetRecovery() bool {
+	if x != nil {
+		return x.Recovery
+	}
+	return false
+}
+
 type isAccess_Requirement interface {
 	isAccess_Requirement()
 }
@@ -231,7 +242,7 @@ var File_api_policy_v1_policy_proto protoreflect.FileDescriptor
 
 const file_api_policy_v1_policy_proto_rawDesc = "" +
 	"\n" +
-	"\x1aapi/policy/v1/policy.proto\x12\rapi.policy.v1\x1a google/protobuf/descriptor.proto\"\xd2\x01\n" +
+	"\x1aapi/policy/v1/policy.proto\x12\rapi.policy.v1\x1a google/protobuf/descriptor.proto\"\xee\x01\n" +
 	"\x06Access\x12\x18\n" +
 	"\x06public\x18\x01 \x01(\bH\x00R\x06public\x12&\n" +
 	"\rauthenticated\x18\x02 \x01(\bH\x00R\rauthenticated\x12 \n" +
@@ -240,7 +251,8 @@ const file_api_policy_v1_policy_proto_rawDesc = "" +
 	"permission\x126\n" +
 	"\aproject\x18\x04 \x01(\x0e2\x1c.api.policy.v1.ProjectSourceR\aproject\x12\x1d\n" +
 	"\n" +
-	"owner_only\x18\x05 \x01(\bR\townerOnlyB\r\n" +
+	"owner_only\x18\x05 \x01(\bR\townerOnly\x12\x1a\n" +
+	"\brecovery\x18\x06 \x01(\bR\brecoveryB\r\n" +
 	"\vrequirement*d\n" +
 	"\rProjectSource\x12\x1e\n" +
 	"\x1aPROJECT_SOURCE_UNSPECIFIED\x10\x00\x12\x15\n" +
