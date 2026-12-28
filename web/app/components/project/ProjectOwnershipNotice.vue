@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
 
 /**
  * Says that the open Project has no active owner. Administrators assign
@@ -46,7 +43,7 @@ const consequences = computed(() => {
   ].join(' ')
 })
 
-function findRecipients(search: string): Promise<User[]> {
+function findRecipients(search: string): Promise<UserMatch[]> {
   return unwrap(
     api.GET('/api/v1/projects/{projectId}/recovery-recipients', {
       params: { path: { projectId }, query: { search } },

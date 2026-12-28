@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
 
 /** Lets the owner of the open Project hand it over to one of its members. */
 const api = useApi()
@@ -18,7 +15,7 @@ const { pickerOpen, confirmationOpen, recipient, handleChoose, changeOwner } = u
     }),
 )
 
-function findRecipients(search: string): Promise<User[]> {
+function findRecipients(search: string): Promise<UserMatch[]> {
   return unwrap(
     api.GET('/api/v1/projects/{projectId}/transfer-recipients', {
       params: { path: { projectId }, query: { search } },

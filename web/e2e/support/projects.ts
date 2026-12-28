@@ -42,7 +42,7 @@ export async function shareProject(
   for (const { email } of accounts) {
     const found = await ownerApi.get(`${path}/invitable-users`, { params: { search: email } })
     expect(found.status(), await found.text()).toBe(200)
-    const users: Schemas['InvitableUser'][] = await found.json()
+    const users: Schemas['UserMatch'][] = await found.json()
     const userId = users.find((user) => user.email === email)?.id
     const invited = await ownerApi.post(`${path}/members`, { data: { userId } })
     expect(invited.status(), await invited.text()).toBe(201)

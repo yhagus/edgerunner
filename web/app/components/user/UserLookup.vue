@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
-import type { Schemas } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
 
 /**
  * Finds people for one purpose, such as an invitation. `find` asks the API who
@@ -19,7 +16,7 @@ const props = withDefaults(
     lookupKey: string
     listLabel: string
     /** Gets the trimmed text of the search field. */
-    find: (search: string) => Promise<User[]>
+    find: (search: string) => Promise<UserMatch[]>
     /** How many characters `find` needs. With 0 it also lists people before a search. */
     minLength?: number
   }>(),
@@ -28,7 +25,7 @@ const props = withDefaults(
 const search = defineModel<string>('search', { required: true })
 
 defineSlots<{
-  action(props: { user: User }): unknown
+  action(props: { user: UserMatch }): unknown
   /** Explains why nobody qualifies. */
   empty(props: { searched: string }): unknown
   /** Shown above the results, for example after a failed action. */

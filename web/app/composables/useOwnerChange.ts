@@ -1,7 +1,3 @@
-import type { Schemas } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
-
 /**
  * Gives the open Project to another owner: the user chooses somebody in a
  * `<ProjectOwnerPicker>`, then confirms in a `<ConfirmModal>`. `save` sends the
@@ -13,9 +9,9 @@ export function useOwnerChange(save: (userId: string) => Promise<unknown>) {
 
   const pickerOpen = ref(false)
   const confirmationOpen = ref(false)
-  const recipient = ref<User>()
+  const recipient = ref<UserMatch>()
 
-  function handleChoose(user: User) {
+  function handleChoose(user: UserMatch) {
     recipient.value = user
     confirmationOpen.value = true
   }
