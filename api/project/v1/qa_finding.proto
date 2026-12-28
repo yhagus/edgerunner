@@ -5,6 +5,7 @@ package api.project.v1;
 import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "api/project/v1/project.proto";
+import "api/project/v1/test_run.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -34,6 +35,30 @@ service QaFindingService {
   rpc GetQaFindingSharingEligibility(GetQaFindingRequest) returns (SharingEligibility) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-findings/{id}/sharing-eligibility"};
     option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc GetFindingPublicationDraft(GetQaFindingRequest) returns (FindingPublicationDraft) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc SaveFindingPublicationDraft(SaveFindingPublicationDraftRequest) returns (FindingPublicationDraft) {
+    option (google.api.http) = {put: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc ReviewFindingPublicationDraft(ReviewFindingPublicationDraftRequest) returns (FindingPublicationDraft) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/review" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc PublishFindingReport(PublishFindingReportRequest) returns (PublishTestRunReportResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/qa-findings/{id}/publication-draft/publish" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc ChangeFindingShareLinkExpiry(ChangeFindingShareLinkExpiryRequest) returns (ChangeShareLinkExpiryResponse) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/qa-findings/{id}/shared-reports/{share_id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "qa_findings:read"};
+  }
+  rpc GetSharedFindingReport(GetSharedTestRunReportRequest) returns (SharedFindingReport) {
+    option (google.api.http) = {get: "/api/v1/shared-findings/{token}"};
+    option (api.policy.v1.access) = {public: true};
   }
   // CreateQaFinding resolves every code reference to a commit and keeps a copy
   // of the lines. Linking code also needs tracked_repositories:read, a Test
@@ -274,4 +299,67 @@ message ExportQaFindingResponse {
   // A file name for a download, such as qa-finding-<id>.md.
   string filename = 1;
   string markdown = 2;
+}
+
+message FindingPublicationDraft {
+  string internal_name = 1;
+  string title = 2;
+  string description = 3;
+  repeated string steps = 4;
+  string environment = 5;
+  string expected = 6;
+  string actual = 7;
+  string related_run_id = 8;
+  string revision = 9;
+  bool reviewed = 10;
+  repeated PublicationTextIssue text_issues = 11;
+}
+message SaveFindingPublicationDraftRequest {
+  string project_id = 1;
+  string id = 2;
+  string internal_name = 3;
+  string title = 4;
+  string description = 5;
+  repeated string steps = 6;
+  string environment = 7;
+  string expected = 8;
+  string actual = 9;
+  string related_run_id = 10;
+}
+message ReviewFindingPublicationDraftRequest {
+  string project_id = 1;
+  string id = 2;
+  string revision = 3;
+  bool acknowledge_personal_information = 4;
+}
+
+message PublishFindingReportRequest {
+  string project_id = 1;
+  string id = 2;
+  string revision = 3;
+  int32 expiry_days = 4;
+}
+message SharedFindingRunSummary {
+  string status = 1;
+  TestRunCounts counts = 2;
+  double duration_ms = 3;
+}
+message SharedFindingReport {
+  string title = 1;
+  string severity = 2;
+  string status = 3;
+  string description = 4;
+  repeated string steps = 5;
+  string environment = 6;
+  string expected = 7;
+  string actual = 8;
+  google.protobuf.Timestamp published_at = 9;
+  SharedFindingRunSummary related_run = 10;
+}
+
+message ChangeFindingShareLinkExpiryRequest {
+  string project_id = 1;
+  string id = 2;
+  string share_id = 3;
+  int32 expiry_days = 4;
 }

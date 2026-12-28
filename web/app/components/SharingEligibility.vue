@@ -6,6 +6,7 @@ const props = defineProps<{
   sourceId: string
   source: 'run' | 'finding'
   revision: string
+  finding?: QaFinding
 }>()
 const api = useApi()
 const { data, error, refresh } = useAsyncData(
@@ -48,7 +49,12 @@ const messages: Record<string, string> = {
       :project-id="projectId"
       :source-id="sourceId"
     />
-    <p v-else-if="data.eligible">Eligible to share. Recipient access is not available yet.</p>
+    <QaFindingPublicationDraft
+      v-else-if="data.eligible && finding"
+      :project-id="projectId"
+      :source-id="sourceId"
+      :finding="finding"
+    />
     <p v-else>{{ messages[data.reason] || 'This result cannot be shared.' }}</p>
   </div>
 </template>

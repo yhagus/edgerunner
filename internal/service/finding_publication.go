@@ -1,0 +1,227 @@
+package service
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
+	"strconv"
+	"strings"
+
+	v1 "edgerunner/api/project/v1"
+	"edgerunner/internal/biz"
+)
+
+type findingDraftRepo interface {
+	FindingPublicationDraft(context.Context, string, string, string) (biz.FindingPublicationDraft, error)
+	SaveFindingPublicationDraft(context.Context, biz.FindingPublicationDraft) error
+	ReviewFindingPublicationDraft(context.Context, string, string, string, string, string) (bool, error)
+}
+
+func (s *QAFindingService) findingDraftAllowed(ctx context.Context, projectID, id string) error {
+	e, err := s.GetQaFindingSharingEligibility(ctx, &v1.GetQaFindingRequest{ProjectId: projectID, Id: id})
+	if err != nil {
+		return err
+	}
+	if !e.Eligible {
+		return biz.Forbidden
+	}
+	return nil
+}
+func (s *QAFindingService) findingDraftIssues(ctx context.Context, projectID string, d biz.FindingPublicationDraft) ([]biz.PublicationTextIssue, error) {
+	return (biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}).CheckFields(ctx, projectID, d.PublicationFields())
+}
+func findingDraftView(d biz.FindingPublicationDraft, issues []biz.PublicationTextIssue) *v1.FindingPublicationDraft {
+	v := &v1.FindingPublicationDraft{InternalName: d.InternalName, Title: d.Title, Description: d.Description, Steps: append([]string(nil), d.Steps...), Environment: d.Environment, Expected: d.Expected, Actual: d.Actual, RelatedRunId: d.RelatedRunID, Revision: d.Revision, Reviewed: d.Reviewed}
+	for _, issue := range issues {
+		v.TextIssues = append(v.TextIssues, &v1.PublicationTextIssue{Section: issue.Section, Blocked: issue.Blocked})
+		if !issue.Blocked {
+			continue
+		}
+		v.Reviewed = false
+		switch issue.Section {
+		case "title":
+			v.Title = ""
+		case "description":
+			v.Description = ""
+		case "environment":
+			v.Environment = ""
+		case "expected":
+			v.Expected = ""
+		case "actual":
+			v.Actual = ""
+		default:
+			if strings.HasPrefix(issue.Section, "step.") {
+				i, err := strconv.Atoi(strings.TrimPrefix(issue.Section, "step."))
+				if err == nil && i >= 0 && i < len(v.Steps) {
+					v.Steps[i] = ""
+				}
+			}
+		}
+	}
+	return v
+}
+func (s *QAFindingService) GetFindingPublicationDraft(ctx context.Context, in *v1.GetQaFindingRequest) (*v1.FindingPublicationDraft, error) {
+	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	d, err := s.Drafts.FindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	if d.Revision == "" {
+		finding, err := s.Findings.Find(ctx, in.ProjectId, in.Id)
+		if err != nil {
+			return nil, err
+		}
+		d.Title, d.Description, d.Steps = finding.Title, finding.Description, append([]string(nil), finding.Steps...)
+		if _, access := CurrentProject(ctx); finding.Environment.ID != "" && access.May("target_environments:read") {
+			d.Environment = finding.Environment.Name
+		}
+	}
+	issues, err := s.findingDraftIssues(ctx, in.ProjectId, d)
+	if err != nil {
+		return nil, err
+	}
+	return findingDraftView(d, issues), nil
+}
+func (s *QAFindingService) SaveFindingPublicationDraft(ctx context.Context, in *v1.SaveFindingPublicationDraftRequest) (*v1.FindingPublicationDraft, error) {
+	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	d := biz.FindingPublicationDraft{ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Description: in.Description, Steps: in.Steps, Environment: in.Environment, Expected: in.Expected, Actual: in.Actual, RelatedRunID: in.RelatedRunId}
+	if err := s.Drafts.SaveFindingPublicationDraft(ctx, d); err != nil {
+		return nil, err
+	}
+	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id})
+}
+func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in *v1.ReviewFindingPublicationDraftRequest) (*v1.FindingPublicationDraft, error) {
+	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	d, err := s.Drafts.FindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	if d.Revision == "" || d.Revision != in.Revision {
+		return nil, biz.DraftChanged
+	}
+	issues, err := s.findingDraftIssues(ctx, in.ProjectId, d)
+	if err != nil {
+		return nil, err
+	}
+	for _, issue := range issues {
+		if issue.Blocked || !in.AcknowledgePersonalInformation {
+			d.Reviewed = false
+			return findingDraftView(d, issues), nil
+		}
+	}
+	ok, err := s.Drafts.ReviewFindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision, biz.PublicationWarnings(issues))
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, biz.DraftChanged
+	}
+	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id})
+}
+
+type findingShareRepo interface {
+	CreateFindingShareLink(context.Context, biz.StoredFindingShareLink, *biz.SecretCipher) error
+	RecipientFindingShareLink(context.Context, string, time.Time) (biz.PublishedFindingReport, error)
+	ChangeFindingShareLinkExpiry(context.Context, string, string, string, string, int32, time.Time) (*time.Time, error)
+}
+
+func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.PublishFindingReportRequest) (*v1.PublishTestRunReportResponse, error) {
+	if !s.PublicReportsEnabled {
+		return nil, biz.Forbidden
+	}
+	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	finding, err := s.Findings.Find(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	draft, err := s.Drafts.FindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	issues, err := s.findingDraftIssues(ctx, in.ProjectId, draft)
+	if err != nil {
+		return nil, err
+	}
+	if draft.Revision != in.Revision || !draft.ReviewMatches(issues) {
+		return nil, biz.DraftChanged
+	}
+	projects, err := s.Projects.Projects(ctx, in.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	if len(projects) != 1 {
+		return nil, biz.NotFound
+	}
+	_, access := CurrentProject(ctx)
+	now := time.Now().UTC()
+	expiry, ok := biz.ShareExpiry(projects[0].SharingSettings, in.ExpiryDays, access.Relationship == biz.ProjectOwner, now)
+	if !ok {
+		return nil, biz.Forbidden
+	}
+	report, ok := biz.NewPublishedFindingReport(finding, draft, in.Revision, now)
+	if !ok {
+		return nil, biz.DraftChanged
+	}
+	if draft.RelatedRunID != "" {
+		_, access := CurrentProject(ctx)
+		if !access.May("test_runs:read") {
+			return nil, biz.Forbidden
+		}
+		run, err := s.Runs.Find(ctx, in.ProjectId, draft.RelatedRunID)
+		if err != nil {
+			return nil, biz.DraftChanged
+		}
+		if !biz.AddFindingRelatedRun(&report, finding, draft, run, true) {
+			return nil, biz.DraftChanged
+		}
+	}
+	var token [32]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return nil, err
+	}
+	id := base64.RawURLEncoding.EncodeToString(token[:])
+	link := biz.StoredFindingShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expiry}
+	if err := s.Shares.CreateFindingShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+		return nil, err
+	}
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + id, Id: link.SnapshotID, ExpiresAt: optionalTime(expiry)}, nil
+}
+
+func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.GetSharedTestRunReportRequest) (*v1.SharedFindingReport, error) {
+	if !s.PublicReportsEnabled {
+		return nil, biz.NotFound
+	}
+	r, err := s.Shares.RecipientFindingShareLink(ctx, in.Token, time.Now().UTC())
+	if err != nil {
+		return nil, biz.NotFound
+	}
+	out := &v1.SharedFindingReport{Title: r.Title, Severity: r.Severity, Status: r.Status, Description: r.Description, Steps: r.Steps, Environment: r.Environment, Expected: r.Expected, Actual: r.Actual, PublishedAt: timestamppb.New(r.PublishedAt)}
+	if r.RelatedRun != nil {
+		c := r.RelatedRun.Counts
+		out.RelatedRun = &v1.SharedFindingRunSummary{Status: r.RelatedRun.Status, DurationMs: float64(r.RelatedRun.DurationMS), Counts: &v1.TestRunCounts{Total: int32(c.Total), Passed: int32(c.Passed), Failed: int32(c.Failed), Flaky: int32(c.Flaky), Skipped: int32(c.Skipped)}}
+	}
+	return out, nil
+}
+
+func (s *QAFindingService) ChangeFindingShareLinkExpiry(ctx context.Context, in *v1.ChangeFindingShareLinkExpiryRequest) (*v1.ChangeShareLinkExpiryResponse, error) {
+	expiry, err := s.Shares.ChangeFindingShareLinkExpiry(ctx, in.ProjectId, in.Id, in.ShareId, Current(ctx).Profile.ID, in.ExpiryDays, time.Now().UTC())
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.ShareId, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ChangeShareLinkExpiryResponse{ExpiresAt: optionalTime(expiry)}, nil
+}

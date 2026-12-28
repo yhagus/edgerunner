@@ -1,0 +1,316 @@
+<script setup lang="ts">
+import { unwrap } from '~/api/api-client'
+import type { Schemas } from '~/api/api-client'
+const props = defineProps<{ projectId: string; sourceId: string; finding: QaFinding }>()
+const api = useApi()
+const project = useProject()
+const path = { projectId: props.projectId, id: props.sourceId }
+const open = ref(false),
+  loaded = ref(false),
+  saving = ref(false),
+  reviewed = ref(false)
+const revision = ref(''),
+  error = ref(''),
+  step = ref('Content'),
+  publishedURL = ref('')
+const publishedID = ref('')
+const expiresAt = ref('')
+const managing = ref(false)
+const acknowledge = ref(false)
+const issues = ref<{ section: string; blocked: boolean }[]>([])
+const expiryDays = ref(project.value.sharingSettings.defaultExpiryDays)
+const expiryChoices = computed(() => {
+  const values = [1, 7, 30, 90].filter((d) => d <= project.value.sharingSettings.maxExpiryDays)
+  if (project.value.access.relationship === 'owner' && project.value.sharingSettings.allowPermanent)
+    values.push(0)
+  return values
+})
+const draft = reactive({
+  internalName: '',
+  title: '',
+  description: '',
+  steps: [] as string[],
+  environment: '',
+  expected: '',
+  actual: '',
+  relatedRunId: '',
+})
+const relatedRun = ref<Schemas['SharedFindingRunSummary'] | null>(null)
+const preview = computed(() => ({
+  ...draft,
+  severity: props.finding.severity,
+  status: props.finding.status,
+}))
+let timer: ReturnType<typeof setTimeout> | undefined
+let pending = Promise.resolve(),
+  version = 0
+async function load() {
+  try {
+    const saved = await unwrap(
+      api.GET('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft', {
+        params: { path },
+      }),
+    )
+    Object.assign(draft, {
+      internalName: saved.internalName,
+      title: saved.title,
+      description: saved.description,
+      steps: saved.steps ?? [],
+      environment: saved.environment,
+      expected: saved.expected,
+      actual: saved.actual,
+      relatedRunId: saved.relatedRunId,
+    })
+    revision.value = saved.revision
+    reviewed.value = saved.reviewed
+    issues.value = saved.textIssues ?? []
+    if (props.finding.testRun?.available) {
+      try {
+        const run = await unwrap(
+          api.GET('/api/v1/projects/{projectId}/test-runs/{id}/report-preview', {
+            params: { path: { projectId: props.projectId, id: props.finding.testRun.id } },
+          }),
+        )
+        relatedRun.value = { status: run.status, counts: run.counts, durationMs: run.durationMs }
+      } catch {
+        relatedRun.value = null
+      }
+    }
+    await nextTick()
+    loaded.value = true
+  } catch {
+    error.value = 'The draft could not be loaded.'
+  }
+}
+function save() {
+  const body = JSON.parse(JSON.stringify(draft)) as typeof draft
+  saving.value = true
+  pending = pending
+    .catch(() => {})
+    .then(async () => {
+      try {
+        const saved = await unwrap(
+          api.PUT('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft', {
+            params: { path },
+            body,
+          }),
+        )
+        revision.value = saved.revision
+        issues.value = saved.textIssues ?? []
+        reviewed.value = JSON.stringify(body) === JSON.stringify({ ...draft }) && saved.reviewed
+        error.value = ''
+      } catch {
+        error.value = 'The draft could not be saved.'
+      } finally {
+        saving.value = false
+      }
+    })
+}
+watch(
+  draft,
+  () => {
+    if (!loaded.value) return
+    reviewed.value = false
+    publishedURL.value = ''
+    acknowledge.value = false
+    version++
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = undefined
+      save()
+    }, 400)
+  },
+  { deep: true },
+)
+watch(open, (value) => {
+  if (value && !loaded.value) load()
+})
+async function review() {
+  if (timer) {
+    clearTimeout(timer)
+    timer = undefined
+    save()
+  }
+  if (!revision.value && !saving.value) save()
+  await pending
+  if (error.value || !revision.value) return
+  const rev = revision.value,
+    current = version
+  try {
+    const result = await unwrap(
+      api.POST('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/review', {
+        params: { path },
+        body: { revision: rev, acknowledgePersonalInformation: acknowledge.value },
+      }),
+    )
+    if (version === current && revision.value === rev) {
+      reviewed.value = result.reviewed
+      issues.value = result.textIssues ?? []
+    }
+  } catch {
+    reviewed.value = false
+    error.value = 'The draft changed or could not be reviewed.'
+  }
+}
+async function publish() {
+  try {
+    const result = await unwrap(
+      api.POST('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/publish', {
+        params: { path },
+        body: { revision: revision.value, expiryDays: expiryDays.value },
+      }),
+    )
+    publishedURL.value = result.url
+    publishedID.value = result.id
+    expiresAt.value = result.expiresAt ?? ''
+    error.value = ''
+  } catch {
+    error.value = 'The report could not be published. Check your access and review again.'
+  }
+}
+async function changeExpiry() {
+  try {
+    const result = await unwrap(
+      api.PATCH('/api/v1/projects/{projectId}/qa-findings/{id}/shared-reports/{shareId}', {
+        params: { path: { ...path, shareId: publishedID.value } },
+        body: { expiryDays: expiryDays.value },
+      }),
+    )
+    expiresAt.value = result.expiresAt ?? ''
+    error.value = ''
+  } catch {
+    error.value = 'The expiry could not be changed.'
+  }
+}
+async function copyLink() {
+  await navigator.clipboard.writeText(publishedURL.value)
+}
+</script>
+<template>
+  <UModal v-model:open="open" title="Share QA Finding" description="Private publication draft">
+    <UButton label="Share" icon="i-lucide-share-2" />
+    <template #body>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="!loaded && !error">Loading draft…</p>
+      <div v-if="loaded" class="space-y-4">
+        <nav aria-label="Draft steps" class="flex gap-2">
+          <UButton
+            v-for="name in ['Content', 'Evidence', 'Access', 'Preview']"
+            :key="name"
+            :label="name"
+            :variant="step === name ? 'solid' : 'outline'"
+            @click="step = name"
+          />
+        </nav>
+        <p>{{ saving ? 'Saving…' : 'Changes save automatically.' }}</p>
+        <div v-if="step === 'Content'" class="space-y-3">
+          <label class="block"
+            >Title<input v-model="draft.title" class="w-full rounded border p-2"
+          /></label>
+          <label class="block"
+            >Description<textarea v-model="draft.description" class="w-full rounded border p-2" />
+          </label>
+          <label v-for="(_, index) in draft.steps" :key="index" class="block"
+            >Step {{ index + 1
+            }}<textarea v-model="draft.steps[index]" class="w-full rounded border p-2" />
+          </label>
+          <label class="block"
+            >Expected behavior (optional)<textarea
+              v-model="draft.expected"
+              class="w-full rounded border p-2"
+            />
+          </label>
+          <label class="block"
+            >Actual behavior (optional)<textarea
+              v-model="draft.actual"
+              class="w-full rounded border p-2"
+            />
+          </label>
+          <label v-if="relatedRun && finding.testRun" class="block"
+            ><input
+              v-model="draft.relatedRunId"
+              type="checkbox"
+              :true-value="finding.testRun.id"
+              false-value=""
+            />
+            Include related Test Run summary</label
+          >
+          <div v-else-if="finding.testRun || draft.relatedRunId">
+            <p>Related Test Run summary is unavailable.</p>
+            <UButton
+              v-if="draft.relatedRunId"
+              label="Remove unavailable summary"
+              @click="draft.relatedRunId = ''"
+            />
+          </div>
+        </div>
+        <div v-else-if="step === 'Evidence'">
+          <p>No evidence selected. Evidence selection is not available yet.</p>
+          <p v-if="finding.artifacts.some((a) => !a.available)">
+            Some Test Artifacts have expired and are unavailable.
+          </p>
+        </div>
+        <div v-else-if="step === 'Access'" class="space-y-3">
+          <label class="block"
+            >Internal name<input
+              v-model="draft.internalName"
+              class="w-full rounded border p-2" /></label
+          ><label
+            >Expires<select v-model.number="expiryDays">
+              <option v-for="days in expiryChoices" :key="days" :value="days">
+                {{ days === 0 ? 'Never' : `${days} days` }}
+              </option>
+            </select></label
+          >
+        </div>
+        <div v-else class="space-y-4">
+          <QaFindingRecipientReport
+            :report="preview"
+            :related-run="draft.relatedRunId ? relatedRun : null"
+          />
+          <ul v-if="issues.length">
+            <li v-for="issue in issues" :key="issue.section">
+              {{ issue.section }}:
+              {{
+                issue.blocked
+                  ? 'Remove sensitive text before review.'
+                  : 'Review possible personal information.'
+              }}
+            </li>
+          </ul>
+          <label v-if="issues.some((i) => !i.blocked)"
+            ><input v-model="acknowledge" type="checkbox" /> I reviewed the possible personal
+            information.</label
+          >
+          <div class="flex gap-2">
+            <UButton
+              label="Confirm review"
+              :disabled="saving || reviewed"
+              @click="review"
+            /><UButton label="Publish" :disabled="saving || !reviewed" @click="publish" />
+          </div>
+          <div v-if="publishedURL">
+            <UButton label="Copy link" @click="copyLink" /><a
+              :href="publishedURL"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Open report</a
+            >
+            <UButton label="Manage link" @click="managing = !managing" />
+            <div v-if="managing">
+              <p>Expires: {{ expiresAt ? new Date(expiresAt).toLocaleString() : 'Never' }}</p>
+              <label
+                >New expiry<select v-model.number="expiryDays">
+                  <option v-for="days in expiryChoices" :key="days" :value="days">
+                    {{ days === 0 ? 'Never' : `${days} days` }}
+                  </option>
+                </select></label
+              >
+              <UButton label="Change expiry" @click="changeExpiry" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </UModal>
+</template>

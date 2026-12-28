@@ -206,6 +206,14 @@ func (s *Store) ChangeShareLinkExpiry(ctx context.Context, projectID, snapshotID
 
 // lockSharePublisher holds current grants until the publication transaction ends.
 func lockSharePublisher(tx *gorm.DB, id string, needsQA, needsEnvironment bool) error {
+	return lockPublisherPermissions(tx, id, needsQA, needsEnvironment, true, false)
+}
+
+func lockFindingSharePublisher(tx *gorm.DB, id string, needsQA, needsEnvironment, needsRun bool) error {
+	return lockPublisherPermissions(tx, id, needsQA, needsEnvironment, needsRun, true)
+}
+
+func lockPublisherPermissions(tx *gorm.DB, id string, needsQA, needsEnvironment, needsRun, needsFinding bool) error {
 	var account user
 	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ? AND deactivated_at IS NULL", id).Take(&account).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.Forbidden
@@ -240,16 +248,19 @@ func lockSharePublisher(tx *gorm.DB, id string, needsQA, needsEnvironment bool) 
 	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("role_id IN ?", ids).Order("role_id, permission").Find(&grants).Error; err != nil {
 		return err
 	}
-	run, environment := false, !needsEnvironment
+	run, environment, finding := !needsRun, !needsEnvironment, !needsFinding
 	for _, grant := range grants {
 		if grant.Permission == "test_runs:read" {
 			run = true
+		}
+		if grant.Permission == "qa_findings:read" {
+			finding = true
 		}
 		if grant.Permission == "target_environments:read" {
 			environment = true
 		}
 	}
-	if !run || !environment {
+	if !run || !environment || !finding {
 		return biz.Forbidden
 	}
 	return nil
