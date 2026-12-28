@@ -115,17 +115,22 @@ func (r DueReason) Message() string { return dueReasonMessages[r] }
 // SuspensionReason says why the platform disabled a schedule.
 type SuspensionReason string
 
-// SuspendedOwnerRemoved means that the user the schedule acted for was removed
-// from the Project.
-const SuspendedOwnerRemoved SuspensionReason = "OWNER_REMOVED"
+const (
+	// SuspendedOwnerRemoved means that the user the schedule acted for was removed
+	// from the Project.
+	SuspendedOwnerRemoved SuspensionReason = "OWNER_REMOVED"
+	// SuspendedOwnerWithoutAccess means that the user the schedule acted for had no
+	// access when existing Projects became private. Only migration 00179 sets it.
+	SuspendedOwnerWithoutAccess SuspensionReason = "OWNER_WITHOUT_ACCESS"
+)
+
+var suspensionMessages = map[SuspensionReason]string{
+	SuspendedOwnerRemoved:       "The user the schedule acted for was removed from the Project. Enable the schedule to go on with it.",
+	SuspendedOwnerWithoutAccess: "The Project became private, and the user the schedule acted for was not a member. Enable the schedule to go on with it.",
+}
 
 // Message explains the reason to a user.
-func (r SuspensionReason) Message() string {
-	if r == SuspendedOwnerRemoved {
-		return "The user the schedule acted for was removed from the Project. Enable the schedule to go on with it."
-	}
-	return ""
-}
+func (r SuspensionReason) Message() string { return suspensionMessages[r] }
 
 // ScheduledTestRun is what a schedule shows of its latest Test Run.
 type ScheduledTestRun struct {
