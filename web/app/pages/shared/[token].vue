@@ -40,6 +40,10 @@ onMounted(async () => {
         :results="report.results"
         :show-results="report.showResults"
         :results-filtered="report.resultsFiltered"
+        :qa-notes="report.qaNotes"
+        :hide-summary="report.hideSummary"
+        :hide-duration="report.hideDuration"
+        :hide-qa-notes="report.hideQaNotes"
       />
       <p class="mt-6 text-sm">Published {{ new Date(report.publishedAt).toLocaleString() }}</p>
     </template>

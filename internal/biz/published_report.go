@@ -5,6 +5,8 @@ import "time"
 // PublishedTestRunReport contains only recipient-visible summary fields.
 type PublishedTestRunReport struct {
 	Title, Summary, Limitations, Recommendation string
+	QANotes                                     string
+	HideSummary, HideDuration, HideQANotes      bool
 	Status                                      string
 	Counts                                      TestCounts
 	DurationMS                                  int64

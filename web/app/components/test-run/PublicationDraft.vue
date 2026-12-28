@@ -12,6 +12,8 @@ const draft = reactive({
   summary: '',
   limitations: '',
   recommendation: '',
+  qaNotes: '',
+  hiddenSections: [] as string[],
   template: 'executive',
   showResults: false,
   showFailures: false,
@@ -57,6 +59,9 @@ const previewResults = computed(() =>
 )
 function chooseTemplate(name: string) {
   draft.template = name
+  if (name === 'custom') return
+  if ((name === 'developer' || name === 'client') && !draft.results.length)
+    draft.results = sourceResults.value.map((r) => ({ id: r.id, title: r.title, failure: '' }))
   draft.showResults = name === 'developer' || name === 'client'
   draft.showFailures = name === 'developer'
 }
@@ -95,6 +100,8 @@ async function load() {
       summary: saved.summary,
       limitations: saved.limitations,
       recommendation: saved.recommendation,
+      qaNotes: saved.qaNotes,
+      hiddenSections: saved.hiddenSections ?? [],
       template: saved.template || 'executive',
       showResults: saved.showResults,
       showFailures: saved.showFailures,
@@ -325,6 +332,22 @@ watch(open, (value) => {
             <textarea v-model="draft.summary" class="w-full rounded border border-default p-2" />
           </label>
           <label class="block"
+            >QA notes
+            <textarea v-model="draft.qaNotes" class="w-full rounded border border-default p-2" />
+          </label>
+          <label class="block"
+            ><input v-model="draft.hiddenSections" type="checkbox" value="summary" /> Hide
+            summary</label
+          >
+          <label class="block"
+            ><input v-model="draft.hiddenSections" type="checkbox" value="duration" /> Hide
+            duration</label
+          >
+          <label class="block"
+            ><input v-model="draft.hiddenSections" type="checkbox" value="qa_notes" /> Hide QA
+            notes</label
+          >
+          <label class="block"
             >Known limitations
             <textarea
               v-model="draft.limitations"
@@ -363,6 +386,10 @@ watch(open, (value) => {
             :results="previewResults"
             :show-results="draft.showResults"
             :results-filtered="draft.results.length < sourceResults.length"
+            :qa-notes="draft.qaNotes"
+            :hide-summary="draft.hiddenSections.includes('summary')"
+            :hide-duration="draft.hiddenSections.includes('duration')"
+            :hide-qa-notes="draft.hiddenSections.includes('qa_notes')"
           />
           <p>
             {{

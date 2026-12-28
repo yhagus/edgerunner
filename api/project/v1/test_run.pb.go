@@ -88,6 +88,10 @@ type SharedTestRunReport struct {
 	Results          []*SharedTestResult    `protobuf:"bytes,14,rep,name=results,proto3" json:"results,omitempty"`
 	ResultsFiltered  bool                   `protobuf:"varint,15,opt,name=results_filtered,json=resultsFiltered,proto3" json:"results_filtered,omitempty"`
 	ShowResults      bool                   `protobuf:"varint,16,opt,name=show_results,json=showResults,proto3" json:"show_results,omitempty"`
+	QaNotes          string                 `protobuf:"bytes,17,opt,name=qa_notes,json=qaNotes,proto3" json:"qa_notes,omitempty"`
+	HideSummary      bool                   `protobuf:"varint,18,opt,name=hide_summary,json=hideSummary,proto3" json:"hide_summary,omitempty"`
+	HideDuration     bool                   `protobuf:"varint,19,opt,name=hide_duration,json=hideDuration,proto3" json:"hide_duration,omitempty"`
+	HideQaNotes      bool                   `protobuf:"varint,20,opt,name=hide_qa_notes,json=hideQaNotes,proto3" json:"hide_qa_notes,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -230,6 +234,34 @@ func (x *SharedTestRunReport) GetResultsFiltered() bool {
 func (x *SharedTestRunReport) GetShowResults() bool {
 	if x != nil {
 		return x.ShowResults
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetQaNotes() string {
+	if x != nil {
+		return x.QaNotes
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetHideSummary() bool {
+	if x != nil {
+		return x.HideSummary
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetHideDuration() bool {
+	if x != nil {
+		return x.HideDuration
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetHideQaNotes() bool {
+	if x != nil {
+		return x.HideQaNotes
 	}
 	return false
 }
@@ -600,6 +632,8 @@ type TestRunPublicationDraft struct {
 	ShowResults    bool                    `protobuf:"varint,10,opt,name=show_results,json=showResults,proto3" json:"show_results,omitempty"`
 	ShowFailures   bool                    `protobuf:"varint,11,opt,name=show_failures,json=showFailures,proto3" json:"show_failures,omitempty"`
 	Results        []*ReviewedTestResult   `protobuf:"bytes,12,rep,name=results,proto3" json:"results,omitempty"`
+	QaNotes        string                  `protobuf:"bytes,13,opt,name=qa_notes,json=qaNotes,proto3" json:"qa_notes,omitempty"`
+	HiddenSections []string                `protobuf:"bytes,14,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -714,6 +748,20 @@ func (x *TestRunPublicationDraft) GetShowFailures() bool {
 func (x *TestRunPublicationDraft) GetResults() []*ReviewedTestResult {
 	if x != nil {
 		return x.Results
+	}
+	return nil
+}
+
+func (x *TestRunPublicationDraft) GetQaNotes() string {
+	if x != nil {
+		return x.QaNotes
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetHiddenSections() []string {
+	if x != nil {
+		return x.HiddenSections
 	}
 	return nil
 }
@@ -851,6 +899,8 @@ type SaveTestRunPublicationDraftRequest struct {
 	ShowResults    bool                   `protobuf:"varint,9,opt,name=show_results,json=showResults,proto3" json:"show_results,omitempty"`
 	ShowFailures   bool                   `protobuf:"varint,10,opt,name=show_failures,json=showFailures,proto3" json:"show_failures,omitempty"`
 	Results        []*ReviewedTestResult  `protobuf:"bytes,11,rep,name=results,proto3" json:"results,omitempty"`
+	QaNotes        string                 `protobuf:"bytes,12,opt,name=qa_notes,json=qaNotes,proto3" json:"qa_notes,omitempty"`
+	HiddenSections []string               `protobuf:"bytes,13,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -958,6 +1008,20 @@ func (x *SaveTestRunPublicationDraftRequest) GetShowFailures() bool {
 func (x *SaveTestRunPublicationDraftRequest) GetResults() []*ReviewedTestResult {
 	if x != nil {
 		return x.Results
+	}
+	return nil
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetQaNotes() string {
+	if x != nil {
+		return x.QaNotes
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetHiddenSections() []string {
+	if x != nil {
+		return x.HiddenSections
 	}
 	return nil
 }
@@ -2984,7 +3048,7 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\n" +
 	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1capi/project/v1/project.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"5\n" +
 	"\x1dGetSharedTestRunReportRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xb9\x05\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xc0\x06\n" +
 	"\x13SharedTestRunReport\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12 \n" +
@@ -3005,7 +3069,11 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\fpublished_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12:\n" +
 	"\aresults\x18\x0e \x03(\v2 .api.project.v1.SharedTestResultR\aresults\x12)\n" +
 	"\x10results_filtered\x18\x0f \x01(\bR\x0fresultsFiltered\x12!\n" +
-	"\fshow_results\x18\x10 \x01(\bR\vshowResults\"T\n" +
+	"\fshow_results\x18\x10 \x01(\bR\vshowResults\x12\x19\n" +
+	"\bqa_notes\x18\x11 \x01(\tR\aqaNotes\x12!\n" +
+	"\fhide_summary\x18\x12 \x01(\bR\vhideSummary\x12#\n" +
+	"\rhide_duration\x18\x13 \x01(\bR\fhideDuration\x12\"\n" +
+	"\rhide_qa_notes\x18\x14 \x01(\bR\vhideQaNotes\"T\n" +
 	"\x12ReviewedTestResult\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -3034,7 +3102,7 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"expiryDays\"Z\n" +
 	"\x1dChangeShareLinkExpiryResponse\x129\n" +
 	"\n" +
-	"expires_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd9\x03\n" +
+	"expires_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9d\x04\n" +
 	"\x17TestRunPublicationDraft\x12#\n" +
 	"\rinternal_name\x18\x01 \x01(\tR\finternalName\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -3049,7 +3117,9 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\fshow_results\x18\n" +
 	" \x01(\bR\vshowResults\x12#\n" +
 	"\rshow_failures\x18\v \x01(\bR\fshowFailures\x12<\n" +
-	"\aresults\x18\f \x03(\v2\".api.project.v1.ReviewedTestResultR\aresults\"J\n" +
+	"\aresults\x18\f \x03(\v2\".api.project.v1.ReviewedTestResultR\aresults\x12\x19\n" +
+	"\bqa_notes\x18\r \x01(\tR\aqaNotes\x12'\n" +
+	"\x0fhidden_sections\x18\x0e \x03(\tR\x0ehiddenSections\"J\n" +
 	"\x14PublicationTextIssue\x12\x18\n" +
 	"\asection\x18\x01 \x01(\tR\asection\x12\x18\n" +
 	"\ablocked\x18\x02 \x01(\bR\ablocked\"\xbb\x01\n" +
@@ -3058,7 +3128,7 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12H\n" +
-	" acknowledge_personal_information\x18\x04 \x01(\bR\x1eacknowledgePersonalInformation\"\x94\x03\n" +
+	" acknowledge_personal_information\x18\x04 \x01(\bR\x1eacknowledgePersonalInformation\"\xd8\x03\n" +
 	"\"SaveTestRunPublicationDraftRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
@@ -3072,7 +3142,9 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\fshow_results\x18\t \x01(\bR\vshowResults\x12#\n" +
 	"\rshow_failures\x18\n" +
 	" \x01(\bR\fshowFailures\x12<\n" +
-	"\aresults\x18\v \x03(\v2\".api.project.v1.ReviewedTestResultR\aresults\"\xf7\x02\n" +
+	"\aresults\x18\v \x03(\v2\".api.project.v1.ReviewedTestResultR\aresults\x12\x19\n" +
+	"\bqa_notes\x18\f \x01(\tR\aqaNotes\x12'\n" +
+	"\x0fhidden_sections\x18\r \x03(\tR\x0ehiddenSections\"\xf7\x02\n" +
 	"\x14TestRunReportPreview\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x125\n" +
 	"\x06counts\x18\x02 \x01(\v2\x1d.api.project.v1.TestRunCountsR\x06counts\x12\x1f\n" +

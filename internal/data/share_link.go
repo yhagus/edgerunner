@@ -84,7 +84,7 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 		if err != nil {
 			return err
 		}
-		if !draft.Reviewed || link.Revision == "" || draft.Revision != link.Revision || draft.ReviewedWarnings != link.ReviewedWarnings || draft.InternalName != link.InternalName || draft.Title != link.Report.Title || draft.Summary != link.Report.Summary || draft.Limitations != link.Report.Limitations || draft.Recommendation != link.Report.Recommendation {
+		if !draft.Reviewed || link.Revision == "" || draft.Revision != link.Revision || draft.ReviewedWarnings != link.ReviewedWarnings || draft.InternalName != link.InternalName || draft.Title != link.Report.Title || draft.Limitations != link.Report.Limitations || draft.Recommendation != link.Report.Recommendation {
 			return biz.DraftChanged
 		}
 		transactionStore := &Store{db: tx}
@@ -97,6 +97,9 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			return biz.DraftChanged
 		}
 		expected, ok := biz.NewPublishedTestRunReport(source.entity(), biz.PublicationDraft(draft), link.Revision, link.Report.PublishedAt)
+		if ok {
+			ok = biz.ApplyPublicationSections(&expected, biz.PublicationDraft(draft))
+		}
 		if ok && draft.ShowResults {
 			results, total, err := transactionStore.TestRunResults(ctx, link.TestRunID, "", 0, 5000)
 			if err != nil {

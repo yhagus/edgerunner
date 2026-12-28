@@ -165,11 +165,15 @@ func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1
 	for _, result := range in.Results {
 		results = append(results, biz.ReviewedTestResult{ID: result.Id, Title: result.Title, Failure: result.Failure})
 	}
+	hidden, err := json.Marshal(in.HiddenSections)
+	if err != nil {
+		return nil, err
+	}
 	encoded, err := json.Marshal(results)
 	if err != nil {
 		return nil, err
 	}
-	draft := biz.PublicationDraft{ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Summary: in.Summary, Limitations: in.Limitations, Recommendation: in.Recommendation, Template: in.Template, ShowResults: in.ShowResults, ShowFailures: in.ShowFailures, ResultsJSON: string(encoded)}
+	draft := biz.PublicationDraft{ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Summary: in.Summary, Limitations: in.Limitations, Recommendation: in.Recommendation, Template: in.Template, ShowResults: in.ShowResults, ShowFailures: in.ShowFailures, ResultsJSON: string(encoded), QANotes: in.QaNotes, HiddenSectionsJSON: string(hidden)}
 	if err := s.Drafts.SavePublicationDraft(ctx, draft); err != nil {
 		return nil, err
 	}
@@ -254,6 +258,9 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 	if !ok {
 		return nil, biz.DraftChanged
 	}
+	if !biz.ApplyPublicationSections(&report, draft) {
+		return nil, biz.DraftChanged
+	}
 	if draft.ShowResults {
 		source, total, err := s.Runs.Results(ctx, in.ProjectId, in.Id, "", 0, 5000)
 		if err != nil {
@@ -301,7 +308,7 @@ func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetS
 	for _, result := range r.Results {
 		results = append(results, &v1.SharedTestResult{Title: result.Title, Status: result.Status, Failure: result.Failure})
 	}
-	return &v1.SharedTestRunReport{Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
+	return &v1.SharedTestRunReport{Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
 }
 
 // Do not echo blocked text in API responses, even to the publisher.
@@ -324,6 +331,8 @@ func applyPublicationIssues(view *v1.TestRunPublicationDraft, issues []*v1.Publi
 			view.Limitations = ""
 		case "recommendation":
 			view.Recommendation = ""
+		case "qa_notes":
+			view.QaNotes = ""
 		}
 	}
 }
@@ -343,13 +352,15 @@ func (s *TestRunService) publicationTextIssues(ctx context.Context, projectID st
 }
 
 func publicationDraftView(draft biz.PublicationDraft) *v1.TestRunPublicationDraft {
+	var hidden []string
+	_ = json.Unmarshal([]byte(draft.HiddenSectionsJSON), &hidden)
 	var results []biz.ReviewedTestResult
 	_ = json.Unmarshal([]byte(draft.ResultsJSON), &results)
 	reviewed := make([]*v1.ReviewedTestResult, 0, len(results))
 	for _, result := range results {
 		reviewed = append(reviewed, &v1.ReviewedTestResult{Id: result.ID, Title: result.Title, Failure: result.Failure})
 	}
-	return &v1.TestRunPublicationDraft{Template: draft.Template, ShowResults: draft.ShowResults, ShowFailures: draft.ShowFailures, Results: reviewed, InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
+	return &v1.TestRunPublicationDraft{QaNotes: draft.QANotes, HiddenSections: hidden, Template: draft.Template, ShowResults: draft.ShowResults, ShowFailures: draft.ShowFailures, Results: reviewed, InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
 }
 
 // GetTestRunReportPreview returns only facts suitable for the report summary.

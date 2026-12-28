@@ -7150,6 +7150,15 @@
             "type": "object",
             "$ref": "#/definitions/v1ReviewedTestResult"
           }
+        },
+        "qaNotes": {
+          "type": "string"
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -10402,6 +10411,18 @@
         },
         "showResults": {
           "type": "boolean"
+        },
+        "qaNotes": {
+          "type": "string"
+        },
+        "hideSummary": {
+          "type": "boolean"
+        },
+        "hideDuration": {
+          "type": "boolean"
+        },
+        "hideQaNotes": {
+          "type": "boolean"
         }
       }
     },
@@ -10761,6 +10782,15 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1ReviewedTestResult"
+          }
+        },
+        "qaNotes": {
+          "type": "string"
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }

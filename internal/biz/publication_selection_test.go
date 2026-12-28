@@ -42,7 +42,7 @@ func TestPublicationResultsOnlyIncludesReviewedSelection(t *testing.T) {
 }
 
 func TestPublicationResultTextIsChecked(t *testing.T) {
-	draft := PublicationDraft{ResultsJSON: `[{"ID":"one","Title":"contact person@example.com","Failure":"Bearer abc"}]`}
+	draft := PublicationDraft{ShowResults: true, ShowFailures: true, ResultsJSON: `[{"ID":"one","Title":"contact person@example.com","Failure":"Bearer abc"}]`}
 	fields := draft.PublicationFields()
 	issues := CheckPublicationText(fields, nil)
 	if len(issues) != 2 || issues[0].Section != "result.0.failure" || !issues[0].Blocked || issues[1].Section != "result.0.title" || issues[1].Blocked {
@@ -59,5 +59,29 @@ func TestPublishedSelectionPreservesRecordedCounts(t *testing.T) {
 	}
 	if report.Counts.Passed != 80 || report.Counts.Failed != 20 || !report.ResultsFiltered || !report.ResultsTruncated {
 		t.Fatalf("selection changed run facts: %+v", report)
+	}
+}
+
+func TestPublicationNotesAreCheckedAndVisibilityIsFrozen(t *testing.T) {
+	draft := PublicationDraft{QANotes: "contact person@example.com", HiddenSectionsJSON: `["summary","duration"]`}
+	issues := CheckPublicationText(draft.PublicationFields(), nil)
+	if len(issues) != 1 || issues[0].Section != "qa_notes" {
+		t.Fatalf("notes were not checked: %+v", issues)
+	}
+	report := PublishedTestRunReport{}
+	if !ApplyPublicationSections(&report, draft) || report.QANotes != draft.QANotes || !report.HideSummary || !report.HideDuration || report.HideQANotes {
+		t.Fatalf("sections not frozen: %+v", report)
+	}
+	draft.HiddenSectionsJSON = `["summary","duration","qa_notes"]`
+	report = PublishedTestRunReport{Summary: "private summary", DurationMS: 123}
+	if !ApplyPublicationSections(&report, draft) || report.Summary != "" || report.DurationMS != 0 || report.QANotes != "" {
+		t.Fatalf("hidden content was retained: %+v", report)
+	}
+	if got := CheckPublicationText(draft.PublicationFields(), nil); len(got) != 0 {
+		t.Fatalf("hidden notes were checked: %+v", got)
+	}
+	draft.HiddenSectionsJSON = `["counts"]`
+	if ApplyPublicationSections(&report, draft) {
+		t.Fatal("counts must not be hidden")
 	}
 }

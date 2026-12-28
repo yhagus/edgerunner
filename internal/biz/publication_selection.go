@@ -75,3 +75,36 @@ func AddPublicationResults(report *PublishedTestRunReport, draft PublicationDraf
 	report.ResultsFiltered = len(results) < total
 	return true
 }
+
+// ApplyPublicationSections freezes editable visibility without allowing the
+// recorded outcome or counts to be hidden.
+func ApplyPublicationSections(report *PublishedTestRunReport, draft PublicationDraft) bool {
+	var hidden []string
+	if draft.HiddenSectionsJSON != "" && json.Unmarshal([]byte(draft.HiddenSectionsJSON), &hidden) != nil {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, name := range hidden {
+		if seen[name] {
+			return false
+		}
+		seen[name] = true
+		switch name {
+		case "summary":
+			report.HideSummary = true
+			report.Summary = ""
+		case "duration":
+			report.HideDuration = true
+			report.DurationMS = 0
+			report.StartedAt, report.FinishedAt = nil, nil
+		case "qa_notes":
+			report.HideQANotes = true
+		default:
+			return false
+		}
+	}
+	if !report.HideQANotes {
+		report.QANotes = draft.QANotes
+	}
+	return true
+}

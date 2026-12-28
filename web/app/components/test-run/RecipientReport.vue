@@ -5,6 +5,10 @@ const props = defineProps<{
   results?: { title: string; status: string; failure: string }[]
   showResults?: boolean
   resultsFiltered?: boolean
+  qaNotes?: string
+  hideSummary?: boolean
+  hideDuration?: boolean
+  hideQaNotes?: boolean
 }>()
 const unfinished = computed(() => {
   const { total, passed, failed, flaky, skipped } = props.report.counts
@@ -20,7 +24,7 @@ const interrupted = computed(
 <template>
   <article class="space-y-3">
     <h2 class="text-xl font-semibold">{{ draft.title || 'Test Run Report' }}</h2>
-    <p class="whitespace-pre-wrap">{{ draft.summary }}</p>
+    <p v-if="!hideSummary" class="whitespace-pre-wrap">{{ draft.summary }}</p>
     <p>Recorded outcome: {{ report.status }}</p>
     <p v-if="interrupted">
       Execution was cut short; the recorded tests do not represent a complete run.
@@ -31,7 +35,7 @@ const interrupted = computed(
       {{ report.counts.failed }} failed · {{ report.counts.flaky }} flaky ·
       {{ report.counts.skipped }} skipped · {{ unfinished }} unfinished
     </p>
-    <p>
+    <p v-if="!hideDuration">
       Duration:
       {{ report.startedAt && report.finishedAt ? durationText(report.durationMs) : 'Unavailable' }}
     </p>
@@ -50,6 +54,10 @@ const interrupted = computed(
         <p v-if="result.failure" class="whitespace-pre-wrap">{{ result.failure }}</p>
         <p v-else>Failure detail unavailable or not selected.</p>
       </details>
+    </section>
+    <section v-if="!hideQaNotes && qaNotes">
+      <h3>QA notes</h3>
+      <p class="whitespace-pre-wrap">{{ qaNotes }}</p>
     </section>
     <section v-if="draft.limitations">
       <h3>Known limitations</h3>

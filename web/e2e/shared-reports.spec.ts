@@ -109,8 +109,10 @@ test('publishes different reviewed result selections without exposing source fai
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
   await dialog.getByLabel('Template').selectOption('client')
+  await dialog.getByLabel('Failing test (failed)').uncheck()
+  await dialog.getByLabel('Flaky test (flaky)').uncheck()
   await dialog.getByLabel('Filter results').selectOption('passed')
-  await dialog.getByLabel('Passing test (passed)').check()
+  await expect(dialog.getByLabel('Passing test (passed)')).toBeChecked()
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(dialog).toContainText('This list is filtered')
   await expect(dialog).toContainText('Individual test details were truncated')
@@ -134,6 +136,12 @@ test('publishes different reviewed result selections without exposing source fai
     (JSON.parse(body) as { counts: { passed: number; failed: number; flaky: number } }).counts,
   ).toMatchObject({ passed: 1, failed: 1, flaky: 1 })
   await dialog.getByRole('button', { name: 'Content', exact: true }).click()
+  await dialog
+    .getByLabel('QA notes', { exact: true })
+    .fill('Private notes omitted from this audience')
+  await dialog.getByLabel('Hide QA notes').check()
+  await dialog.getByLabel('Hide duration').check()
+  await dialog.getByLabel('Hide summary').check()
   await dialog.getByLabel('Template').selectOption('developer')
   await dialog.getByLabel('Filter results').selectOption('failed')
   await dialog.getByLabel('Failing test (failed)').check()
@@ -148,7 +156,125 @@ test('publishes different reviewed result selections without exposing source fai
   await developer.getByText('Failing test', { exact: false }).click()
   await expect(developer.getByText('Reviewed failure')).toBeVisible()
   await expect(developer.getByText('private stack detail')).toHaveCount(0)
+  const developerResponse = await adminApi.get(
+    `/api/v1/shared-reports/${developerURL.split('/').pop()}`,
+  )
+  const developerBody = await developerResponse.text()
+  expect(developerBody).not.toContain('Private notes omitted from this audience')
+  expect(JSON.parse(developerBody)).toMatchObject({
+    durationMs: 0,
+    startedAt: null,
+    finishedAt: null,
+  })
+  await expect(developer.getByText('Duration:', { exact: false })).toHaveCount(0)
   await client.reload()
   await expect(client.getByText('Failing test')).toHaveCount(0)
   await recipient.close()
+})
+
+test('keeps full counts for an 80-pass filtered selection', async ({
+  adminApi,
+  signIn,
+  stack,
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  const passing = Array.from({ length: 80 }, (_, i) => ({ title: `Passed ${i}` }))
+  const failing = Array.from({ length: 20 }, (_, i) => ({ title: `Failed ${i}` }))
+  await stage.script([
+    testsFound(100),
+    ...passing.map((item) => testEnded(item, 'passed')),
+    ...failing.map((item) => testEnded(item, 'failed')),
+  ])
+  const run = await stage.launch()
+  await stage.waitUntilOver(run.id)
+  const path = `/api/v1/projects/${stage.project.id}/test-runs/${run.id}/publication-draft`
+  const saved = await adminApi.put(path, {
+    data: {
+      title: 'Filtered report',
+      template: 'client',
+      showResults: true,
+      results: passing.map(({ title }) => ({ id: `id of ${title}`, title })),
+    },
+  })
+  expect(saved.status()).toBe(200)
+  const page = await signIn('admin', run.path)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(dialog).toContainText('Pass Rate: 80.00%')
+  await expect(dialog).toContainText('This list is filtered')
+  const preview = await dialog.locator('article').innerText()
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const url = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  if (!url) throw new Error('Missing URL')
+  const context = await browser.newContext()
+  const recipient = await context.newPage()
+  await recipient.goto(url)
+  expect(await recipient.locator('article').innerText()).toBe(preview)
+  await expect(recipient.getByText('Pass Rate: 80.00%')).toBeVisible()
+  const response = await adminApi.get(`/api/v1/shared-reports/${url.split('/').pop()}`)
+  const body = await response.text()
+  expect(body).not.toContain('Failed 0')
+  expect((JSON.parse(body) as { counts: { passed: number; failed: number } }).counts).toMatchObject(
+    { passed: 80, failed: 20 },
+  )
+  await context.close()
+})
+
+test('discloses genuinely truncated results in the recipient report', async ({
+  adminApi,
+  signIn,
+  stack,
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  await stage.script([
+    testsFound(5001),
+    ...Array.from({ length: 5001 }, (_, i) => testEnded({ title: `Test ${i}` }, 'passed')),
+  ])
+  const run = await stage.launch()
+  await stage.waitUntilOver(run.id)
+  const page = await signIn('admin', run.path)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
+  await dialog.getByLabel('Title', { exact: true }).fill('Truncated run')
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(dialog).toContainText('Individual test details were truncated')
+  await expect(dialog).toContainText('5001 passed')
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const url = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  if (!url) throw new Error('Missing URL')
+  const context = await browser.newContext()
+  const recipient = await context.newPage()
+  await recipient.goto(url)
+  await expect(
+    recipient.getByText('Individual test details were truncated', { exact: false }),
+  ).toBeVisible()
+  await expect(recipient.getByText('5001 passed', { exact: false })).toBeVisible()
+  await context.close()
 })

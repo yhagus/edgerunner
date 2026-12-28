@@ -12,7 +12,7 @@ type PublicationDraft struct {
 	ProjectID, TestRunID, PublisherID                         string
 	InternalName, Title, Summary, Limitations, Recommendation string
 	Revision, ReviewedWarnings                                string
-	Template, ResultsJSON                                     string
+	QANotes, HiddenSectionsJSON, Template, ResultsJSON        string
 	ShowResults, ShowFailures                                 bool
 	Reviewed                                                  bool
 }
@@ -51,13 +51,27 @@ func (d PublicationDraft) ReviewMatches(issues []PublicationTextIssue) bool {
 
 // PublicationFields is the complete recipient text allowlist for review.
 func (d PublicationDraft) PublicationFields() map[string]string {
-	fields := map[string]string{"title": d.Title, "summary": d.Summary, "limitations": d.Limitations, "recommendation": d.Recommendation}
+	fields := map[string]string{"title": d.Title, "limitations": d.Limitations, "recommendation": d.Recommendation}
+	var hidden []string
+	_ = json.Unmarshal([]byte(d.HiddenSectionsJSON), &hidden)
+	hide := map[string]bool{}
+	for _, name := range hidden {
+		hide[name] = true
+	}
+	if !hide["summary"] {
+		fields["summary"] = d.Summary
+	}
+	if !hide["qa_notes"] {
+		fields["qa_notes"] = d.QANotes
+	}
 	var results []ReviewedTestResult
-	if json.Unmarshal([]byte(d.ResultsJSON), &results) == nil {
+	if d.ShowResults && json.Unmarshal([]byte(d.ResultsJSON), &results) == nil {
 		for i, result := range results {
 			prefix := "result." + strconv.Itoa(i) + "."
 			fields[prefix+"title"] = result.Title
-			fields[prefix+"failure"] = result.Failure
+			if d.ShowFailures {
+				fields[prefix+"failure"] = result.Failure
+			}
 		}
 	}
 	return fields
