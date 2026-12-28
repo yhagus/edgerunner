@@ -21,6 +21,9 @@ test('publishes a reviewed finding without exposing its source or later edits', 
     },
   })
   expect(settings.status()).toBe(200)
+  await adminApi.patch(`/api/v1/projects/${project.id}`, {
+    data: { reportBranding: { organizationName: 'Finding brand', footer: 'Finding footer' } },
+  })
   const finding = await createQaFinding(adminApi, project.id, {
     title: 'Private title',
     description: 'Original text',
@@ -33,6 +36,7 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   await dialog.getByLabel('Description', { exact: true }).fill('Reviewed text')
   await dialog.getByLabel('Expected behavior (optional)').fill('Expected result')
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(dialog.getByText('Finding brand')).toBeVisible()
   const preview = await dialog.locator('article').innerText()
   await dialog.getByRole('button', { name: 'Confirm review' }).click()
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -48,7 +52,14 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   const external = await recipient.newPage()
   await external.goto(url)
   await expect(external.getByText('Reviewed title')).toBeVisible()
+  await expect(external.getByText('Finding brand')).toBeVisible()
   expect(await external.locator('article').innerText()).toBe(preview)
+  await adminApi.patch(`/api/v1/projects/${project.id}`, {
+    data: { reportBranding: { organizationName: 'New brand' } },
+  })
+  await external.reload()
+  await expect(external.getByText('Finding brand')).toBeVisible()
+  await expect(external.getByText('New brand')).toHaveCount(0)
   await expect(external.getByText('Actual behavior')).toHaveCount(0)
   const response = await adminApi.get(`/api/v1/shared-findings/${url.split('/').pop()}`)
   const body = await response.text()

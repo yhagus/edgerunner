@@ -57,3 +57,47 @@ test('saves, resumes and previews a private publication draft', async ({
   await expect(dialog).toContainText('Review this version before publication.')
   await expect(dialog).toContainText('Changed after review')
 })
+
+test('checks branding text and invalidates review after branding changes', async ({
+  adminApi,
+  stack,
+}) => {
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  const projectPath = `/api/v1/projects/${stage.project.id}`
+  await adminApi.patch(projectPath, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  await adminApi.patch(projectPath, {
+    data: { reportBranding: { footer: 'token: synthetic-secret' } },
+  })
+  const run = await stage.launch()
+  await stage.waitUntilOver(run.id)
+  const path = `${projectPath}/test-runs/${run.id}/publication-draft`
+  const draft = await (await adminApi.put(path, { data: { title: 'Release report' } })).json()
+  const blocked = await (
+    await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
+  ).json()
+  expect(blocked.reviewed).toBe(false)
+  expect(blocked.textIssues).toContainEqual({ section: 'branding.footer', blocked: true })
+  await adminApi.patch(projectPath, { data: { reportBranding: { footer: 'Public footer' } } })
+  const stale = await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
+  expect(stale.status()).toBe(409)
+  const updated = await (await adminApi.get(path)).json()
+  const reviewed = await (
+    await adminApi.post(`${path}/review`, { data: { revision: updated.revision } })
+  ).json()
+  expect(reviewed.reviewed).toBe(true)
+  await adminApi.patch(projectPath, {
+    data: { reportBranding: { footer: 'Changed after review' } },
+  })
+  const changed = await (await adminApi.get(path)).json()
+  expect(changed.reviewed).toBe(false)
+  expect(changed.revision).not.toBe(updated.revision)
+})

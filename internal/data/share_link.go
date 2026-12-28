@@ -89,7 +89,9 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 		}
 		transactionStore := &Store{db: tx}
 		checker := biz.PublicationTextChecker{Environments: transactionStore, Secrets: biz.EnvironmentSecretUsecase{Repo: transactionStore, Cipher: cipher}}
-		issues, err := checker.Check(ctx, link.ProjectID, biz.PublicationDraft(draft))
+		fields := biz.PublicationDraft(draft).PublicationFields()
+		projectRow.entity().ReportBranding.AddPublicationFields(fields)
+		issues, err := checker.CheckFields(ctx, link.ProjectID, fields)
 		if err != nil {
 			return err
 		}
@@ -97,6 +99,7 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			return biz.DraftChanged
 		}
 		expected, ok := biz.NewPublishedTestRunReport(source.entity(), biz.PublicationDraft(draft), link.Revision, link.Report.PublishedAt)
+		expected.Branding = projectRow.entity().ReportBranding
 		if ok {
 			ok = biz.ApplyPublicationSections(&expected, biz.PublicationDraft(draft))
 		}

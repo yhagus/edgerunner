@@ -33,7 +33,13 @@ func (s *QAFindingService) findingDraftAllowed(ctx context.Context, projectID, i
 	return nil
 }
 func (s *QAFindingService) findingDraftIssues(ctx context.Context, projectID string, d biz.FindingPublicationDraft) ([]biz.PublicationTextIssue, error) {
-	return (biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}).CheckFields(ctx, projectID, d.PublicationFields())
+	fields := d.PublicationFields()
+	projects, err := s.Projects.Projects(ctx, projectID)
+	if err != nil || len(projects) != 1 {
+		return nil, biz.NotFound
+	}
+	projects[0].ReportBranding.AddPublicationFields(fields)
+	return (biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}).CheckFields(ctx, projectID, fields)
 }
 func findingDraftView(d biz.FindingPublicationDraft, issues []biz.PublicationTextIssue) *v1.FindingPublicationDraft {
 	v := &v1.FindingPublicationDraft{InternalName: d.InternalName, Title: d.Title, Description: d.Description, Steps: append([]string(nil), d.Steps...), Environment: d.Environment, Expected: d.Expected, Actual: d.Actual, RelatedRunId: d.RelatedRunID, Revision: d.Revision, Reviewed: d.Reviewed}
@@ -172,6 +178,7 @@ func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.Publ
 		return nil, biz.Forbidden
 	}
 	report, ok := biz.NewPublishedFindingReport(finding, draft, in.Revision, now)
+	report.Branding = projects[0].ReportBranding
 	if !ok {
 		return nil, biz.DraftChanged
 	}
@@ -210,7 +217,7 @@ func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.Ge
 	if err != nil {
 		return nil, biz.NotFound
 	}
-	out := &v1.SharedFindingReport{Title: r.Title, Severity: r.Severity, Status: r.Status, Description: r.Description, Steps: r.Steps, Environment: r.Environment, Expected: r.Expected, Actual: r.Actual, PublishedAt: timestamppb.New(r.PublishedAt)}
+	out := &v1.SharedFindingReport{Branding: brandingView(r.Branding), Title: r.Title, Severity: r.Severity, Status: r.Status, Description: r.Description, Steps: r.Steps, Environment: r.Environment, Expected: r.Expected, Actual: r.Actual, PublishedAt: timestamppb.New(r.PublishedAt)}
 	if r.RelatedRun != nil {
 		c := r.RelatedRun.Counts
 		out.RelatedRun = &v1.SharedFindingRunSummary{Status: r.RelatedRun.Status, DurationMs: float64(r.RelatedRun.DurationMS), Counts: &v1.TestRunCounts{Total: int32(c.Total), Passed: int32(c.Passed), Failed: int32(c.Failed), Flaky: int32(c.Flaky), Skipped: int32(c.Skipped)}}

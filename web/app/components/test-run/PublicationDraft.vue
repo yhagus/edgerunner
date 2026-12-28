@@ -4,6 +4,11 @@ import { unwrap } from '~/api/api-client'
 const props = defineProps<{ projectId: string; sourceId: string }>()
 const api = useApi()
 const project = useProject()
+const refreshProject = useProjectRefresh()
+async function selectStep(name: string) {
+  if (name === 'Preview') await refreshProject()
+  step.value = name
+}
 const open = ref(false)
 const step = ref('Content')
 const draft = reactive({
@@ -261,7 +266,7 @@ watch(open, (value) => {
             :key="name"
             :label="name"
             :variant="step === name ? 'solid' : 'outline'"
-            @click="step = name"
+            @click="selectStep(name)"
           />
         </nav>
         <p class="text-sm text-muted">{{ saving ? 'Saving…' : 'Changes save automatically.' }}</p>
@@ -381,6 +386,7 @@ watch(open, (value) => {
         </div>
         <div v-else-if="report" class="space-y-4">
           <TestRunRecipientReport
+            :branding="project.reportBranding"
             :report="report"
             :draft="draft"
             :results="previewResults"

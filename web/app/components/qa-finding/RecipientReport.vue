@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Schemas } from '~/api/api-client'
 defineProps<{
+  branding?: import('~/api/api-client').Schemas['ReportBranding']
   report: Pick<
     Schemas['SharedFindingReport'],
     | 'title'
@@ -17,6 +18,7 @@ defineProps<{
 </script>
 <template>
   <article class="space-y-5">
+    <ReportBrandingHeader :branding="branding" />
     <h1 class="text-2xl font-semibold">{{ report.title }}</h1>
     <p>Severity: {{ report.severity }} · Status: {{ report.status }}</p>
     <p v-if="report.environment">Target Environment: {{ report.environment }}</p>
@@ -47,5 +49,6 @@ defineProps<{
       </p>
       <p>Duration: {{ relatedRun.durationMs }} ms</p>
     </section>
+    <ReportBrandingFooter :branding="branding" />
   </article>
 </template>

@@ -149,6 +149,7 @@ message SharedTestRunReport {
   bool hide_summary = 18;
   bool hide_duration = 19;
   bool hide_qa_notes = 20;
+  ReportBranding branding = 21;
 }
 message ReviewedTestResult { string id = 1; string title = 2; string failure = 3; }
 message SharedTestResult { string title = 1; string status = 2; string failure = 3; }

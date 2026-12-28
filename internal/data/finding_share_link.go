@@ -86,7 +86,9 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			return err
 		}
 		checker := biz.PublicationTextChecker{Environments: store, Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: cipher}}
-		issues, err := checker.CheckFields(ctx, link.ProjectID, draft.PublicationFields())
+		fields := draft.PublicationFields()
+		p.entity().ReportBranding.AddPublicationFields(fields)
+		issues, err := checker.CheckFields(ctx, link.ProjectID, fields)
 		if err != nil {
 			return err
 		}
@@ -94,6 +96,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			return biz.DraftChanged
 		}
 		expected, ok := biz.NewPublishedFindingReport(source.entity(), draft, link.Revision, link.Report.PublishedAt)
+		expected.Branding = p.entity().ReportBranding
 		if ok && draft.RelatedRunID != "" {
 			var run testRun
 			err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND project_id = ?", draft.RelatedRunID, link.ProjectID).Take(&run).Error

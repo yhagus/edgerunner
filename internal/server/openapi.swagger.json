@@ -6914,6 +6914,9 @@
         },
         "sharingSettings": {
           "$ref": "#/definitions/v1SharingSettings"
+        },
+        "reportBranding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
@@ -9823,6 +9826,9 @@
         },
         "sharingSettings": {
           "$ref": "#/definitions/v1SharingSettings"
+        },
+        "reportBranding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
@@ -10289,6 +10295,26 @@
       },
       "description": "RemoteMcpServerView never carries header values, which are write-only."
     },
+    "v1ReportBranding": {
+      "type": "object",
+      "properties": {
+        "organizationName": {
+          "type": "string"
+        },
+        "accentColor": {
+          "type": "string"
+        },
+        "footer": {
+          "type": "string"
+        },
+        "confidentialityNotice": {
+          "type": "string"
+        },
+        "logoDataUrl": {
+          "type": "string"
+        }
+      }
+    },
     "v1ResendVerificationRequest": {
       "type": "object",
       "properties": {
@@ -10730,6 +10756,9 @@
         },
         "relatedRun": {
           "$ref": "#/definitions/v1SharedFindingRunSummary"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
@@ -10832,6 +10861,9 @@
         },
         "hideQaNotes": {
           "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },

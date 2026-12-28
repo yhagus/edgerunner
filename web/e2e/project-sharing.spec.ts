@@ -10,10 +10,29 @@ test('owner sets Project sharing limits and reloads them', async ({ apiAs, signI
   await expect(enabled).not.toBeChecked()
   await enabled.check()
   await page.getByLabel('Require passwords').check()
+  await page.getByLabel('Logo', { exact: true }).setInputFiles({
+    name: 'logo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  })
+  await expect(page.getByRole('img', { name: 'Selected report logo' })).toBeVisible()
+  await page.getByLabel('Organization name').fill('Example organization')
+  await page.getByLabel('Accent color').fill('#123456')
+  await page.getByLabel('Report footer').fill('A footer')
+  await page.getByLabel('Confidentiality notice').fill('Confidential')
   await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Sharing settings saved')).toBeVisible()
   await page.reload()
   await expect(enabled).toBeChecked()
   await expect(page.getByLabel('Require passwords')).toBeChecked()
+  await expect(page.getByRole('img', { name: 'Selected report logo' })).toBeVisible()
+  await expect(page.getByLabel('Organization name')).toHaveValue('Example organization')
+  await expect(page.getByLabel('Accent color')).toHaveValue('#123456')
+  await expect(page.getByLabel('Report footer')).toHaveValue('A footer')
+  await expect(page.getByLabel('Confidentiality notice')).toHaveValue('Confidential')
 })
 
 test('members see why a finding can or cannot be shared', async ({ adminApi, signIn }) => {

@@ -55,6 +55,15 @@ func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProject
 		}
 		patch.SharingSettings = &settings
 	}
+	if v := in.ReportBranding; v != nil {
+		logo, ok := biz.NormalizeReportLogo(v.LogoDataUrl)
+		if !ok {
+			return nil, &biz.InvalidField{Field: "reportBranding.logoDataUrl", Reason: "Choose a PNG or JPEG image up to 256 KB and 2048 pixels per side"}
+		}
+		v.LogoDataUrl = logo
+
+		patch.ReportBranding = &biz.ReportBranding{OrganizationName: v.OrganizationName, AccentColor: v.AccentColor, Footer: v.Footer, ConfidentialityNotice: v.ConfidentialityNotice, LogoDataURL: v.LogoDataUrl}
+	}
 	p, err := s.Projects.Update(ctx, in.Id, Current(ctx).Profile.ID, patch)
 	if err != nil {
 		return nil, err
@@ -76,10 +85,16 @@ func projectView(p biz.Project, access biz.ProjectAccess) *v1.ProjectView {
 		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
 		OwnershipUnresolved: p.OwnershipUnresolved(),
 		Access:              &v1.ProjectAccess{Relationship: string(access.Relationship), Permissions: access.Permissions}}
+	b := p.ReportBranding
+	view.ReportBranding = brandingView(b)
 	v := p.SharingSettings
 	view.SharingSettings = &v1.SharingSettings{Enabled: v.Enabled, QaEngineersMayPublish: v.QAEngineersMayPublish, RequirePasswords: v.RequirePasswords, DefaultExpiryDays: v.DefaultExpiryDays, MaxExpiryDays: v.MaxExpiryDays, AllowPermanent: v.AllowPermanent, AllowEvidence: v.AllowEvidence, AllowDownloads: v.AllowDownloads}
 	if p.Owner.ID != "" {
 		view.Owner = userRef(p.Owner)
 	}
 	return view
+}
+
+func brandingView(b biz.ReportBranding) *v1.ReportBranding {
+	return &v1.ReportBranding{OrganizationName: b.OrganizationName, AccentColor: b.AccentColor, Footer: b.Footer, ConfidentialityNotice: b.ConfidentialityNotice, LogoDataUrl: b.LogoDataURL}
 }
