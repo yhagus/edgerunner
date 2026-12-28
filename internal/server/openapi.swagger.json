@@ -1469,7 +1469,7 @@
     },
     "/api/v1/projects": {
       "get": {
-        "summary": "ListProjects returns the Projects that the caller owns or is a member of,\nalso to administrators.",
+        "summary": "ListProjects returns the Projects that the caller owns or is a member of,\nordered by name. Administrators get the same, unless they ask for all.",
         "operationId": "ProjectService_ListProjects",
         "responses": {
           "200": {
@@ -1485,6 +1485,36 @@
             }
           }
         },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "scope",
+            "description": "owned, shared (those of others that the caller is a member of), accessible\n(both, the default) or all. Only administrators may list all Projects;\nothers get 403.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "A part of the name or slug, ignoring case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
         "tags": [
           "ProjectService"
         ]
@@ -8404,6 +8434,19 @@
             "type": "object",
             "$ref": "#/definitions/v1ProjectView"
           }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many Projects match on all pages."
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },

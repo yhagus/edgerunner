@@ -295,3 +295,38 @@ func TestScheduleOfAMemberLaunches(t *testing.T) {
 		t.Errorf("launched by %+v, want the member", run.LaunchedBy)
 	}
 }
+
+// TestDeletedProjectTakesItsPartsWithIt has those who could use a Project ask
+// for everything that was in it, their own Chat Threads included.
+func TestDeletedProjectTakesItsPartsWithIt(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, localRemotes)
+	srv := stack.Start(t, "api")
+	tr := newTracker(t, srv)
+	engineer, admin := srv.NewAccount(t, biz.RoleQAEngineer), srv.NewAccount(t, biz.RoleAdmin)
+	srv.Share(t, tr.project.ID, engineer)
+	parts := tr.parts(t, stack, "doomed")
+	root := "/api/v1/projects/" + tr.project.ID
+
+	threads := map[string]string{}
+	for _, creator := range []support.Account{tr.account, engineer} {
+		var thread struct{ ID string }
+		srv.Do(t, "POST", root+"/chat-threads", creator.AccessToken, map[string]string{"targetEnvironmentId": parts.id}).Want(t, 201, &thread)
+		threads[creator.ID] = root + "/chat-threads/" + thread.ID
+		srv.Do(t, "GET", threads[creator.ID], creator.AccessToken, nil).Want(t, 200, nil)
+	}
+
+	srv.Do(t, "DELETE", root, tr.account.AccessToken, nil).Want(t, 204, nil)
+
+	for name, account := range map[string]support.Account{"owner": tr.account, "engineer": engineer, "administrator": admin} {
+		for _, op := range append(parts.operations(), projectOperation{method: "GET", path: root + "/members"}) {
+			if res := srv.Do(t, op.method, op.path, account.AccessToken, op.body); res.Status != 404 {
+				t.Errorf("%s: %s %s = %d %s, want 404", name, op.method, op.path, res.Status, res.Body)
+			}
+		}
+		if thread := threads[account.ID]; thread != "" {
+			srv.Do(t, "GET", thread, account.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+			srv.Do(t, "GET", thread+"/turns", account.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+		}
+	}
+}

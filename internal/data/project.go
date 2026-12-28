@@ -80,6 +80,55 @@ func (s *Store) UserProjects(ctx context.Context, userID string) ([]biz.Project,
 	return findProjects(projectsWithOwners(db).Where("projects.id IN (?)", sharedProjects(db, userID)))
 }
 
+// projectsInScope selects the Projects of scope for the user. One that it does
+// not know is like biz.ProjectsAccessible, so a mistake shows no other Projects.
+func projectsInScope(db *gorm.DB, userID string, scope biz.ProjectScope) *gorm.DB {
+	projects := db.Model(&project{})
+	switch scope {
+	case biz.ProjectsAll:
+		return projects
+	case biz.ProjectsOwned:
+		return projects.Where("projects.owner_id = ?", userID)
+	case biz.ProjectsShared:
+		return projects.Where("projects.owner_id IS DISTINCT FROM ? AND projects.id IN (SELECT project_id FROM project_members WHERE user_id = ?)",
+			userID, userID)
+	default:
+		return projects.Where("projects.id IN (?)", sharedProjects(db, userID))
+	}
+}
+
+// ListProjects implements biz.ProjectRepo.
+func (s *Store) ListProjects(ctx context.Context, userID string, filter biz.ProjectFilter, offset, limit int) ([]biz.RelatedProject, int, error) {
+	db := s.db.WithContext(ctx)
+	matching := projectsInScope(db, userID, filter.Scope)
+	if filter.Search != "" {
+		matching = matching.Where("POSITION(LOWER(?) IN LOWER(projects.name)) > 0 OR POSITION(LOWER(?) IN LOWER(projects.slug)) > 0", filter.Search, filter.Search)
+	}
+	matching = matching.Session(&gorm.Session{})
+	var total int64
+	if err := matching.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []struct {
+		Project      project `gorm:"embedded"`
+		Relationship string
+	}
+	err := projectsWithOwners(matching).
+		Select(`projects.*, users.name AS owner_name, CASE
+			WHEN projects.owner_id = ? THEN 'owner'
+			WHEN EXISTS (SELECT FROM project_members WHERE project_id = projects.id AND user_id = ?) THEN 'member'
+			ELSE '' END AS relationship`, userID, userID).
+		Order("projects.name, projects.id").Offset(offset).Limit(limit).Scan(&rows).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	projects := make([]biz.RelatedProject, len(rows))
+	for i, row := range rows {
+		projects[i] = biz.RelatedProject{Project: row.Project.entity(), Relationship: biz.ProjectRelationship(row.Relationship)}
+	}
+	return projects, int(total), nil
+}
+
 // ProjectRelationship implements biz.ProjectAccessReader.
 func (s *Store) ProjectRelationship(ctx context.Context, projectID, userID string) (biz.ProjectRelationship, error) {
 	db := s.db.WithContext(ctx)

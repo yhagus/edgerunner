@@ -60,10 +60,22 @@ function handleSlugChange(slug: string) {
 
 async function handleSubmit({ data }: FormSubmitEvent<ProjectInput>) {
   await submit(async () => {
-    const { name } = await save(data)
-    toast.add({ title: props.project ? `Saved ${name}` : `Created ${name}`, color: 'success' })
+    const { id, name } = await save(data)
+    if (props.project) toast.add({ title: `Saved ${name}`, color: 'success' })
+    else announceCreated(id, name)
     open.value = false
     emit('saved')
+  })
+}
+
+/** The new Project may be on another page of the list, so this leads to it. */
+function announceCreated(id: string, name: string) {
+  toast.add({
+    title: `Created ${name}`,
+    color: 'success',
+    actions: [
+      { label: 'Open Project', to: `/projects/${id}`, color: 'neutral', variant: 'outline' },
+    ],
   })
 }
 
