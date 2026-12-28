@@ -11,7 +11,7 @@ const emit = defineEmits<{
   'remove-webhook': []
 }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 
 const mayUpdate = can('scheduled_runs:update')

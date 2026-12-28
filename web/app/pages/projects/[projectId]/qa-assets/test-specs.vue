@@ -6,7 +6,7 @@ const pageSize = 20
 
 const route = useRoute()
 const { change } = useQueryChanges()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listTestSpecs, projectId } = useScenarios()
 
 // The URL holds the filters and page, so that a reload or link restores them.

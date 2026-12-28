@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { createAccount, newAccount, roleAccounts } from './support/accounts'
 import { createChatStage } from './support/chats'
+import { shareProject } from './support/projects'
 import { scriptRunner } from './support/runner'
 import { expect, test } from './support/test'
 
@@ -135,6 +136,7 @@ test('narrows the period down, also after a reload', async ({ adminApi, signIn }
 test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) => {
   const chat = await createChatStage(adminApi)
   const account = await createAccount(adminApi, newAccount('Dana Deleted'), 'qa_engineer')
+  await shareProject(chat.project.id, account)
   await chat.sendPrompt('Look at the cart', await apiAs(account))
   await chat.waitUntilIdle()
   const usagePath = `/usage?project=${chat.project.id}`

@@ -7,7 +7,7 @@ const props = defineProps<{ environment: TargetEnvironment }>()
 
 const api = useApi()
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 // Opening another Target Environment creates this component anew.
 const { projectId, id: targetEnvironmentId } = props.environment

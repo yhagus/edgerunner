@@ -17,7 +17,7 @@ const projectId = useProject().value.id
 const { repositories, error, refresh } = useTrackedRepositories(projectId)
 
 const empty = computed(() => !error.value && repositories.value?.length === 0)
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const view = computed(() => explorerViewOf(query.value))
 const repository = computed(() =>
   query.value.repo

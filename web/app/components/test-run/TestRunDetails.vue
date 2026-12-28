@@ -2,7 +2,7 @@
 /** What a Test Run was launched with, as recorded at that moment. */
 const props = defineProps<{ run: TestRun }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const facts = computed(() => {
   const { environment, files, tags, retries, mode, slowMotionMs, capture } = props.run

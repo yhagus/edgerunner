@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import type { components } from '../../app/api/schema.gen'
-import { sharedPlatform } from './platform'
-import { run } from './run'
+import { changeDatabase } from './database'
 
 type Schemas = components['schemas']
 
@@ -53,10 +52,10 @@ export async function createScheduledRun(
  * `dispatchTimeout`. `database` is `stack.database`.
  */
 export async function makeScheduledRunDue(database: string, id: string) {
-  const { postgresId, settings } = sharedPlatform()
-  const statement = `UPDATE scheduled_runs SET next_run_at = now() WHERE id = '${id}'`
-  const psql = ['exec', postgresId, 'psql', '-U', settings.DB_USER ?? '', '-d', database]
-  const output = await run('docker', [...psql, '-v', 'ON_ERROR_STOP=1', '-c', statement])
+  const output = await changeDatabase(
+    database,
+    `UPDATE scheduled_runs SET next_run_at = now() WHERE id = '${id}'`,
+  )
   expect(output).toBe('UPDATE 1')
 }
 

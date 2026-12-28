@@ -4,7 +4,7 @@ const props = defineProps<{ run: Pick<TestRun, 'projectId' | 'refs'> }>()
 
 type Ref = TestRun['refs'][number]
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 
 const sources: Record<string, string> = {

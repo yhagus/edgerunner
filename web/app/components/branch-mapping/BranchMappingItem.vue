@@ -3,7 +3,7 @@
 defineProps<{ projectId: string; mapping: BranchMapping; saving: boolean }>()
 const emit = defineEmits<{ choose: [branch: string]; followDefault: [] }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 </script>
 

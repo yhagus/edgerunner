@@ -10,7 +10,7 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const mayStart = computed(() => can('chat_threads:create') && can('chat_threads:prompt'))
 const { profile } = useSession()
 const hour = new Date().getHours()

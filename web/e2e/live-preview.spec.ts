@@ -3,6 +3,7 @@ import type { APIRequestContext } from '@playwright/test'
 import { createAccount, newAccount } from './support/accounts'
 import { createChatStage } from './support/chats'
 import { expectScreen, livePreview } from './support/live-preview'
+import { shareProject } from './support/projects'
 import {
   forgetAgentBrowser,
   runnerRequests,
@@ -171,6 +172,7 @@ test('a cancelled run takes its browser away', async ({ adminApi, signIn, stack 
 test('says so when the user may no longer watch', async ({ adminApi, signIn, stack }) => {
   const watched = await launchWatchedRun(adminApi, stack.runnerDirectory)
   const account = await createAccount(adminApi, newAccount('Wanda Watcher'), 'viewer')
+  await shareProject(watched.run.projectId, account)
   const page = await signIn(account, watched.run.path)
   await expectScreen(livePreview(page), red)
 

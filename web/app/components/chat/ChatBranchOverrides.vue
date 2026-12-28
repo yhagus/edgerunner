@@ -8,7 +8,7 @@ const props = defineProps<{ environmentId: string }>()
 const overrides = defineModel<BranchOverrides>({ required: true })
 
 const project = useProject()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const open = ref(false)
 
 const branches = useBranchMappings(props.environmentId)

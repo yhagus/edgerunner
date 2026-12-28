@@ -89,6 +89,8 @@ test('explains how to write the first Scenario', async ({ adminApi, signIn }) =>
     .getByRole('textbox', { name: 'Content of the new file' })
     .fill('# Login\n\n## Rejects a wrong password (security)\n')
   await page.getByRole('button', { name: 'Create file' }).click()
+  // The new file opens once it is saved, which would undo leaving before that.
+  await expect(page).toHaveURL(/path=scenarios(\/|%2F)login\.md/)
   await page.getByRole('link', { name: 'Scenarios', exact: true }).click()
   await expect(scenarioItem(page, 'Login')).toContainText('SecurityRejects a wrong password')
 })

@@ -3,7 +3,7 @@
 definePageMeta({ permission: 'run_presets:read' })
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { deletePreset, listPresets, projectId } = useRunPresets()
 const { listSchedules } = useScheduledRuns()
 

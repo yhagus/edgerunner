@@ -7,7 +7,7 @@ const props = defineProps<{
 }>()
 const settings = defineModel<TestRunSettings>({ required: true })
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const environmentItems = computed(() =>
   props.environments.map(({ id, name }) => ({ value: id, label: name })),

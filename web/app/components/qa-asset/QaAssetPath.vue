@@ -4,7 +4,7 @@ const props = defineProps<{ view: Extract<QaAssetView, { view?: 'files' }> }>()
 const emit = defineEmits<{ read: [commitSha: string] }>()
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { deleteFile, linkTo, projectId, readPath } = useQaAssets()
 const { ref: commit, path = '' } = props.view
 

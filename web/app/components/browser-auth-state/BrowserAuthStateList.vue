@@ -5,7 +5,7 @@ import type { TableColumn } from '@nuxt/ui'
 const props = defineProps<{ environment: TargetEnvironment }>()
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 // Opening another Target Environment creates this component anew.
 const environmentId = props.environment.id

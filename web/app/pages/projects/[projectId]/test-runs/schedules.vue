@@ -9,7 +9,7 @@ definePageMeta({ permission: 'scheduled_runs:read' })
 const pollIntervalMilliseconds = 10_000
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listPresets } = useRunPresets()
 const { deleteSchedule, listSchedules, projectId, removeWebhook, updateSchedule } =
   useScheduledRuns()

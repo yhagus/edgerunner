@@ -14,7 +14,7 @@ const titleLength = 200
 const descriptionLength = 10_000
 const stepLength = 2_000
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { projectId } = useQaFindings()
 
 const schema = v.object({

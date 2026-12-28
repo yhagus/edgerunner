@@ -7,7 +7,7 @@ const props = defineProps<{
   changeStatus: (status: QaFindingStatus) => Promise<void>
 }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const changingTo = ref<QaFindingStatus>()
 const failure = ref<string>()

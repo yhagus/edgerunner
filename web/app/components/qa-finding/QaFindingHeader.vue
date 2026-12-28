@@ -3,7 +3,7 @@
 const props = defineProps<{ finding: QaFinding }>()
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { deleteFinding, projectId } = useQaFindings()
 
 const deletionOpen = ref(false)

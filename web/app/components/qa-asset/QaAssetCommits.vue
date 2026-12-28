@@ -2,7 +2,7 @@
 /** The history of all QA Assets, or of one path. Key it by path. */
 const props = defineProps<{ view: Extract<QaAssetView, { view: 'commits' }> }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { linkTo, listCommits, projectId } = useQaAssets()
 const { path } = props.view
 

@@ -5,7 +5,7 @@ import { describeError } from '~/api/api-error'
 const props = defineProps<{ run: TestRun; cancel: () => Promise<void> }>()
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const cancelling = ref(false)
 const isStopping = computed(() => cancelling.value || Boolean(props.run.cancelRequestedAt))

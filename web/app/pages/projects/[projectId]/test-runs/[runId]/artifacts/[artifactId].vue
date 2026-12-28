@@ -3,7 +3,7 @@
 definePageMeta({ permission: 'test_runs:read' })
 
 const { params } = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listArtifacts, projectId } = useTestRuns()
 const runId = String(params.runId)
 const artifactId = String(params.artifactId)

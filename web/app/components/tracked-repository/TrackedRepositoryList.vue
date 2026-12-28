@@ -7,7 +7,8 @@ const props = defineProps<{
 
 const api = useApi()
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
+const { can: canOutsideProjects } = usePermissions()
 const projectId = useProject().value.id
 
 const { data: gitCredentials, refresh: refreshGitCredentials } = useGitCredentials()
@@ -51,7 +52,7 @@ function gitCredentialName({ gitCredentialId }: TrackedRepository): string | und
         Read-only copies of the product's code. They also sync on a schedule.
       </p>
       <UButton
-        v-if="can('git_credentials:read')"
+        v-if="canOutsideProjects('git_credentials:read')"
         to="/admin/git-credentials"
         label="Git Credentials"
         icon="i-lucide-key-round"
