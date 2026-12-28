@@ -6,10 +6,11 @@ import (
 	"encoding/base64"
 	"time"
 
-	"github.com/google/uuid"
-	"google.golang.org/protobuf/types/known/timestamppb"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "edgerunner/api/project/v1"
 	"edgerunner/internal/biz"
