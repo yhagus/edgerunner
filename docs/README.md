@@ -991,10 +991,10 @@ rfb.scaleViewport = true
 | 1011 | `lost` | The worker is gone. Open a new link: it ends as `ended` once the run does |
 | 1013 | `too_many_viewers` | Try again later |
 
-Viewers only watch, except the [owner](#test-run-owner) of the run while they have [control](#interactive-takeover). The
-API parses what each of them sends (`rfb.Filter`) and drops keys, pointer events
-and the clipboard, whatever noVNC is told; the VNC server in the runner would
-accept them from anybody.
+Viewers only watch, except the [owner](#test-run-owner) of the run while they have
+[control](#interactive-takeover). The API parses what each of them sends
+(`rfb.Filter`) and drops keys, pointer events and the clipboard, whatever noVNC is
+told; the VNC server in the runner would accept them from anybody.
 
 The bytes of a viewer go from the runner through the worker and Redis to the
 API, which need not reach each other. At most 512 KiB of a viewer wait in Redis
