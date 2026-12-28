@@ -31,7 +31,7 @@ func (s *State) ChangeOwner(t *testing.T, projectID string, to Account, request 
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }() // After the commit it does nothing.
 	if _, err := tx.ExecContext(t.Context(), "UPDATE projects SET owner_id = $2 WHERE id = $1", projectID, to.ID); err != nil {
 		t.Fatal(err)
 	}
