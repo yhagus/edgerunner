@@ -83,6 +83,7 @@ async function assignOwner() {
         icon="i-lucide-user-x"
         :title="cause.title"
         :description="`${cause.description} ${advice}`"
+        :ui="{ title: 'text-highlighted', description: 'text-default' }"
         :actions="
           mayRecover
             ? [
