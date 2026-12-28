@@ -28,6 +28,10 @@ type ProjectAccess struct {
 // May reports whether the user has permission in the Project.
 func (a ProjectAccess) May(permission string) bool { return slices.Contains(a.Permissions, permission) }
 
+// Owner reports whether the Project belongs to the user. Operations declare that
+// only the owner may call them with owner_only in their access policy.
+func (a ProjectAccess) Owner() bool { return a.Relationship == ProjectOwner }
+
 // NewProjectAccess decides what user may do in a Project they are related to
 // as stored: the owner, a member or nothing. Every check of a Project permission
 // goes through here. A relationship can only take away from what the roles of

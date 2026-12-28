@@ -61,6 +61,10 @@
       "name": "ProjectService"
     },
     {
+      "name": "ProjectMemberService",
+      "description": "ProjectMemberService shares a Project with individual users. Being a member\nnever adds to what the role of a user permits."
+    },
+    {
       "name": "RepositoryExplorerService",
       "description": "RepositoryExplorerService reads the synced mirror of a Tracked Repository.\n\nref, base and head accept a branch, a tag, a full refs/heads/ or refs/tags/\nname, or a commit SHA of at least 7 digits; empty means the default branch.\npath is relative to the repository's root; empty is the root. Answers name\nthe commit SHA they were read from, which stays valid as a ref when the\nbranch moves on.\n\nErrors: 400 VALIDATION_FAILED for a malformed ref, path or page token, 404\nGIT_REF_NOT_FOUND and GIT_PATH_NOT_FOUND, 409 TRACKED_REPOSITORY_NOT_SYNCED\nbefore the first successful sync, and 503 GIT_READ_TIMED_OUT when the\nrepository is too large to answer in time."
     },
@@ -2038,6 +2042,151 @@
         ],
         "tags": [
           "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/invitable-users": {
+      "get": {
+        "summary": "ListInvitableUsers returns the first 10 active users by name whose name or\nemail address contains the search text and who are not members yet.",
+        "operationId": "ProjectMemberService_ListInvitableUsers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInvitableUsersResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "Upper and lower case are the same.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/members": {
+      "get": {
+        "summary": "ListProjectMembers returns the owner first, if the Project has one, and\nthen the others by name. Whoever can read the Project sees who takes part.",
+        "operationId": "ProjectMemberService_ListProjectMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListProjectMembersResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
+        ]
+      },
+      "post": {
+        "summary": "InviteProjectMember gives the user access at once.",
+        "description": "Errors: 400 VALIDATION_FAILED when no active user has the ID, 409\nPROJECT_MEMBER_EXISTS when they are a member already, as the owner is.",
+        "operationId": "ProjectMemberService_InviteProjectMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProjectMemberView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectMemberServiceInviteProjectMemberBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/members/{userId}": {
+      "delete": {
+        "summary": "RevokeProjectMember ends the access of the user at once. What they made\nstays, and they find it again when they are invited anew.",
+        "description": "Errors: 404 NOT_FOUND when they are no member, 409\nPROJECT_OWNER_NOT_REMOVABLE for the owner.",
+        "operationId": "ProjectMemberService_RevokeProjectMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeProjectMemberResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
         ]
       }
     },
@@ -5942,6 +6091,14 @@
         }
       }
     },
+    "ProjectMemberServiceInviteProjectMemberBody": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        }
+      }
+    },
     "ProjectServiceUpdateProjectBody": {
       "type": "object",
       "properties": {
@@ -7849,6 +8006,21 @@
       },
       "description": "HeldTakeoverView is a takeover as its holder sees it."
     },
+    "v1InvitableUser": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "description": "InvitableUser is what an owner needs to recognise a person."
+    },
     "v1LinkedAsset": {
       "type": "object",
       "properties": {
@@ -7990,6 +8162,18 @@
         }
       }
     },
+    "v1ListInvitableUsersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InvitableUser"
+          }
+        }
+      }
+    },
     "v1ListMcpCatalogEntriesResponse": {
       "type": "object",
       "properties": {
@@ -8021,6 +8205,18 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "v1ListProjectMembersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ProjectMemberView"
           }
         }
       }
@@ -8550,6 +8746,22 @@
       },
       "description": "ProjectAccess is what the caller may do in a Project."
     },
+    "v1ProjectMemberView": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "owner": {
+          "type": "boolean",
+          "description": "Whether the Project is theirs rather than shared with them."
+        },
+        "email": {
+          "type": "string",
+          "description": "null unless the caller owns the Project."
+        }
+      }
+    },
     "v1ProjectView": {
       "type": "object",
       "properties": {
@@ -9044,6 +9256,9 @@
       "type": "object"
     },
     "v1RevokeOtherSessionsResponse": {
+      "type": "object"
+    },
+    "v1RevokeProjectMemberResponse": {
       "type": "object"
     },
     "v1RevokeUserSessionResponse": {

@@ -181,6 +181,7 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		Usage:          &service.UsageService{},
 
 		Projects:            &service.ProjectService{},
+		ProjectMembers:      &service.ProjectMemberService{},
 		GitCredentials:      &service.GitCredentialService{},
 		TrackedRepositories: &service.TrackedRepositoryService{},
 		QAAssets:            &service.QAAssetService{},

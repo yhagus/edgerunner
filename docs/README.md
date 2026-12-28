@@ -224,12 +224,20 @@ deleted, stays open to its members and to the oversight of administrators.
 shared with them. Each Project has its `owner` and the caller's `access`: their
 `relationship` and the `permissions` that hold there.
 
+The owner shares a Project with individual users
+(`api/project/v1/project_member.proto`). Whoever can read the Project sees its
+members, but only the owner sees their email addresses, can search the active
+users for somebody to invite, and invites or removes members. That needs
+`projects:update` and no permission about accounts. Removing somebody ends their
+access at once and keeps what they made; another invitation gives it back.
+
 `biz.NewProjectAccess` decides all of this. The server applies it to the
 `project_id` of each request before the operation runs, and
 `service.Current(ctx)` then has only the permissions that hold in the Project. An
 operation that names its Project differently says so with `project` in
 `(api.policy.v1.access)`. One whose permission is about Projects and that names
-none is refused. Work that runs later for a user takes their permissions from
+none is refused. An operation that is for the owner alone, whatever the
+permissions of others, sets `owner_only` there. Work that runs later for a user takes their permissions from
 `biz.ProjectProfile`.
 
 ### Stored secrets
@@ -591,7 +599,7 @@ there.
 
 Logins, refreshes and refresh-token reuse, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, Auth Profile, Agent Profile, MCP Catalog, Project, Git
+role, user, Auth Profile, Agent Profile, MCP Catalog, Project, Project Member, Git
 Credential, Tracked Repository, Target Environment, Branch Mapping,
 Environment Secret and Runner Settings change are recorded with their outcome.
 Each event is a log

@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ProjectMemberService shares a Project with individual users. Being a member
+// never adds to what the role of a user permits.
+service ProjectMemberService {
+  // ListProjectMembers returns the owner first, if the Project has one, and
+  // then the others by name. Whoever can read the Project sees who takes part.
+  rpc ListProjectMembers(ListProjectMembersRequest) returns (ListProjectMembersResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/members"};
+    option (api.policy.v1.access) = {permission: "projects:read"};
+  }
+  // InviteProjectMember gives the user access at once.
+  //
+  // Errors: 400 VALIDATION_FAILED when no active user has the ID, 409
+  // PROJECT_MEMBER_EXISTS when they are a member already, as the owner is.
+  rpc InviteProjectMember(InviteProjectMemberRequest) returns (ProjectMemberView) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/members" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:update" owner_only: true};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // RevokeProjectMember ends the access of the user at once. What they made
+  // stays, and they find it again when they are invited anew.
+  //
+  // Errors: 404 NOT_FOUND when they are no member, 409
+  // PROJECT_OWNER_NOT_REMOVABLE for the owner.
+  rpc RevokeProjectMember(RevokeProjectMemberRequest) returns (RevokeProjectMemberResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/members/{user_id}"};
+    option (api.policy.v1.access) = {permission: "projects:update" owner_only: true};
+  }
+  // ListInvitableUsers returns the first 10 active users by name whose name or
+  // email address contains the search text and who are not members yet.
+  rpc ListInvitableUsers(ListInvitableUsersRequest) returns (ListInvitableUsersResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/invitable-users"};
+    option (api.policy.v1.access) = {permission: "projects:update" owner_only: true};
+  }
+}
+
+message ProjectMemberView {
+  api.common.v1.UserRef user = 1;
+  // Whether the Project is theirs rather than shared with them.
+  bool owner = 2;
+  // null unless the caller owns the Project.
+  optional string email = 3;
+}
+
+message ListProjectMembersRequest { string project_id = 1; }
+message ListProjectMembersResponse { repeated ProjectMemberView items = 1; }
+message InviteProjectMemberRequest {
+  string project_id = 1;
+  string user_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message RevokeProjectMemberRequest {
+  string project_id = 1;
+  string user_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message RevokeProjectMemberResponse {}
+message ListInvitableUsersRequest {
+  string project_id = 1;
+  // Upper and lower case are the same.
+  string search = 2 [(buf.validate.field).string = {min_len: 2 max_len: 100}];
+}
+// InvitableUser is what an owner needs to recognise a person.
+message InvitableUser {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+}
+message ListInvitableUsersResponse { repeated InvitableUser items = 1; }
