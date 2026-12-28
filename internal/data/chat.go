@@ -185,10 +185,16 @@ func withActiveTurns(db *gorm.DB, threads []biz.ChatThread) error {
 	return nil
 }
 
+// ownChatThread selects the thread of the Project with the given creator. It
+// finds none without a creator, who is NULL in threads that lost theirs.
+func ownChatThread(db *gorm.DB, projectID, creatorID, id string) *gorm.DB {
+	return db.Where("project_id = ? AND created_by = ? AND id = ?", projectID, optional(creatorID), id)
+}
+
 // ChatThreads implements biz.ChatRepo.
-func (s *Store) ChatThreads(ctx context.Context, projectID string, after biz.ChatThreadCursor, limit int) ([]biz.ChatThread, error) {
+func (s *Store) ChatThreads(ctx context.Context, projectID, creatorID string, after biz.ChatThreadCursor, limit int) ([]biz.ChatThread, error) {
 	db := s.db.WithContext(ctx)
-	q := db.Where("project_id = ?", projectID).Order("updated_at DESC, id DESC").Limit(limit)
+	q := db.Where("project_id = ? AND created_by = ?", projectID, optional(creatorID)).Order("updated_at DESC, id DESC").Limit(limit)
 	if after.ID != "" {
 		q = q.Where("(updated_at, id) < (?, ?)", after.UpdatedAt, after.ID)
 	}
@@ -209,10 +215,10 @@ func (s *Store) ChatThreads(ctx context.Context, projectID string, after biz.Cha
 }
 
 // ChatThread implements biz.ChatRepo.
-func (s *Store) ChatThread(ctx context.Context, projectID, id string) (biz.ChatThread, error) {
+func (s *Store) ChatThread(ctx context.Context, projectID, creatorID, id string) (biz.ChatThread, error) {
 	db := s.db.WithContext(ctx)
 	var row chatThread
-	if err := db.Where("project_id = ? AND id = ?", projectID, id).Take(&row).Error; err != nil {
+	if err := ownChatThread(db, projectID, creatorID, id).Take(&row).Error; err != nil {
 		return biz.ChatThread{}, chatError(err)
 	}
 	threads := []biz.ChatThread{row.entity()}
@@ -254,7 +260,7 @@ func threadChanges(patch biz.ChatThreadPatch, now time.Time) (map[string]any, er
 }
 
 // UpdateChatThread implements biz.ChatRepo.
-func (s *Store) UpdateChatThread(ctx context.Context, projectID, id string, patch biz.ChatThreadPatch, now time.Time) error {
+func (s *Store) UpdateChatThread(ctx context.Context, projectID, creatorID, id string, patch biz.ChatThreadPatch, now time.Time) error {
 	changes, err := threadChanges(patch, now)
 	if err != nil {
 		return err
@@ -262,7 +268,7 @@ func (s *Store) UpdateChatThread(ctx context.Context, projectID, id string, patc
 	if patch.Title != nil {
 		changes["title"] = *patch.Title
 	}
-	result := s.db.WithContext(ctx).Table("chat_threads").Where("project_id = ? AND id = ?", projectID, id).Updates(changes)
+	result := ownChatThread(s.db.WithContext(ctx).Table("chat_threads"), projectID, creatorID, id).Updates(changes)
 	if result.Error != nil {
 		return chatError(result.Error)
 	}
@@ -272,11 +278,11 @@ func (s *Store) UpdateChatThread(ctx context.Context, projectID, id string, patc
 	return nil
 }
 
-// lockChatThread holds a thread until tx ends and returns its active turn as
+// lockChatThread holds a thread of the creator until tx ends and returns its active turn as
 // a *biz.ChatThreadBusyError.
-func lockChatThread(tx *gorm.DB, projectID, id string) (chatThread, error) {
+func lockChatThread(tx *gorm.DB, projectID, creatorID, id string) (chatThread, error) {
 	var row chatThread
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND id = ?", projectID, id).Take(&row).Error; err != nil {
+	if err := ownChatThread(tx.Clauses(clause.Locking{Strength: "UPDATE"}), projectID, creatorID, id).Take(&row).Error; err != nil {
 		return chatThread{}, chatError(err)
 	}
 	threads := []biz.ChatThread{row.entity()}
@@ -290,9 +296,9 @@ func lockChatThread(tx *gorm.DB, projectID, id string) (chatThread, error) {
 }
 
 // DeleteChatThread implements biz.ChatRepo.
-func (s *Store) DeleteChatThread(ctx context.Context, projectID, id string) error {
+func (s *Store) DeleteChatThread(ctx context.Context, projectID, creatorID, id string) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		row, err := lockChatThread(tx, projectID, id)
+		row, err := lockChatThread(tx, projectID, creatorID, id)
 		if err != nil {
 			return err
 		}
@@ -307,7 +313,7 @@ func (s *Store) InsertChatTurn(ctx context.Context, t biz.ChatTurn, patch biz.Ch
 		return 0, err
 	}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		thread, err := lockChatThread(tx, t.ProjectID, t.ThreadID)
+		thread, err := lockChatThread(tx, t.ProjectID, t.User.ID, t.ThreadID)
 		if err != nil {
 			return err
 		}
@@ -373,9 +379,9 @@ func turns(db *gorm.DB) *gorm.DB {
 }
 
 // ChatTurns implements biz.ChatRepo.
-func (s *Store) ChatTurns(ctx context.Context, threadID string, before, limit int) ([]biz.ChatTurn, error) {
+func (s *Store) ChatTurns(ctx context.Context, thread biz.ChatThread, before, limit int) ([]biz.ChatTurn, error) {
 	db := s.db.WithContext(ctx)
-	q := db.Model(&chatTurn{}).Where("thread_id = ?", threadID).Order("number DESC").Limit(limit)
+	q := db.Model(&chatTurn{}).Where("thread_id = ?", thread.ID).Order("number DESC").Limit(limit)
 	if before > 0 {
 		q = q.Where("number < ?", before)
 	}
@@ -394,7 +400,7 @@ func (s *Store) ChatTurns(ctx context.Context, threadID string, before, limit in
 		oldest = size.Number
 	}
 	var rows []chatTurn
-	if err := turns(db).Where("thread_id = ? AND number BETWEEN ? AND ?", threadID, oldest, newest).Order("number DESC").Find(&rows).Error; err != nil {
+	if err := turns(db).Where("thread_id = ? AND number BETWEEN ? AND ?", thread.ID, oldest, newest).Order("number DESC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := make([]biz.ChatTurn, len(rows))
@@ -405,12 +411,21 @@ func (s *Store) ChatTurns(ctx context.Context, threadID string, before, limit in
 }
 
 // ChatTurn implements biz.ChatRepo.
-func (s *Store) ChatTurn(ctx context.Context, threadID, id string) (biz.ChatTurn, error) {
+func (s *Store) ChatTurn(ctx context.Context, thread biz.ChatThread, id string) (biz.ChatTurn, error) {
 	var row chatTurn
-	if err := turns(s.db.WithContext(ctx)).Where("thread_id = ? AND chat_turns.id = ?", threadID, id).Take(&row).Error; err != nil {
+	if err := turns(s.db.WithContext(ctx)).Where("thread_id = ? AND chat_turns.id = ?", thread.ID, id).Take(&row).Error; err != nil {
 		return biz.ChatTurn{}, chatError(err)
 	}
 	return row.entity(), nil
+}
+
+// ChatConversation implements biz.ChatTurnRepo.
+func (s *Store) ChatConversation(ctx context.Context, threadID string) (biz.ChatConversation, error) {
+	var row chatThread
+	if err := s.db.WithContext(ctx).Where("id = ?", threadID).Take(&row).Error; err != nil {
+		return biz.ChatConversation{}, chatError(err)
+	}
+	return row.entity().Conversation, nil
 }
 
 // UnfinishedChatTurn implements biz.ChatTurnRepo.

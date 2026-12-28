@@ -8,7 +8,8 @@ import (
 	"time"
 )
 
-// ChatThread is a conversation of the users of a Project with the agent.
+// ChatThread is a private conversation of a user with the agent in a Project.
+// Threads from before they were private can have turns of other users.
 type ChatThread struct {
 	CreatedAt time.Time
 	// UpdatedAt is the latest change of the thread or of its turns.
@@ -22,7 +23,9 @@ type ChatThread struct {
 	// repositories that were deleted.
 	EnvironmentID string
 	Overrides     map[string]string
-	Creator       UserRef
+	// Creator is the only user who can reach the thread. Nobody can when the ID
+	// is empty, because the account was deleted.
+	Creator UserRef
 	// Conversation is the state of the Claude Code session.
 	Conversation ChatConversation
 	// Active is the queued or running turn, without its activity, or nil.
@@ -241,22 +244,26 @@ func (e *ChatThreadBusyError) Reason() string {
 	return e.Turn.User.Name + " is running a turn"
 }
 
-// ChatRepo stores Chat Threads and their turns. A thread of another Project
-// is NotFound, the same as one that does not exist.
+// ChatRepo stores Chat Threads and their turns for the users who created them.
+// A thread of another Project or creator is NotFound, the same as one that does
+// not exist, and so is every thread whose creator is gone. What is about a turn
+// takes the thread that ChatThread returned.
 type ChatRepo interface {
 	LoadChatAttachments(ctx context.Context, turnID string, files []ChatAttachment) error
-	// ChatThreads returns up to limit threads of the Project after the cursor,
-	// the latest activity first. It returns NotFound for an unknown Project.
-	ChatThreads(ctx context.Context, projectID string, after ChatThreadCursor, limit int) ([]ChatThread, error)
-	ChatThread(ctx context.Context, projectID, id string) (ChatThread, error)
+	// ChatThreads returns up to limit threads of the creator in the Project after
+	// the cursor, the latest activity first. It returns NotFound for an unknown
+	// Project.
+	ChatThreads(ctx context.Context, projectID, creatorID string, after ChatThreadCursor, limit int) ([]ChatThread, error)
+	ChatThread(ctx context.Context, projectID, creatorID, id string) (ChatThread, error)
 	InsertChatThread(ctx context.Context, t ChatThread) error
-	UpdateChatThread(ctx context.Context, projectID, id string, patch ChatThreadPatch, now time.Time) error
+	UpdateChatThread(ctx context.Context, projectID, creatorID, id string, patch ChatThreadPatch, now time.Time) error
 	// DeleteChatThread returns a *ChatThreadBusyError while a turn is active.
-	DeleteChatThread(ctx context.Context, projectID, id string) error
+	DeleteChatThread(ctx context.Context, projectID, creatorID, id string) error
 
 	// InsertChatTurn stores a queued turn as the next one of its thread and
 	// applies patch to the thread, whose title only fills an empty one. It
-	// returns the turn's number, or a *ChatThreadBusyError.
+	// returns the turn's number, or a *ChatThreadBusyError. The user of the turn
+	// must be the creator of the thread.
 	InsertChatTurn(ctx context.Context, turn ChatTurn, patch ChatThreadPatch) (number int, err error)
 	// DeleteQueuedChatTurn takes back a turn that no worker started.
 	DeleteQueuedChatTurn(ctx context.Context, id string) error
@@ -265,8 +272,8 @@ type ChatRepo interface {
 	// ChatTurns returns the newest turns of a thread with a number below
 	// before, or all when before is 0. It returns up to limit, fewer when their
 	// activity is large, and at least one if there is any.
-	ChatTurns(ctx context.Context, threadID string, before, limit int) ([]ChatTurn, error)
-	ChatTurn(ctx context.Context, threadID, id string) (ChatTurn, error)
+	ChatTurns(ctx context.Context, thread ChatThread, before, limit int) ([]ChatTurn, error)
+	ChatTurn(ctx context.Context, thread ChatThread, id string) (ChatTurn, error)
 	// TrackedRepositories is TrackedRepositoryRepo.TrackedRepositories.
 	TrackedRepositories(ctx context.Context, projectID, id string) ([]TrackedRepository, error)
 }

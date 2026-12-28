@@ -60,8 +60,8 @@ func TestChatTurnUsesCurrentPermissions(t *testing.T) {
 	srv.Share(t, c.project.ID, leaver, removed)
 	other := createProfile(t, srv, sharedProfiles, admin, profileInput(stack, "Other", "chat-other-gateway-value"))
 
-	deactivated := c.send(t, c.thread(t).ID, leaver, "Too late")
-	uninvited := c.send(t, c.thread(t).ID, removed, "Not any more")
+	deactivated := c.sendAs(t, c.thread(t).ID, leaver, "Too late", nil)
+	uninvited := c.sendAs(t, c.thread(t).ID, removed, "Not any more", nil)
 	var withoutProfile chatTurn
 	c.post(t, c.thread(t).ID, c.account, "No profile", map[string]any{"authProfileId": other.ID}).Want(t, 201, &withoutProfile)
 	cancelled := c.send(t, c.thread(t).ID, c.account, "Never mind")
@@ -296,9 +296,9 @@ func TestChatSaysThatAConversationWasNotSaved(t *testing.T) {
 		return chatItem{Type: "notice", Notice: "conversation_not_saved", Text: lost + next}
 	}
 
-	thread, watcher := c.thread(t), c.member(t, c.srv.SignIn(t, biz.RoleViewer))
+	thread := c.thread(t)
 	c.ask(t, thread.ID, c.account, "Remember seven")
-	live := c.watch(t, thread.ID, watcher, "")
+	live := c.watch(t, thread.ID, c.account, "")
 	crashed := c.send(t, thread.ID, c.account, "Crash")
 	c.await(t, crashed, func(turn chatTurn) bool { return len(turn.Items) > 0 })
 	stack.SignalRunner(t, "shown")
