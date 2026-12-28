@@ -49,6 +49,19 @@ export async function shareProject(
   }
 }
 
+/** Removes an account from a Project, on behalf of its owner. */
+export async function removeMember(
+  ownerApi: APIRequestContext,
+  projectId: string,
+  { email }: Account,
+) {
+  const path = `/api/v1/projects/${projectId}/members`
+  const members: Schemas['ProjectMemberView'][] = await (await ownerApi.get(path)).json()
+  const userId = members.find((member) => member.email === email)?.user.id
+  const removed = await ownerApi.delete(`${path}/${userId}`)
+  expect(removed.status(), await removed.text()).toBe(204)
+}
+
 /** Registers a Tracked Repository through the API and waits until its first sync is done. */
 export async function createSyncedRepository(
   adminApi: APIRequestContext,

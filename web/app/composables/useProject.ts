@@ -30,7 +30,8 @@ export function useProject(): ComputedRef<Project> {
 
 /**
  * Loads the open Project again, after the user changed it or their access to it.
- * Navigation and actions follow at once.
+ * Navigation and actions follow at once. A request that the API refuses with 403
+ * or 404 inside the Project does this by itself.
  */
 export function useProjectRefresh(): () => Promise<void> {
   return injectOpenProject().refresh
@@ -38,7 +39,10 @@ export function useProjectRefresh(): () => Promise<void> {
 
 /** Makes `useProject()` and `useProjectRefresh()` work below `pages/projects/[projectId].vue`. */
 export function provideProject(project: Ref<Project | undefined>, refresh: () => Promise<void>) {
-  provide(openProject, { project, refresh })
+  // Once the Project is gone, its pages are about to go too. Until then they
+  // keep what they had, so that nothing fails that still looks at it.
+  const lastKnown = computed<Project | undefined>((previous) => project.value ?? previous)
+  provide(openProject, { project: lastKnown, refresh })
 }
 
 const noProjectMessage = 'No Project is open here, see pages/projects/[projectId].vue'

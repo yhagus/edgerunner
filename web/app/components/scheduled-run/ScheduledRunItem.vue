@@ -26,6 +26,18 @@ const missedTime = computed(() => {
   return lastDue && lastDue.outcome !== 'launched' ? lastDue : undefined
 })
 
+const { profile } = useSession()
+const suspensionText = computed(() => {
+  const { owner, suspension } = props.schedule
+  if (!suspension) return undefined
+  if (suspension.code !== 'OWNER_REMOVED') return suspension.message
+  if (owner?.id === profile.value?.id) return 'You were removed from the Project.'
+  return `${owner?.name ?? deletedUserName} was removed from the Project.`
+})
+const suspensionAdvice = mayTakeOver
+  ? 'Switch it on to let it use your permission from then on. Its next Test Runs are yours.'
+  : 'It stays off until somebody who may launch Test Runs switches it on.'
+
 const actions = computed(() => {
   const { schedule } = props
   const items: DropdownMenuItem[] = [
@@ -116,6 +128,7 @@ const actions = computed(() => {
             hour-cycle="h23"
             :time-zone="schedule.timeZone"
           />
+          <template v-else-if="schedule.suspension">None while it is suspended</template>
           <template v-else>None while it is switched off</template>
         </dd>
       </div>
@@ -142,6 +155,15 @@ const actions = computed(() => {
         <dd><ScheduledRunWebhook :schedule="schedule" /></dd>
       </div>
     </dl>
+
+    <UAlert
+      v-if="suspensionText"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-calendar-off"
+      :title="`Suspended: ${suspensionText}`"
+      :description="suspensionAdvice"
+    />
 
     <p v-if="missedTime" class="flex items-start gap-1.5">
       <UIcon

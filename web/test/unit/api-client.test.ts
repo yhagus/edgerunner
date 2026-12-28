@@ -76,4 +76,37 @@ describe('API client', () => {
 
     expect(onForbidden).toHaveBeenCalledOnce()
   })
+
+  describe('inside a Project', () => {
+    const inProject = { params: { path: { projectId: 'p1' } } }
+    const listMembers = '/api/v1/projects/{projectId}/members'
+
+    it.each([
+      [403, 'AUTH_FORBIDDEN'],
+      [404, 'NOT_FOUND'],
+    ])('reports which Project refused a request with %i', async (status, code) => {
+      const { fetch } = serve(() => failure(status, code))
+      const onProjectRefusal = vi.fn()
+      const api = createApiClient({ baseUrl: 'http://api.test', fetch, tokens, onProjectRefusal })
+
+      await expect(api.GET(listMembers, inProject)).rejects.toMatchObject({ status })
+
+      expect(onProjectRefusal).toHaveBeenCalledExactlyOnceWith('p1')
+    })
+
+    it('does not report other failures, nor that the Project itself is gone', async () => {
+      const { fetch } = serve(
+        () => failure(409, 'PROJECT_MEMBER_EXISTS'),
+        () => failure(404, 'NOT_FOUND'),
+      )
+      const onProjectRefusal = vi.fn()
+      const api = createApiClient({ baseUrl: 'http://api.test', fetch, tokens, onProjectRefusal })
+
+      await expect(api.GET(listMembers, inProject)).rejects.toMatchObject({ status: 409 })
+      const project = api.GET('/api/v1/projects/{id}', { params: { path: { id: 'p1' } } })
+      await expect(project).rejects.toMatchObject({ status: 404 })
+
+      expect(onProjectRefusal).not.toHaveBeenCalled()
+    })
+  })
 })

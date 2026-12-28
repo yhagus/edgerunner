@@ -19,6 +19,15 @@ export function useTestRun(runId: string) {
     refresh,
   } = useAsyncData(`test-run-${projectId}-${runId}`, () => readLatest(runId))
 
+  // An administrator who is removed goes on reading the run, so nothing is refused.
+  const refreshProject = useProjectRefresh()
+  watch(
+    () => record.value?.canControl,
+    (canControl, couldControl) => {
+      if (couldControl && canControl === false) void refreshProject()
+    },
+  )
+
   const progress = shallowRef(noTestRunProgress)
   /** Changes whenever the results of the tests may have. */
   const resultsVersion = ref(0)
