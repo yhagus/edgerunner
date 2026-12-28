@@ -107,6 +107,23 @@ func (s *TestRunService) GetTestRunSharingEligibility(ctx context.Context, in *v
 	return result, nil
 }
 
+// GetTestRunReportPreview returns only facts suitable for the report summary.
+func (s *TestRunService) GetTestRunReportPreview(ctx context.Context, in *v1.GetTestRunRequest) (*v1.TestRunReportPreview, error) {
+	_, access := CurrentProject(ctx)
+	if access.Relationship != biz.ProjectOwner && access.Relationship != biz.ProjectMember {
+		return nil, biz.Forbidden
+	}
+	run, err := s.Runs.Find(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TestRunReportPreview{
+		Status: string(run.Status), Counts: &v1.TestRunCounts{Total: int32(run.Counts.Total), Passed: int32(run.Counts.Passed), Failed: int32(run.Counts.Failed), Flaky: int32(run.Counts.Flaky), Skipped: int32(run.Counts.Skipped)},
+		DurationMs: float64(run.Duration().Milliseconds()), StartedAt: optionalTime(run.StartedAt), FinishedAt: optionalTime(run.FinishedAt),
+		ResultsTruncated: run.ResultsTruncated, FailureCode: string(run.Failure.Code), FailureMessage: run.Failure.Code.Message(),
+	}, nil
+}
+
 func (s *TestRunService) CancelTestRun(ctx context.Context, in *v1.CancelTestRunRequest) (*v1.TestRunView, error) {
 	run, err := s.Runs.Cancel(ctx, Current(ctx).Profile, in.ProjectId, in.Id)
 	if err != nil {

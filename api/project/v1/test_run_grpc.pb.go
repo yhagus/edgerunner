@@ -23,6 +23,7 @@ const (
 	TestRunService_ListTestRuns_FullMethodName                 = "/api.project.v1.TestRunService/ListTestRuns"
 	TestRunService_GetTestRun_FullMethodName                   = "/api.project.v1.TestRunService/GetTestRun"
 	TestRunService_GetTestRunSharingEligibility_FullMethodName = "/api.project.v1.TestRunService/GetTestRunSharingEligibility"
+	TestRunService_GetTestRunReportPreview_FullMethodName      = "/api.project.v1.TestRunService/GetTestRunReportPreview"
 	TestRunService_CancelTestRun_FullMethodName                = "/api.project.v1.TestRunService/CancelTestRun"
 	TestRunService_ListTestRunResults_FullMethodName           = "/api.project.v1.TestRunService/ListTestRunResults"
 	TestRunService_ListTestRunArtifacts_FullMethodName         = "/api.project.v1.TestRunService/ListTestRunArtifacts"
@@ -72,6 +73,8 @@ type TestRunServiceClient interface {
 	ListTestRuns(ctx context.Context, in *ListTestRunsRequest, opts ...grpc.CallOption) (*ListTestRunsResponse, error)
 	GetTestRun(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error)
 	GetTestRunSharingEligibility(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*SharingEligibility, error)
+	// GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
+	GetTestRunReportPreview(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunReportPreview, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -136,6 +139,16 @@ func (c *testRunServiceClient) GetTestRunSharingEligibility(ctx context.Context,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SharingEligibility)
 	err := c.cc.Invoke(ctx, TestRunService_GetTestRunSharingEligibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *testRunServiceClient) GetTestRunReportPreview(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunReportPreview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TestRunReportPreview)
+	err := c.cc.Invoke(ctx, TestRunService_GetTestRunReportPreview_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -234,6 +247,8 @@ type TestRunServiceServer interface {
 	ListTestRuns(context.Context, *ListTestRunsRequest) (*ListTestRunsResponse, error)
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
 	GetTestRunSharingEligibility(context.Context, *GetTestRunRequest) (*SharingEligibility, error)
+	// GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
+	GetTestRunReportPreview(context.Context, *GetTestRunRequest) (*TestRunReportPreview, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -275,6 +290,9 @@ func (UnimplementedTestRunServiceServer) GetTestRun(context.Context, *GetTestRun
 }
 func (UnimplementedTestRunServiceServer) GetTestRunSharingEligibility(context.Context, *GetTestRunRequest) (*SharingEligibility, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTestRunSharingEligibility not implemented")
+}
+func (UnimplementedTestRunServiceServer) GetTestRunReportPreview(context.Context, *GetTestRunRequest) (*TestRunReportPreview, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTestRunReportPreview not implemented")
 }
 func (UnimplementedTestRunServiceServer) CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelTestRun not implemented")
@@ -380,6 +398,24 @@ func _TestRunService_GetTestRunSharingEligibility_Handler(srv interface{}, ctx c
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TestRunServiceServer).GetTestRunSharingEligibility(ctx, req.(*GetTestRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TestRunService_GetTestRunReportPreview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTestRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TestRunServiceServer).GetTestRunReportPreview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TestRunService_GetTestRunReportPreview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TestRunServiceServer).GetTestRunReportPreview(ctx, req.(*GetTestRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -496,6 +532,10 @@ var TestRunService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTestRunSharingEligibility",
 			Handler:    _TestRunService_GetTestRunSharingEligibility_Handler,
+		},
+		{
+			MethodName: "GetTestRunReportPreview",
+			Handler:    _TestRunService_GetTestRunReportPreview_Handler,
 		},
 		{
 			MethodName: "CancelTestRun",

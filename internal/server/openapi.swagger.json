@@ -4378,6 +4378,43 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/test-runs/{id}/report-preview": {
+      "get": {
+        "summary": "GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.",
+        "operationId": "TestRunService_GetTestRunReportPreview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunReportPreview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/test-runs/{id}/results": {
       "get": {
         "summary": "ListTestRunResults returns the tests in the order in which they started,\nalso while the run is going on.",
@@ -10271,6 +10308,38 @@
         "commit": {
           "type": "string",
           "description": "Empty unless resolved."
+        }
+      }
+    },
+    "v1TestRunReportPreview": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resultsTruncated": {
+          "type": "boolean"
+        },
+        "failureCode": {
+          "type": "string"
+        },
+        "failureMessage": {
+          "type": "string"
         }
       }
     },
