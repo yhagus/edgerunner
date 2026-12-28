@@ -164,7 +164,7 @@ func TestLeaseIsLostWithRedis(t *testing.T) {
 			t.Parallel()
 			stack := support.NewStack(t, nil)
 			key := "test-run:" + uuid.NewString()
-			link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+			link := newTCPLink(t, stack.Env["REDIS_ADDR"])
 			cutOff := &data.Leases{Redis: openRedis(t, stack, link.addr), TTL: leaseTTL}
 			others := &data.Leases{Redis: openRedis(t, stack, stack.Env["REDIS_ADDR"]), TTL: leaseTTL}
 			lease := acquire(t, cutOff, key, "cut off")
@@ -212,7 +212,7 @@ func TestLeaseSurvivesAShortOutage(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	key := "test-run:" + uuid.NewString()
-	link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+	link := newTCPLink(t, stack.Env["REDIS_ADDR"])
 	others := &data.Leases{Redis: openRedis(t, stack, stack.Env["REDIS_ADDR"])}
 	lease := acquire(t, &data.Leases{Redis: openRedis(t, stack, link.addr)}, key, "worker")
 	time.Sleep(500 * time.Millisecond)

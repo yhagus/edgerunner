@@ -90,7 +90,7 @@
     },
     {
       "name": "ScheduledRunService",
-      "description": "ScheduledRunService manages the cron schedules of Run Presets. A Project can\nhave 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is\nSCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.\n\nRules of a schedule:\n\n  - Its runs are ui_headless, or api_only when the preset is, and record\n    traces, videos and screenshots, whatever the preset says.\n  - A time at which the previous run has not ended is skipped.\n  - However many times passed without a worker, one run makes up for them.\n  - When the clocks change, a time that is skipped runs once, right after the\n    change, and one that is repeated runs the first time. A schedule with *\n    for the hour goes by elapsed time.\n  - The runs act for the owner, who is the user that saved the schedule last.\n    While the account is deactivated or may not launch Test Runs, no run is\n    created and last_due says why. The schedule stays enabled."
+      "description": "ScheduledRunService manages the cron schedules of Run Presets. A Project can\nhave 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is\nSCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.\n\nRules of a schedule:\n\n  - Its runs are ui_headless, or api_only when the preset is, and record\n    traces, videos and screenshots, whatever the preset says.\n  - A time at which the previous run has not ended is skipped.\n  - However many times passed without a worker, one run makes up for them.\n  - When the clocks change, a time that is skipped runs once, right after the\n    change, and one that is repeated runs the first time. A schedule with *\n    for the hour goes by elapsed time.\n  - The runs act for the owner, who is the user that saved the schedule last.\n    While the account is deactivated or may not launch Test Runs, no run is\n    created and last_due says why. The schedule stays enabled.\n  - Removing the owner from the Project suspends the schedule: it is disabled,\n    and suspension says why. It stays so when the user is invited again, until\n    somebody enables it."
     },
     {
       "name": "TargetEnvironmentService",
@@ -9722,6 +9722,19 @@
         }
       }
     },
+    "v1ScheduleSuspension": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "OWNER_REMOVED: the user the schedule acted for was removed from the Project."
+        },
+        "message": {
+          "type": "string",
+          "description": "Explains the code to a user."
+        }
+      }
+    },
     "v1ScheduledRunView": {
       "type": "object",
       "properties": {
@@ -9781,6 +9794,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "suspension": {
+          "$ref": "#/definitions/v1ScheduleSuspension",
+          "description": "Why the platform disabled the schedule; null while it is enabled, and when a\nuser paused it. Enabling it ends the suspension, other changes do not."
         }
       }
     },
@@ -10111,7 +10128,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,\nTIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, BROWSER_AUTH_STATE_DELETED,\nRUNNER_UNAVAILABLE, RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL."
+          "description": "TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,\nTIMED_OUT, CANCELLED, LAUNCHER_NOT_PERMITTED (before it started),\nENVIRONMENT_DELETED, BROWSER_AUTH_STATE_DELETED, RUNNER_UNAVAILABLE,\nRUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL."
         },
         "message": {
           "type": "string",

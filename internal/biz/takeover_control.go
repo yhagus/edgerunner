@@ -541,6 +541,10 @@ func (s *steering) finish(ctx context.Context) {
 		s.logger.WarnContext(ctx, "control of a browser not ended", "error", err) // It expires.
 	}
 	if last != nil {
+		// Something else may have ended it a moment ago, such as a revocation.
+		if current, err := s.worker.Takeovers.Current(ctx, s.run.ID); err == nil && current.Ended != nil {
+			s.takeover.Ended = current.Ended
+		}
 		s.publish(ctx, AutomationNone)
 	}
 }

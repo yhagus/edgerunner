@@ -15,9 +15,9 @@ const (
 	linkFrozen linkState = "frozen" // Connections stay open and carry nothing.
 )
 
-// redisLink is a TCP connection to Redis that a test can disturb without
+// tcpLink is a TCP connection to Redis or PostgreSQL that a test can disturb without
 // touching the server other tests use.
-type redisLink struct {
+type tcpLink struct {
 	addr, target string
 
 	mu    sync.Mutex
@@ -25,13 +25,13 @@ type redisLink struct {
 	conns []net.Conn
 }
 
-func newRedisLink(t *testing.T, target string) *redisLink {
+func newTCPLink(t *testing.T, target string) *tcpLink {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := &redisLink{addr: listener.Addr().String(), target: target, state: linkUp}
+	link := &tcpLink{addr: listener.Addr().String(), target: target, state: linkUp}
 	var running sync.WaitGroup
 	running.Go(func() {
 		for {
@@ -51,7 +51,7 @@ func newRedisLink(t *testing.T, target string) *redisLink {
 }
 
 // set changes the state of the link. Connections from before never work again.
-func (l *redisLink) set(state linkState) {
+func (l *tcpLink) set(state linkState) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.state = state
@@ -65,7 +65,7 @@ func (l *redisLink) set(state linkState) {
 }
 
 // open keeps conn until the state changes, or closes it when the link is cut.
-func (l *redisLink) open(conn net.Conn) {
+func (l *tcpLink) open(conn net.Conn) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.state == linkCut {
@@ -75,34 +75,34 @@ func (l *redisLink) open(conn net.Conn) {
 	l.conns = append(l.conns, conn)
 }
 
-func (l *redisLink) frozen() bool {
+func (l *tcpLink) frozen() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.state == linkFrozen
 }
 
-func (l *redisLink) carry(client net.Conn) {
+func (l *tcpLink) carry(client net.Conn) {
 	defer client.Close()
 	l.open(client)
-	redis, err := net.Dial("tcp", l.target)
+	server, err := net.Dial("tcp", l.target)
 	if err != nil {
 		return
 	}
-	defer redis.Close()
-	l.open(redis)
+	defer server.Close()
+	l.open(server)
 	var other sync.WaitGroup
 	other.Go(func() {
 		defer client.Close()
-		_, _ = io.Copy(linkWriter{l, client}, redis) // Either side may end it.
+		_, _ = io.Copy(linkWriter{l, client}, server) // Either side may end it.
 	})
-	_, _ = io.Copy(linkWriter{l, redis}, client)
-	redis.Close()
+	_, _ = io.Copy(linkWriter{l, server}, client)
+	server.Close()
 	other.Wait()
 }
 
 // linkWriter drops what it gets while the link is frozen.
 type linkWriter struct {
-	link *redisLink
+	link *tcpLink
 	net.Conn
 }
 

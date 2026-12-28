@@ -86,7 +86,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}
 	audit := &biz.Auditor{Repo: store, Logger: logger, Context: service.AuditContext}
 	auth := &service.AuthService{SecureCookies: cfg.AppEnv == "production", Auth: &biz.AuthUsecase{
-		Repo: store, Cache: cache, Audit: audit, Secret: []byte(cfg.JwtSecret), RequireVerified: cfg.EmailVerificationEnabled,
+		Repo: store, Cache: cache, Audit: audit, Changes: &data.AccessChanges{Redis: cache}, Secret: []byte(cfg.JwtSecret), RequireVerified: cfg.EmailVerificationEnabled,
 		AccessTTL: time.Duration(cfg.AccessTokenSeconds) * time.Second, RefreshTTL: time.Duration(cfg.RefreshTokenSeconds) * time.Second, AbsoluteTTL: time.Duration(cfg.SessionAbsoluteSeconds) * time.Second,
 	}}
 	users, roles := newUserServices(store, auth.Auth, audit)
@@ -138,10 +138,11 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	findings := newQAFindingService(cfg, store, artifacts, git, audit)
 	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
 	defer chat.close()
+	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
-		Projects: git.projects, ProjectMembers: git.members, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
+		Projects: git.projects, ProjectMembers: members, GitCredentials: git.credentials, TrackedRepositories: git.repositories, QAAssets: git.assets,
 		RepositoryExplorer: git.explorer, TargetEnvironments: git.environments, EnvironmentSecrets: newEnvironmentSecretService(store, secrets, audit),
 		Artifacts: &service.ArtifactService{Store: artifacts, Auth: auth.Auth},
 		TestRuns:  testRuns.service,
@@ -161,7 +162,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	}
 	if role != roleAPI {
 		runners.warnUnavailable(context.Background(), logger)
-		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover},
+		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover, lostAccess.StopJob()},
 			runners.sweep, chat.jobs, schedules.jobs)
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)
 		defer cleanup()
