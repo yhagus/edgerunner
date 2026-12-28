@@ -139,6 +139,7 @@ async function handleCreated(thread: ChatThread) {
         You can only read this Project, as an administrator outside it.
         {{ projectOwnerLabel(project) }}
       </p>
+      <ProjectOwnershipNotice class="shrink-0" />
       <main
         id="content"
         tabindex="-1"
