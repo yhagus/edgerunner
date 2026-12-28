@@ -889,7 +889,9 @@ in `RunnerSpec.Reservation`. Without that it can block the turn.
 ### Usage
 
 `GET /api/v1/usage` adds up the tokens, cost and duration of Chat Thread turns
-by Project, user or Chat Thread, for a period, and needs `usage:read`. Every
+by Project, user or Chat Thread, for a period, and needs `usage:read`. It covers
+the Projects that the caller owns or is a member of, and for administrators
+everything, including deleted Projects. Every
 turn that a worker started counts in the moment it ended, also when it failed or
 was cancelled. The tokens include those of an answer that was cut off. What
 Claude Code did not report is counted as unknown, never as zero. `usage_records` outlives the turn, its thread, Project and user: it keeps
