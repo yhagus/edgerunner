@@ -48,7 +48,7 @@ async function handleSubmit({ data }: FormSubmitEvent<ThreadInput>) {
     v-model:open="open"
     v-bind="dialog"
     title="New Chat Thread"
-    description="Everyone who may open this Project can read it. Your teammates can go on with it."
+    description="Only you can open it. QA Assets and Test Runs that come from it are shared with the Project."
     :ui="{ content: 'max-w-md', footer: 'justify-end' }"
   >
     <template #body>

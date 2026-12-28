@@ -11,10 +11,10 @@ export function useChatThreadList() {
   return history
 }
 
-/** Shows soon enough that a teammate started a thread, without asking the API all the time. */
+/** Shows soon enough what the user did on another device, without asking the API all the time. */
 const refreshMilliseconds = 30_000
 
-/** The Chat Threads of the open Project, those with the latest activity first. */
+/** The Chat Threads that the user has in the open Project, those with the latest activity first. */
 export function provideChatThreadList() {
   const { listThreads, projectId } = useChatThreads()
   const toast = useToast()

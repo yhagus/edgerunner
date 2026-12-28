@@ -12,8 +12,8 @@ interface AgentBrowserListeners {
 }
 
 /**
- * A Chat Thread with its turns, kept up to date by its live events. Whoever
- * watches the thread sees the same, whether they sent the turn or not.
+ * A Chat Thread with its turns, kept up to date by its live events. Every tab
+ * and device of the user shows the same, whichever of them sent the turn.
  */
 export function useChatConversation(
   threadId: string,
@@ -136,7 +136,7 @@ export function useChatConversation(
     try {
       addTurns([await sendPrompt(threadId, body)])
     } catch (failure) {
-      // Shows the turn that somebody else was faster with.
+      // Shows the turn that another tab or device was faster with.
       if (apiErrorOf(failure)?.code === 'CHAT_THREAD_BUSY') void load()
       throw failure
     }

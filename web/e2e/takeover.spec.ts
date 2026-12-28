@@ -216,8 +216,12 @@ test('sends a text and single keys, for what cannot be pasted', async ({
  * Creates a Chat Thread whose agent opens a red browser. It is busy with that until the
  * signal `opened`. It turns blue at `acted` and closes at `close`.
  */
-async function createControllableChat(adminApi: APIRequestContext, runnerDirectory: string) {
-  const chat = await createChatStage(adminApi)
+async function createControllableChat(
+  adminApi: APIRequestContext,
+  creatorApi: APIRequestContext,
+  runnerDirectory: string,
+) {
+  const chat = await createChatStage(adminApi, { creatorApi })
   const prompt = `Explore ${chat.thread.id}`
   await scriptAgentBrowser(runnerDirectory, [
     { screen: { color: red } },
@@ -243,20 +247,26 @@ async function createControllableChat(adminApi: APIRequestContext, runnerDirecto
 
 test("takes control of the agent's browser while the agent waits", async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createControllableChat(adminApi, stack.runnerDirectory)
+  const chat = await createControllableChat(adminApi, engineerApi, stack.runnerDirectory)
   const page = await signIn('qa_engineer', chat.path)
-  const viewer = await signIn('viewer', chat.path)
   await chat.sendPrompt(chat.prompt)
   await chat.signal('opened')
 
   const preview = livePreview(page, agentBrowser)
   await expectScreen(preview, red)
+  // The conversation is private, but every member can watch the Test Run.
+  const runPath = await preview
+    .getByRole('link', { name: 'Open its Test Run' })
+    .getAttribute('href')
+  const viewer = await signIn('viewer', runPath ?? '')
+  await expectScreen(livePreview(viewer), red)
   await preview.getByRole('button', { name: 'Take control' }).click()
   await expect(preview).toContainText('You have control. The agent waits')
-  await expect(livePreview(viewer, agentBrowser)).toContainText('Quinn Engineer has control.')
+  await expect(livePreview(viewer)).toContainText('Quinn Engineer has control.')
   const input = await followScreenInput(stack.runnerDirectory)
   await preview.locator('canvas').click()
   await page.keyboard.type('ok')
@@ -274,11 +284,11 @@ test("takes control of the agent's browser while the agent waits", async ({
   await preview.getByRole('link', { name: 'Open its Test Run' }).click()
   const question = page.getByRole('dialog', { name: 'Hand control back?' })
   await question.getByRole('button', { name: 'Cancel' }).click()
-  await expect(livePreview(viewer, agentBrowser)).toContainText('Quinn Engineer has control.')
+  await expect(livePreview(viewer)).toContainText('Quinn Engineer has control.')
 
   await chat.signal('acted')
   await preview.getByRole('button', { name: 'Hand back' }).click()
-  await expectScreen(livePreview(viewer, agentBrowser), blue)
+  await expectScreen(livePreview(viewer), blue)
   await chat.signal('close')
   await expect(preview).toBeHidden()
   await forgetAgentBrowser(stack.runnerDirectory)
@@ -286,41 +296,43 @@ test("takes control of the agent's browser while the agent waits", async ({
 
 test("follows control of the agent's browser with the events of the chat alone", async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
-  const chat = await createControllableChat(adminApi, stack.runnerDirectory)
+  const chat = await createControllableChat(adminApi, engineerApi, stack.runnerDirectory)
   const holder = await signIn('qa_engineer', chat.path)
-  const viewer = await signIn('viewer')
+  const otherDevice = await signIn('qa_engineer')
   const followed: string[] = []
-  viewer.on('request', (request) => {
+  otherDevice.on('request', (request) => {
     const { pathname } = new URL(request.url())
     if (pathname.endsWith('/event-links')) followed.push(pathname)
   })
-  await viewer.goto(chat.path)
+  await otherDevice.goto(chat.path)
   await chat.sendPrompt(chat.prompt)
   const holderPreview = livePreview(holder, agentBrowser)
-  const viewerPreview = livePreview(viewer, agentBrowser)
+  const otherPreview = livePreview(otherDevice, agentBrowser)
   await expectScreen(holderPreview, red)
-  await expectScreen(viewerPreview, red)
+  await expectScreen(otherPreview, red)
 
-  const pausing = 'Quinn Engineer has control. The agent waits after the step that is under way.'
+  const watching = 'You have control in another tab. This one only watches.'
+  const pausing = `${watching} The agent waits after the step that is under way.`
   await holderPreview.getByRole('button', { name: 'Take control' }).click()
-  await expect(viewerPreview).toContainText(pausing)
-  await viewer.reload()
-  await expect(viewerPreview).toContainText(pausing)
+  await expect(otherPreview).toContainText(pausing)
+  await otherDevice.reload()
+  await expect(otherPreview).toContainText(pausing)
   await chat.signal('opened')
-  await expect(viewerPreview).toContainText('Quinn Engineer has control. The agent waits.')
+  await expect(otherPreview).toContainText(`${watching} The agent waits.`)
 
   await holderPreview.getByRole('button', { name: 'Hand back' }).click()
-  await expect(viewerPreview).toContainText('Quinn Engineer handed control back.')
-  await viewer.reload()
-  await expect(viewerPreview).toContainText('Quinn Engineer handed control back.')
+  await expect(otherPreview).toContainText('You handed control back.')
+  await otherDevice.reload()
+  await expect(otherPreview).toContainText('You handed control back.')
   expect(new Set(followed)).toEqual(new Set([`${chat.apiPath}/event-links`]))
 
   await chat.signal('acted')
   await chat.signal('close')
-  await expect(viewerPreview).toBeHidden()
+  await expect(otherPreview).toBeHidden()
   await forgetAgentBrowser(stack.runnerDirectory)
 })
 
