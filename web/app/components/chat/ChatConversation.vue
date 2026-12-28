@@ -14,7 +14,7 @@ const emit = defineEmits<{
   deleted: []
 }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const toast = useToast()
 const { deleteThread, projectId } = useChatThreads()
 const {

@@ -11,7 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{ delete: [] }>()
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { launchPreset } = useRunPresets()
 const headingId = useId()
 

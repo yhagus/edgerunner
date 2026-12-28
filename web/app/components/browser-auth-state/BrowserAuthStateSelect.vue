@@ -4,7 +4,7 @@ const props = defineProps<{ environmentId: string }>()
 /** Null for none. The ID is empty when the chosen one was deleted. */
 const chosen = defineModel<ChosenAuthState | null>({ required: true })
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listAuthStates } = useBrowserAuthStates()
 
 const { data: states, error } = useAsyncData(

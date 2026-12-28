@@ -5,7 +5,7 @@ import type { TableColumn } from '@nuxt/ui'
 const pageSize = 20
 
 const route = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listFindings, projectId } = useQaFindings()
 
 // The URL holds the filters and page, so that a reload or link restores them.

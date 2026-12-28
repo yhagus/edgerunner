@@ -13,7 +13,7 @@ const pageSize = 50
 const refreshIntervalMilliseconds = 3_000
 
 const { listResults, projectId } = useTestRuns()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const status = ref<TestResultStatus>()
 const page = ref(1)

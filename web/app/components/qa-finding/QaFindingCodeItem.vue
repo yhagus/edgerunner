@@ -2,7 +2,7 @@
 /** Lines of code as they were when the finding was saved, with a link to them at that commit. */
 const props = defineProps<{ reference: QaFindingCodeReference }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { hasRef, linkTo } = useRepositoryExplorer(props.reference.repositoryId)
 
 const { repositoryId, commit } = props.reference

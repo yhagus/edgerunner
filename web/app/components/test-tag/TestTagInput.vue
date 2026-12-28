@@ -2,7 +2,7 @@
 /** Chooses the tags that tests need for a Test Run. Suggests known ones and takes any other. */
 const tags = defineModel<string[]>({ required: true })
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listTags, projectId } = useScenarios()
 // Without the suggestions, the user types the tags.
 const { data: knownTags } = useAsyncData(`test-tag-suggestions-${projectId}`, async () =>

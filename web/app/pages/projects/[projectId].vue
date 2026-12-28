@@ -4,8 +4,9 @@ import { unwrap } from '~/api/api-client'
 definePageMeta({ permission: 'projects:read', projectWorkspace: true })
 
 const api = useApi()
+const route = useRoute()
 // Another Project renders this page anew, so its ID is fixed.
-const id = String(useRoute().params.projectId)
+const id = String(route.params.projectId)
 
 const {
   data: project,
@@ -15,12 +16,28 @@ const {
   unwrap(api.GET('/api/v1/projects/{id}', { params: { path: { id } } })),
 )
 provideProject(project)
+
+/** The global middleware knows only the roles of the user, not their access to this Project. */
+const mayOpenPage = computed(() =>
+  route.matched.every(
+    ({ meta: { permission } }) =>
+      !permission || !project.value || hasProjectPermission(project.value, permission),
+  ),
+)
 useHead({ title: () => project.value?.name ?? 'Project' })
 </script>
 
 <template>
   <ProjectWorkspace v-if="project">
-    <NuxtPage />
+    <NuxtPage v-if="mayOpenPage" />
+    <UEmpty
+      v-else
+      variant="naked"
+      class="flex-1"
+      icon="i-lucide-lock"
+      title="You do not have access to this page"
+      description="Your access to this Project does not include it."
+    />
   </ProjectWorkspace>
   <main v-else id="content" tabindex="-1" class="flex-1 space-y-4 p-4 sm:p-6 outline-none">
     <UButton

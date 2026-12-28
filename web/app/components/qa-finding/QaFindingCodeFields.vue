@@ -5,7 +5,7 @@ const references = defineModel<LinkedCode[]>({ required: true })
 /** The API's limit, see api/project/v1/qa_finding.proto. */
 const maxReferences = 20
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 function handleAdd(reference: LinkedCode) {
   references.value = [...references.value, reference]

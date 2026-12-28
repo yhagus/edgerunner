@@ -12,7 +12,7 @@ definePageMeta({
 const historyName = 'projects-projectId-test-runs'
 
 const route = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { projectId } = useTestRuns()
 
 const lists = [

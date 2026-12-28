@@ -16,7 +16,8 @@ const model = defineModel<string | undefined>('model', { required: true })
 const isSlowMotion = defineModel<boolean>('slowMotion', { required: true })
 
 const project = useProject()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
+const { can: canOutsideProjects } = usePermissions()
 const environmentItems = computed(() =>
   (props.environments ?? []).map(({ id, name }) => ({ value: id, label: name })),
 )
@@ -99,7 +100,11 @@ const settingsSummary = computed(() =>
             <UButton
               v-if="authProfiles?.length === 0"
               to="/account/auth-profiles"
-              :label="can('personal_auth_profiles:create') ? 'Add auth profile' : 'Auth profiles'"
+              :label="
+                canOutsideProjects('personal_auth_profiles:create')
+                  ? 'Add auth profile'
+                  : 'Auth profiles'
+              "
               icon="i-lucide-key-round"
               color="neutral"
               variant="subtle"

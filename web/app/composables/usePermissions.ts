@@ -1,7 +1,8 @@
 import type { Permission } from '~/utils/permission'
 
 /**
- * What the current user may do. Always ask for a permission, never for a
+ * What the roles of the current user grant. Inside a Project, use
+ * `useProjectPermissions()` instead. Always ask for a permission, never for a
  * role: administrators can change what each role grants.
  *
  *     const { can } = usePermissions()

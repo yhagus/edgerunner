@@ -9,7 +9,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ directory: [tree: GitTree] }>()
 const { linkTo, permalink, readPath, readTree } = useRepositoryExplorer(props.repositoryId)
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const projectId = useProject().value.id
 const { commitSha } = props.root
 const path = props.view.path ?? ''

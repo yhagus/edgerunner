@@ -5,7 +5,7 @@ definePageMeta({ permission: 'qa_assets:read' })
 const pageSize = 20
 
 const route = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { linkTo } = useQaAssets()
 const { listScenarios, listAllTestSpecs, projectId } = useScenarios()
 

@@ -2,7 +2,7 @@
 /** Where a QA Finding was found, and the Test Run and Test Artifacts that show it. */
 const props = defineProps<{ finding: QaFinding }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const urls = computed(() => {
   const { environment } = props.finding

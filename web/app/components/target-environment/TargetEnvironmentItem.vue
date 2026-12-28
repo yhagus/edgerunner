@@ -5,7 +5,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 const props = defineProps<{ environment: TargetEnvironment }>()
 const emit = defineEmits<{ edit: []; delete: [] }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 
 const path = computed(

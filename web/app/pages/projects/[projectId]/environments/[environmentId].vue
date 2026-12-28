@@ -5,7 +5,7 @@ const emit = defineEmits<{ edit: [] }>()
 
 definePageMeta({ permission: 'target_environments:read' })
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 </script>
 
 <template>

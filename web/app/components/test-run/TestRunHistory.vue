@@ -8,7 +8,7 @@ const pageSize = 20
 const pollIntervalMilliseconds = 5_000
 
 const route = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listRuns, projectId } = useTestRuns()
 
 // The URL holds the filters and page, so that a reload or link restores them.
