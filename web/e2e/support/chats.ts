@@ -89,11 +89,9 @@ export async function createChatStage(
       expect(sent.status(), await sent.text()).toBe(201)
       return sent.json()
     },
-    /** Waits until no turn is active any more. */
-    async waitUntilIdle() {
-      await expect
-        .poll(async () => (await (await creatorApi.get(apiPath)).json()).activeTurn)
-        .toBeNull()
+    /** Waits until no turn is active any more. `api` belongs to the current creator. */
+    async waitUntilIdle(api = creatorApi) {
+      await expect.poll(async () => (await (await api.get(apiPath)).json()).activeTurn).toBeNull()
     },
   }
 }

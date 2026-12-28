@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { askProjectOwner } from '../../app/utils/project-access'
+import { askProjectOwner, projectOwnerLabel } from '../../app/utils/project-access'
 
 type Project = Parameters<typeof askProjectOwner>[0]
 
@@ -33,4 +33,14 @@ test('does not tell owners whose role is too narrow to ask themselves', () => {
   expect(askProjectOwner({ ...sharedProject, access }, 'add one')).toBe(
     'Your role does not allow you to add one. An administrator can change it.',
   )
+})
+
+test('labels a Project with its owner', () => {
+  expect(projectOwnerLabel(sharedProject)).toBe('Owner: Olive Owner')
+})
+
+test('labels an owner whose account is deactivated differently from a missing one', () => {
+  const unresolved = { ...sharedProject, ownershipUnresolved: true }
+  expect(projectOwnerLabel(unresolved)).toBe('Owner: Olive Owner (account deactivated)')
+  expect(projectOwnerLabel({ ...unresolved, owner: null })).toBe('No owner')
 })

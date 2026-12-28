@@ -30,9 +30,12 @@ const { profile } = useSession()
 const suspensionText = computed(() => {
   const { owner, suspension } = props.schedule
   if (!suspension) return undefined
+  const isOwn = owner?.id === profile.value?.id
+  const who = isOwn ? 'you were' : `${owner?.name ?? deletedUserName} was`
+  if (suspension.code === 'OWNER_WITHOUT_ACCESS')
+    return `The Project became private, and ${who} not a member.`
   if (suspension.code !== 'OWNER_REMOVED') return suspension.message
-  if (owner?.id === profile.value?.id) return 'You were removed from the Project.'
-  return `${owner?.name ?? deletedUserName} was removed from the Project.`
+  return isOwn ? 'You were removed from the Project.' : `${who} removed from the Project.`
 })
 const suspensionAdvice = mayTakeOver
   ? 'Switch it on to let it use your permission from then on. Its next Test Runs are yours.'

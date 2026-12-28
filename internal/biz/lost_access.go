@@ -12,6 +12,8 @@ import (
 const (
 	// lostWorkInterval is how often work is looked for that a revocation missed.
 	lostWorkInterval = 15 * time.Second
+	// lostWorkGrace is how long StopJob leaves alone what has just started.
+	lostWorkGrace = 5 * time.Second
 	// afterRevokeTimeout bounds stopping what a removed member has going on while
 	// the request that removed them waits.
 	afterRevokeTimeout = 10 * time.Second
@@ -61,8 +63,8 @@ type LostAccess struct {
 // Call it once the user has lost their membership. An empty projectID or userID
 // stands for all, but then live connections end only with their next check.
 // Calling it again does no harm. StopJob stops the running turns and Test Runs
-// that it missed because of an error, and queued ones do not start. It leaves schedules alone, because a revocation suspends
-// them in its own transaction.
+// that it missed because of an error, and queued ones do not start. It leaves
+// schedules alone, because a revocation suspends them in its own transaction.
 func (l LostAccess) StopWork(ctx context.Context, projectID, userID string) error {
 	var announced error
 	if userID != "" {
@@ -96,16 +98,18 @@ func (l LostAccess) stop(ctx context.Context, work ActiveWork) error {
 }
 
 // StopJob stops running turns and runs that nothing stopped when their users
-// were removed, for example because the process died. Queued ones find out by
-// themselves before they start, and then say why they did not.
+// were removed, for example because the process died. Queued ones, and those that
+// count as running but still check whether they may start, find out by themselves
+// and then say why they did not.
 func (l LostAccess) StopJob() PeriodicJob {
 	return PeriodicJob{Name: "lost_access.stop", Every: lostWorkInterval, Run: func(ctx context.Context) error {
 		work, err := l.Repo.OutsiderWork(ctx, "", "")
 		if err != nil {
 			return fmt.Errorf("list the work of removed members: %w", err)
 		}
-		work.Turns = slices.DeleteFunc(work.Turns, func(t ChatTurn) bool { return t.Status == ChatTurnQueued })
-		work.Runs = slices.DeleteFunc(work.Runs, func(r TestRun) bool { return r.Status == TestRunQueued })
+		starting := func(started *time.Time) bool { return started == nil || time.Since(*started) < lostWorkGrace }
+		work.Turns = slices.DeleteFunc(work.Turns, func(t ChatTurn) bool { return starting(t.StartedAt) })
+		work.Runs = slices.DeleteFunc(work.Runs, func(r TestRun) bool { return starting(r.StartedAt) })
 		return l.stop(ctx, work)
 	}}
 }
