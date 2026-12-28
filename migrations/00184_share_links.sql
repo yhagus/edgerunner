@@ -9,6 +9,9 @@ CREATE TABLE share_links (
     revision text NOT NULL,
     report jsonb NOT NULL,
     expires_at timestamptz,
+    view_count bigint NOT NULL DEFAULT 0,
+    first_viewed_at timestamptz,
+    last_viewed_at timestamptz,
     revoked boolean NOT NULL DEFAULT false
 );
 CREATE INDEX share_links_source_idx ON share_links(project_id, test_run_id);

@@ -67,6 +67,11 @@ type requestInfoKey struct{}
 // browser controls reject or no route matches are observed too.
 func (o Observer) http(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/shared-reports/") {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+		}
 		started := time.Now()
 		id := telemetry.AcceptRequestID(r.Header.Get(requestIDHeader))
 		w.Header().Set(requestIDHeader, id)

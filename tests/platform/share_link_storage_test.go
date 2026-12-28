@@ -1,6 +1,8 @@
 package platform_test
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,8 +27,21 @@ func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	first := biz.StoredShareLink{ID: "first", SnapshotID: "first-snapshot", ProjectID: tr.project.ID, TestRunID: run.ID, PublisherID: tr.account.ID, InternalName: "client", Revision: draft.Revision, Report: biz.PublishedTestRunReport{Title: "First report", PublishedAt: now}}
-	if err := store.CreateShareLink(t.Context(), first); err != nil {
+	expiry := now.Add(7 * 24 * time.Hour)
+	source, err := store.TestRun(t.Context(), tr.project.ID, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedDraft, err := store.PublicationDraft(t.Context(), tr.project.ID, run.ID, tr.account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, ok := biz.NewPublishedTestRunReport(source, storedDraft, draft.Revision, now)
+	if !ok {
+		t.Fatal("could not create reviewed report")
+	}
+	first := biz.StoredShareLink{ID: "first", SnapshotID: "first-snapshot", ProjectID: tr.project.ID, TestRunID: run.ID, PublisherID: tr.account.ID, InternalName: "client", Revision: draft.Revision, ReviewedWarnings: "[]", Report: report, ExpiresAt: &expiry}
+	if err := store.CreateShareLink(t.Context(), first, nil); err != nil {
 		t.Fatal(err)
 	}
 	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "First report", "internalName": "developer"}).Want(t, 200, &draft)
@@ -36,7 +51,7 @@ func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
 	second.ID = "second"
 	second.SnapshotID = "second-snapshot"
 	second.InternalName = "developer"
-	if err := store.CreateShareLink(t.Context(), second); err != nil {
+	if err := store.CreateShareLink(t.Context(), second, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.ShareLink(t.Context(), first.ID)
@@ -47,11 +62,162 @@ func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
 		t.Fatalf("stored link = %+v", got)
 	}
 	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Changed"}).Want(t, 200, nil)
-	if err := store.CreateShareLink(t.Context(), first); err == nil {
+	if err := store.CreateShareLink(t.Context(), first, nil); err == nil {
 		t.Fatal("stale review accepted")
 	}
 	got, err = store.ShareLink(t.Context(), second.ID)
 	if err != nil || got.Report.Title != "First report" {
 		t.Fatalf("snapshot changed: %+v, %v", got, err)
+	}
+}
+
+func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "publish")
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Reviewed", "internalName": "client"}).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	since := support.AuditClock()
+	var result struct{ URL, Id string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &result)
+	if result.URL == "" {
+		t.Fatal("missing share URL")
+	}
+	store, err := data.NewStore(stack.OpenDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := result.URL[strings.LastIndex(result.URL, "/")+1:]
+	if _, err := store.RecipientShareLink(t.Context(), id, time.Now().UTC(), false); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.ShareLink(t.Context(), id)
+	if err != nil || before.ViewCount != 0 {
+		t.Fatalf("preview counted as view: %+v, %v", before, err)
+	}
+	var recipient struct{ Title, Status string }
+	response := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+id, "", nil)
+	response.Want(t, 200, &recipient)
+	if bytes.Contains(response.Body, []byte("client")) || bytes.Contains(response.Body, []byte(run.ID)) || bytes.Contains(response.Body, []byte(tr.project.ID)) {
+		t.Fatal("recipient body includes private details")
+	}
+	if response.Header.Get("Referrer-Policy") != "no-referrer" || response.Header.Get("X-Robots-Tag") == "" || response.Header.Get("Cache-Control") != "no-store" {
+		t.Fatal("missing recipient privacy headers")
+	}
+
+	if recipient.Title != "Reviewed" || recipient.Status == "" {
+		t.Fatalf("recipient report = %+v", recipient)
+	}
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/invalid", "", nil).Want(t, 404, nil)
+	after, err := store.ShareLink(t.Context(), id)
+	if err != nil || after.ViewCount != 1 || after.FirstViewedAt == nil || after.LastViewedAt == nil {
+		t.Fatalf("recipient view not recorded: %+v, %v", after, err)
+	}
+
+	var managed struct{ ExpiresAt string }
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID+"/shared-reports/"+result.Id, tr.account.AccessToken, map[string]any{"expiryDays": 30}).Want(t, 200, &managed)
+	if managed.ExpiresAt == "" {
+		t.Fatal("missing updated expiry")
+	}
+	if _, err := stack.OpenDB(t).ExecContext(t.Context(), "UPDATE share_links SET expires_at = $1 WHERE id = $2", time.Now().Add(-time.Hour), id); err != nil {
+		t.Fatal(err)
+	}
+	expired := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+id, "", nil)
+	expired.Want(t, 404, nil)
+	invalid := env.srv.Do(t, "GET", "/api/v1/shared-reports/invalid", "", nil)
+	if !bytes.Equal(expired.Body, invalid.Body) {
+		t.Fatal("expired and invalid responses differ")
+	}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID+"/shared-reports/"+result.Id, tr.account.AccessToken, map[string]any{"expiryDays": 7}).Want(t, 200, nil)
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+id, "", nil).Want(t, 200, nil)
+	wantEvents := map[string]bool{"share_link.create": false, "share_link.publish": false, "share_link.expiry_change": false}
+	for _, event := range stack.State.AuditEvents(t, since) {
+		if _, ok := wantEvents[event.Action]; !ok {
+			continue
+		}
+		if event.Actor != tr.account.ID || event.Target != result.Id || strings.Contains(event.Details, id) || strings.Contains(event.Target, id) {
+			t.Fatalf("unsafe audit event: %+v", event)
+		}
+		wantEvents[event.Action] = true
+	}
+	for action, seen := range wantEvents {
+		if !seen {
+			t.Fatalf("missing audit event %s", action)
+		}
+	}
+	settings := sharingSettings{Enabled: false, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	link, err := store.ShareLink(t.Context(), id)
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+id, "", nil).Want(t, 404, nil)
+	if err != nil || !link.Revoked {
+		t.Fatalf("disabling sharing did not revoke link: %+v, %v", link, err)
+	}
+	settings.Enabled = true
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Changed"}).Want(t, 200, nil)
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 409, nil)
+	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	var replacement struct{ URL string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &replacement)
+	replacementToken := replacement.URL[strings.LastIndex(replacement.URL, "/")+1:]
+	if _, err := stack.OpenDB(t).ExecContext(t.Context(), "DELETE FROM test_runs WHERE id = $1", run.ID); err != nil {
+		t.Fatal(err)
+	}
+	removed := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+replacementToken, "", nil)
+	removed.Want(t, 404, nil)
+	if !bytes.Equal(removed.Body, invalid.Body) {
+		t.Fatal("deleted and invalid responses differ")
+	}
+}
+
+func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "remove-publisher")
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 30}}).Want(t, 200, nil)
+	member := tr.member(t, env.srv.NewAccount(t, biz.RoleQAEngineer))
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	var result struct{ URL string }
+	env.srv.Do(t, "PUT", path, member.AccessToken, map[string]any{"title": "Reviewed"}).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", member.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 90}).Want(t, 403, nil)
+	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 0}).Want(t, 403, nil)
+	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &result)
+	token := result.URL[strings.LastIndex(result.URL, "/")+1:]
+	response := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
+	response.Want(t, 200, nil)
+	role, ok := stack.State.Role(t, biz.RoleQAEngineer)
+	if !ok {
+		t.Fatal("missing role")
+	}
+	stack.State.ReplaceGrants(t, biz.RoleQAEngineer, "projects:read")
+	unavailable := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
+	unavailable.Want(t, 404, nil)
+	invalid := env.srv.Do(t, "GET", "/api/v1/shared-reports/invalid", "", nil)
+	invalid.Want(t, 404, nil)
+	if !bytes.Equal(unavailable.Body, invalid.Body) {
+		t.Fatal("unavailable responses differ")
+	}
+	stack.State.ReplaceGrants(t, biz.RoleQAEngineer, role.Permissions...)
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil).Want(t, 200, nil)
+	env.srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	tr.member(t, member)
+	store, err := data.NewStore(stack.OpenDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := result.URL[strings.LastIndex(result.URL, "/")+1:]
+	link, err := store.ShareLink(t.Context(), id)
+	if err != nil || !link.Revoked {
+		t.Fatalf("removed publisher link revived: %+v, %v", link, err)
 	}
 }

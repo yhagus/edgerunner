@@ -5,8 +5,10 @@ import "time"
 // StoredShareLink is a private record and is not a recipient response.
 type StoredShareLink struct {
 	ID, SnapshotID, ProjectID, TestRunID, PublisherID string
-	InternalName, Revision                            string
+	InternalName, Revision, ReviewedWarnings          string
 	Report                                            PublishedTestRunReport
+	FirstViewedAt, LastViewedAt                       *time.Time
+	ViewCount                                         int64
 	ExpiresAt                                         *time.Time
 	Revoked                                           bool
 }

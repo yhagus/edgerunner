@@ -77,6 +77,9 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
+		if err := tx.Model(&shareLink{}).Where("project_id = ? AND publisher_id = ?", projectID, userID).Update("revoked", true).Error; err != nil {
+			return err
+		}
 		return suspendScheduledRuns(tx, projectID, userID)
 	})
 }

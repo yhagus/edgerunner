@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,13 +17,20 @@ import (
 // TestRunService serves the Test Runs of a Project.
 type TestRunService struct {
 	v1.UnimplementedTestRunServiceServer
-	Runs         biz.TestRunUsecase
-	Auth         *biz.AuthUsecase
-	Chats        biz.ChatThreadOwners
-	Projects     biz.ProjectRepo
-	Drafts       biz.PublicationDraftRepo
-	Environments biz.TargetEnvironmentRepo
-	Secrets      biz.EnvironmentSecretUsecase
+	Runs     biz.TestRunUsecase
+	Auth     *biz.AuthUsecase
+	Chats    biz.ChatThreadOwners
+	Projects biz.ProjectRepo
+	Drafts   biz.PublicationDraftRepo
+	Shares   interface {
+		CreateShareLink(context.Context, biz.StoredShareLink, *biz.SecretCipher) error
+		RecipientShareLink(context.Context, string, time.Time, bool) (biz.StoredShareLink, error)
+		ChangeShareLinkExpiry(context.Context, string, string, string, int32, time.Time) (*time.Time, error)
+	}
+	WebAppURL            string
+	PublicReportsEnabled bool
+	Environments         biz.TargetEnvironmentRepo
+	Secrets              biz.EnvironmentSecretUsecase
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
@@ -184,6 +194,84 @@ func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *
 		return nil, biz.DraftChanged
 	}
 	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id})
+}
+
+// PublishTestRunReport freezes the reviewed draft after rechecking current policy.
+func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.PublishTestRunReportRequest) (*v1.PublishTestRunReportResponse, error) {
+	if !s.PublicReportsEnabled {
+		return nil, biz.Forbidden
+	}
+	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	run, err := s.Runs.Find(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	draft, err := s.Drafts.PublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	checker := biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}
+	issues, err := checker.Check(ctx, in.ProjectId, draft)
+	if err != nil {
+		return nil, err
+	}
+	if draft.Revision != in.Revision || !draft.ReviewMatches(issues) {
+		return nil, biz.DraftChanged
+	}
+	projects, err := s.Projects.Projects(ctx, in.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	if len(projects) != 1 {
+		return nil, biz.NotFound
+	}
+	_, access := CurrentProject(ctx)
+	now := time.Now().UTC()
+	expires, ok := biz.ShareExpiry(projects[0].SharingSettings, in.ExpiryDays, access.Relationship == biz.ProjectOwner, now)
+	if !ok {
+		return nil, biz.Forbidden
+	}
+	report, ok := biz.NewPublishedTestRunReport(run, draft, in.Revision, now)
+	if !ok {
+		return nil, biz.DraftChanged
+	}
+	var token [32]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return nil, err
+	}
+	id := base64.RawURLEncoding.EncodeToString(token[:])
+	link := biz.StoredShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
+	if err := s.Shares.CreateShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+		return nil, err
+	}
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + id, Id: link.SnapshotID, ExpiresAt: optionalTime(expires)}, nil
+}
+
+// ChangeShareLinkExpiry applies the current Project policy to an owned link.
+func (s *TestRunService) ChangeShareLinkExpiry(ctx context.Context, in *v1.ChangeShareLinkExpiryRequest) (*v1.ChangeShareLinkExpiryResponse, error) {
+	expiry, err := s.Shares.ChangeShareLinkExpiry(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.ExpiryDays, time.Now().UTC())
+	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.Id, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ChangeShareLinkExpiryResponse{ExpiresAt: optionalTime(expiry)}, nil
+}
+
+// GetSharedTestRunReport exposes only the current, allowlisted Snapshot.
+func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetSharedTestRunReportRequest) (*v1.SharedTestRunReport, error) {
+	if !s.PublicReportsEnabled {
+		return nil, biz.NotFound
+	}
+	link, err := s.Shares.RecipientShareLink(ctx, in.Token, time.Now().UTC(), true)
+	if err != nil {
+		return nil, biz.NotFound
+	}
+	r := link.Report
+	return &v1.SharedTestRunReport{Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
 }
 
 // Do not echo blocked text in API responses, even to the publisher.

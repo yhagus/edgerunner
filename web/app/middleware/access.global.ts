@@ -1,5 +1,6 @@
 /** Enforces what each page declares in `definePageMeta`: `permission` or `signedOutOnly`. */
 export default defineNuxtRouteMiddleware(async (to) => {
+  if (to.meta.public) return
   const { profile, restore } = useSession()
   const { can } = usePermissions()
   try {
