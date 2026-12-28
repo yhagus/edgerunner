@@ -96,11 +96,14 @@ func FindProjectAccess(ctx context.Context, repo ProjectAccessReader, user Profi
 
 // ProjectProfile returns the user with the permissions they have now in the
 // Project, for work that goes on without them. It returns NotFound when the
-// user or the Project is gone, or the user has no access.
+// user or the Project is gone, the user is deactivated or has no access.
 func ProjectProfile(ctx context.Context, repo ProjectAccessReader, projectID, userID string) (Profile, error) {
 	user, err := repo.Profile(ctx, userID)
 	if err != nil {
 		return Profile{}, err
+	}
+	if !user.Active() {
+		return Profile{}, NotFound
 	}
 	access, err := FindProjectAccess(ctx, repo, user, projectID)
 	if err != nil {

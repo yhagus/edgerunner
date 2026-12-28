@@ -295,11 +295,6 @@ func TestTakeoverEndsByItself(t *testing.T) {
 		"lost permission": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
 			setRole(t, p, by, biz.RoleViewer)
 		}, "running", "access_lost", 403, true},
-		// They keep the oversight that administrators have of every Project.
-		"administrator removed from the Project": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
-			setRole(t, p, by, biz.RoleAdmin)
-			p.api.Unshare(t, p.project.ID, by)
-		}, "running", "access_lost", 403, true},
 		"cancelled run": {func(t *testing.T, p previewStage, run testRun, _ support.Account, _ *support.Preview) {
 			p.api.Do(t, "POST", p.path(run)+"/cancel", p.account.AccessToken, nil).Want(t, 200, nil)
 		}, "none", "run_ended", 409, false},

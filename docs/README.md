@@ -236,6 +236,27 @@ users for somebody to invite, and invites or removes members. That needs
 `projects:update` and no permission about accounts. Removing somebody ends their
 access at once and keeps what they made; another invitation gives it back.
 
+Removing a member also stops what they have going on in the Project, however it
+was launched, and nowhere else:
+
+- Their open event streams and previews end. A removed administrator keeps the
+  read-only access of administrators: Test Runs and previews, but no Chat Threads
+  and no control.
+- Their queued and running turns and Test Runs are cancelled, and they lose
+  control of a browser at once.
+- Their Scheduled Runs are [suspended](#run-presets-and-scheduled-runs), in the
+  transaction that removes the member. An invitation does not enable them again.
+
+This holds when the server dies right after the removal: turns and runs check the
+access of their user again before they start, and a worker looks every 15 seconds for
+those that go on without a membership. `biz.LostAccess.StopWork` does it all and
+can be called again.
+
+Other ways to lose access stop less. After a change of roles or a deactivation
+nothing new starts, and an open connection or the control of a browser ends within
+seconds, but a turn or run that has started goes on to its end. The same goes for a
+deleted account.
+
 `biz.NewProjectAccess` decides all of this. The server applies it to the
 `project_id` of each request before the operation runs, and
 `service.Current(ctx)` then has only the permissions that hold in the Project. An
@@ -923,6 +944,8 @@ worker executes it in a runner of its own as soon as the
   worker holds a lease in Redis while it runs. When a worker is stopped, it ends
   its runs as `WORKER_STOPPED`. When it crashes, another worker ends them as
   `WORKER_LOST` within a minute and removes their Workspaces.
+- A queued run checks again right before it starts that its owner may launch it.
+  Otherwise it ends as cancelled, `LAUNCHER_NOT_PERMITTED`.
 - The run does not see product code. The refs of the Tracked Repositories are
   recorded at the launch, and one that cannot be resolved blocks nothing.
 - The agent launches runs with `run_playwright_ui` and `run_playwright_api`.
@@ -1230,6 +1253,7 @@ look for due schedules every ten seconds.
 | The Target Environment was deleted | `ENVIRONMENT_MISSING`, until the preset has another one |
 | The Browser Auth State was deleted | `AUTH_STATE_MISSING`, until the preset has another one or none. It never runs signed out instead |
 | The Browser Auth State was replaced | The runs use the new session |
+| The owner is removed from the Project | The schedule is suspended: `enabled` is false and `suspension` says `OWNER_REMOVED`. It stays so after another invitation, until somebody enables it. One that a user paused has no `suspension` |
 | The owner is deactivated, deleted or may not launch Test Runs or use the Browser Auth State | No run, `OWNER_DEACTIVATED`, `OWNER_DELETED` or `OWNER_NOT_PERMITTED`. The schedule stays enabled and works again when the owner does, or after somebody else saves it |
 
 The owner is the user who saved the schedule last, because its runs act for that

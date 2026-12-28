@@ -569,8 +569,9 @@ func (x *TestRunEnvironment) GetApiBaseUrl() string {
 type TestRunFailure struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// TESTS_FAILED, NO_TESTS_FOUND, TEST_SPEC_NOT_FOUND, PLAYWRIGHT_FAILED,
-	// TIMED_OUT, CANCELLED, ENVIRONMENT_DELETED, BROWSER_AUTH_STATE_DELETED,
-	// RUNNER_UNAVAILABLE, RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL.
+	// TIMED_OUT, CANCELLED, LAUNCHER_NOT_PERMITTED (before it started),
+	// ENVIRONMENT_DELETED, BROWSER_AUTH_STATE_DELETED, RUNNER_UNAVAILABLE,
+	// RUNNER_LOST, WORKER_STOPPED, WORKER_LOST or INTERNAL.
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	// Explains the code to a user.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`

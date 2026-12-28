@@ -81,6 +81,33 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 	})
 }
 
+// SuspendOutsiderSchedules implements biz.OutsiderWorkRepo.
+func (s *Store) SuspendOutsiderSchedules(ctx context.Context, projectID, userID string) error {
+	return suspendScheduledRuns(s.db.WithContext(ctx), projectID, userID)
+}
+
+// OutsiderWork implements biz.OutsiderWorkRepo.
+func (s *Store) OutsiderWork(ctx context.Context, projectID, userID string) (biz.ActiveWork, error) {
+	db := s.db.WithContext(ctx)
+	var active []chatTurn
+	err := outsiders(turns(db), "chat_threads.project_id", "chat_turns.user_id", projectID, userID).
+		Where("chat_turns.ended_at IS NULL").Order("chat_turns.created_at").Find(&active).Error
+	if err != nil {
+		return biz.ActiveWork{}, err
+	}
+	var runs []testRun
+	err = outsiders(db.Model(&testRun{}), "test_runs.project_id", "test_runs.launched_by", projectID, userID).
+		Where("test_runs.finished_at IS NULL").Order("test_runs.created_at").Find(&runs).Error
+	if err != nil {
+		return biz.ActiveWork{}, err
+	}
+	work := biz.ActiveWork{Runs: testRunsToBiz(runs)}
+	for _, turn := range active {
+		work.Turns = append(work.Turns, turn.entity())
+	}
+	return work, nil
+}
+
 // InvitableUsers implements biz.ProjectMemberRepo.
 func (s *Store) InvitableUsers(ctx context.Context, projectID, search string, limit int) ([]biz.User, error) {
 	var rows []user

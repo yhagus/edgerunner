@@ -29,6 +29,13 @@ func newUserServices(store *data.Store, auth *biz.AuthUsecase, audit *biz.Audito
 	return users, roles
 }
 
+// newProjectMemberService builds the service that shares Projects, and what stops
+// the work of who is removed from one.
+func newProjectMemberService(store *data.Store, auth *biz.AuthUsecase, chats biz.ChatUsecase, runs biz.TestRunUsecase, logger *slog.Logger) (*service.ProjectMemberService, biz.LostAccess) {
+	lost := biz.LostAccess{Repo: store, Changes: auth.Changes, Chats: chats, Runs: runs, Logger: logger}
+	return &service.ProjectMemberService{Members: biz.ProjectMemberUsecase{Repo: store, Lost: lost, Audit: auth.Audit, Logger: logger}}, lost
+}
+
 // newAuthProfileServices builds the two Auth Profile services on one use case.
 func newAuthProfileServices(store *data.Store, secrets *biz.SecretCipher, audit *biz.Auditor) (*service.SharedAuthProfileService, *service.PersonalAuthProfileService) {
 	profiles := biz.AuthProfileUsecase{Repo: store, Secrets: secrets, Audit: audit}
@@ -57,7 +64,6 @@ func newEnvironmentSecretService(store *data.Store, secrets *biz.SecretCipher, a
 // mirrors in sync.
 type gitFeature struct {
 	projects     *service.ProjectService
-	members      *service.ProjectMemberService
 	credentials  *service.GitCredentialService
 	repositories *service.TrackedRepositoryService
 	assets       *service.QAAssetService
@@ -89,7 +95,6 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 	return gitFeature{
 		projects: &service.ProjectService{Projects: biz.ProjectUsecase{
 			Repo: store, Assets: assets, Mirrors: mirrors, Audit: audit, Logger: logger}},
-		members:     &service.ProjectMemberService{Members: biz.ProjectMemberUsecase{Repo: store, Audit: audit}},
 		credentials: &service.GitCredentialService{Credentials: biz.GitCredentialUsecase{Repo: store, Cipher: secrets, Audit: audit}},
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{
 			Repo: store, Credentials: store, Mirrors: mirrors, Syncs: biz.SyncRequester{Repo: store, Queue: queue},
