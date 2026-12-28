@@ -109,6 +109,8 @@ test('a removal takes away a form that is only refused when it is saved', async 
   const member = await signIn('qa_engineer', `/projects/${stage.project.id}/qa-findings/new`)
   const crashes = recordCrashes(member)
   await member.getByLabel('Title').fill('The cart loses an item')
+  await member.getByRole('combobox', { name: 'Severity' }).click()
+  await member.getByRole('option').first().click()
 
   await removeMember(adminApi, stage.project.id, roleAccounts.qa_engineer)
   await member.getByRole('button', { name: 'Create QA Finding' }).click()
