@@ -1,8 +1,10 @@
 <script setup lang="ts">
-/** Links to the Chat Thread whose agent turn made a commit. */
+/**
+ * Links to the Chat Thread that something shared came from. The API names it
+ * only to its creator, so without an ID show nothing in its place.
+ */
 defineProps<{ threadId: string }>()
 
-const { can } = useProjectPermissions()
 const projectId = useProject().value.id
 </script>
 
@@ -10,14 +12,10 @@ const projectId = useProject().value.id
   <span>
     in
     <NuxtLink
-      v-if="can('chat_threads:read')"
       :to="chatThreadLink(projectId, threadId)"
       :title="threadId"
       class="text-primary hover:underline"
       >Chat Thread <code>{{ threadId.slice(-8) }}</code></NuxtLink
     >
-    <template v-else>
-      Chat Thread <code :title="threadId">{{ threadId.slice(-8) }}</code>
-    </template>
   </span>
 </template>

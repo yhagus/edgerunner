@@ -146,6 +146,48 @@ server runs the API and workers in one process; `api` and `worker` let you
 scale them separately. Route traffic on `/readyz`, restart on `/livez`,
 and stop containers with SIGTERM (`docker stop`) so requests and jobs drain.
 
+### Upgrade to private Projects
+
+**Read this before you deploy a release with migrations 00174 to 00179 over an
+older one.** Until then every user could open every Project. Afterwards only its
+owner can, and administrators can read it. Nothing is deleted.
+
+Before the upgrade:
+
+- Tell the team. Owners have to invite their collaborators again, in each
+  Project: nobody is made a member because they worked there.
+- Choose an administrator who assigns the missing owners afterwards.
+- Back up the database, and stop the old servers and workers before you run the
+  migrations. They do not know about membership.
+
+What the migrations do:
+
+| Data | Afterwards |
+| --- | --- |
+| Projects | Belong to their creator, if the [audit records](#audit-records) prove who that is: every successful `project.create` of the Project names the same user, who has an active account and may own Projects. Records that are missing, pruned, contradictory or unusable leave the Project without an owner |
+| Scheduled Runs | Suspended with `OWNER_WITHOUT_ACCESS` when the user they act for has no access to the Project. Somebody has to enable them again, also after an invitation or a new owner |
+| Queued Test Runs and turns | Do not start when their user has no access. Those in progress are stopped |
+| Chat Threads | Private to their creator, with the turns of others in them, once the creator is the owner or a member. Those of deleted accounts stay closed to everybody |
+| Test Runs | Keep their results and launcher. One whose launcher is gone can only be read |
+
+After the upgrade an administrator assigns an owner where there is none. In the
+dashboard, **All Projects** shows them with "No owner"; open one to assign an
+owner. In the API they have `ownershipUnresolved` in
+`GET /api/v1/projects?scope=all`, which has no filter for it. With many Projects,
+list them in the database, together with those of deactivated owners:
+
+```sql
+SELECT projects.id, projects.slug, projects.name, users.email AS deactivated_owner
+FROM projects LEFT JOIN users ON users.id = projects.owner_id
+WHERE projects.owner_id IS NULL OR users.deactivated_at IS NOT NULL
+ORDER BY projects.name;
+```
+
+Rolling back 00179 changes no owner and no member, and schedules stay suspended.
+Rolling back 00174 drops all owners and members, also those chosen since. Another
+upgrade then starts from the audit records again, but leaves Projects that were
+transferred or recovered meanwhile to an administrator.
+
 ## Authentication
 
 Send the seeded email and password as JSON to `POST /api/v1/auth/login`.
@@ -223,7 +265,8 @@ with is a member like any other. Others get 404, as for an unknown ID.
 Administrators who are neither can read any Project except its Chat Threads, and
 change nothing.
 The ownership of a Project is unresolved (`ownershipUnresolved`) while it has no
-owner, because it is older than ownership or the account was deleted, and while
+owner, because the [upgrade](#upgrade-to-private-projects) could not tell who
+created it or the account was deleted, and while
 the account of its owner is deactivated. It stays open to its members and to the
 oversight of administrators.
 
@@ -655,7 +698,8 @@ ID and trace ID. Details carry only safe values such as permission names or
 changed field names, never passwords, tokens, links or Skill contents. A failed write is
 logged and never fails the request. Rows have no foreign keys, so they
 outlive the users and roles they name; nothing deletes them, so archive or
-prune old rows to suit your retention policy.
+prune old rows to suit your retention policy. Keep those of `project.create` until
+the [upgrade to private Projects](#upgrade-to-private-projects) is done.
 
 ## Continuous integration
 
@@ -1284,6 +1328,7 @@ look for due schedules every ten seconds.
 | The Browser Auth State was deleted | `AUTH_STATE_MISSING`, until the preset has another one or none. It never runs signed out instead |
 | The Browser Auth State was replaced | The runs use the new session |
 | The owner is removed from the Project | The schedule is suspended: `enabled` is false and `suspension` says `OWNER_REMOVED`. It stays so after another invitation, until somebody enables it. One that a user paused has no `suspension` |
+| The owner had no access when existing Projects [became private](#upgrade-to-private-projects) | Suspended in the same way, with `OWNER_WITHOUT_ACCESS` |
 | The owner is deactivated, deleted or may not launch Test Runs or use the Browser Auth State | No run, `OWNER_DEACTIVATED`, `OWNER_DELETED` or `OWNER_NOT_PERMITTED`. The schedule stays enabled and works again when the owner does, or after somebody else saves it |
 
 The owner is the user who saved the schedule last, because its runs act for that

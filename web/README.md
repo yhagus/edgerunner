@@ -156,8 +156,9 @@ data and call no API:
 **Test Runs.** `app/utils/test-run-link.ts` links to them:
 `testRunLink(projectId, runId)`, `testArtifactLink(projectId, runId, artifactId)`,
 `testRunsLink(projectId, { chatThreadId })`, and `newTestRunLink(projectId, {
-targetEnvironmentId, authState, mode, files, tags, retries, branchOverrides })` for the launch
-form, already filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
+targetEnvironmentId, authState, mode, files, tags, retries, slowMotionMs, capture,
+branchOverrides })` for the launch form, already filled in. With `targetEnvironmentName`
+the form can say which one to replace after it was deleted. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
 a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.
@@ -210,6 +211,11 @@ status that the action needs. `testRunControlNote` tells everybody else whose ru
 and `useBrowserAuthStates` lists, saves and deletes them. After a deletion, a Test Run
 or Run Preset has an empty ID with the old label: ask the user for another one, or
 none, and never start signed out without asking.
+
+**Private Chat Threads.** Usage, QA Assets, QA Findings and Test Runs are shared, but the
+API names a Chat Thread on them only to its creator. Show `<QaAssetChatThread>` when there
+is an ID, and nothing in its place otherwise: nobody else may learn that there was one.
+`isPrivateArtifact` marks the transcript of the agent, which is no evidence for a QA Finding.
 
 **Runners and usage.** `<RunnerWait :since>` says since when a queued turn or Test
 Run waits for a runner. `app/utils/usage.ts` words tokens and costs: use
@@ -267,8 +273,8 @@ test('...', async ({ adminApi, newGitRemote, signIn }) => {
 
 `remote.deleteBranch` takes commits away again, and `createQaFinding` from
 `e2e/support/qa-findings.ts` records a defect. `createQaAsset` and
-`commitAgentTurn` from `e2e/support/qa-assets.ts` add commits of a user and of a
-Chat Thread.
+`commitAgentTurn` from `e2e/support/qa-assets.ts` add commits of a user and of an
+agent turn from before Chat Threads were private.
 
 `apiAs(account)` calls the API as somebody other than the administrator. Tests
 that change or depend on the runner limits need a spec file with `serverSettings`

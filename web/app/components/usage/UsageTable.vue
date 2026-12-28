@@ -12,6 +12,7 @@ const props = defineProps<{
 
 const route = useRoute()
 const { can } = usePermissions()
+const { profile } = useSession()
 
 const right = 'text-end tabular-nums'
 const column = (id: string, header: string, shown = ''): TableColumn<UsageGroup> => ({
@@ -35,22 +36,37 @@ const columns = computed((): TableColumn<UsageGroup>[] => [
   column('cost', 'Cost'),
 ])
 
-const nextStep = computed(
-  () =>
-    ({
-      project: 'Choose a Project to see its users.',
-      user: 'Choose a user to see their Chat Threads.',
-      chat_thread: can('chat_threads:read') ? 'Choose a Chat Thread to open it.' : '',
-    })[props.grouping],
-)
+const hints = computed(() => {
+  if (props.grouping === 'project') return ['Choose a Project to see its users.']
+  if (props.grouping === 'user') {
+    return props.groups.some(linkOf) ? ['Choose yourself to see your Chat Threads.'] : []
+  }
+  return [
+    ...(props.groups.some(linkOf) ? ['Choose a Chat Thread to open it.'] : []),
+    ...(props.groups.some(({ id }) => !id)
+      ? ['Other Chat Threads are private to their creators, or were deleted.']
+      : []),
+  ]
+})
 
-/** Where a group leads: to a narrower grouping, or at last to the Chat Thread itself. */
-function linkOf({ id, deleted, projectId }: UsageGroup) {
+/**
+ * Where a group leads: to a narrower grouping, or at last to the Chat Thread
+ * itself. The API tells only the user's own threads apart.
+ */
+function linkOf({ id, projectId }: UsageGroup) {
   if (!id) return undefined
   const { page: _firstPageAgain, ...query } = route.query
   if (props.grouping === 'project') return { query: { ...query, group: 'user', project: id } }
-  if (props.grouping === 'user') return { query: { ...query, group: 'chat_thread', user: id } }
-  return deleted || !can('chat_threads:read') ? undefined : chatThreadLink(projectId, id)
+  if (!can('chat_threads:read')) return undefined
+  if (props.grouping === 'chat_thread') return chatThreadLink(projectId, id)
+  return id === profile.value?.id
+    ? { query: { ...query, group: 'chat_thread', user: id } }
+    : undefined
+}
+
+/** The threads of others are one group without an ID in each Project. */
+function rowIdOf({ id, projectId }: UsageGroup): string {
+  return id || `others-${projectId}`
 }
 
 function projectName(id: string): string {
@@ -65,12 +81,12 @@ function shareOfTokens({ totals }: UsageGroup): string {
 
 <template>
   <div class="space-y-2">
-    <p v-if="nextStep" class="text-sm text-muted">{{ nextStep }}</p>
+    <p v-if="hints.length > 0" class="text-sm text-muted">{{ hints.join(' ') }}</p>
     <UTable
       :data="groups"
       :columns="columns"
       :loading="isLoading"
-      :get-row-id="(group) => group.id"
+      :get-row-id="rowIdOf"
       :caption="`Usage by ${usageGroupings[grouping].label}`"
       :ui="{ td: 'align-top' }"
       class="rounded-md border border-default"

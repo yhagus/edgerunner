@@ -93,7 +93,12 @@ export function usageGroupName(
   { id, name, deleted }: Pick<UsageGroup, 'id' | 'name' | 'deleted'>,
 ): string {
   if (name) return name
-  if (!id) return 'Users deleted before their turns started'
+  if (!id) {
+    // The API adds up the threads of others with those that were deleted.
+    return grouping === 'chat_thread'
+      ? 'Other Chat Threads'
+      : 'Users deleted before their turns started'
+  }
   const { label, noun } = usageGroupings[grouping]
   const shortId = id.slice(-8)
   return deleted ? `Deleted ${noun} ${shortId}` : `${label} ${shortId}`

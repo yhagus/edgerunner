@@ -63,8 +63,16 @@ export function groupTestArtifacts(stored: readonly TestArtifact[]): TestArtifac
   ].filter((group) => group.artifacts.length > 0)
 }
 
+/**
+ * Whether it belongs to a private Chat Thread. The API lists it only to the
+ * creator of the thread, and refuses it as evidence in a QA Finding.
+ */
+export function isPrivateArtifact({ kind }: Pick<TestArtifact, 'kind'>): boolean {
+  return kind === 'agent_log'
+}
+
 /** Some files have a generic name, so this says what they are. */
 export function testArtifactTitle(artifact: TestArtifact): string {
-  if (artifact.kind === 'agent_log') return 'Agent transcript'
+  if (isPrivateArtifact(artifact)) return 'Agent transcript'
   return viewerOf(artifact) === 'report' ? 'Playwright report' : artifact.name
 }

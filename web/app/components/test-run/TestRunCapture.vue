@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** Chooses what the Test Runs of a Run Preset record. */
-const capture = defineModel<Record<keyof CaptureSettings, CaptureChoice>>({ required: true })
+/** Chooses what a Test Run, or those of a Run Preset, record. */
+const capture = defineModel<CaptureChoices>({ required: true })
 </script>
 
 <template>

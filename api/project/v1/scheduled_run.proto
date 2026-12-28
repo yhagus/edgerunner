@@ -100,6 +100,8 @@ message ScheduledRunView {
 
 message ScheduleSuspension {
   // OWNER_REMOVED: the user the schedule acted for was removed from the Project.
+  // OWNER_WITHOUT_ACCESS: they were not a member when existing Projects became
+  // private.
   string code = 1;
   // Explains the code to a user.
   string message = 2;

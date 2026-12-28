@@ -210,6 +210,8 @@ func (x *ScheduledRunView) GetSuspension() *ScheduleSuspension {
 type ScheduleSuspension struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// OWNER_REMOVED: the user the schedule acted for was removed from the Project.
+	// OWNER_WITHOUT_ACCESS: they were not a member when existing Projects became
+	// private.
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	// Explains the code to a user.
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`

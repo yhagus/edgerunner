@@ -141,12 +141,11 @@ test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) 
   const chat = await createChatStage(adminApi, { creatorApi, members: [account] })
   await chat.sendPrompt('Look at the cart')
   await chat.waitUntilIdle()
+  const found = await adminApi.get('/api/v1/users', { params: { search: account.email } })
+  const { id: userId } = (await found.json()).items[0]
   const usagePath = `/usage?project=${chat.project.id}`
   const page = await signIn('admin', `${usagePath}&group=user`)
-  const link = row(page, 'Dana Deleted').getByRole('link')
-  await link.click()
-  await expect(page).toHaveURL(/user=/)
-  const userId = new URL(page.url()).searchParams.get('user') ?? ''
+  await expect(row(page, 'Dana Deleted')).toContainText('120')
 
   const deletedThread = await creatorApi.delete(chat.apiPath)
   expect(deletedThread.status(), await deletedThread.text()).toBe(204)
@@ -156,7 +155,7 @@ test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) 
   await page.goto(`${usagePath}&group=user`)
   await expect(row(page, `Deleted user ${userId.slice(-8)}`)).toContainText('120')
   await page.goto(`${usagePath}&group=chat_thread`)
-  const threadRow = row(page, `Deleted Chat Thread ${chat.thread.id.slice(-8)}`)
+  const threadRow = row(page, 'Other Chat Threads')
   await expect(threadRow).toContainText('120')
   await expect(threadRow.getByRole('link')).toHaveCount(0)
 

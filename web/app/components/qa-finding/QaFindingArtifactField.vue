@@ -10,7 +10,9 @@ const maxArtifacts = 50
 
 const { listArtifacts } = useTestRuns()
 const { data: stored, error } = useAsyncData(`qa-finding-artifacts-${props.testRun.id}`, async () =>
-  props.testRun.available ? await listArtifacts(props.testRun.id) : [],
+  props.testRun.available
+    ? (await listArtifacts(props.testRun.id)).filter((artifact) => !isPrivateArtifact(artifact))
+    : [],
 )
 
 const chosenIds = computed(() => artifacts.value.map(({ id }) => id))
