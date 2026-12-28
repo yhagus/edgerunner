@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { roleAccounts } from './support/accounts'
 import { createChatThread } from './support/chats'
-import { changeDatabase } from './support/database'
 import { holdRequests } from './support/held-requests'
 import { createPrivateProject, createProject, shareProject } from './support/projects'
 import { expect, test } from './support/test'
@@ -172,16 +171,18 @@ test('deletes a Project for every member once the owner confirms', async ({ admi
 })
 
 test('refuses the deletion by somebody who no longer owns the Project', async ({
+  adminApi,
   apiAs,
   signIn,
-  stack,
 }) => {
-  const { id, name, slug } = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
+  const ownerApi = await apiAs(roleAccounts.qa_engineer)
+  const { id, name, slug } = await createPrivateProject(ownerApi)
+  await shareProject(ownerApi, id, roleAccounts.admin)
+  const { id: userId } = await (await adminApi.get('/api/v1/auth/me')).json()
   const page = await signIn('qa_engineer', `/projects?search=${slug}`)
   await chooseAction(page, name, 'Delete')
-  const admin = `(SELECT id FROM users WHERE email = '${roleAccounts.admin.email}')`
-  await changeDatabase(stack.database, `UPDATE projects SET owner_id = ${admin} WHERE id = '${id}'`)
-  await shareProject(id, roleAccounts.qa_engineer)
+  const transferred = await ownerApi.post(`/api/v1/projects/${id}/transfer`, { data: { userId } })
+  expect(transferred.ok(), await transferred.text()).toBe(true)
 
   const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
   await confirmation.getByRole('button', { name: 'Delete Project' }).click()
@@ -217,6 +218,7 @@ test('keeps one sidebar across project sections and on mobile', async ({ adminAp
     ['QA Assets', 'qa-assets'],
     ['QA Findings', 'qa-findings'],
     ['Environments', 'environments'],
+    ['Members', 'members'],
     ['New chat', 'chat'],
   ] as const) {
     await navigation.getByRole('link', { name: label, exact: true }).click()

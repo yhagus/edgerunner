@@ -49,6 +49,12 @@ func NewProjectAccess(user Profile, stored ProjectRelationship) ProjectAccess {
 	}
 }
 
+// MayRecoverProjects reports whether user may give a Project whose ownership is
+// unresolved to another user, whatever their relationship to it. Administrators
+// only read the Projects of others; this is the one exception. Operations
+// declare it with recovery in their access policy.
+func MayRecoverProjects(user Profile) bool { return user.Administrator() }
+
 // collaborating returns those of permissions that hold in Projects that are
 // shared with the user, administrators included: all but the ones of the owner.
 func collaborating(permissions []string) []string {

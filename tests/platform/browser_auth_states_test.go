@@ -83,9 +83,10 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	p.awaitInput(t, "the password", contains(fake.Input{Key: 'p'}, fake.Input{Key: 'e'}))
 
 	// Only the holder can save what they signed in to.
+	elsewhere := p.api.SignIn(t, biz.RoleQAEngineer)
+	p.save(t, run, elsewhere, map[string]any{"label": "theirs"}).WantError(t, 409, "TAKEOVER_HELD")
+	p.save(t, run, elsewhere, map[string]any{"label": "theirs", "takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
 	other := p.member(t, p.api.SignIn(t, biz.RoleAdmin))
-	p.save(t, run, other, map[string]any{"label": "theirs"}).WantError(t, 409, "TAKEOVER_HELD")
-	p.save(t, run, other, map[string]any{"label": "theirs", "takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
 	var saved authState
 	p.save(t, run, by, map[string]any{"label": "QA user", "takeoverId": held.TakeoverID}).Want(t, http.StatusCreated, &saved)
 	if saved.ID == "" || saved.TargetEnvironmentID != p.id || saved.Label != "QA user" || saved.Cookies != 2 || saved.Origins != 1 || saved.CapturedBy == nil || saved.CapturedBy.ID != by.ID {
@@ -93,10 +94,12 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	}
 	p.save(t, run, by, map[string]any{"label": "QA user", "takeoverId": held.TakeoverID}).WantError(t, 409, "BROWSER_AUTH_STATE_LABEL_TAKEN")
 	p.release(t, run, by, held.TakeoverID)
-	// Without a takeover, anybody who may have one can save. The ID stays.
+	// Without a takeover, any session of the Test Run Owner can save, and nobody
+	// else. The ID stays.
+	p.save(t, run, other, map[string]any{"label": "QA user", "replace": true}).WantError(t, 403, "AUTH_FORBIDDEN")
 	var replaced authState
-	p.save(t, run, other, map[string]any{"label": "QA user", "replace": true}).Want(t, http.StatusCreated, &replaced)
-	if replaced.ID != saved.ID || replaced.CapturedBy.ID != other.ID || replaced.CapturedAt == saved.CapturedAt {
+	p.save(t, run, elsewhere, map[string]any{"label": "QA user", "replace": true}).Want(t, http.StatusCreated, &replaced)
+	if replaced.ID != saved.ID || replaced.CapturedBy.ID != by.ID || replaced.CapturedAt == saved.CapturedAt {
 		t.Errorf("replaced = %+v, saved = %+v", replaced, saved)
 	}
 	p.stack.SignalRunner(t, "saved")

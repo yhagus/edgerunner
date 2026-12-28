@@ -16,7 +16,13 @@ type Project struct {
 	// Owner is nobody, with an empty ID, until an administrator assigns the
 	// Project to somebody.
 	Owner UserRef
+	// OwnerDeactivated tells that the account of the owner is deactivated.
+	OwnerDeactivated bool
 }
+
+// OwnershipUnresolved reports whether nobody can act as the owner, so that an
+// administrator may assign another one.
+func (p Project) OwnershipUnresolved() bool { return p.Owner.ID == "" || p.OwnerDeactivated }
 
 // ProjectPatch lists the changes to a Project; nil fields stay as they are.
 type ProjectPatch struct{ Slug, Name, Description *string }

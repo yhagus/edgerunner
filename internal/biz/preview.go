@@ -116,10 +116,18 @@ func (uc TestRunUsecase) Previewed(ctx context.Context, projectID, id string) (T
 	if err != nil {
 		return TestRun{}, err
 	}
-	if run.Preview == PreviewNone {
-		return TestRun{}, TestRunHasNoPreview
+	if err := run.checkPreviewed(); err != nil {
+		return TestRun{}, err
 	}
 	return run, nil
+}
+
+// checkPreviewed returns TestRunHasNoPreview for a run without a screen.
+func (r TestRun) checkPreviewed() error {
+	if r.Preview == PreviewNone {
+		return TestRunHasNoPreview
+	}
+	return nil
 }
 
 // ConnectScreen returns a connection to the screen of a run, which gives full

@@ -19,10 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProjectMemberService_ListProjectMembers_FullMethodName  = "/api.project.v1.ProjectMemberService/ListProjectMembers"
-	ProjectMemberService_InviteProjectMember_FullMethodName = "/api.project.v1.ProjectMemberService/InviteProjectMember"
-	ProjectMemberService_RevokeProjectMember_FullMethodName = "/api.project.v1.ProjectMemberService/RevokeProjectMember"
-	ProjectMemberService_ListInvitableUsers_FullMethodName  = "/api.project.v1.ProjectMemberService/ListInvitableUsers"
+	ProjectMemberService_ListProjectMembers_FullMethodName     = "/api.project.v1.ProjectMemberService/ListProjectMembers"
+	ProjectMemberService_InviteProjectMember_FullMethodName    = "/api.project.v1.ProjectMemberService/InviteProjectMember"
+	ProjectMemberService_RevokeProjectMember_FullMethodName    = "/api.project.v1.ProjectMemberService/RevokeProjectMember"
+	ProjectMemberService_ListInvitableUsers_FullMethodName     = "/api.project.v1.ProjectMemberService/ListInvitableUsers"
+	ProjectMemberService_TransferProject_FullMethodName        = "/api.project.v1.ProjectMemberService/TransferProject"
+	ProjectMemberService_ListTransferRecipients_FullMethodName = "/api.project.v1.ProjectMemberService/ListTransferRecipients"
+	ProjectMemberService_RecoverProject_FullMethodName         = "/api.project.v1.ProjectMemberService/RecoverProject"
+	ProjectMemberService_ListRecoveryRecipients_FullMethodName = "/api.project.v1.ProjectMemberService/ListRecoveryRecipients"
 )
 
 // ProjectMemberServiceClient is the client API for ProjectMemberService service.
@@ -49,6 +53,27 @@ type ProjectMemberServiceClient interface {
 	// ListInvitableUsers returns the first 10 active users by name whose name or
 	// email address contains the search text and who are not members yet.
 	ListInvitableUsers(ctx context.Context, in *ListInvitableUsersRequest, opts ...grpc.CallOption) (*ListInvitableUsersResponse, error)
+	// TransferProject makes a member the owner, and the caller a member. Chat
+	// Threads and Test Runs stay with those who made them.
+	//
+	// Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with
+	// an active account and roles that grant creating, updating and deleting
+	// Projects.
+	TransferProject(ctx context.Context, in *TransferProjectRequest, opts ...grpc.CallOption) (*TransferProjectResponse, error)
+	// ListTransferRecipients returns the first 10 members by name to whom the
+	// owner can transfer the Project.
+	ListTransferRecipients(ctx context.Context, in *ListTransferRecipientsRequest, opts ...grpc.CallOption) (*ListTransferRecipientsResponse, error)
+	// RecoverProject lets an administrator give a Project whose ownership is
+	// unresolved to a user, who need not be a member. A deactivated owner becomes
+	// a member. The administrator does not become one.
+	//
+	// Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409
+	// PROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles
+	// that grant creating, updating and deleting Projects.
+	RecoverProject(ctx context.Context, in *RecoverProjectRequest, opts ...grpc.CallOption) (*RecoverProjectResponse, error)
+	// ListRecoveryRecipients returns the first 10 users by name whose name or
+	// email address contains the search text and who can be given the Project.
+	ListRecoveryRecipients(ctx context.Context, in *ListRecoveryRecipientsRequest, opts ...grpc.CallOption) (*ListRecoveryRecipientsResponse, error)
 }
 
 type projectMemberServiceClient struct {
@@ -99,6 +124,46 @@ func (c *projectMemberServiceClient) ListInvitableUsers(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *projectMemberServiceClient) TransferProject(ctx context.Context, in *TransferProjectRequest, opts ...grpc.CallOption) (*TransferProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferProjectResponse)
+	err := c.cc.Invoke(ctx, ProjectMemberService_TransferProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectMemberServiceClient) ListTransferRecipients(ctx context.Context, in *ListTransferRecipientsRequest, opts ...grpc.CallOption) (*ListTransferRecipientsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTransferRecipientsResponse)
+	err := c.cc.Invoke(ctx, ProjectMemberService_ListTransferRecipients_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectMemberServiceClient) RecoverProject(ctx context.Context, in *RecoverProjectRequest, opts ...grpc.CallOption) (*RecoverProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoverProjectResponse)
+	err := c.cc.Invoke(ctx, ProjectMemberService_RecoverProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectMemberServiceClient) ListRecoveryRecipients(ctx context.Context, in *ListRecoveryRecipientsRequest, opts ...grpc.CallOption) (*ListRecoveryRecipientsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRecoveryRecipientsResponse)
+	err := c.cc.Invoke(ctx, ProjectMemberService_ListRecoveryRecipients_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectMemberServiceServer is the server API for ProjectMemberService service.
 // All implementations must embed UnimplementedProjectMemberServiceServer
 // for forward compatibility.
@@ -123,6 +188,27 @@ type ProjectMemberServiceServer interface {
 	// ListInvitableUsers returns the first 10 active users by name whose name or
 	// email address contains the search text and who are not members yet.
 	ListInvitableUsers(context.Context, *ListInvitableUsersRequest) (*ListInvitableUsersResponse, error)
+	// TransferProject makes a member the owner, and the caller a member. Chat
+	// Threads and Test Runs stay with those who made them.
+	//
+	// Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with
+	// an active account and roles that grant creating, updating and deleting
+	// Projects.
+	TransferProject(context.Context, *TransferProjectRequest) (*TransferProjectResponse, error)
+	// ListTransferRecipients returns the first 10 members by name to whom the
+	// owner can transfer the Project.
+	ListTransferRecipients(context.Context, *ListTransferRecipientsRequest) (*ListTransferRecipientsResponse, error)
+	// RecoverProject lets an administrator give a Project whose ownership is
+	// unresolved to a user, who need not be a member. A deactivated owner becomes
+	// a member. The administrator does not become one.
+	//
+	// Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409
+	// PROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles
+	// that grant creating, updating and deleting Projects.
+	RecoverProject(context.Context, *RecoverProjectRequest) (*RecoverProjectResponse, error)
+	// ListRecoveryRecipients returns the first 10 users by name whose name or
+	// email address contains the search text and who can be given the Project.
+	ListRecoveryRecipients(context.Context, *ListRecoveryRecipientsRequest) (*ListRecoveryRecipientsResponse, error)
 	mustEmbedUnimplementedProjectMemberServiceServer()
 }
 
@@ -144,6 +230,18 @@ func (UnimplementedProjectMemberServiceServer) RevokeProjectMember(context.Conte
 }
 func (UnimplementedProjectMemberServiceServer) ListInvitableUsers(context.Context, *ListInvitableUsersRequest) (*ListInvitableUsersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListInvitableUsers not implemented")
+}
+func (UnimplementedProjectMemberServiceServer) TransferProject(context.Context, *TransferProjectRequest) (*TransferProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferProject not implemented")
+}
+func (UnimplementedProjectMemberServiceServer) ListTransferRecipients(context.Context, *ListTransferRecipientsRequest) (*ListTransferRecipientsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTransferRecipients not implemented")
+}
+func (UnimplementedProjectMemberServiceServer) RecoverProject(context.Context, *RecoverProjectRequest) (*RecoverProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecoverProject not implemented")
+}
+func (UnimplementedProjectMemberServiceServer) ListRecoveryRecipients(context.Context, *ListRecoveryRecipientsRequest) (*ListRecoveryRecipientsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRecoveryRecipients not implemented")
 }
 func (UnimplementedProjectMemberServiceServer) mustEmbedUnimplementedProjectMemberServiceServer() {}
 func (UnimplementedProjectMemberServiceServer) testEmbeddedByValue()                              {}
@@ -238,6 +336,78 @@ func _ProjectMemberService_ListInvitableUsers_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectMemberService_TransferProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectMemberServiceServer).TransferProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectMemberService_TransferProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectMemberServiceServer).TransferProject(ctx, req.(*TransferProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectMemberService_ListTransferRecipients_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTransferRecipientsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectMemberServiceServer).ListTransferRecipients(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectMemberService_ListTransferRecipients_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectMemberServiceServer).ListTransferRecipients(ctx, req.(*ListTransferRecipientsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectMemberService_RecoverProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoverProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectMemberServiceServer).RecoverProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectMemberService_RecoverProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectMemberServiceServer).RecoverProject(ctx, req.(*RecoverProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectMemberService_ListRecoveryRecipients_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRecoveryRecipientsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectMemberServiceServer).ListRecoveryRecipients(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectMemberService_ListRecoveryRecipients_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectMemberServiceServer).ListRecoveryRecipients(ctx, req.(*ListRecoveryRecipientsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectMemberService_ServiceDesc is the grpc.ServiceDesc for ProjectMemberService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -260,6 +430,22 @@ var ProjectMemberService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListInvitableUsers",
 			Handler:    _ProjectMemberService_ListInvitableUsers_Handler,
+		},
+		{
+			MethodName: "TransferProject",
+			Handler:    _ProjectMemberService_TransferProject_Handler,
+		},
+		{
+			MethodName: "ListTransferRecipients",
+			Handler:    _ProjectMemberService_ListTransferRecipients_Handler,
+		},
+		{
+			MethodName: "RecoverProject",
+			Handler:    _ProjectMemberService_RecoverProject_Handler,
+		},
+		{
+			MethodName: "ListRecoveryRecipients",
+			Handler:    _ProjectMemberService_ListRecoveryRecipients_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -57,8 +57,8 @@ const (
 	// TakeoverDisconnected means that the holder's preview closed and did not
 	// come back in time.
 	TakeoverDisconnected TakeoverEndReason = "disconnected"
-	// TakeoverAccessLost means that the user signed out, was deactivated or
-	// lost PermissionTakeover.
+	// TakeoverAccessLost means that the user signed out, was deactivated or may
+	// not control the run any more: see TestRun.CheckControl.
 	TakeoverAccessLost TakeoverEndReason = "access_lost"
 	TakeoverRunEnded   TakeoverEndReason = "run_ended"
 )
@@ -120,13 +120,13 @@ type Takeovers interface {
 	Beat() time.Duration
 }
 
-// ClaimTakeover gives by control of the browser of a live run. viewerID is the
-// preview that gets the keyboard and the pointer, from its link. Without one
-// the automation only pauses. The errors are those of Previewed,
+// ClaimTakeover gives by control of the browser of their live run. viewerID is
+// the preview that gets the keyboard and the pointer, from its link. Without one
+// the automation only pauses. The errors are those of controlledScreen,
 // TestRunNotLive and *TakeoverHeldError.
 func (uc TestRunUsecase) ClaimTakeover(ctx context.Context, by Identity, projectID, id, viewerID string) (run TestRun, takeover Takeover, err error) {
 	defer func() { uc.auditTakeover(ctx, AuditTakeoverClaim, projectID, id, err) }()
-	if run, err = uc.controllable(ctx, projectID, id); err != nil {
+	if run, err = uc.controllable(ctx, by.Profile, projectID, id); err != nil {
 		return TestRun{}, Takeover{}, err
 	}
 	takeover, err = uc.Takeovers.Claim(ctx, id, TakeoverHolder{ID: uuid.NewString(), User: by.Profile.Ref(),
@@ -137,9 +137,20 @@ func (uc TestRunUsecase) ClaimTakeover(ctx context.Context, by Identity, project
 	return run, takeover, err
 }
 
-// controllable returns a run whose browser is there right now.
-func (uc TestRunUsecase) controllable(ctx context.Context, projectID, id string) (TestRun, error) {
-	run, err := uc.Previewed(ctx, projectID, id)
+// controlledScreen returns a run of the Project that has a screen and that by may
+// take over. It returns NotFound, Forbidden or TestRunHasNoPreview.
+func (uc TestRunUsecase) controlledScreen(ctx context.Context, by Profile, projectID, id string) (TestRun, error) {
+	run, err := uc.findControlled(ctx, by, projectID, id, PermissionTakeover)
+	if err != nil {
+		return TestRun{}, err
+	}
+	return run, run.checkPreviewed()
+}
+
+// controllable returns the run of controlledScreen if its browser is there right
+// now, and TestRunNotLive otherwise.
+func (uc TestRunUsecase) controllable(ctx context.Context, by Profile, projectID, id string) (TestRun, error) {
+	run, err := uc.controlledScreen(ctx, by, projectID, id)
 	if err == nil && (run.Status != TestRunRunning || run.Preview != PreviewLive) {
 		err = TestRunNotLive
 	}
@@ -170,9 +181,13 @@ func (uc TestRunUsecase) ReleaseTakeover(ctx context.Context, by Identity, proje
 
 // ownTakeover returns the run if by has the takeover with the ID, or
 // TakeoverLost. The ID alone is not enough: control belongs to one Login
-// Session.
+// Session. The other errors are those of controlledScreen.
 func (uc TestRunUsecase) ownTakeover(ctx context.Context, by Identity, projectID, id, takeoverID string) (TestRun, error) {
-	run, takeover, err := uc.Takeover(ctx, projectID, id)
+	run, err := uc.controlledScreen(ctx, by.Profile, projectID, id)
+	if err != nil {
+		return TestRun{}, err
+	}
+	takeover, err := uc.Takeovers.Current(ctx, id)
 	if err != nil {
 		return TestRun{}, err
 	}

@@ -55,7 +55,7 @@
     },
     {
       "name": "InteractiveTakeoverService",
-      "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
+      "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count. Only\nthe Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and\ngoes on watching.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
     },
     {
       "name": "ProjectService"
@@ -2820,6 +2820,84 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/recover": {
+      "post": {
+        "summary": "RecoverProject lets an administrator give a Project whose ownership is\nunresolved to a user, who need not be a member. A deactivated owner becomes\na member. The administrator does not become one.",
+        "description": "Errors: 409 PROJECT_HAS_OWNER when the account of the owner is active, 409\nPROJECT_RECIPIENT_INELIGIBLE unless the user has an active account and roles\nthat grant creating, updating and deleting Projects.",
+        "operationId": "ProjectMemberService_RecoverProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecoverProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectMemberServiceRecoverProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/recovery-recipients": {
+      "get": {
+        "summary": "ListRecoveryRecipients returns the first 10 users by name whose name or\nemail address contains the search text and who can be given the Project.",
+        "operationId": "ProjectMemberService_ListRecoveryRecipients",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecoveryRecipientsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "Upper and lower case are the same.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/run-presets": {
       "get": {
         "summary": "ListRunPresets orders the presets by name.",
@@ -4130,7 +4208,7 @@
     },
     "/api/v1/projects/{projectId}/test-runs/{id}/cancel": {
       "post": {
-        "summary": "CancelTestRun cancels a queued run at once. It asks a running one to stop,\nwhich takes a few seconds: until then cancel_requested_at is set. A run\nthat has ended is a conflict, TEST_RUN_FINISHED.",
+        "summary": "CancelTestRun cancels a queued run at once. It asks a running one to stop,\nwhich takes a few seconds: until then cancel_requested_at is set. A run\nthat has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:\nanybody else gets AUTH_FORBIDDEN.",
         "operationId": "TestRunService_CancelTestRun",
         "responses": {
           "200": {
@@ -4491,7 +4569,7 @@
     },
     "/api/v1/projects/{projectId}/test-runs/{testRunId}/auth-states": {
       "post": {
-        "summary": "CreateBrowserAuthState saves the session of the browser of a live Test Run\nfor the run's Target Environment. The user also needs\ninteractive_takeover:claim. While somebody has control, only they can save:\nthe request has their takeover_id, or fails with TAKEOVER_HELD or\nTAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no\npage is open), BROWSER_AUTH_STATE_EMPTY (no cookies and no storage),\nBROWSER_AUTH_STATE_TOO_LARGE (over 1 MiB) and\nBROWSER_AUTH_STATE_LABEL_TAKEN.",
+        "summary": "CreateBrowserAuthState saves the session of the browser of a live Test Run\nfor the run's Target Environment. Only the Test Run Owner may, who also needs\ninteractive_takeover:claim. While somebody has control, only they can save:\nthe request has their takeover_id, or fails with TAKEOVER_HELD or\nTAKEOVER_LOST. Other conflicts are TEST_RUN_NOT_LIVE, BROWSER_NOT_OPEN (no\npage is open), BROWSER_AUTH_STATE_EMPTY (no cookies and no storage),\nBROWSER_AUTH_STATE_TOO_LARGE (over 1 MiB) and\nBROWSER_AUTH_STATE_LABEL_TAKEN.",
         "operationId": "BrowserAuthStateService_CreateBrowserAuthState",
         "responses": {
           "200": {
@@ -5213,6 +5291,84 @@
         ],
         "tags": [
           "RepositoryExplorerService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/transfer": {
+      "post": {
+        "summary": "TransferProject makes a member the owner, and the caller a member. Chat\nThreads and Test Runs stay with those who made them.",
+        "description": "Errors: 409 PROJECT_RECIPIENT_INELIGIBLE unless the user is a member with\nan active account and roles that grant creating, updating and deleting\nProjects.",
+        "operationId": "ProjectMemberService_TransferProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TransferProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectMemberServiceTransferProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/transfer-recipients": {
+      "get": {
+        "summary": "ListTransferRecipients returns the first 10 members by name to whom the\nowner can transfer the Project.",
+        "operationId": "ProjectMemberService_ListTransferRecipients",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTransferRecipientsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "search",
+            "description": "Narrows the list to those whose name or email address contains it, in\nupper or lower case. Empty lists all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectMemberService"
         ]
       }
     },
@@ -6126,6 +6282,24 @@
       "properties": {
         "userId": {
           "type": "string"
+        }
+      }
+    },
+    "ProjectMemberServiceRecoverProjectBody": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The new owner."
+        }
+      }
+    },
+    "ProjectMemberServiceTransferProjectBody": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The new owner."
         }
       }
     },
@@ -8049,7 +8223,7 @@
           "type": "string"
         }
       },
-      "description": "InvitableUser is what an owner needs to recognise a person."
+      "description": "InvitableUser is what one needs to recognise a person."
     },
     "v1LinkedAsset": {
       "type": "object",
@@ -8316,6 +8490,18 @@
         }
       }
     },
+    "v1ListRecoveryRecipientsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InvitableUser"
+          }
+        }
+      }
+    },
     "v1ListRolesResponse": {
       "type": "object",
       "properties": {
@@ -8515,6 +8701,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1TrackedRepositoryView"
+          }
+        }
+      }
+    },
+    "v1ListTransferRecipientsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InvitableUser"
           }
         }
       }
@@ -8834,6 +9032,10 @@
         },
         "access": {
           "$ref": "#/definitions/v1ProjectAccess"
+        },
+        "ownershipUnresolved": {
+          "type": "boolean",
+          "description": "Whether an administrator has to find a new owner: there is none, or the\naccount of the one above is deactivated."
         }
       }
     },
@@ -9184,6 +9386,9 @@
           "format": "date-time"
         }
       }
+    },
+    "v1RecoverProjectResponse": {
+      "type": "object"
     },
     "v1RefreshRequest": {
       "type": "object",
@@ -9698,7 +9903,7 @@
       "properties": {
         "reason": {
           "type": "string",
-          "description": "released; expired (no sign of life); disconnected (the preview closed and\ndid not come back); access_lost (signed out, deactivated or without the\npermission); or run_ended."
+          "description": "released; expired (no sign of life); disconnected (the preview closed and\ndid not come back); access_lost (signed out, deactivated, or without the\npermission or the Project); or run_ended."
         },
         "user": {
           "$ref": "#/definitions/v1UserRef",
@@ -10034,7 +10239,7 @@
         },
         "launchedBy": {
           "$ref": "#/definitions/v1UserRef",
-          "description": "null after the user was deleted."
+          "description": "The Test Run Owner: who launched the run, prompted the agent that did, or\nwas the last to save the Scheduled Run before the launch. It never changes.\nnull after the user was deleted: then nobody controls the run."
         },
         "counts": {
           "$ref": "#/definitions/v1TestRunCounts"
@@ -10122,6 +10327,10 @@
           "type": "number",
           "format": "double",
           "description": "For how long Interactive Takeovers held the automation. It is part of\nduration_ms, and no part of the durations of the tests."
+        },
+        "canControl": {
+          "type": "boolean",
+          "description": "Whether the caller may control the run, which only its Test Run Owner may\nwhile they have the Project: cancel it, take over its browser and save a\nBrowser Auth State from it. Each of these also needs its own permission. It\ndoes not depend on the status of the run. Everybody else only watches."
         }
       }
     },
@@ -10267,6 +10476,9 @@
           "format": "date-time"
         }
       }
+    },
+    "v1TransferProjectResponse": {
+      "type": "object"
     },
     "v1UpdateAgentProfileRequest": {
       "type": "object",

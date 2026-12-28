@@ -4,7 +4,6 @@ import type { APIRequestContext } from '@playwright/test'
 import type { components } from '../../app/api/schema.gen'
 import { roleAccounts } from './accounts'
 import type { Account } from './accounts'
-import { changeDatabase, workerDatabase } from './database'
 
 type Schemas = components['schemas']
 
@@ -17,7 +16,7 @@ export async function createProject(
   project: Schemas['CreateProjectRequest'] = {},
 ): Promise<Schemas['ProjectView']> {
   const created = await createPrivateProject(adminApi, project)
-  await shareProject(created.id, roleAccounts.qa_engineer, roleAccounts.viewer)
+  await shareProject(adminApi, created.id, roleAccounts.qa_engineer, roleAccounts.viewer)
   return created
 }
 
@@ -33,17 +32,21 @@ export async function createPrivateProject(
   return created.json()
 }
 
-/** Makes accounts, none of them its owner, members of a Project of this worker's server. */
-export async function shareProject(projectId: string, ...accounts: Account[]) {
-  const emails = accounts.map(({ email }) => `'${email}'`).join(', ')
-  const output = await changeDatabase(
-    workerDatabase(),
-    `INSERT INTO project_members (project_id, user_id)
-     SELECT projects.id, users.id FROM projects, users
-     WHERE projects.id = '${projectId}' AND users.email IN (${emails})
-       AND users.id IS DISTINCT FROM projects.owner_id`,
-  )
-  expect(output).toBe(`INSERT 0 ${accounts.length}`)
+/** Invites accounts to a Project, on behalf of its owner. */
+export async function shareProject(
+  ownerApi: APIRequestContext,
+  projectId: string,
+  ...accounts: Account[]
+) {
+  const path = `/api/v1/projects/${projectId}`
+  for (const { email } of accounts) {
+    const found = await ownerApi.get(`${path}/invitable-users`, { params: { search: email } })
+    expect(found.status(), await found.text()).toBe(200)
+    const users: Schemas['InvitableUser'][] = await found.json()
+    const userId = users.find((user) => user.email === email)?.id
+    const invited = await ownerApi.post(`${path}/members`, { data: { userId } })
+    expect(invited.status(), await invited.text()).toBe(201)
+  }
 }
 
 /** Registers a Tracked Repository through the API and waits until its first sync is done. */

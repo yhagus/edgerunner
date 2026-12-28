@@ -66,7 +66,8 @@ func (s *ProjectService) DeleteProject(ctx context.Context, in *v1.DeleteProject
 func projectView(p biz.Project, access biz.ProjectAccess) *v1.ProjectView {
 	view := &v1.ProjectView{Id: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description,
 		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
-		Access: &v1.ProjectAccess{Relationship: string(access.Relationship), Permissions: access.Permissions}}
+		OwnershipUnresolved: p.OwnershipUnresolved(),
+		Access:              &v1.ProjectAccess{Relationship: string(access.Relationship), Permissions: access.Permissions}}
 	if p.Owner.ID != "" {
 		view.Owner = userRef(p.Owner)
 	}

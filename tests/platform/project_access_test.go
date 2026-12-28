@@ -20,8 +20,9 @@ import (
 // accessibleProject is a Project with what the caller may do in it.
 type accessibleProject struct {
 	project
-	Owner  *userRef
-	Access struct {
+	Owner               *userRef
+	OwnershipUnresolved bool
+	Access              struct {
 		Relationship string
 		Permissions  []string
 	}
@@ -199,9 +200,11 @@ func TestEveryProjectOperationChecksAccess(t *testing.T) {
 				t.Errorf("RPC with %s as an administrator = %v, want it permitted: %t", permission, got, mayInspect)
 			}
 			forOwner := op.access.GetOwnerOnly() || slices.Contains(ownerGrants, permission)
-			for name, member := range map[string]support.Account{"engineer": engineer, "administrator": invitedAdmin} {
-				if got := call(member); (got == codes.PermissionDenied) != forOwner {
-					t.Errorf("RPC with %s as an invited %s = %v, want it refused: %t", permission, name, got, forOwner)
+			// Recovery is for administrators, invited or not.
+			for name, refused := range map[string]bool{"engineer": forOwner || op.access.GetRecovery(), "administrator": forOwner} {
+				member := map[string]support.Account{"engineer": engineer, "administrator": invitedAdmin}[name]
+				if got := call(member); (got == codes.PermissionDenied) != refused {
+					t.Errorf("RPC with %s as an invited %s = %v, want it refused: %t", permission, name, got, refused)
 				}
 			}
 		})

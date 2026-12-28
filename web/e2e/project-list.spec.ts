@@ -41,7 +41,7 @@ async function arrangeSharing(
   const own = await createPrivateProject(await apiAs(account), { name: `Own ${id}` })
   const shared = await createPrivateProject(colleagueApi, { name: `Shared ${id}` })
   const outside = await createPrivateProject(colleagueApi, { name: `Outside ${id}` })
-  await shareProject(shared.id, account)
+  await shareProject(colleagueApi, shared.id, account)
   return { id, account, own, shared, outside }
 }
 

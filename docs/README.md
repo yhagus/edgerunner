@@ -222,8 +222,10 @@ members have what their roles grant, and an administrator the Project is shared
 with is a member like any other. Others get 404, as for an unknown ID.
 Administrators who are neither can read any Project except its Chat Threads, and
 change nothing.
-A Project without an owner, because it is older than ownership or the account was
-deleted, stays open to its members and to the oversight of administrators.
+The ownership of a Project is unresolved (`ownershipUnresolved`) while it has no
+owner, because it is older than ownership or the account was deleted, and while
+the account of its owner is deactivated. It stays open to its members and to the
+oversight of administrators.
 
 `GET /api/v1/projects` returns pages of the Projects that the caller owns or that
 are shared with them, also to administrators. `scope` narrows that to `owned` or
@@ -239,13 +241,27 @@ users for somebody to invite, and invites or removes members. That needs
 `projects:update` and no permission about accounts. Removing somebody ends their
 access at once and keeps what they made; another invitation gives it back.
 
+The owner can transfer the Project to a member
+(`POST /api/v1/projects/{id}/transfer`) and stays as one. While the ownership is
+unresolved an administrator gives the Project to any user instead
+(`POST /api/v1/projects/{id}/recover`), and a deactivated owner becomes a member.
+This is the only change administrators make to the Projects of others, and it
+does not make them a member. A Project that has a working owner answers 409
+`PROJECT_HAS_OWNER`. New owners need an active account and roles that grant
+`projects:create`, `projects:update` and `projects:delete`
+(`biz.ProjectOwnerRequirements`); anybody else is refused with 409
+`PROJECT_RECIPIENT_INELIGIBLE`. `GET .../transfer-recipients` and
+`GET .../recovery-recipients` find those who qualify. Chat Threads and Test Runs
+stay with those who made them.
+
 `biz.NewProjectAccess` decides all of this. The server applies it to the
 `project_id` of each request before the operation runs, and
 `service.Current(ctx)` then has only the permissions that hold in the Project. An
 operation that names its Project differently says so with `project` in
 `(api.policy.v1.access)`. One whose permission is about Projects and that names
 none is refused. An operation that is for the owner alone, whatever the
-permissions of others, sets `owner_only` there. Work that runs later for a user takes their permissions from
+permissions of others, sets `owner_only` there. Recovery sets `recovery`
+(`biz.MayRecoverProjects`). Work that runs later for a user takes their permissions from
 `biz.ProjectProfile`.
 
 ### Stored secrets
@@ -942,6 +958,20 @@ one. The output of the run is `run.log`, up to 10 MiB. The trace viewer that
 Playwright copies into a report, `report/trace/`, and its own note
 `test-results/.last-run.json` are left out on purpose.
 
+### Test Run Owner
+
+`launchedBy` of a run is its Test Run Owner: the user who launched it, by hand or from a
+Run Preset, who prompted the agent that did, or who was the last to save the Scheduled Run
+before the launch. That never changes, also when the schedule gets another owner.
+
+Whoever has `test_runs:read` in the Project inspects a run and watches it. Only the owner
+controls it: cancels it, takes over its browser and saves a Browser Auth State from it.
+They need the permission of each action and still have to be in the Project. Neither the
+Project Owner nor an administrator can do it for them: they get 403 `AUTH_FORBIDDEN`. After
+the account of the owner was deleted, nobody controls the run. `canControl` of a run tells
+the caller whether they may. The agent ends its own runs, and the platform ends
+those that take too long.
+
 ### Live preview
 
 A run with the mode `ui_live`, and one by the agent's `browser_explore`
@@ -976,14 +1006,14 @@ rfb.scaleViewport = true
 | 1000 | `ended` | The browser is gone: the run ended, was cancelled or crashed |
 | 1001 | `shutdown` | The API restarts: open a new link |
 | 1002 | `protocol` | The viewer sent something that is not RFB |
-| 1008 | `access_lost` | The user was signed out, deactivated or lost the permission |
+| 1008 | `access_lost` | The user was signed out, deactivated or lost the permission or the Project |
 | 1011 | `lost` | The worker is gone. Open a new link: it ends as `ended` once the run does |
 | 1013 | `too_many_viewers` | Try again later |
 
-Viewers only watch, except the one who has [control](#interactive-takeover). The
-API parses what each of them sends (`rfb.Filter`) and drops keys, pointer events
-and the clipboard, whatever noVNC is told; the VNC server in the runner would
-accept them from anybody.
+Viewers only watch, except the [owner](#test-run-owner) of the run while they have
+[control](#interactive-takeover). The API parses what each of them sends
+(`rfb.Filter`) and drops keys, pointer events and the clipboard, whatever noVNC is
+told; the VNC server in the runner would accept them from anybody.
 
 The bytes of a viewer go from the runner through the worker and Redis to the
 API, which need not reach each other. At most 512 KiB of a viewer wait in Redis
@@ -998,8 +1028,8 @@ Playwright does not move the pointer of the screen. That one waits in a corner.
 
 ### Interactive Takeover
 
-A user with `interactive_takeover:claim` can take control of the browser of a live
-run, `ui_live` or `exploratory`, to do what a test cannot: sign in with SSO, enter
+The [owner](#test-run-owner) of a live run, with `interactive_takeover:claim`, can take
+control of its browser, `ui_live` or `exploratory`, to do what a test cannot: sign in with SSO, enter
 a one-time code, solve a CAPTCHA. Playwright stops before its next action, and the
 keyboard and pointer of that user's live preview reach the browser. Everybody else
 goes on watching. `api/project/v1/interactive_takeover.proto` has the operations.
@@ -1040,7 +1070,7 @@ automation stood still. It is part of `durationMs`, but not of the tests' durati
 | `released` | The holder gives it back |
 | `disconnected` | The holder's preview closed and no other took its place for `TAKEOVER_RECONNECT_GRACE` |
 | `expired` | There was no sign of life for `TAKEOVER_LOCK_TTL`, for example because the network is gone. An open preview answers the pings of the server, so a tab in the background keeps control |
-| `access_lost` | The user signed out, was deactivated or lost the permission. It takes up to about two seconds |
+| `access_lost` | The user signed out, was deactivated or lost the permission or the Project. It takes up to about two seconds |
 | `run_ended` | The run ended, was cancelled or reached its time limit |
 
 Then nothing more of the holder arrives, the keys and buttons they still press are
@@ -1082,8 +1112,8 @@ from that time, nor the errors and requests that the browser reported meanwhile.
 `POST .../test-runs/{id}/auth-states {label, takeoverId}` saves the session of a live
 browser for the Target Environment of its run: the cookies, local storage and
 IndexedDB of the browser context that was opened last, up to 1 MiB. Session storage is
-not part of it. It needs `browser_auth_states:create` and
-`interactive_takeover:claim`. While somebody has control only they can save, because
+not part of it. Only the [owner](#test-run-owner) of the run can, with
+`browser_auth_states:create` and `interactive_takeover:claim`. While somebody has control only they can save, because
 the session may be their own.
 
 - `authStateId` of a Test Run or Run Preset makes browsers and API requests start with
@@ -1223,7 +1253,9 @@ look for due schedules every ten seconds.
 
 The owner is the user who saved the schedule last, because its runs act for that
 user: otherwise a change could use the rights of somebody else. Saving needs
-`test_runs:create`. Disabling a schedule and changing its webhook keep the owner.
+`test_runs:create`. Disabling a schedule and changing its webhook keep the owner:
+a disabled schedule launches nothing until somebody enables it, who then owns it.
+Runs that were launched before keep [theirs](#test-run-owner).
 A change of the preset applies to its schedules at once, whoever makes it.
 `lastDue` on the schedule says what came of the latest time. A preset with
 schedules cannot be deleted, and runs survive both.
