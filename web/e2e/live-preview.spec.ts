@@ -176,7 +176,7 @@ test('a cancelled run takes its browser away', async ({ adminApi, signIn, stack 
 test('says so when the user may no longer watch', async ({ adminApi, signIn, stack }) => {
   const watched = await launchWatchedRun(adminApi, stack.runnerDirectory)
   const account = await createAccount(adminApi, newAccount('Wanda Watcher'), 'viewer')
-  await shareProject(watched.run.projectId, account)
+  await shareProject(adminApi, watched.run.projectId, account)
   const page = await signIn(account, watched.run.path)
   await expectScreen(livePreview(page), red)
 

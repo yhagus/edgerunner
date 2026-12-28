@@ -30,11 +30,27 @@ type ProjectMemberRepo interface {
 	// email address contains search in any case, without the members and the
 	// owner of the Project.
 	InvitableUsers(ctx context.Context, projectID, search string, limit int) ([]User, error)
+	// TransferProject makes a member the owner and ownerID a member. It returns
+	// ProjectRecipientIneligible unless recipientID is among those that
+	// TransferRecipients selects from.
+	TransferProject(ctx context.Context, projectID, ownerID, recipientID string) error
+	// TransferRecipients returns up to limit members by name who can own a
+	// Project, that is with an active account and ProjectOwnerRequirements, and
+	// whose name or email address contains search in any case.
+	TransferRecipients(ctx context.Context, projectID, search string, limit int) ([]User, error)
+	// RecoverProject makes a user the owner of a Project whose ownership is
+	// unresolved, and its deactivated owner, whose ID it returns, a member. It
+	// returns ProjectHasOwner when the owner is active, and
+	// ProjectRecipientIneligible unless recipientID is among those that
+	// RecoveryRecipients selects from.
+	RecoverProject(ctx context.Context, projectID, recipientID string) (formerOwnerID string, err error)
+	// RecoveryRecipients is TransferRecipients for all users, not only members.
+	RecoveryRecipients(ctx context.Context, search string, limit int) ([]User, error)
 }
 
-// maxInvitableUsers bounds one search for whom to invite, so that it finds
-// people but does not list the accounts.
-const maxInvitableUsers = 10
+// maxFoundUsers bounds one search for whom to invite or make the owner, so that
+// it finds people but does not list the accounts.
+const maxFoundUsers = 10
 
 // ProjectMemberUsecase lets the owner of a Project decide who else takes part.
 type ProjectMemberUsecase struct {
@@ -77,5 +93,45 @@ func (uc ProjectMemberUsecase) afterRevoke(ctx context.Context, projectID, userI
 
 // Invitable returns users whom the owner of the Project may mean by search.
 func (uc ProjectMemberUsecase) Invitable(ctx context.Context, projectID, search string) ([]User, error) {
-	return uc.Repo.InvitableUsers(ctx, projectID, search, maxInvitableUsers)
+	return uc.Repo.InvitableUsers(ctx, projectID, search, maxFoundUsers)
+}
+
+// Transfer gives the Project of its owner to another member. The owner stays as
+// a member.
+func (uc ProjectMemberUsecase) Transfer(ctx context.Context, projectID, ownerID, recipientID string) (err error) {
+	event := ownershipEvent(AuditProjectTransfer, projectID, ownerID, recipientID)
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	return uc.Repo.TransferProject(ctx, projectID, ownerID, recipientID)
+}
+
+// TransferRecipients returns members to whom the owner may transfer the Project.
+func (uc ProjectMemberUsecase) TransferRecipients(ctx context.Context, projectID, search string) ([]User, error) {
+	return uc.Repo.TransferRecipients(ctx, projectID, search, maxFoundUsers)
+}
+
+// Recover gives a Project that lost its owner to another user, on behalf of an
+// administrator.
+func (uc ProjectMemberUsecase) Recover(ctx context.Context, projectID, recipientID string) (err error) {
+	formerOwnerID := ""
+	defer func() {
+		uc.Audit.Result(ctx, ownershipEvent(AuditProjectRecover, projectID, formerOwnerID, recipientID), err)
+	}()
+	formerOwnerID, err = uc.Repo.RecoverProject(ctx, projectID, recipientID)
+	return err
+}
+
+// RecoveryRecipients returns users to whom an administrator may give a Project
+// that lost its owner.
+func (uc ProjectMemberUsecase) RecoveryRecipients(ctx context.Context, search string) ([]User, error) {
+	return uc.Repo.RecoveryRecipients(ctx, search, maxFoundUsers)
+}
+
+// ownershipEvent starts the audit event of giving a Project to newOwnerID.
+// formerOwnerID is empty when there was no owner or it is not known.
+func ownershipEvent(action AuditAction, projectID, formerOwnerID, newOwnerID string) AuditEvent {
+	event := AuditEvent{Action: action, TargetType: TargetProject, TargetID: projectID, Details: map[string]any{"new_owner_id": newOwnerID}}
+	if formerOwnerID != "" {
+		event.Details["former_owner_id"] = formerOwnerID
+	}
+	return event
 }

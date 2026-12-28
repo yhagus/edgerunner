@@ -88,9 +88,12 @@ func TestScheduleSavedDuringRevocationIsSuspended(t *testing.T) {
 	dev := newTracker(t, stack.Start(t, "api")).environment(t, "dev")
 	theirs := dev.as(dev.member(t, dev.srv.NewAccount(t, biz.RoleQAEngineer)))
 	s := theirs.schedule(t, dev.preset(t, "API", nil), "Nightly", map[string]any{"enabled": false})
-	stack.State.RemoveMember(t, dev.project.ID, theirs.account, func() {
+	saved := make(chan struct{})
+	stack.State.During(t, func() {
+		defer close(saved)
 		theirs.srv.Do(t, "PATCH", schedulesPath(dev.project)+"/"+s.ID, theirs.account.AccessToken, map[string]any{"enabled": true})
-	})
+	}, "DELETE FROM project_members WHERE project_id = $1 AND user_id = $2", dev.project.ID, theirs.account.ID)
+	<-saved
 	if s = dev.scheduled(t, s.ID); s.Enabled || s.Suspension == nil {
 		t.Errorf("schedule = %+v, want it suspended", s)
 	}

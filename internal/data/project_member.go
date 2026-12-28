@@ -35,7 +35,7 @@ func (s *Store) ProjectMembers(ctx context.Context, projectID string) ([]biz.Pro
 func (s *Store) AddProjectMember(ctx context.Context, projectID, ownerID, userID string) (biz.ProjectMembership, error) {
 	var member biz.ProjectMembership
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockOwnedProject(tx, projectID, ownerID); err != nil {
+		if err := lockOwnedProject(tx, "SHARE", projectID, ownerID); err != nil {
 			return err
 		}
 		if userID == ownerID {
@@ -64,7 +64,7 @@ func (s *Store) AddProjectMember(ctx context.Context, projectID, ownerID, userID
 // RemoveProjectMember implements biz.ProjectMemberRepo.
 func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, userID string) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockOwnedProject(tx, projectID, ownerID); err != nil {
+		if err := lockOwnedProject(tx, "SHARE", projectID, ownerID); err != nil {
 			return err
 		}
 		if userID == ownerID {
@@ -110,13 +110,17 @@ func (s *Store) OutsiderWork(ctx context.Context, projectID, userID string) (biz
 
 // InvitableUsers implements biz.ProjectMemberRepo.
 func (s *Store) InvitableUsers(ctx context.Context, projectID, search string, limit int) ([]biz.User, error) {
-	var rows []user
-	err := matchingUsers(s.db.WithContext(ctx).Model(&user{}), search).Select("id", "name", "email").
+	return findUsers(s.db.WithContext(ctx).Model(&user{}).
 		Where("deactivated_at IS NULL").
 		Where("NOT EXISTS (SELECT FROM projects WHERE projects.id = ? AND owner_id = users.id)", projectID).
-		Where("NOT EXISTS (SELECT FROM project_members WHERE project_id = ? AND user_id = users.id)", projectID).
-		Order("name, id").Limit(limit).Find(&rows).Error
-	if err != nil {
+		Where("NOT EXISTS (SELECT FROM project_members WHERE project_id = ? AND user_id = users.id)", projectID), search, limit)
+}
+
+// findUsers returns the first of the users that q selects, by name, whose name or
+// email address contains search. They have no more than their ID and those two.
+func findUsers(q *gorm.DB, search string, limit int) ([]biz.User, error) {
+	var rows []user
+	if err := matchingUsers(q, search).Select("id", "name", "email").Order("name, id").Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	users := make([]biz.User, len(rows))
@@ -158,10 +162,12 @@ func outsiders(q *gorm.DB, projectColumn, userColumn, projectID, userID string) 
 
 // lockOwnedProject keeps the Project and its owner as they are until tx ends. It
 // returns Forbidden when the Project is not, or no longer, that of ownerID.
-// Whatever changes the owner has to update the row, and so waits.
-func lockOwnedProject(tx *gorm.DB, projectID, ownerID string) error {
+// Whatever changes the owner has to update the row, and so waits. It takes
+// strength "NO KEY UPDATE" itself: two that shared the row would wait for each
+// other.
+func lockOwnedProject(tx *gorm.DB, strength, projectID, ownerID string) error {
 	var row project
-	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("owner_id").Where("id = ?", projectID).Take(&row).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: strength}).Select("owner_id").Where("id = ?", projectID).Take(&row).Error; err != nil {
 		return projectError(err)
 	}
 	if value(row.OwnerID) != ownerID {
