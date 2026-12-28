@@ -111,6 +111,8 @@ are a member of it, or look at it as an administrator. Page guards and the
 `project` navigation follow the same permissions. For a Project in a list, use
 `hasProjectPermission(project, 'projects:update')`. Sharing a Project is for its
 owner only, whatever the permissions say: ask `mayShareProject(project)`.
+After a change to the open Project or to the user's access, call the function
+that `useProjectRefresh()` returns, and navigation and actions follow at once.
 
 **API calls.** Every call rejects with an `ApiError` when it fails:
 

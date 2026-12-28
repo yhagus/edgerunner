@@ -4,7 +4,10 @@ import { unwrap } from '~/api/api-client'
 
 type Member = Schemas['ProjectMemberView']
 
-/** Shows who takes part in the Project. Its owner invites and removes people here. */
+/**
+ * Shows who takes part in the Project. Its owner invites and removes people
+ * here, and can transfer the Project to one of them.
+ */
 definePageMeta({
   permission: 'projects:read',
   navigation: { section: 'project', label: 'Members', icon: 'i-lucide-users', order: 80 },
@@ -23,6 +26,8 @@ const {
 } = useAsyncData(`project-members-${projectId}`, () =>
   unwrap(api.GET('/api/v1/projects/{projectId}/members', { params: { path: { projectId } } })),
 )
+// A change of owner reloads the Project, and changes this list too.
+watch(project, () => refresh())
 
 const inviteOpen = ref(false)
 const removalOpen = ref(false)
@@ -54,13 +59,15 @@ async function removeMember() {
       <p class="max-w-prose text-sm text-muted">
         People who take part in this Project. What each of them can do also depends on their role.
       </p>
-      <UButton
-        v-if="mayShare"
-        class="shrink-0"
-        label="Invite member"
-        icon="i-lucide-user-plus"
-        @click="inviteOpen = true"
-      />
+      <div class="flex shrink-0 flex-wrap gap-2">
+        <ProjectTransfer />
+        <UButton
+          v-if="mayShare"
+          label="Invite member"
+          icon="i-lucide-user-plus"
+          @click="inviteOpen = true"
+        />
+      </div>
     </div>
 
     <RequestError
