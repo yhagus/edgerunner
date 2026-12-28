@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -59,23 +60,24 @@ type LostAccess struct {
 //
 // Call it once the user has lost their membership. An empty projectID or userID
 // stands for all, but then live connections end only with their next check.
-// Calling it again does no harm. StopJob stops the turns and runs that it missed
-// because of an error. It leaves schedules alone, because a revocation suspends
+// Calling it again does no harm. StopJob stops the running turns and Test Runs
+// that it missed because of an error, and queued ones do not start. It leaves schedules alone, because a revocation suspends
 // them in its own transaction.
 func (l LostAccess) StopWork(ctx context.Context, projectID, userID string) error {
 	var announced error
 	if userID != "" {
 		announced = l.Changes.Announce(ctx, userID)
 	}
-	return errors.Join(announced, l.Repo.SuspendOutsiderSchedules(ctx, projectID, userID), l.stopActive(ctx, projectID, userID))
-}
-
-// stopActive stops the queued and running turns and Test Runs.
-func (l LostAccess) stopActive(ctx context.Context, projectID, userID string) error {
+	suspended := l.Repo.SuspendOutsiderSchedules(ctx, projectID, userID)
 	work, err := l.Repo.OutsiderWork(ctx, projectID, userID)
 	if err != nil {
-		return fmt.Errorf("list the work of removed members: %w", err)
+		err = fmt.Errorf("list the work of removed members: %w", err)
 	}
+	return errors.Join(announced, suspended, err, l.stop(ctx, work))
+}
+
+// stop cancels the turns and Test Runs of work.
+func (l LostAccess) stop(ctx context.Context, work ActiveWork) error {
 	var errs []error
 	// Turns first, so that no agent launches another run.
 	for _, turn := range work.Turns {
@@ -93,8 +95,17 @@ func (l LostAccess) stopActive(ctx context.Context, projectID, userID string) er
 	return errors.Join(errs...)
 }
 
-// StopJob stops turns and runs that nothing stopped when their users were
-// removed, for example because the process died.
+// StopJob stops running turns and runs that nothing stopped when their users
+// were removed, for example because the process died. Queued ones find out by
+// themselves before they start, and then say why they did not.
 func (l LostAccess) StopJob() PeriodicJob {
-	return PeriodicJob{Name: "lost_access.stop", Every: lostWorkInterval, Run: func(ctx context.Context) error { return l.stopActive(ctx, "", "") }}
+	return PeriodicJob{Name: "lost_access.stop", Every: lostWorkInterval, Run: func(ctx context.Context) error {
+		work, err := l.Repo.OutsiderWork(ctx, "", "")
+		if err != nil {
+			return fmt.Errorf("list the work of removed members: %w", err)
+		}
+		work.Turns = slices.DeleteFunc(work.Turns, func(t ChatTurn) bool { return t.Status == ChatTurnQueued })
+		work.Runs = slices.DeleteFunc(work.Runs, func(r TestRun) bool { return r.Status == TestRunQueued })
+		return l.stop(ctx, work)
+	}}
 }
