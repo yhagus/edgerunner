@@ -6,7 +6,7 @@ import { apiErrorOf, describeError } from '~/api/api-error'
 const props = defineProps<{
   thread?: ChatThread
   turns: readonly ChatTurn[]
-  /** A turn is active, so nobody can send another one. */
+  /** A turn is active, so the user cannot send another one. */
   isBusy: boolean
   send?: (body: Schemas['ChatThreadServiceCreateChatTurnBody']) => Promise<void>
 }>()
@@ -137,9 +137,11 @@ async function handleSubmit() {
   }
 }
 
-/** The API names here who is busy, which repositories have no code, or what is wrong. */
+/** The API names here which repositories have no code, or what is wrong. */
 function detailsOf(error: unknown): string[] {
   const failed = apiErrorOf(error)
+  // Its detail names who is busy, which in a private thread is the user.
+  if (failed?.code === 'CHAT_THREAD_BUSY') return []
   return (failed?.fields ?? []).map(({ field, errors }) => {
     const reason = errors.join('. ')
     return failed?.code === 'REPOSITORY_REFS_UNRESOLVED' ? `${field}: ${reason}` : reason

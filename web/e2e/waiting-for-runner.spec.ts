@@ -16,41 +16,46 @@ async function waitUntilRunning(adminApi: APIRequestContext, path: string) {
   await expect.poll(async () => (await (await adminApi.get(path)).json()).status).toBe('running')
 }
 
-test('a prompt waits for the only runner, and then runs', async ({ adminApi, signIn, stack }) => {
+test('a prompt waits for the only runner, and then runs', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
   const busy = await createTestRunStage(adminApi, stack.runnerDirectory)
   await busy.script([testsFound(1), busy.waitFor('end')])
   const { id } = await busy.launch()
   await waitUntilRunning(adminApi, `/api/v1/projects/${busy.project.id}/test-runs/${id}`)
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = `Look at the cart ${randomUUID()}`
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
     turn: [{ text: 'Here I go' }, { waitFor: prompt }],
   })
-  const viewer = await signIn('viewer', chat.path)
-  await expect(viewer.getByText('No prompt yet')).toBeVisible()
+  const page = await signIn('qa_engineer', chat.path)
+  await expect(page.getByText('No prompt yet')).toBeVisible()
 
   await chat.sendPrompt(prompt)
 
-  await expect(viewer.getByText(waiting)).toBeVisible()
-  await expect(viewer.getByText('The prompt of Administrator is queued')).toBeVisible()
-  await expect(viewer.getByRole('button', { name: 'Cancel turn' })).toHaveCount(0)
-  const threadLink = viewer.getByRole('link', { name: 'Cart review' })
-  await expect(threadLink).toContainText('Administrator is waiting')
-  await viewer.reload()
-  await expect(viewer.getByText(waiting)).toBeVisible()
+  await expect(page.getByText(waiting)).toBeVisible()
+  await expect(page.getByText('The prompt is queued')).toBeVisible()
+  const threadLink = page.getByRole('link', { name: 'Cart review' })
+  await expect(threadLink).toContainText('Waiting')
+  await page.reload()
+  await expect(page.getByText(waiting)).toBeVisible()
 
   await busy.signal('end')
-  await expect(viewer.getByText('The agent is working for Administrator')).toBeVisible()
-  await expect(viewer.getByText('Here I go')).toBeVisible()
-  await expect(threadLink).toContainText('Administrator is working')
-  await expect(viewer.getByText(waiting)).toBeHidden()
+  await expect(page.getByText('The agent is working', { exact: true })).toBeVisible()
+  await expect(page.getByText('Here I go')).toBeVisible()
+  await expect(threadLink).toContainText('Working')
+  await expect(page.getByText(waiting)).toBeHidden()
   await signalRunner(stack.runnerDirectory, prompt)
   await chat.waitUntilIdle()
 })
 
 test('a prompt and a Test Run can be cancelled while they wait', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
@@ -59,7 +64,7 @@ test('a prompt and a Test Run can be cancelled while they wait', async ({
   await scriptRunner(stack.runnerDirectory, { match: prompt, turn: [{ waitFor: prompt }] })
   const { id } = await busy.sendPrompt(prompt)
   await waitUntilRunning(adminApi, `${busy.apiPath}/turns/${id}`)
-  const chat = await createChatStage(adminApi)
+  const chat = await createChatStage(adminApi, { creatorApi: engineerApi })
   const runs = await createTestRunStage(adminApi, stack.runnerDirectory)
   await chat.sendPrompt('Wait for your turn')
   const run = await runs.launch()
