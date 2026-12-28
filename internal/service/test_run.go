@@ -172,7 +172,11 @@ func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *
 			return view, nil
 		}
 	}
-	ok, err := s.Drafts.ReviewPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision)
+	warnings := make([]biz.PublicationTextIssue, 0, len(issues))
+	for _, issue := range issues {
+		warnings = append(warnings, biz.PublicationTextIssue{Section: issue.Section, Blocked: issue.Blocked})
+	}
+	ok, err := s.Drafts.ReviewPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision, biz.PublicationWarnings(warnings))
 	if err != nil {
 		return nil, err
 	}

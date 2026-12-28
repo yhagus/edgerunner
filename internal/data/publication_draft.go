@@ -37,10 +37,10 @@ func (s *Store) SavePublicationDraft(ctx context.Context, draft biz.PublicationD
 		draft.ProjectID, draft.TestRunID, draft.PublisherID, draft.InternalName, draft.Title, draft.Summary, draft.Limitations, draft.Recommendation, uuid.NewString()).Error
 }
 
-func (s *Store) ReviewPublicationDraft(ctx context.Context, projectID, runID, publisherID, revision string) (bool, error) {
+func (s *Store) ReviewPublicationDraft(ctx context.Context, projectID, runID, publisherID, revision, warnings string) (bool, error) {
 	if revision == "" {
 		return false, nil
 	}
-	result := s.db.WithContext(ctx).Model(&publicationDraft{}).Where("project_id = ? AND test_run_id = ? AND publisher_id = ? AND revision = ?", projectID, runID, publisherID, revision).Update("reviewed", true)
+	result := s.db.WithContext(ctx).Model(&publicationDraft{}).Where("project_id = ? AND test_run_id = ? AND publisher_id = ? AND revision = ?", projectID, runID, publisherID, revision).Updates(map[string]any{"reviewed": true, "reviewed_warnings": warnings})
 	return result.RowsAffected == 1, result.Error
 }
