@@ -1,0 +1,246 @@
+package data
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"edgerunner/internal/biz"
+)
+
+type shareLink struct {
+	ID, SnapshotID, ProjectID, TestRunID, PublisherID string
+	InternalName, Revision                            string
+	Report                                            []byte
+	ExpiresAt, FirstViewedAt, LastViewedAt            *time.Time
+	ViewCount                                         int64
+	Revoked                                           bool
+}
+
+// CreateShareLink stores a snapshot only while its reviewed draft is unchanged.
+// Authorization and text checks are repeated while relevant rows are locked.
+func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, cipher *biz.SecretCipher) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var projectRow project
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", link.ProjectID).Take(&projectRow).Error; err != nil {
+			return projectError(err)
+		}
+		owner := value(projectRow.OwnerID) == link.PublisherID
+		if !projectRow.SharingEnabled || projectRow.SharingRequirePasswords {
+			return biz.Forbidden
+		}
+		if !owner {
+			var count int64
+			if err := tx.Model(&projectMember{}).Where("project_id = ? AND user_id = ?", link.ProjectID, link.PublisherID).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 1 || !projectRow.SharingQAEngineers {
+				return biz.Forbidden
+			}
+			if err := tx.Raw(`SELECT count(*) FROM user_roles JOIN roles ON roles.id = user_roles.role_id
+                JOIN users ON users.id = user_roles.user_id
+                WHERE users.id = ? AND users.deactivated_at IS NULL AND roles.is_system AND roles.name = ?`, link.PublisherID, biz.RoleQAEngineer).Scan(&count).Error; err != nil {
+				return err
+			}
+			if count == 0 {
+				return biz.Forbidden
+			}
+		}
+		if link.ExpiresAt == nil {
+			if !owner || !projectRow.SharingAllowPermanent {
+				return biz.Forbidden
+			}
+		} else if !link.ExpiresAt.After(link.Report.PublishedAt) || link.ExpiresAt.After(link.Report.PublishedAt.Add(time.Duration(projectRow.SharingMaxExpiryDays)*24*time.Hour)) {
+			return biz.Forbidden
+		}
+		var environments []targetEnvironment
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ?", link.ProjectID).Order("id").Find(&environments).Error; err != nil {
+			return err
+		}
+		var secrets []environmentSecret
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ?", link.ProjectID).Order("id").Find(&secrets).Error; err != nil {
+			return err
+		}
+		if len(secrets) > 0 && cipher == nil {
+			return biz.Forbidden
+		}
+		var source testRun
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND id = ?", link.ProjectID, link.TestRunID).Take(&source).Error; err != nil {
+			return projectError(err)
+		}
+		if err := lockSharePublisher(tx, link.PublisherID, !owner, source.EnvironmentID != nil); err != nil {
+			return err
+		}
+		var draft publicationDraft
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND test_run_id = ? AND publisher_id = ?", link.ProjectID, link.TestRunID, link.PublisherID).Take(&draft).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return biz.DraftChanged
+		}
+		if err != nil {
+			return err
+		}
+		if !draft.Reviewed || link.Revision == "" || draft.Revision != link.Revision || draft.ReviewedWarnings != link.ReviewedWarnings || draft.InternalName != link.InternalName || draft.Title != link.Report.Title || draft.Summary != link.Report.Summary || draft.Limitations != link.Report.Limitations || draft.Recommendation != link.Report.Recommendation {
+			return biz.DraftChanged
+		}
+		transactionStore := &Store{db: tx}
+		checker := biz.PublicationTextChecker{Environments: transactionStore, Secrets: biz.EnvironmentSecretUsecase{Repo: transactionStore, Cipher: cipher}}
+		issues, err := checker.Check(ctx, link.ProjectID, biz.PublicationDraft(draft))
+		if err != nil {
+			return err
+		}
+		if !biz.PublicationDraft(draft).ReviewMatches(issues) {
+			return biz.DraftChanged
+		}
+		expected, ok := biz.NewPublishedTestRunReport(source.entity(), biz.PublicationDraft(draft), link.Revision, link.Report.PublishedAt)
+		if !ok || !reflect.DeepEqual(expected, link.Report) {
+			return biz.DraftChanged
+		}
+		report, err := json.Marshal(link.Report)
+		if err != nil {
+			return err
+		}
+		return tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error
+	})
+}
+
+// ShareLink returns a private record; callers must perform live access checks.
+func (s *Store) ShareLink(ctx context.Context, id string) (biz.StoredShareLink, error) {
+	var row shareLink
+	if err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error; err != nil {
+		return biz.StoredShareLink{}, err
+	}
+	link := biz.StoredShareLink{ID: row.ID, SnapshotID: row.SnapshotID, ProjectID: row.ProjectID, TestRunID: row.TestRunID, PublisherID: row.PublisherID, InternalName: row.InternalName, Revision: row.Revision, ExpiresAt: row.ExpiresAt, Revoked: row.Revoked, ViewCount: row.ViewCount, FirstViewedAt: row.FirstViewedAt, LastViewedAt: row.LastViewedAt}
+	if err := json.Unmarshal(row.Report, &link.Report); err != nil {
+		return biz.StoredShareLink{}, err
+	}
+	return link, nil
+}
+
+// RecipientShareLink is the shared live access decision for a Snapshot.
+// Only report views set recordView; previews and future media requests must not.
+func (s *Store) RecipientShareLink(ctx context.Context, id string, now time.Time, recordView bool) (biz.StoredShareLink, error) {
+	var row shareLink
+	decision := `SELECT l.id FROM share_links l
+ JOIN projects p ON p.id = l.project_id
+ JOIN test_runs r ON r.id = l.test_run_id AND r.project_id = l.project_id
+ JOIN users u ON u.id = l.publisher_id AND u.deactivated_at IS NULL
+ WHERE l.id = ? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at > ?)
+ AND p.sharing_enabled AND NOT p.sharing_require_passwords
+ AND (p.owner_id = u.id OR (p.sharing_qa_engineers AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = u.id)
+ AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id AND ro.is_system AND ro.name = ?)))
+ AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = u.id AND rp.permission = 'test_runs:read')
+ AND (r.environment_id IS NULL OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = u.id AND rp.permission = 'target_environments:read'))`
+	var err error
+	if recordView {
+		err = s.db.WithContext(ctx).Raw(`UPDATE share_links SET view_count = view_count + 1, first_viewed_at = coalesce(first_viewed_at, ?), last_viewed_at = ? WHERE id IN (`+decision+`) RETURNING *`, now, now, id, now, biz.RoleQAEngineer).Scan(&row).Error
+	} else {
+		err = s.db.WithContext(ctx).Raw(`SELECT * FROM share_links WHERE id IN (`+decision+`)`, id, now, biz.RoleQAEngineer).Scan(&row).Error
+	}
+	if err != nil {
+		return biz.StoredShareLink{}, err
+	}
+	if row.ID == "" {
+		return biz.StoredShareLink{}, biz.NotFound
+	}
+	link := biz.StoredShareLink{ID: row.ID, SnapshotID: row.SnapshotID}
+	if err := json.Unmarshal(row.Report, &link.Report); err != nil {
+		return biz.StoredShareLink{}, err
+	}
+	return link, nil
+}
+
+// ChangeShareLinkExpiry changes the access of a link that belongs to actor or an owner.
+func (s *Store) ChangeShareLinkExpiry(ctx context.Context, projectID, snapshotID, actorID string, days int32, now time.Time) (*time.Time, error) {
+	var expiry *time.Time
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var p project
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", projectID).Take(&p).Error; err != nil {
+			return projectError(err)
+		}
+		var link shareLink
+		if err := tx.Where("project_id = ? AND snapshot_id = ? AND revoked = false", projectID, snapshotID).Take(&link).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return biz.NotFound
+		} else if err != nil {
+			return err
+		}
+		owner := value(p.OwnerID) == actorID
+		if !owner && actorID != link.PublisherID {
+			return biz.Forbidden
+		}
+		if !owner {
+			var count int64
+			if err := tx.Model(&projectMember{}).Where("project_id = ? AND user_id = ?", projectID, actorID).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 1 || !p.SharingQAEngineers {
+				return biz.Forbidden
+			}
+		}
+		if err := lockSharePublisher(tx, actorID, !owner, false); err != nil {
+			return err
+		}
+		var ok bool
+		expiry, ok = biz.ShareExpiry(p.entity().SharingSettings, days, owner, now)
+		if !ok {
+			return biz.Forbidden
+		}
+		return tx.Model(&shareLink{}).Where("id = ?", link.ID).Update("expires_at", expiry).Error
+	})
+	return expiry, err
+}
+
+// lockSharePublisher holds current grants until the publication transaction ends.
+func lockSharePublisher(tx *gorm.DB, id string, needsQA, needsEnvironment bool) error {
+	var account user
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ? AND deactivated_at IS NULL", id).Take(&account).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.Forbidden
+	} else if err != nil {
+		return err
+	}
+	var memberships []userRole
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("user_id = ?", id).Order("role_id").Find(&memberships).Error; err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(memberships))
+	for _, membership := range memberships {
+		ids = append(ids, membership.RoleID)
+	}
+	if len(ids) == 0 {
+		return biz.Forbidden
+	}
+	var roles []role
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id IN ?", ids).Order("id").Find(&roles).Error; err != nil {
+		return err
+	}
+	qa := false
+	for _, r := range roles {
+		if r.IsSystem && r.Name == biz.RoleQAEngineer {
+			qa = true
+		}
+	}
+	if needsQA && !qa {
+		return biz.Forbidden
+	}
+	var grants []rolePermission
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("role_id IN ?", ids).Order("role_id, permission").Find(&grants).Error; err != nil {
+		return err
+	}
+	run, environment := false, !needsEnvironment
+	for _, grant := range grants {
+		if grant.Permission == "test_runs:read" {
+			run = true
+		}
+		if grant.Permission == "target_environments:read" {
+			environment = true
+		}
+	}
+	if !run || !environment {
+		return biz.Forbidden
+	}
+	return nil
+}

@@ -115,6 +115,9 @@ func isSigned(r *http.Request) bool { return r.Context().Value(signedTokenKey{})
 
 // loggedPath returns path without the token of a signed path.
 func loggedPath(path string) string {
+	if strings.HasPrefix(path, "/api/v1/shared-reports/") {
+		return "/api/v1/shared-reports/" + redacted
+	}
 	signed, ok := strings.CutPrefix(path, service.SignedPrefix)
 	if !ok {
 		return path

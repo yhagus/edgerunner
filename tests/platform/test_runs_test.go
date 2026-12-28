@@ -513,6 +513,7 @@ func TestPublicationTextReview(t *testing.T) {
 		t.Fatal("initial review was not recorded")
 	}
 	env.createSecret(t, "QA_SHORT", "xy").Want(t, 201, nil)
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 409, nil)
 	draft.Reviewed = false
 	draft.Summary = ""
 	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)

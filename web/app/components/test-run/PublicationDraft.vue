@@ -3,6 +3,7 @@ import { unwrap } from '~/api/api-client'
 
 const props = defineProps<{ projectId: string; sourceId: string }>()
 const api = useApi()
+const project = useProject()
 const open = ref(false)
 const step = ref('Content')
 const draft = reactive({
@@ -19,6 +20,20 @@ const revision = ref('')
 const textIssues = ref<{ section: string; blocked: boolean }[]>([])
 const acknowledgePersonalInformation = ref(false)
 const error = ref('')
+const expiryDays = ref(project.value.sharingSettings.defaultExpiryDays)
+const expiryChoices = computed(() => {
+  const choices = [1, 7, 30, 90].filter(
+    (days) => days <= project.value.sharingSettings.maxExpiryDays,
+  )
+  if (project.value.access.relationship === 'owner' && project.value.sharingSettings.allowPermanent)
+    choices.push(0)
+  return choices
+})
+const publishedURL = ref('')
+const publishedID = ref('')
+const expiresAt = ref('')
+const managing = ref(false)
+const publishing = ref(false)
 const report = ref<import('~/api/api-client').Schemas['TestRunReportPreview']>()
 const path = { projectId: props.projectId, id: props.sourceId }
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -87,6 +102,7 @@ watch(
   () => {
     if (!loaded.value) return
     reviewed.value = false
+    publishedURL.value = ''
     acknowledgePersonalInformation.value = false
     editVersion++
     clearTimeout(timer)
@@ -125,6 +141,44 @@ async function confirmReview() {
   } catch {
     reviewed.value = false
     error.value = 'The draft changed or could not be reviewed. Save and review it again.'
+  }
+}
+async function copyLink() {
+  await navigator.clipboard.writeText(publishedURL.value)
+}
+async function publish() {
+  if (!reviewed.value || saving.value) return
+  publishing.value = true
+  try {
+    const result = await unwrap(
+      api.POST('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/publish', {
+        params: { path },
+        body: { revision: revision.value, expiryDays: expiryDays.value },
+      }),
+    )
+    publishedURL.value = result.url
+    publishedID.value = result.id
+    expiresAt.value = result.expiresAt ?? ''
+    error.value = ''
+  } catch {
+    error.value =
+      'The report could not be published. Check the expiry and your access, then review again.'
+  } finally {
+    publishing.value = false
+  }
+}
+async function changeExpiry() {
+  try {
+    const result = await unwrap(
+      api.PATCH('/api/v1/projects/{projectId}/shared-reports/{id}', {
+        params: { path: { projectId: props.projectId, id: publishedID.value } },
+        body: { expiryDays: expiryDays.value },
+      }),
+    )
+    expiresAt.value = result.expiresAt ?? ''
+    error.value = ''
+  } catch {
+    error.value = 'The expiry could not be changed. Check the Project settings and your access.'
   }
 }
 watch(open, (value) => {
@@ -185,7 +239,14 @@ watch(open, (value) => {
             >Internal name
             <input v-model="draft.internalName" class="w-full rounded border border-default p-2"
           /></label>
-          <p>Link access settings are not available yet. This draft has no recipient URL.</p>
+          <label class="block"
+            >Expires
+            <select v-model.number="expiryDays" class="w-full rounded border border-default p-2">
+              <option v-for="days in expiryChoices" :key="days" :value="days">
+                {{ days === 0 ? 'Never' : `${days} ${days === 1 ? 'day' : 'days'}` }}
+              </option>
+            </select>
+          </label>
         </div>
         <div v-else-if="report" class="space-y-4">
           <TestRunRecipientReport :report="report" :draft="draft" />
@@ -211,7 +272,25 @@ watch(open, (value) => {
             I reviewed the possible personal information in this version.
           </label>
           <UButton label="Confirm review" :disabled="saving || reviewed" @click="confirmReview" />
-          <p>Publishing is not available yet.</p>
+          <UButton label="Publish" :disabled="saving || !reviewed || publishing" @click="publish" />
+          <div v-if="publishedURL" class="space-y-2">
+            <p>Report published.</p>
+            <UButton label="Copy link" @click="copyLink" />
+            <a :href="publishedURL" target="_blank" rel="noopener noreferrer">Open report</a>
+            <UButton label="Manage link" @click="managing = !managing" />
+            <div v-if="managing">
+              <p>Expires: {{ expiresAt ? new Date(expiresAt).toLocaleString() : 'Never' }}</p>
+              <label
+                >New expiry
+                <select v-model.number="expiryDays" class="rounded border border-default p-2">
+                  <option v-for="days in expiryChoices" :key="days" :value="days">
+                    {{ days === 0 ? 'Never' : `${days} ${days === 1 ? 'day' : 'days'}` }}
+                  </option>
+                </select>
+              </label>
+              <UButton label="Change expiry" @click="changeExpiry" />
+            </div>
+          </div>
         </div>
       </div>
     </template>

@@ -14,6 +14,10 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
+      meta: [
+        { name: 'robots', content: 'noindex, nofollow, noarchive' },
+        { name: 'referrer', content: 'no-referrer' },
+      ],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/edgerunner.svg' }],
     },
   },

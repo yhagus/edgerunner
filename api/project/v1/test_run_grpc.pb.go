@@ -27,6 +27,9 @@ const (
 	TestRunService_GetTestRunPublicationDraft_FullMethodName    = "/api.project.v1.TestRunService/GetTestRunPublicationDraft"
 	TestRunService_SaveTestRunPublicationDraft_FullMethodName   = "/api.project.v1.TestRunService/SaveTestRunPublicationDraft"
 	TestRunService_ReviewTestRunPublicationDraft_FullMethodName = "/api.project.v1.TestRunService/ReviewTestRunPublicationDraft"
+	TestRunService_PublishTestRunReport_FullMethodName          = "/api.project.v1.TestRunService/PublishTestRunReport"
+	TestRunService_GetSharedTestRunReport_FullMethodName        = "/api.project.v1.TestRunService/GetSharedTestRunReport"
+	TestRunService_ChangeShareLinkExpiry_FullMethodName         = "/api.project.v1.TestRunService/ChangeShareLinkExpiry"
 	TestRunService_CancelTestRun_FullMethodName                 = "/api.project.v1.TestRunService/CancelTestRun"
 	TestRunService_ListTestRunResults_FullMethodName            = "/api.project.v1.TestRunService/ListTestRunResults"
 	TestRunService_ListTestRunArtifacts_FullMethodName          = "/api.project.v1.TestRunService/ListTestRunArtifacts"
@@ -81,6 +84,9 @@ type TestRunServiceClient interface {
 	GetTestRunPublicationDraft(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error)
 	SaveTestRunPublicationDraft(ctx context.Context, in *SaveTestRunPublicationDraftRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error)
 	ReviewTestRunPublicationDraft(ctx context.Context, in *ReviewTestRunPublicationDraftRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error)
+	PublishTestRunReport(ctx context.Context, in *PublishTestRunReportRequest, opts ...grpc.CallOption) (*PublishTestRunReportResponse, error)
+	GetSharedTestRunReport(ctx context.Context, in *GetSharedTestRunReportRequest, opts ...grpc.CallOption) (*SharedTestRunReport, error)
+	ChangeShareLinkExpiry(ctx context.Context, in *ChangeShareLinkExpiryRequest, opts ...grpc.CallOption) (*ChangeShareLinkExpiryResponse, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -191,6 +197,36 @@ func (c *testRunServiceClient) ReviewTestRunPublicationDraft(ctx context.Context
 	return out, nil
 }
 
+func (c *testRunServiceClient) PublishTestRunReport(ctx context.Context, in *PublishTestRunReportRequest, opts ...grpc.CallOption) (*PublishTestRunReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishTestRunReportResponse)
+	err := c.cc.Invoke(ctx, TestRunService_PublishTestRunReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *testRunServiceClient) GetSharedTestRunReport(ctx context.Context, in *GetSharedTestRunReportRequest, opts ...grpc.CallOption) (*SharedTestRunReport, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SharedTestRunReport)
+	err := c.cc.Invoke(ctx, TestRunService_GetSharedTestRunReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *testRunServiceClient) ChangeShareLinkExpiry(ctx context.Context, in *ChangeShareLinkExpiryRequest, opts ...grpc.CallOption) (*ChangeShareLinkExpiryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChangeShareLinkExpiryResponse)
+	err := c.cc.Invoke(ctx, TestRunService_ChangeShareLinkExpiry_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *testRunServiceClient) CancelTestRun(ctx context.Context, in *CancelTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TestRunView)
@@ -288,6 +324,9 @@ type TestRunServiceServer interface {
 	GetTestRunPublicationDraft(context.Context, *GetTestRunRequest) (*TestRunPublicationDraft, error)
 	SaveTestRunPublicationDraft(context.Context, *SaveTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error)
 	ReviewTestRunPublicationDraft(context.Context, *ReviewTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error)
+	PublishTestRunReport(context.Context, *PublishTestRunReportRequest) (*PublishTestRunReportResponse, error)
+	GetSharedTestRunReport(context.Context, *GetSharedTestRunReportRequest) (*SharedTestRunReport, error)
+	ChangeShareLinkExpiry(context.Context, *ChangeShareLinkExpiryRequest) (*ChangeShareLinkExpiryResponse, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -341,6 +380,15 @@ func (UnimplementedTestRunServiceServer) SaveTestRunPublicationDraft(context.Con
 }
 func (UnimplementedTestRunServiceServer) ReviewTestRunPublicationDraft(context.Context, *ReviewTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReviewTestRunPublicationDraft not implemented")
+}
+func (UnimplementedTestRunServiceServer) PublishTestRunReport(context.Context, *PublishTestRunReportRequest) (*PublishTestRunReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishTestRunReport not implemented")
+}
+func (UnimplementedTestRunServiceServer) GetSharedTestRunReport(context.Context, *GetSharedTestRunReportRequest) (*SharedTestRunReport, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSharedTestRunReport not implemented")
+}
+func (UnimplementedTestRunServiceServer) ChangeShareLinkExpiry(context.Context, *ChangeShareLinkExpiryRequest) (*ChangeShareLinkExpiryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChangeShareLinkExpiry not implemented")
 }
 func (UnimplementedTestRunServiceServer) CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelTestRun not implemented")
@@ -522,6 +570,60 @@ func _TestRunService_ReviewTestRunPublicationDraft_Handler(srv interface{}, ctx 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TestRunService_PublishTestRunReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishTestRunReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TestRunServiceServer).PublishTestRunReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TestRunService_PublishTestRunReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TestRunServiceServer).PublishTestRunReport(ctx, req.(*PublishTestRunReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TestRunService_GetSharedTestRunReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSharedTestRunReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TestRunServiceServer).GetSharedTestRunReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TestRunService_GetSharedTestRunReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TestRunServiceServer).GetSharedTestRunReport(ctx, req.(*GetSharedTestRunReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TestRunService_ChangeShareLinkExpiry_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChangeShareLinkExpiryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TestRunServiceServer).ChangeShareLinkExpiry(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TestRunService_ChangeShareLinkExpiry_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TestRunServiceServer).ChangeShareLinkExpiry(ctx, req.(*ChangeShareLinkExpiryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TestRunService_CancelTestRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CancelTestRunRequest)
 	if err := dec(in); err != nil {
@@ -650,6 +752,18 @@ var TestRunService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReviewTestRunPublicationDraft",
 			Handler:    _TestRunService_ReviewTestRunPublicationDraft_Handler,
+		},
+		{
+			MethodName: "PublishTestRunReport",
+			Handler:    _TestRunService_PublishTestRunReport_Handler,
+		},
+		{
+			MethodName: "GetSharedTestRunReport",
+			Handler:    _TestRunService_GetSharedTestRunReport_Handler,
+		},
+		{
+			MethodName: "ChangeShareLinkExpiry",
+			Handler:    _TestRunService_ChangeShareLinkExpiry_Handler,
 		},
 		{
 			MethodName: "CancelTestRun",

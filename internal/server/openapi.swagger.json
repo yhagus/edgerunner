@@ -3492,6 +3492,50 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/shared-reports/{id}": {
+      "patch": {
+        "operationId": "TestRunService_ChangeShareLinkExpiry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeShareLinkExpiryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceChangeShareLinkExpiryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/target-environments": {
       "get": {
         "operationId": "TargetEnvironmentService_ListTargetEnvironments",
@@ -4448,6 +4492,50 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/TestRunServiceSaveTestRunPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/publish": {
+      "post": {
+        "operationId": "TestRunService_PublishTestRunReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublishTestRunReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServicePublishTestRunReportBody"
             }
           }
         ],
@@ -5803,6 +5891,36 @@
         ]
       }
     },
+    "/api/v1/shared-reports/{token}": {
+      "get": {
+        "operationId": "TestRunService_GetSharedTestRunReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharedTestRunReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/usage": {
       "get": {
         "summary": "ListUsage adds up turns by Project, user or Chat Thread, the most tokens\nfirst. By Chat Thread, all threads of a Project that the caller may not tell\napart are one group, and so are deleted ones.",
@@ -6910,6 +7028,15 @@
     "TestRunServiceCancelTestRunBody": {
       "type": "object"
     },
+    "TestRunServiceChangeShareLinkExpiryBody": {
+      "type": "object",
+      "properties": {
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "TestRunServiceCreateTestRunBody": {
       "type": "object",
       "properties": {
@@ -6966,6 +7093,18 @@
     },
     "TestRunServiceCreateTestRunPreviewLinkBody": {
       "type": "object"
+    },
+    "TestRunServicePublishTestRunReportBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
     },
     "TestRunServiceReviewTestRunPublicationDraftBody": {
       "type": "object",
@@ -7403,6 +7542,15 @@
     },
     "v1ChangePasswordResponse": {
       "type": "object"
+    },
+    "v1ChangeShareLinkExpiryResponse": {
+      "type": "object",
+      "properties": {
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1ChatAssetConflict": {
       "type": "object",
@@ -9309,6 +9457,21 @@
         }
       }
     },
+    "v1PublishTestRunReportResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1QaAssetChange": {
       "type": "object",
       "properties": {
@@ -10134,6 +10297,54 @@
         },
         "defaultModel": {
           "type": "string"
+        }
+      }
+    },
+    "v1SharedTestRunReport": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "limitations": {
+          "type": "string"
+        },
+        "recommendation": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resultsTruncated": {
+          "type": "boolean"
+        },
+        "failureCode": {
+          "type": "string"
+        },
+        "failureMessage": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
