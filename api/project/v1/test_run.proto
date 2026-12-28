@@ -4,6 +4,7 @@ package api.project.v1;
 
 import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
+import "api/project/v1/project.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -54,6 +55,10 @@ service TestRunService {
   }
   rpc GetTestRun(GetTestRunRequest) returns (TestRunView) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
+  rpc GetTestRunSharingEligibility(GetTestRunRequest) returns (SharingEligibility) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}/sharing-eligibility"};
     option (api.policy.v1.access) = {permission: "test_runs:read"};
   }
   // CancelTestRun cancels a queued run at once. It asks a running one to stop,

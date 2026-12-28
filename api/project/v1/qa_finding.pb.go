@@ -1578,7 +1578,7 @@ var File_api_project_v1_qa_finding_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/project/v1/qa_finding.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x05\n" +
+	"\x1fapi/project/v1/qa_finding.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1capi/project/v1/project.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x05\n" +
 	"\rQaFindingView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1734,10 +1734,11 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"Q\n" +
 	"\x17ExportQaFindingResponse\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1a\n" +
-	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown2\xa6\b\n" +
+	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown2\xf4\t\n" +
 	"\x10QaFindingService\x12\xa8\x01\n" +
 	"\x0eListQaFindings\x12%.api.project.v1.ListQaFindingsRequest\x1a&.api.project.v1.ListQaFindingsResponse\"G\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02+\x12)/api/v1/projects/{project_id}/qa-findings\x12\xa0\x01\n" +
-	"\fGetQaFinding\x12#.api.project.v1.GetQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"L\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x020\x12./api/v1/projects/{project_id}/qa-findings/{id}\x12\xa6\x01\n" +
+	"\fGetQaFinding\x12#.api.project.v1.GetQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"L\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x020\x12./api/v1/projects/{project_id}/qa-findings/{id}\x12\xcb\x01\n" +
+	"\x1eGetQaFindingSharingEligibility\x12#.api.project.v1.GetQaFindingRequest\x1a\".api.project.v1.SharingEligibility\"`\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02D\x12B/api/v1/projects/{project_id}/qa-findings/{id}/sharing-eligibility\x12\xa6\x01\n" +
 	"\x0fCreateQaFinding\x12&.api.project.v1.CreateQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"L\xca\xf3\x18\x14\x1a\x12qa_findings:create\x82\xd3\xe4\x93\x02.:\x01*\")/api/v1/projects/{project_id}/qa-findings\x12\xab\x01\n" +
 	"\x0fUpdateQaFinding\x12&.api.project.v1.UpdateQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"Q\xca\xf3\x18\x14\x1a\x12qa_findings:update\x82\xd3\xe4\x93\x023:\x01*2./api/v1/projects/{project_id}/qa-findings/{id}\x12\xb2\x01\n" +
 	"\x0fDeleteQaFinding\x12&.api.project.v1.DeleteQaFindingRequest\x1a'.api.project.v1.DeleteQaFindingResponse\"N\xca\xf3\x18\x14\x1a\x12qa_findings:delete\x82\xd3\xe4\x93\x020*./api/v1/projects/{project_id}/qa-findings/{id}\x12\xb7\x01\n" +
@@ -1778,6 +1779,7 @@ var file_api_project_v1_qa_finding_proto_goTypes = []any{
 	(*ExportQaFindingResponse)(nil),     // 18: api.project.v1.ExportQaFindingResponse
 	(*v1.UserRef)(nil),                  // 19: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
+	(*SharingEligibility)(nil),          // 21: api.project.v1.SharingEligibility
 }
 var file_api_project_v1_qa_finding_proto_depIdxs = []int32{
 	2,  // 0: api.project.v1.QaFindingView.environment:type_name -> api.project.v1.QaFindingEnvironment
@@ -1799,18 +1801,20 @@ var file_api_project_v1_qa_finding_proto_depIdxs = []int32{
 	6,  // 16: api.project.v1.QaFindingCodeReferences.values:type_name -> api.project.v1.QaFindingCodeReferenceInput
 	7,  // 17: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
 	9,  // 18: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
-	10, // 19: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
-	11, // 20: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
-	15, // 21: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
-	17, // 22: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
-	8,  // 23: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
-	0,  // 24: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
-	0,  // 25: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
-	0,  // 26: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
-	16, // 27: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
-	18, // 28: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
-	23, // [23:29] is the sub-list for method output_type
-	17, // [17:23] is the sub-list for method input_type
+	9,  // 19: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:input_type -> api.project.v1.GetQaFindingRequest
+	10, // 20: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
+	11, // 21: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
+	15, // 22: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
+	17, // 23: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
+	8,  // 24: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
+	0,  // 25: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
+	21, // 26: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:output_type -> api.project.v1.SharingEligibility
+	0,  // 27: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
+	0,  // 28: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
+	16, // 29: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
+	18, // 30: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
+	24, // [24:31] is the sub-list for method output_type
+	17, // [17:24] is the sub-list for method input_type
 	17, // [17:17] is the sub-list for extension type_name
 	17, // [17:17] is the sub-list for extension extendee
 	0,  // [0:17] is the sub-list for field type_name
@@ -1821,6 +1825,7 @@ func file_api_project_v1_qa_finding_proto_init() {
 	if File_api_project_v1_qa_finding_proto != nil {
 		return
 	}
+	file_api_project_v1_project_proto_init()
 	file_api_project_v1_qa_finding_proto_msgTypes[7].OneofWrappers = []any{}
 	file_api_project_v1_qa_finding_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}

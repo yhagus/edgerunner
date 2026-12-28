@@ -51,3 +51,110 @@ func TestProjectSharingSettings(t *testing.T) {
 		t.Errorf("settings after reload = %+v, want %+v", got, changed)
 	}
 }
+
+func TestFindingSharingEligibility(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	tr := newTracker(t, srv)
+	engineer := tr.member(t, srv.NewAccount(t, biz.RoleQAEngineer))
+	viewer := tr.member(t, srv.SignIn(t, biz.RoleViewer))
+	admin := srv.SignIn(t, biz.RoleAdmin)
+	finding := tr.report(t, nil)
+	path := findingsPath(tr.project) + "/" + finding.ID + "/sharing-eligibility"
+	read := func(by support.Account) struct {
+		Eligible bool
+		Reason   string
+	} {
+		var result struct {
+			Eligible bool
+			Reason   string
+		}
+		srv.Do(t, "GET", path, by.AccessToken, nil).Want(t, 200, &result)
+		return result
+	}
+	if got := read(engineer); got.Eligible || got.Reason != "sharing_disabled" {
+		t.Fatalf("disabled = %+v", got)
+	}
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, AllowEvidence: true, AllowDownloads: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	if got := read(engineer); !got.Eligible {
+		t.Errorf("engineer = %+v", got)
+	}
+	if got := read(viewer); got.Eligible {
+		t.Errorf("viewer = %+v", got)
+	}
+	if got := read(admin); got.Eligible || got.Reason != "not_project_member" {
+		t.Errorf("nonmember admin = %+v", got)
+	}
+	srv.Do(t, "GET", path, "", nil).WantError(t, 401, "AUTH_UNAUTHENTICATED")
+	other := srv.NewAccount(t, biz.RoleQAEngineer)
+	srv.Do(t, "GET", path, other.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+	tr.changeFinding(t, finding.ID, map[string]any{"status": "draft"}).Want(t, 200, nil)
+	if got := read(engineer); got.Eligible || got.Reason != "finding_draft" {
+		t.Errorf("draft = %+v", got)
+	}
+	srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+engineer.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	srv.Do(t, "GET", path, engineer.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+}
+
+func TestSharingUpgradeKeepsProjectsPrivate(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t, "api")
+	owner := srv.SignIn(t, biz.RoleQAEngineer)
+	p := createProject(t, srv, owner, "before-sharing")
+	migrateAgain(t, stack.OpenDB(t), 179)
+	var result struct{ SharingSettings sharingSettings }
+	srv.Do(t, "GET", "/api/v1/projects/"+p.ID, owner.AccessToken, nil).Want(t, 200, &result)
+	if result.SharingSettings.Enabled || result.SharingSettings.DefaultExpiryDays != 7 || result.SharingSettings.MaxExpiryDays != 90 {
+		t.Errorf("upgraded settings = %+v", result.SharingSettings)
+	}
+}
+
+func TestRunSharingEligibility(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	tr := newTracker(t, srv)
+	engineer := tr.member(t, srv.NewAccount(t, biz.RoleQAEngineer))
+	env := tr.environment(t, "dev")
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, AllowEvidence: true, AllowDownloads: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	projectPath := "/api/v1/projects/" + tr.project.ID
+	srv.Do(t, "PATCH", projectPath, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	path := testRunsPath(tr.project) + "/" + run.ID + "/sharing-eligibility"
+	env.awaitRun(t, run.ID, finished)
+	var result struct {
+		Eligible bool
+		Reason   string
+	}
+	srv.Do(t, "GET", path, engineer.AccessToken, nil).Want(t, 200, &result)
+	if !result.Eligible {
+		t.Errorf("colleague's finished run = %+v", result)
+	}
+	settings.QAEngineersMayPublish = false
+	srv.Do(t, "PATCH", projectPath, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	srv.Do(t, "GET", path, engineer.AccessToken, nil).Want(t, 200, &result)
+	if result.Eligible || result.Reason != "publisher_not_permitted" {
+		t.Errorf("disabled engineer = %+v", result)
+	}
+}
+
+func TestUnfinishedRunCannotBeShared(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t, "api")
+	tr := newTracker(t, srv)
+	env := tr.environment(t, "dev")
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	var result struct {
+		Eligible bool
+		Reason   string
+	}
+	srv.Do(t, "GET", testRunsPath(tr.project)+"/"+run.ID+"/sharing-eligibility", tr.account.AccessToken, nil).Want(t, 200, &result)
+	if result.Eligible || result.Reason != "run_unfinished" {
+		t.Errorf("queued run = %+v", result)
+	}
+}

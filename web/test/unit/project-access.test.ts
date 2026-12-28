@@ -12,6 +12,16 @@ const sharedProject: Project = {
   updatedAt: '2026-01-01T00:00:00Z',
   owner: { id: 'user-1', name: 'Olive Owner' },
   ownershipUnresolved: false,
+  sharingSettings: {
+    enabled: false,
+    qaEngineersMayPublish: true,
+    requirePasswords: false,
+    defaultExpiryDays: 7,
+    maxExpiryDays: 90,
+    allowPermanent: false,
+    allowEvidence: true,
+    allowDownloads: true,
+  },
   access: { relationship: 'member', permissions: [] },
 }
 

@@ -1946,7 +1946,7 @@ var File_api_project_v1_test_run_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\f\n" +
+	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1capi/project/v1/project.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\f\n" +
 	"\vTestRunView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2126,12 +2126,13 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\x1eCreateTestRunEventLinkResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\xca\v\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\x90\r\n" +
 	"\x0eTestRunService\x12\x9c\x01\n" +
 	"\rCreateTestRun\x12$.api.project.v1.CreateTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"H\xca\xf3\x18\x12\x1a\x10test_runs:create\x82\xd3\xe4\x93\x02,:\x01*\"'/api/v1/projects/{project_id}/test-runs\x12\x9e\x01\n" +
 	"\fListTestRuns\x12#.api.project.v1.ListTestRunsRequest\x1a$.api.project.v1.ListTestRunsResponse\"C\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02)\x12'/api/v1/projects/{project_id}/test-runs\x12\x96\x01\n" +
 	"\n" +
-	"GetTestRun\x12!.api.project.v1.GetTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"H\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02.\x12,/api/v1/projects/{project_id}/test-runs/{id}\x12\xa8\x01\n" +
+	"GetTestRun\x12!.api.project.v1.GetTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"H\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02.\x12,/api/v1/projects/{project_id}/test-runs/{id}\x12\xc3\x01\n" +
+	"\x1cGetTestRunSharingEligibility\x12!.api.project.v1.GetTestRunRequest\x1a\".api.project.v1.SharingEligibility\"\\\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02B\x12@/api/v1/projects/{project_id}/test-runs/{id}/sharing-eligibility\x12\xa8\x01\n" +
 	"\rCancelTestRun\x12$.api.project.v1.CancelTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"T\xca\xf3\x18\x12\x1a\x10test_runs:cancel\x82\xd3\xe4\x93\x028:\x01*\"3/api/v1/projects/{project_id}/test-runs/{id}/cancel\x12\xbd\x01\n" +
 	"\x12ListTestRunResults\x12).api.project.v1.ListTestRunResultsRequest\x1a*.api.project.v1.ListTestRunResultsResponse\"P\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x026\x124/api/v1/projects/{project_id}/test-runs/{id}/results\x12\xc5\x01\n" +
 	"\x14ListTestRunArtifacts\x12+.api.project.v1.ListTestRunArtifactsRequest\x1a,.api.project.v1.ListTestRunArtifactsResponse\"R\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x028\x126/api/v1/projects/{project_id}/test-runs/{id}/artifacts\x12\xd0\x01\n" +
@@ -2178,6 +2179,7 @@ var file_api_project_v1_test_run_proto_goTypes = []any{
 	(*v1.UserRef)(nil),                       // 23: api.common.v1.UserRef
 	(*timestamppb.Timestamp)(nil),            // 24: google.protobuf.Timestamp
 	(*v1.BranchOverride)(nil),                // 25: api.common.v1.BranchOverride
+	(*SharingEligibility)(nil),               // 26: api.project.v1.SharingEligibility
 }
 var file_api_project_v1_test_run_proto_depIdxs = []int32{
 	3,  // 0: api.project.v1.TestRunView.environment:type_name -> api.project.v1.TestRunEnvironment
@@ -2206,21 +2208,23 @@ var file_api_project_v1_test_run_proto_depIdxs = []int32{
 	8,  // 23: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
 	9,  // 24: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
 	11, // 25: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
-	12, // 26: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
-	14, // 27: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
-	17, // 28: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
-	21, // 29: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
-	19, // 30: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
-	0,  // 31: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
-	10, // 32: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
-	0,  // 33: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
-	0,  // 34: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
-	15, // 35: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
-	18, // 36: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
-	22, // 37: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
-	20, // 38: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
+	11, // 26: api.project.v1.TestRunService.GetTestRunSharingEligibility:input_type -> api.project.v1.GetTestRunRequest
+	12, // 27: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
+	14, // 28: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
+	17, // 29: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
+	21, // 30: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
+	19, // 31: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
+	0,  // 32: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
+	10, // 33: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
+	0,  // 34: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
+	26, // 35: api.project.v1.TestRunService.GetTestRunSharingEligibility:output_type -> api.project.v1.SharingEligibility
+	0,  // 36: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
+	15, // 37: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
+	18, // 38: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
+	22, // 39: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
+	20, // 40: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
+	32, // [32:41] is the sub-list for method output_type
+	23, // [23:32] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
 	23, // [23:23] is the sub-list for extension extendee
 	0,  // [0:23] is the sub-list for field type_name
@@ -2231,6 +2235,7 @@ func file_api_project_v1_test_run_proto_init() {
 	if File_api_project_v1_test_run_proto != nil {
 		return
 	}
+	file_api_project_v1_project_proto_init()
 	file_api_project_v1_test_run_proto_msgTypes[9].OneofWrappers = []any{}
 	file_api_project_v1_test_run_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}

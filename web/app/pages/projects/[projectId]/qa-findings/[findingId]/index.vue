@@ -39,6 +39,12 @@ async function changeStatus(status: QaFindingStatus) {
     </div>
     <template v-else>
       <QaFindingHeader :finding="finding" />
+      <SharingEligibility
+        :project-id="projectId"
+        :source-id="findingId"
+        source="finding"
+        :revision="finding.status"
+      />
       <QaFindingReview
         v-if="finding.status === 'draft'"
         :finding="finding"

@@ -69,6 +69,12 @@ message SharingSettings {
   bool allow_downloads = 8;
 }
 
+// SharingEligibility is an authenticated decision; no recipient URL exists yet.
+message SharingEligibility {
+  bool eligible = 1;
+  string reason = 2;
+}
+
 // ProjectAccess is what the caller may do in a Project.
 message ProjectAccess {
   // owner, member, or administrator for one whom the Project is not shared with.
