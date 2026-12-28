@@ -36,10 +36,13 @@ type ProjectView struct {
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// null until an administrator assigns the Project to somebody, for example
 	// because the account of its owner was deleted.
-	Owner         *v1.UserRef    `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
-	Access        *ProjectAccess `protobuf:"bytes,8,opt,name=access,proto3" json:"access,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Owner  *v1.UserRef    `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
+	Access *ProjectAccess `protobuf:"bytes,8,opt,name=access,proto3" json:"access,omitempty"`
+	// Whether an administrator has to find a new owner: there is none, or the
+	// account of the one above is deactivated.
+	OwnershipUnresolved bool `protobuf:"varint,9,opt,name=ownership_unresolved,json=ownershipUnresolved,proto3" json:"ownership_unresolved,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ProjectView) Reset() {
@@ -126,6 +129,13 @@ func (x *ProjectView) GetAccess() *ProjectAccess {
 		return x.Access
 	}
 	return nil
+}
+
+func (x *ProjectView) GetOwnershipUnresolved() bool {
+	if x != nil {
+		return x.OwnershipUnresolved
+	}
+	return false
 }
 
 // ProjectAccess is what the caller may do in a Project.
@@ -521,7 +531,7 @@ var File_api_project_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/project/v1/project.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc2\x02\n" +
+	"\x1capi/project/v1/project.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf5\x02\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x12\n" +
@@ -532,7 +542,8 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12,\n" +
 	"\x05owner\x18\a \x01(\v2\x16.api.common.v1.UserRefR\x05owner\x125\n" +
-	"\x06access\x18\b \x01(\v2\x1d.api.project.v1.ProjectAccessR\x06access\"U\n" +
+	"\x06access\x18\b \x01(\v2\x1d.api.project.v1.ProjectAccessR\x06access\x121\n" +
+	"\x14ownership_unresolved\x18\t \x01(\bR\x13ownershipUnresolved\"U\n" +
 	"\rProjectAccess\x12\"\n" +
 	"\frelationship\x18\x01 \x01(\tR\frelationship\x12 \n" +
 	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"\x15\n" +

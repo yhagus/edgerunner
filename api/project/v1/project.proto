@@ -51,6 +51,9 @@ message ProjectView {
   // because the account of its owner was deleted.
   api.common.v1.UserRef owner = 7;
   ProjectAccess access = 8;
+  // Whether an administrator has to find a new owner: there is none, or the
+  // account of the one above is deactivated.
+  bool ownership_unresolved = 9;
 }
 
 // ProjectAccess is what the caller may do in a Project.

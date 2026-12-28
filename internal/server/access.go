@@ -146,7 +146,7 @@ func permit(ctx context.Context, repo biz.ProjectAccessReader, access *policy.Ac
 		return ctx, err
 	}
 	if projectID == "" {
-		if access.GetOwnerOnly() {
+		if access.GetOwnerOnly() || access.GetRecovery() {
 			return ctx, biz.Forbidden
 		}
 		return ctx, nil
@@ -159,6 +159,9 @@ func permit(ctx context.Context, repo biz.ProjectAccessReader, access *policy.Ac
 		return ctx, biz.Forbidden
 	}
 	if access.GetOwnerOnly() && !project.Owner() {
+		return ctx, biz.Forbidden
+	}
+	if access.GetRecovery() && !biz.MayRecoverProjects(user) {
 		return ctx, biz.Forbidden
 	}
 	return service.WithProject(ctx, projectID, project), nil

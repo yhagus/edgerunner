@@ -37,6 +37,12 @@ var ownerPermissions = []string{
 	"environment_secrets:create", "environment_secrets:update", "environment_secrets:delete",
 }
 
+// ProjectOwnerRequirements returns the permissions that the roles of a user have
+// to grant before a Project can be given to them.
+func ProjectOwnerRequirements() []string {
+	return []string{"projects:create", "projects:update", "projects:delete"}
+}
+
 // engineeringPermissions add authoring and execution, and the credentials
 // and personal profiles that work needs. Holders of a personal_auth_profiles
 // or agent_profiles permission reach only their own records.

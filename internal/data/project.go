@@ -16,8 +16,9 @@ type project struct {
 	ID                      string
 	Slug, Name, Description string
 	OwnerID                 *string
-	// OwnerName comes from the users table.
-	OwnerName *string `gorm:"->"`
+	// These come from the users table.
+	OwnerName        *string `gorm:"->"`
+	OwnerDeactivated bool    `gorm:"->"`
 }
 
 // projectMember is a user that a Project is shared with, never its owner.
@@ -25,7 +26,7 @@ type projectMember struct{ ProjectID, UserID string }
 
 func (p project) entity() biz.Project {
 	return biz.Project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
-		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}}
+		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}, OwnerDeactivated: p.OwnerDeactivated}
 }
 
 func projectError(err error) error {
@@ -38,9 +39,10 @@ func projectError(err error) error {
 	return err
 }
 
-// projectsWithOwners selects Projects with the names of their owners.
+// projectsWithOwners selects Projects with what is known of their owners.
 func projectsWithOwners(db *gorm.DB) *gorm.DB {
-	return db.Model(&project{}).Select("projects.*, users.name AS owner_name").Joins("LEFT JOIN users ON users.id = projects.owner_id")
+	return db.Model(&project{}).Select("projects.*, users.name AS owner_name, users.deactivated_at IS NOT NULL AS owner_deactivated").
+		Joins("LEFT JOIN users ON users.id = projects.owner_id")
 }
 
 // sharedProjects selects the IDs of the Projects that the user owns or is a

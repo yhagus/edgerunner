@@ -109,6 +109,11 @@ const (
 	ProjectMemberExists Failure = "PROJECT_MEMBER_EXISTS"
 	// ProjectOwnerNotRemovable stops removing the owner from their Project.
 	ProjectOwnerNotRemovable Failure = "PROJECT_OWNER_NOT_REMOVABLE"
+	// ProjectRecipientIneligible rejects giving a Project to a user who cannot
+	// own it, or transferring it to one who is no member.
+	ProjectRecipientIneligible Failure = "PROJECT_RECIPIENT_INELIGIBLE"
+	// ProjectHasOwner stops recovering a Project whose owner can still act.
+	ProjectHasOwner Failure = "PROJECT_HAS_OWNER"
 	// UnknownUser rejects naming a user who does not exist or was deactivated.
 	UnknownUser Failure = "UNKNOWN_USER"
 	// GitCredentialNameTaken rejects a name another Git Credential uses.
