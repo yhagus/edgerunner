@@ -145,7 +145,7 @@ func (s *Store) QAFindings(ctx context.Context, projectID string, filter biz.QAF
 		return nil, 0, err
 	}
 	var rows []qaFindingSummary
-	err := q.Select("id, project_id, title, severity, status, origin, environment_name, created_by, created_by_name, created_at, updated_at, " +
+	err := q.Select("id, project_id, title, severity, status, origin, environment_name, created_by, created_by_name, created_at, updated_at, "+
 		"COALESCE(test_run->>'id', '') AS test_run_id, (SELECT count(*) FROM jsonb_array_elements(artifacts) a WHERE a->>'kind' NOT IN ?) AS artifact_count, jsonb_array_length(code_references) AS reference_count", biz.PrivateArtifactKinds()).
 		Order("created_at DESC, id DESC").Offset(offset).Limit(limit).Scan(&rows).Error
 	if err != nil {
