@@ -5,7 +5,13 @@ import { shareProject } from './support/projects'
 import { followScreenInput } from './support/runner'
 import { launchControllableRun, takeControl } from './support/takeovers'
 import { expect, test } from './support/test'
-import { createSampleTestRun, createTestRunStage } from './support/test-runs'
+import {
+  createSampleTestRun,
+  createTestRunStage,
+  testEnded,
+  testStarted,
+  testsFound,
+} from './support/test-runs'
 
 const red = '#ff0000'
 const blue = '#0000ff'
@@ -92,7 +98,7 @@ test('shows an administrator outside the Project everything that a Test Run left
   await expect(trace.getByText('Expect "toBeVisible"').first()).toBeVisible()
 })
 
-test('says that a Test Run without an owner is read-only', async ({
+test('keeps the results of a Test Run without an owner, read-only', async ({
   adminApi,
   apiAs,
   signIn,
@@ -101,6 +107,8 @@ test('says that a Test Run without an owner is read-only', async ({
   const launcher = await createAccount(adminApi, newAccount('Former Engineer'), 'qa_engineer')
   const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
   await shareProject(adminApi, stage.project.id, launcher)
+  const cart = { title: 'adds up the cart' }
+  await stage.script([testsFound(1), testStarted(cart), testEnded(cart, 'passed')])
   const run = await stage.launch({}, await apiAs(launcher))
   await stage.waitUntilOver(run.id)
   await deleteAccount(adminApi, launcher)
@@ -109,4 +117,6 @@ test('says that a Test Run without an owner is read-only', async ({
 
   await expect(page.getByRole('main')).toContainText('by a deleted user')
   await expect(page.getByRole('main')).toContainText('It has no owner, so it is read-only.')
+  await expect(page.getByRole('list', { name: 'Tests' })).toContainText('adds up the cart')
+  await expectNoControls(page)
 })
