@@ -34,15 +34,20 @@ async function handleCancel() {
 /** What the form starts with. An exploration by the agent cannot be launched there. */
 const relaunchDraft = computed((): TestRunDraft | undefined => {
   const { mode, environment, authState, files, tags, retries, slowMotionMs, refs } = props.run
+  const capture = captureChoicesOf(props.run.capture)
   if (!can('test_runs:create') || !isLaunchMode(mode)) return undefined
-  const isSlowMotion = slowMotionMs > 0
   const branchOverrides = Object.fromEntries(
     refs
       .filter(({ source }) => source === 'override')
       .map(({ repositoryId, ref: name }) => [repositoryId, name]),
   )
-  const settings = { authState, files, tags, retries, isSlowMotion, branchOverrides }
-  return { mode, targetEnvironmentId: environment.id, ...settings }
+  const settings = { authState, files, tags, retries, slowMotionMs, capture, branchOverrides }
+  return {
+    mode,
+    targetEnvironmentId: environment.id,
+    targetEnvironmentName: environment.name,
+    ...settings,
+  }
 })
 </script>
 

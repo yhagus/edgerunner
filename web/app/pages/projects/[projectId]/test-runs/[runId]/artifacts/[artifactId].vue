@@ -58,13 +58,15 @@ const runLink = { path: testRunLink(projectId, runId), query: { tab: 'artifacts'
           <p class="text-sm text-muted">
             {{ byteSize(artifact.size)
             }}<template v-if="artifact.expiresAt">
-              · kept until <NuxtTime :datetime="artifact.expiresAt" date-style="medium"
-            /></template>
+              · kept until <NuxtTime :datetime="artifact.expiresAt" date-style="medium" /></template
+            ><template v-if="isPrivateArtifact(artifact)">
+              · from your Chat Thread, so only you can see it</template
+            >
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
           <UButton
-            v-if="can('qa_findings:create')"
+            v-if="can('qa_findings:create') && !isPrivateArtifact(artifact)"
             label="New QA Finding"
             icon="i-lucide-bug"
             color="neutral"

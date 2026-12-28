@@ -56,7 +56,17 @@ function choose(name: FilterName, value: string) {
   void change({ [name]: value === anyValue ? undefined : value })
 }
 
-const threadId = computed(() => props.filter.chatThreadId)
+const { readThread } = useChatThreads()
+/** The Chat Thread to filter by. Null if it is not the user's own, as if it did not exist. */
+const { data: ownThread } = useAsyncData(
+  `test-runs-thread-${projectId}`,
+  async () => {
+    const { chatThreadId } = props.filter
+    if (!chatThreadId || !can('chat_threads:read')) return null
+    return readThread(chatThreadId).catch(() => null)
+  },
+  { watch: [() => props.filter.chatThreadId] },
+)
 </script>
 
 <template>
@@ -98,8 +108,8 @@ const threadId = computed(() => props.filter.chatThreadId)
       class="w-40"
       @update:model-value="(value) => choose('schedule', value)"
     />
-    <p v-if="threadId" class="flex items-center gap-1 text-sm text-muted">
-      <QaAssetChatThread :thread-id="threadId" />
+    <p v-if="ownThread" class="flex items-center gap-1 text-sm text-muted">
+      <QaAssetChatThread :thread-id="ownThread.id" />
       <UButton
         icon="i-lucide-x"
         color="neutral"

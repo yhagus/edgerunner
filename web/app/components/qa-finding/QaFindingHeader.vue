@@ -26,7 +26,6 @@ async function handleDelete() {
           Created <NuxtTime :datetime="finding.createdAt" relative numeric="auto" title />
           {{ qaFindingAuthor(finding) }}
           <QaAssetChatThread v-if="finding.chatThreadId" :thread-id="finding.chatThreadId" />
-          <template v-else-if="finding.origin === 'agent'">in a deleted Chat Thread</template>
         </span>
       </p>
     </div>

@@ -8,6 +8,15 @@ describe('link to the launch form', () => {
     expect(testRunDraftOf(query ?? {}).authState).toEqual({ id, label: 'Admin' })
   })
 
+  it('names a Target Environment that was deleted', () => {
+    const { query } = newTestRunLink('p1', {
+      targetEnvironmentId: '',
+      targetEnvironmentName: 'stg',
+    })
+
+    expect(testRunDraftOf(query ?? {})).toMatchObject({ targetEnvironmentName: 'stg' })
+  })
+
   it('fills in the form', () => {
     const { query } = newTestRunLink('p1', {
       targetEnvironmentId: 'e1',
@@ -15,7 +24,8 @@ describe('link to the launch form', () => {
       files: ['tests/api/cart.spec.ts'],
       tags: ['@smoke', '@cart'],
       retries: 2,
-      isSlowMotion: true,
+      slowMotionMs: 300,
+      capture: { trace: 'on_failure', video: 'off', screenshots: 'on' },
     })
 
     expect(testRunDraftOf(query ?? {})).toEqual({
@@ -24,7 +34,8 @@ describe('link to the launch form', () => {
       files: ['tests/api/cart.spec.ts'],
       tags: ['@smoke', '@cart'],
       retries: 2,
-      isSlowMotion: true,
+      slowMotionMs: 300,
+      capture: { trace: 'on_failure', video: 'off', screenshots: 'on' },
     })
   })
 
@@ -40,6 +51,8 @@ describe('link to the launch form', () => {
   it('ignores what makes no sense', () => {
     const query = {
       mode: 'exploratory',
+      slow: '2001',
+      trace: 'sometimes',
       retries: '-1',
       file: [null, ''],
       tag: null,
