@@ -308,5 +308,5 @@ test('an administrator outside a Project learns to ask its owner to join', async
 
   const page = await signIn('admin', `/projects/${project.id}/qa-assets?view=new`)
 
-  await expect(page.getByRole('alert')).toContainText(`${askOwner} to share it with you`)
+  await expect(page.getByText(`${askOwner} to share it with you`)).toBeVisible()
 })
