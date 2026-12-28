@@ -312,8 +312,13 @@ test('lets a viewer watch a Test Run without any way to change it', async ({
   await expect(page.getByText('You do not have access to this page')).toBeVisible()
 })
 
-test('links a Test Run of the agent with its Chat Thread', async ({ adminApi, signIn, stack }) => {
-  const stage = await createChatStage(adminApi)
+test('links a Test Run of the agent with its Chat Thread', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  stack,
+}) => {
+  const stage = await createChatStage(adminApi, { creatorApi: engineerApi })
   const prompt = `Run the smoke tests of ${stage.thread.id}`
   await scriptRunner(stack.runnerDirectory, {
     match: prompt,
