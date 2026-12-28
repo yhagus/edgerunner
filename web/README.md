@@ -82,10 +82,11 @@ Sections are `general`, `administration`, `account` and `project`. `/` opens
 the first entry that the user may see. Write icons as literals: the build
 bundles the ones it finds in the sources.
 
-**Project tabs.** `pages/projects/[projectId].vue` loads the Project, frames it
-with `<AppPage>` and `<ProjectTabs />`, and renders its pages. A page in
-`pages/projects/[projectId]/` is a tab when it declares `section: 'project'`,
-so a new tab takes only its own file. The page has no `<AppPage>` of its own:
+**Project pages.** `pages/projects/[projectId].vue` loads the Project and renders its
+pages inside `<ProjectWorkspace>`: a sidebar with the pages and recent chats, a header,
+and the Repository Explorer docked beside the page. A page in
+`pages/projects/[projectId]/` is in that sidebar when it declares `section: 'project'`,
+so a new one takes only its own file. The page has no `<AppPage>` of its own:
 
 ```vue
 <script setup lang="ts">
@@ -99,8 +100,8 @@ const project = useProject()
 ```
 
 `useProject()` returns the open Project, already loaded, in these pages and
-their components. Tracked Repositories have `order: 60`. `/projects/<id>` opens
-the first tab that the user may see.
+their components. `/projects/<id>` opens the first page of the sidebar that the user
+may see.
 
 **Permissions.** Hide or disable write actions with
 `usePermissions().can('projects:create')`. Never check a role name:
