@@ -229,8 +229,8 @@ type NewBrowserAuthState struct {
 }
 
 // SaveAuthState saves the session of the browser of a live run as a Browser
-// Auth State of the run's Target Environment. The caller also needs
-// PermissionTakeover, because whoever can use the session controls the
+// Auth State of the run's Target Environment. The caller must be the Test Run
+// Owner with PermissionTakeover, because whoever can use the session controls the
 // browser. It returns the errors of ClaimTakeover, TakeoverLost,
 // BrowserAuthStateLabelTaken, BrowserNotOpen, BrowserAuthStateEmpty and
 // BrowserAuthStateTooLarge.
@@ -238,10 +238,7 @@ func (uc TestRunUsecase) SaveAuthState(ctx context.Context, by Identity, project
 	event := AuditEvent{Action: AuditBrowserAuthStateSave, TargetType: TargetTestRun, TargetID: id,
 		Details: map[string]any{"project_id": projectID, "label": in.Label, "replace": in.Replace}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if !by.Profile.May(PermissionTakeover) {
-		return BrowserAuthState{}, Forbidden
-	}
-	run, err := uc.controllable(ctx, projectID, id)
+	run, err := uc.controllable(ctx, by.Profile, projectID, id)
 	if err != nil {
 		return BrowserAuthState{}, err
 	}

@@ -68,7 +68,7 @@ export async function createChatStage(
   { creatorApi = adminApi, ownerApi = adminApi, members = [] }: ChatStageOptions = {},
 ) {
   const project = await createProject(ownerApi)
-  if (members.length > 0) await shareProject(project.id, ...members)
+  if (members.length > 0) await shareProject(ownerApi, project.id, ...members)
   const environment = await createTargetEnvironment(ownerApi, project.id, { name: 'dev' })
   const [authProfile, thread] = await Promise.all([
     createSharedAuthProfile(adminApi),

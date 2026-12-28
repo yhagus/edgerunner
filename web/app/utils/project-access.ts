@@ -16,14 +16,24 @@ export function projectOwnerLabel({ owner }: Project): string {
   return owner ? `Owner: ${owner.name}` : 'No owner'
 }
 
+/** Tells whether the current user may invite and remove members, which only the owner may. */
+export function mayShareProject(project: Project): boolean {
+  return project.access.relationship === 'owner' && hasProjectPermission(project, 'projects:update')
+}
+
 /**
  * Says who can do what the current user may not, where `task` completes "Ask
  * the Project Owner to". In an open Project, use `useProjectPermissions()`.
  */
-export function askProjectOwner({ access, owner }: Project, task: string): string {
+export function askProjectOwner(
+  { access, owner, ownershipUnresolved }: Project,
+  task: string,
+): string {
   if (access.relationship === 'owner') {
     return `Your role does not allow you to ${task}. An administrator can change it.`
   }
-  if (!owner) return `Only a Project Owner can ${task}, and this Project has no owner.`
+  if (!owner || ownershipUnresolved) {
+    return `Only a Project Owner can ${task}. An administrator has to assign one to this Project first.`
+  }
   return `Ask the Project Owner, ${owner.name}, to ${task}.`
 }

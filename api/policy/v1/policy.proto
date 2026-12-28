@@ -17,6 +17,10 @@ message Access {
   // Only the owner of that Project may call the operation, and no
   // administrator in their place. They still need the permission.
   bool owner_only = 5;
+  // Only administrators may call the operation, whether or not they are a
+  // member of that Project. It is for giving a Project that lost its owner to
+  // somebody, the one change that they make to the Projects of others.
+  bool recovery = 6;
 }
 
 // ProjectSource says how an operation names the Project it works on. The

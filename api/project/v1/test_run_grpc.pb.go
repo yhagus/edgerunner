@@ -69,7 +69,8 @@ type TestRunServiceClient interface {
 	GetTestRun(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
-	// that has ended is a conflict, TEST_RUN_FINISHED.
+	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
+	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(ctx context.Context, in *CancelTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error)
 	// ListTestRunResults returns the tests in the order in which they started,
 	// also while the run is going on.
@@ -214,7 +215,8 @@ type TestRunServiceServer interface {
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
-	// that has ended is a conflict, TEST_RUN_FINISHED.
+	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
+	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error)
 	// ListTestRunResults returns the tests in the order in which they started,
 	// also while the run is going on.
