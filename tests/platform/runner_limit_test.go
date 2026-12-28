@@ -280,3 +280,25 @@ func TestRunnerSlotSurvivesRedis(t *testing.T) {
 		})
 	}
 }
+
+// Redis gives up on a call at the very moment that its context ends. Waiting for
+// a slot then ends like any other wait, and does not look like an outage.
+func TestRunnerSlotWaitEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+	link.set(linkFrozen)
+	slots := &data.RunnerSlots{Redis: openRedis(t, stack, link.addr)}
+	var requests sync.WaitGroup
+	for i := range 40 {
+		requests.Go(func() {
+			ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond+time.Duration(i)*5*time.Millisecond)
+			defer cancel()
+			_, err := slots.Wait(ctx, biz.RunnerSlotRequest{Since: time.Now(), Ceiling: func(context.Context) (int, error) { return 1, nil }})
+			if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, biz.Unavailable) {
+				t.Errorf("Wait = %v, want DeadlineExceeded", err)
+			}
+		})
+	}
+	requests.Wait()
+}
