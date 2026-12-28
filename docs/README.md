@@ -215,8 +215,13 @@ A custom role named `viewer` becomes `viewer-custom`.
 
 A role says what a user may do, and access to a Project says where. Whoever
 creates a Project owns it (`projects.owner_id`), and the users it is shared with
-are in `project_members`. Others get 404, as for an unknown ID. Administrators
-who are neither can read any Project except its Chat Threads, and change nothing.
+are in `project_members`. Only the owner edits or deletes the Project and manages
+its Tracked Repositories, Target Environments, Environment Secrets and Branch
+Mappings (`ownerPermissions` in `internal/biz/permission.go`). In everything else
+members have what their roles grant, and an administrator the Project is shared
+with is a member like any other. Others get 404, as for an unknown ID.
+Administrators who are neither can read any Project except its Chat Threads, and
+change nothing.
 A Project without an owner, because it is older than ownership or the account was
 deleted, stays open to its members and to the oversight of administrators.
 

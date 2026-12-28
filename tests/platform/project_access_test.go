@@ -139,7 +139,9 @@ func TestEveryProjectOperationChecksAccess(t *testing.T) {
 	t.Parallel()
 	srv := support.NewStack(t, nil).Start(t)
 	owner, outsider, admin := srv.SignIn(t, biz.RoleQAEngineer), srv.NewAccount(t, biz.RoleQAEngineer), srv.SignIn(t, biz.RoleAdmin)
+	engineer, invitedAdmin := srv.NewAccount(t, biz.RoleQAEngineer), srv.NewAccount(t, biz.RoleAdmin)
 	private := createProject(t, srv, owner, "rights")
+	srv.Share(t, private.ID, engineer, invitedAdmin)
 
 	// These name no Project in a field of their own, and check what they touch
 	// themselves. Tests of their own cover them.
@@ -174,6 +176,12 @@ func TestEveryProjectOperationChecksAccess(t *testing.T) {
 			mayInspect := strings.HasSuffix(permission, ":read") && permission != "chat_threads:read"
 			if got := call(admin); (got == codes.PermissionDenied) == mayInspect {
 				t.Errorf("RPC with %s as an administrator = %v, want it permitted: %t", permission, got, mayInspect)
+			}
+			forOwner := op.access.GetOwnerOnly() || slices.Contains(ownerGrants, permission)
+			for name, member := range map[string]support.Account{"engineer": engineer, "administrator": invitedAdmin} {
+				if got := call(member); (got == codes.PermissionDenied) != forOwner {
+					t.Errorf("RPC with %s as an invited %s = %v, want it refused: %t", permission, name, got, forOwner)
+				}
 			}
 		})
 	}
