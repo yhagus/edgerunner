@@ -91,7 +91,7 @@ test('a schedule whose user had no access at rollout says so until it is switche
     .getByRole('list', { name: 'Scheduled Runs' })
     .getByRole('listitem', { name: 'Every night' })
   await expect(item).toContainText(
-    'Suspended: The Project became private, and the user the schedule acted for was not a member.',
+    'Suspended: The Project became private, and Quinn Engineer was not a member.',
   )
   await expect(item.getByRole('switch')).not.toBeChecked()
 
