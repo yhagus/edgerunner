@@ -38,13 +38,21 @@ func (a ProjectAccess) Owner() bool { return a.Relationship == ProjectOwner }
 // the user grant.
 func NewProjectAccess(user Profile, stored ProjectRelationship) ProjectAccess {
 	switch {
-	case stored == ProjectOwner, stored == ProjectMember:
-		return ProjectAccess{Relationship: stored, Permissions: slices.Clone(user.Permissions)}
+	case stored == ProjectOwner:
+		return ProjectAccess{Relationship: ProjectOwner, Permissions: slices.Clone(user.Permissions)}
+	case stored == ProjectMember:
+		return ProjectAccess{Relationship: ProjectMember, Permissions: collaborating(user.Permissions)}
 	case user.Administrator():
 		return ProjectAccess{Relationship: ProjectAdministrator, Permissions: overseeing(user.Permissions)}
 	default:
 		return ProjectAccess{}
 	}
+}
+
+// collaborating returns those of permissions that hold in Projects that are
+// shared with the user, administrators included: all but the ones of the owner.
+func collaborating(permissions []string) []string {
+	return slices.DeleteFunc(slices.Clone(permissions), func(p string) bool { return slices.Contains(ownerPermissions, p) })
 }
 
 // overseeing returns those of permissions that administrators have in Projects

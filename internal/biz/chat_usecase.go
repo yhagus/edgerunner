@@ -11,7 +11,8 @@ import (
 )
 
 // ChatUsecase manages Chat Threads and sends turns, which ChatTurnRunner
-// executes in a worker.
+// executes in a worker. Each operation acts for one user and returns NotFound
+// for a thread that they did not create.
 type ChatUsecase struct {
 	Repo         ChatRepo
 	Refs         BranchMappingUsecase
@@ -46,9 +47,9 @@ func (uc ChatUsecase) Create(ctx context.Context, t ChatThread) (_ ChatThread, e
 	return t, nil
 }
 
-// Update applies patch to a Chat Thread. An active turn goes on as it was
+// Update applies patch to a Chat Thread of the user. An active turn goes on as it was
 // sent.
-func (uc ChatUsecase) Update(ctx context.Context, projectID, id string, patch ChatThreadPatch) (_ ChatThread, err error) {
+func (uc ChatUsecase) Update(ctx context.Context, projectID, userID, id string, patch ChatThreadPatch) (_ ChatThread, err error) {
 	event := projectEvent(AuditChatThreadUpdate, TargetChatThread, projectID, id)
 	event.Details["changed"] = setFields(patchField{"title", patch.Title != nil}, patchField{"target_environment_id", patch.EnvironmentID != nil},
 		patchField{"branch_overrides", patch.Overrides != nil})
@@ -61,22 +62,22 @@ func (uc ChatUsecase) Update(ctx context.Context, projectID, id string, patch Ch
 	if err := uc.checkTargets(ctx, projectID, patch.EnvironmentID, patch.Overrides); err != nil {
 		return ChatThread{}, err
 	}
-	if err := uc.Repo.UpdateChatThread(ctx, projectID, id, patch, databaseNow()); err != nil {
+	if err := uc.Repo.UpdateChatThread(ctx, projectID, userID, id, patch, databaseNow()); err != nil {
 		return ChatThread{}, err
 	}
 	uc.publish(ctx, id, chatEventThread, chatThreadEvent{ThreadID: id})
-	return uc.Repo.ChatThread(ctx, projectID, id)
+	return uc.Repo.ChatThread(ctx, projectID, userID, id)
 }
 
-// Delete removes a Chat Thread with its turns.
-func (uc ChatUsecase) Delete(ctx context.Context, projectID, id string) (err error) {
+// Delete removes a Chat Thread of the user with its turns.
+func (uc ChatUsecase) Delete(ctx context.Context, projectID, userID, id string) (err error) {
 	event := projectEvent(AuditChatThreadDelete, TargetChatThread, projectID, id)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	thread, err := uc.Repo.ChatThread(ctx, projectID, id)
+	thread, err := uc.Repo.ChatThread(ctx, projectID, userID, id)
 	if err != nil {
 		return err
 	}
-	if err := uc.Repo.DeleteChatThread(ctx, projectID, id); err != nil {
+	if err := uc.Repo.DeleteChatThread(ctx, projectID, userID, id); err != nil {
 		return err
 	}
 	if transcript := thread.Conversation.TranscriptID; transcript != "" {
@@ -111,7 +112,7 @@ type ChatPrompt struct {
 func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user UserRef, prompt ChatPrompt) (_ ChatTurn, err error) {
 	event := projectEvent(AuditChatTurnSend, TargetChatThread, projectID, threadID)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	thread, err := uc.Repo.ChatThread(ctx, projectID, threadID)
+	thread, err := uc.Repo.ChatThread(ctx, projectID, user.ID, threadID)
 	if err != nil {
 		return ChatTurn{}, err
 	}
@@ -209,14 +210,14 @@ func (uc ChatUsecase) checkTargets(ctx context.Context, projectID string, enviro
 	return nil
 }
 
-// Cancel ends the active turn of a thread, or only the one with turnID unless
+// Cancel ends the active turn of a thread of the user, or only the one with turnID unless
 // that is empty. It returns the turn, which goes on for a moment when it was
 // running, or ChatThreadIdle.
-func (uc ChatUsecase) Cancel(ctx context.Context, projectID, threadID, turnID string) (_ ChatTurn, err error) {
+func (uc ChatUsecase) Cancel(ctx context.Context, projectID, userID, threadID, turnID string) (_ ChatTurn, err error) {
 	event := projectEvent(AuditChatTurnCancel, TargetChatThread, projectID, threadID)
 	event.Details["turn_id"] = turnID
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	thread, err := uc.Repo.ChatThread(ctx, projectID, threadID)
+	thread, err := uc.Repo.ChatThread(ctx, projectID, userID, threadID)
 	if err != nil {
 		return ChatTurn{}, err
 	}
@@ -236,7 +237,7 @@ func (uc ChatUsecase) Cancel(ctx context.Context, projectID, threadID, turnID st
 			return ChatTurn{}, err
 		}
 	}
-	turn, err := uc.Repo.ChatTurn(ctx, threadID, turnID)
+	turn, err := uc.Repo.ChatTurn(ctx, thread, turnID)
 	if err != nil {
 		return ChatTurn{}, err
 	}

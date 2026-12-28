@@ -63,9 +63,9 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 	time.Sleep(5 * time.Millisecond)
 	stack.SignalRunner(t, "time-passed")
 	c.await(t, timed, chatTurn.ended)
-	first := c.ask(t, thread.ID, colleague, "Plain")
+	first := c.await(t, c.sendAs(t, thread.ID, colleague, "Plain", nil), chatTurn.ended)
 	between := time.Now()
-	c.ask(t, thread.ID, colleague, "Without a price")
+	c.await(t, c.sendAs(t, thread.ID, colleague, "Without a price", nil), chatTurn.ended)
 	lonely := other.thread(t)
 	other.ask(t, lonely.ID, c.account, "Break")
 
@@ -103,14 +103,17 @@ func TestUsageOutlivesWhatItIsAbout(t *testing.T) {
 		srv.Do(t, "GET", "/api/v1/usage?"+url.Values{name: {value}}.Encode(), admin.AccessToken, nil).WantError(t, 400, "VALIDATION_FAILED")
 	}
 
-	// A viewer sees the turn, but not what it cost.
+	// A viewer sees a turn in a thread of their own, from when they had another
+	// role, but not what it cost.
 	viewer := c.member(t, srv.SignIn(t, biz.RoleViewer))
 	srv.Share(t, other.project.ID, viewer, admin)
 	var seen chatTurn
+	stack.State.SetChatThreadCreator(t, thread.ID, viewer.ID)
 	srv.Do(t, "GET", c.threads()+"/"+thread.ID+"/turns/"+first.ID, viewer.AccessToken, nil).Want(t, 200, &seen)
 	if seen.Usage.CostUsd != 0 || seen.Usage.CostKnown || seen.Usage.InputTokens != 100 {
 		t.Errorf("usage for a viewer = %+v, want tokens and no cost", seen.Usage)
 	}
+	stack.State.SetChatThreadCreator(t, thread.ID, c.account.ID)
 
 	srv.Do(t, "DELETE", c.threads()+"/"+thread.ID, c.account.AccessToken, nil).Want(t, 204, nil)
 	srv.Do(t, "DELETE", "/api/v1/projects/"+c.project.ID, c.account.AccessToken, nil).Want(t, 204, nil)
