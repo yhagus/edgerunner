@@ -12,9 +12,9 @@ const api = useApi()
 const toast = useToast()
 const project = useProject()
 const refreshProject = useProjectRefresh()
-const { profile } = useSession()
+const { isAdministrator } = usePermissions()
 const projectId = project.value.id
-const mayRecover = computed(() => mayRecoverProject(project.value, profile.value))
+const mayRecover = computed(() => project.value.ownershipUnresolved && isAdministrator.value)
 
 const cause = computed(() => {
   const { owner } = project.value
