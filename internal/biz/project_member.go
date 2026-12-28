@@ -1,6 +1,9 @@
 package biz
 
-import "context"
+import (
+	"context"
+	"log/slog"
+)
 
 // ProjectMembership is one user who takes part in a Project.
 type ProjectMembership struct {
@@ -20,7 +23,8 @@ type ProjectMemberRepo interface {
 	// ProjectMemberExists for the owner and those who are members.
 	AddProjectMember(ctx context.Context, projectID, ownerID, userID string) (ProjectMembership, error)
 	// RemoveProjectMember returns ProjectOwnerNotRemovable for the owner and
-	// NotFound for others who are no member. It keeps all that the user made.
+	// NotFound for others who are no member. It keeps all that the user made, and
+	// suspends their Scheduled Runs in the same step.
 	RemoveProjectMember(ctx context.Context, projectID, ownerID, userID string) error
 	// InvitableUsers returns up to limit active users by name whose name or
 	// email address contains search in any case, without the members and the
@@ -50,8 +54,10 @@ const maxFoundUsers = 10
 
 // ProjectMemberUsecase lets the owner of a Project decide who else takes part.
 type ProjectMemberUsecase struct {
-	Repo  ProjectMemberRepo
-	Audit *Auditor
+	Repo   ProjectMemberRepo
+	Lost   LostAccess
+	Audit  *Auditor
+	Logger *slog.Logger
 }
 
 // Invite makes the user a member of the Project for its owner.
@@ -61,22 +67,29 @@ func (uc ProjectMemberUsecase) Invite(ctx context.Context, projectID, ownerID, u
 	return uc.Repo.AddProjectMember(ctx, projectID, ownerID, userID)
 }
 
-// Revoke ends the membership of the user for the owner of the Project. Every
-// check of access sees that at once.
+// Revoke ends the membership of the user for the owner of the Project, and what
+// the user has going on in it: see LostAccess. Every check of access sees that at
+// once.
 func (uc ProjectMemberUsecase) Revoke(ctx context.Context, projectID, ownerID, userID string) (err error) {
 	event := projectEvent(AuditProjectMemberRevoke, TargetUser, projectID, userID)
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if err := uc.Repo.RemoveProjectMember(ctx, projectID, ownerID, userID); err != nil {
 		return err
 	}
-	uc.afterRevoke(context.WithoutCancel(ctx), projectID, userID)
+	uc.afterRevoke(ctx, projectID, userID)
 	return nil
 }
 
 // afterRevoke runs once a revocation is stored, also when the client has gone
-// away. This is the place to stop what the user still has going on in the
-// Project; so far that is nothing.
-func (uc ProjectMemberUsecase) afterRevoke(_ context.Context, _, _ string) {}
+// away. The revocation holds without it: work checks access before it starts, and
+// LostAccess.StopJob ends what this leaves.
+func (uc ProjectMemberUsecase) afterRevoke(ctx context.Context, projectID, userID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterRevokeTimeout)
+	defer cancel()
+	if err := uc.Lost.StopWork(ctx, projectID, userID); err != nil {
+		uc.Logger.WarnContext(ctx, "work of a removed member not stopped yet", "project_id", projectID, "user_id", userID, "error", err)
+	}
+}
 
 // Invitable returns users whom the owner of the Project may mean by search.
 func (uc ProjectMemberUsecase) Invitable(ctx context.Context, projectID, search string) ([]User, error) {

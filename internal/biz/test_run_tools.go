@@ -141,11 +141,8 @@ func (uc TestRunUsecase) beginForTurn(ctx, work context.Context, scope TurnScope
 		LaunchedBy: scope.User.ID, ChatThreadID: scope.ThreadID}
 	var run TestRun
 	defer func() { uc.auditCreate(ctx, in, run.ID, err) }()
-	user, err := ProjectProfile(ctx, uc.Users, scope.ProjectID, scope.User.ID)
-	if errors.Is(err, NotFound) || err == nil && !user.May("test_runs:create") {
-		return turnRun{}, Forbidden
-	}
-	if err != nil {
+	launcher := TestRun{ProjectID: in.ProjectID, LaunchedBy: scope.User}
+	if err := checkLauncher(ctx, uc.Users, launcher); err != nil {
 		return turnRun{}, err
 	}
 	// Before there is a run: it starts when it is stored.
@@ -158,6 +155,10 @@ func (uc TestRunUsecase) beginForTurn(ctx, work context.Context, scope TurnScope
 			reservation.Release(ctx)
 		}
 	}()
+	// Waiting for a runner may have taken long.
+	if err := checkLauncher(ctx, uc.Users, launcher); err != nil {
+		return turnRun{}, err
+	}
 	// The environment as it is now, with the code that the agent sees.
 	environments, err := uc.Worker.Environments.TargetEnvironments(ctx, in.ProjectID, in.EnvironmentID)
 	if err != nil {

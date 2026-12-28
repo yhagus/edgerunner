@@ -35,6 +35,9 @@ type ScheduledRun struct {
 	// Cron and TimeZone were checked by ParseCron.
 	Cron, TimeZone string
 	Enabled        bool
+	// Suspended says why the platform disabled the schedule. It is empty for one
+	// that is enabled or that a user paused, and stays until somebody enables it.
+	Suspended SuspensionReason
 	// Owner is the user the runs act for: the one who saved the schedule last.
 	// It is zero after the account was deleted.
 	Owner UserRef
@@ -109,6 +112,21 @@ var dueReasonMessages = map[DueReason]string{
 // Message explains the reason to a user.
 func (r DueReason) Message() string { return dueReasonMessages[r] }
 
+// SuspensionReason says why the platform disabled a schedule.
+type SuspensionReason string
+
+// SuspendedOwnerRemoved means that the user the schedule acted for was removed
+// from the Project.
+const SuspendedOwnerRemoved SuspensionReason = "OWNER_REMOVED"
+
+// Message explains the reason to a user.
+func (r SuspensionReason) Message() string {
+	if r == SuspendedOwnerRemoved {
+		return "The user the schedule acted for was removed from the Project. Enable the schedule to go on with it."
+	}
+	return ""
+}
+
 // ScheduledTestRun is what a schedule shows of its latest Test Run.
 type ScheduledTestRun struct {
 	ID         string
@@ -131,6 +149,10 @@ func (patch ScheduledRunPatch) onlyDisables() bool {
 
 // ScheduledRunRepo stores Scheduled Runs. One of another Project is NotFound,
 // the same as one that does not exist.
+//
+// None that is enabled is stored for an owner who does not take part in the
+// Project: it is suspended with SuspendedOwnerRemoved instead, also when the
+// owner is removed at the same moment.
 type ScheduledRunRepo interface {
 	// ScheduledRuns returns the Scheduled Run with the given ID, or all of the
 	// Project ordered by name when id is empty. An empty projectID stands for
@@ -271,6 +293,9 @@ func (uc ScheduledRunUsecase) apply(ctx context.Context, by Profile, s *Schedule
 	schedule, err := ParseCron(s.Cron, s.TimeZone)
 	if err != nil {
 		return err
+	}
+	if s.Enabled {
+		s.Suspended = ""
 	}
 	switch {
 	case !s.Enabled:

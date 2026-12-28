@@ -78,13 +78,15 @@ type TestRunWorker struct {
 	AuthStates        BrowserAuthStateUsecase
 	AuthStateRequests AuthStateRequests
 	Access            AccessChecker
+	Users             ProjectAccessReader
 	Limits            ArtifactLimits
 	Logger            *slog.Logger
 	Jobs              JobRecorder // Optional.
 }
 
 // Execute runs the queued run with the ID. It first waits for a runner, for
-// any length of time, while the run stays queued. The end of ctx stops the
+// any length of time, while the run stays queued. A run whose owner may not
+// launch it any more is cancelled then. The end of ctx stops the
 // worker: a run that has started then ends as an error, because its tests may
 // have changed the Target Environment already. An error means that nothing has
 // happened and that it should be tried again.
@@ -120,6 +122,12 @@ func (w TestRunWorker) Execute(ctx context.Context, id string) error {
 		return w.abandon(ctx, run)
 	case run.Status.Finished(), reservation == nil:
 		return nil
+	}
+	if err := checkLauncher(ctx, w.Users, run); errors.Is(err, Forbidden) {
+		_, err = w.conclude(ctx, run, TestRunQueued, endedBy(TestRunCancelled, RunLauncherNotPermitted))
+		return err
+	} else if err != nil {
+		return err
 	}
 	environment, err := w.environment(ctx, run)
 	if errors.Is(err, NotFound) {

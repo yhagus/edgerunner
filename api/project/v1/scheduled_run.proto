@@ -26,6 +26,9 @@ option go_package = "api/project/v1;projectv1";
 //   - The runs act for the owner, who is the user that saved the schedule last.
 //     While the account is deactivated or may not launch Test Runs, no run is
 //     created and last_due says why. The schedule stays enabled.
+//   - Removing the owner from the Project suspends the schedule: it is disabled,
+//     and suspension says why. It stays so when the user is invited again, until
+//     somebody enables it.
 service ScheduledRunService {
   // ListScheduledRuns orders the schedules by name.
   rpc ListScheduledRuns(ListScheduledRunsRequest) returns (ListScheduledRunsResponse) {
@@ -90,6 +93,16 @@ message ScheduledRunView {
   WebhookView webhook = 14;
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
+  // Why the platform disabled the schedule; null while it is enabled, and when a
+  // user paused it. Enabling it ends the suspension, other changes do not.
+  ScheduleSuspension suspension = 17;
+}
+
+message ScheduleSuspension {
+  // OWNER_REMOVED: the user the schedule acted for was removed from the Project.
+  string code = 1;
+  // Explains the code to a user.
+  string message = 2;
 }
 
 message ScheduledTestRun {

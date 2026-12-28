@@ -295,11 +295,6 @@ func TestTakeoverEndsByItself(t *testing.T) {
 		"lost permission": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
 			setRole(t, p, by, biz.RoleViewer)
 		}, "running", "access_lost", 403, true},
-		// They keep the oversight that administrators have of every Project.
-		"administrator removed from the Project": {func(t *testing.T, p previewStage, _ testRun, by support.Account, _ *support.Preview) {
-			setRole(t, p, by, biz.RoleAdmin)
-			p.api.Unshare(t, p.project.ID, by)
-		}, "running", "access_lost", 403, true},
 		"cancelled run": {func(t *testing.T, p previewStage, run testRun, _ support.Account, _ *support.Preview) {
 			p.api.Do(t, "POST", p.path(run)+"/cancel", p.account.AccessToken, nil).Want(t, 200, nil)
 		}, "none", "run_ended", 409, false},
@@ -354,6 +349,37 @@ func TestTakeoverEndsByItself(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The preview of a user who lost access may notice before the worker does. It
+// then says why control ended. Here the worker cannot find out by itself.
+func TestPreviewTellsThatItsUserLostAccess(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, map[string]string{"TAKEOVER_LOCK_TTL": "3s", "TAKEOVER_RECONNECT_GRACE": "1s"})
+	direct := stack.Env["DB_ADDR"]
+	database := newTCPLink(t, direct)
+	stack.Env["DB_ADDR"] = database.addr
+	p := previewStage{stack: stack, worker: stack.Start(t, "worker")}
+	stack.Env["DB_ADDR"] = direct
+	p.api = stack.Start(t, "api")
+	p.environment = newTracker(t, p.api).environment(t, "dev")
+	stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{paint("#ff0000"), {Hang: fake.HangUntilCancelled}}})
+	p.environment = p.as(p.member(t, p.api.NewAccount(t, biz.RoleQAEngineer)))
+	run, admin := p.launchLive(t), p.api.SignIn(t, biz.RoleAdmin)
+	tab := p.api.OpenPreview(t, p.path(run), p.account)
+	screen := support.WatchScreen(t, tab)
+	p.claim(t, run, p.account, tab.ViewerID)
+	p.awaitControl(t, screen)
+
+	database.set(linkCut)
+	p.api.Unshare(t, p.project.ID, p.account)
+	support.WantClosed(t, screen.AwaitEnd(t), websocket.ClosePolicyViolation, "access_lost")
+	ended := support.Await(t, 10*time.Second, func() takeoverView { return p.takeover(t, run, admin) },
+		func(v takeoverView) bool { return v.Holder == nil }, func(takeoverView) string { return "control never ended" })
+	if ended.reason() != "access_lost" {
+		t.Errorf("control ended with %q, want access_lost", ended.reason())
+	}
+	database.set(linkUp)
 }
 
 // awaitTakeoverStep returns the automation of the next takeover event.

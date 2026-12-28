@@ -25,6 +25,7 @@ type scheduledRun struct {
 	RunPresetID, RunPresetName string
 	Cron, TimeZone             string
 	Enabled                    bool
+	Suspension                 *struct{ Code, Message string }
 	Owner                      *userRef
 	NextRunAt                  *time.Time
 	LastRun                    *struct {

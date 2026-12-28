@@ -71,11 +71,41 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 			return biz.ProjectOwnerNotRemovable
 		}
 		result := tx.Where("project_id = ? AND user_id = ?", projectID, userID).Delete(&projectMember{})
-		if result.Error == nil && result.RowsAffected == 0 {
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
-		return result.Error
+		return suspendScheduledRuns(tx, projectID, userID)
 	})
+}
+
+// SuspendOutsiderSchedules implements biz.OutsiderWorkRepo.
+func (s *Store) SuspendOutsiderSchedules(ctx context.Context, projectID, userID string) error {
+	return suspendScheduledRuns(s.db.WithContext(ctx), projectID, userID)
+}
+
+// OutsiderWork implements biz.OutsiderWorkRepo.
+func (s *Store) OutsiderWork(ctx context.Context, projectID, userID string) (biz.ActiveWork, error) {
+	db := s.db.WithContext(ctx)
+	var active []chatTurn
+	err := outsiders(turns(db), "chat_threads.project_id", "chat_turns.user_id", projectID, userID).
+		Where("chat_turns.ended_at IS NULL").Order("chat_turns.created_at").Find(&active).Error
+	if err != nil {
+		return biz.ActiveWork{}, err
+	}
+	var runs []testRun
+	err = outsiders(db.Model(&testRun{}), "test_runs.project_id", "test_runs.launched_by", projectID, userID).
+		Where("test_runs.finished_at IS NULL").Order("test_runs.created_at").Find(&runs).Error
+	if err != nil {
+		return biz.ActiveWork{}, err
+	}
+	work := biz.ActiveWork{Runs: testRunsToBiz(runs)}
+	for _, turn := range active {
+		work.Turns = append(work.Turns, turn.entity())
+	}
+	return work, nil
 }
 
 // InvitableUsers implements biz.ProjectMemberRepo.
@@ -98,6 +128,36 @@ func findUsers(q *gorm.DB, search string, limit int) ([]biz.User, error) {
 		users[i] = row.entity()
 	}
 	return users, nil
+}
+
+// lockParticipant reports whether the user owns the Project or is a member of it,
+// and keeps that so until tx ends.
+func lockParticipant(tx *gorm.DB, projectID, userID string) (bool, error) {
+	var row project
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("owner_id").Where("id = ?", projectID).Take(&row).Error; err != nil {
+		return false, projectError(err)
+	}
+	if value(row.OwnerID) == userID {
+		return true, nil
+	}
+	var members []projectMember
+	err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("project_id = ? AND user_id = ?", projectID, userID).Find(&members).Error
+	return len(members) > 0, err
+}
+
+// outsiders narrows q to what belongs to a user who neither owns its Project nor
+// is a member of it. The columns hold the IDs of the two. An empty projectID or
+// userID stands for all. What belongs to nobody is left out.
+func outsiders(q *gorm.DB, projectColumn, userColumn, projectID, userID string) *gorm.DB {
+	if projectID != "" {
+		q = q.Where(projectColumn+" = ?", projectID)
+	}
+	if userID != "" {
+		q = q.Where(userColumn+" = ?", userID)
+	}
+	return q.Where(userColumn + " IS NOT NULL").
+		Where("NOT EXISTS (SELECT FROM projects WHERE projects.id = " + projectColumn + " AND projects.owner_id = " + userColumn + ")").
+		Where("NOT EXISTS (SELECT FROM project_members WHERE project_members.project_id = " + projectColumn + " AND project_members.user_id = " + userColumn + ")")
 }
 
 // lockOwnedProject keeps the Project and its owner as they are until tx ends. It
