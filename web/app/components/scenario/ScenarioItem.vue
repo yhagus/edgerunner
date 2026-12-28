@@ -8,7 +8,7 @@ const props = defineProps<{
   tags?: string[]
 }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { linkTo, projectId } = useQaAssets()
 const headingId = useId()
 

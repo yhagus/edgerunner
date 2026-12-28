@@ -4,7 +4,7 @@ const testRun = defineModel<QaFindingInput['testRun']>('testRun', { required: tr
 const environment = defineModel<QaFindingInput['environment']>('environment', { required: true })
 const artifacts = defineModel<QaFindingArtifact[]>('artifacts', { required: true })
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 function handleRunChange(run: TestRun | undefined) {
   artifacts.value = []

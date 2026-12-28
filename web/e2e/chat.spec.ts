@@ -3,7 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { createAccount, logIn, newAccount, roleAccounts } from './support/accounts'
 import { createChatStage } from './support/chats'
 import { createEmptyGitRemote } from './support/git-remote'
-import { createSyncedRepository } from './support/projects'
+import { createSyncedRepository, shareProject } from './support/projects'
 import { holdRequests } from './support/held-requests'
 import { createQaAsset, updateQaAsset } from './support/qa-assets'
 import { runnerRequests, scriptRunner, signalRunner } from './support/runner'
@@ -241,6 +241,7 @@ test('a teammate goes on with a thread using an Agent Profile of their own', asy
     ),
   )
   if (!starter || !teammate) throw new Error('an account is missing')
+  await shareProject(chat.project.id, starter, teammate)
   const starterApi = await apiAs(starter)
   const teammateApi = await apiAs(teammate)
   await starterApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Dutch.' } })

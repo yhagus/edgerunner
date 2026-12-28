@@ -3,7 +3,7 @@
 const props = defineProps<{ view: QaAssetView }>()
 
 const { linkTo } = useQaAssets()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 
 const isHistory = computed(() => props.view.view === 'commits' || props.view.view === 'commit')
 

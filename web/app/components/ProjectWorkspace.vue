@@ -3,7 +3,7 @@ import { useElementSize, useLocalStorage, useMediaQuery } from '@vueuse/core'
 import { useExplorerNavigation } from '~/composables/useExplorerNavigation'
 
 const route = useRoute()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const project = useProject()
 const projectId = project.value.id
 const sections = useNavigation('project')
@@ -132,6 +132,13 @@ async function handleCreated(thread: ChatThread) {
           />
         </div>
       </header>
+      <p
+        v-if="project.access.relationship === 'administrator'"
+        class="shrink-0 px-4 pb-3 text-xs wrap-anywhere text-muted sm:px-6"
+      >
+        You can only read this Project, as an administrator outside it.
+        {{ projectOwnerLabel(project) }}
+      </p>
       <main
         id="content"
         tabindex="-1"

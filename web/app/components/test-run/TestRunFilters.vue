@@ -25,7 +25,7 @@ const environmentItems = computed(() => [
   ...(environments.value ?? []).map(({ id, name }) => ({ label: name, value: id })),
 ])
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { listPresets } = useRunPresets()
 const { listSchedules } = useScheduledRuns()
 const { data: presets } = useAsyncData(`preset-choices-${projectId}`, async () =>

@@ -14,7 +14,7 @@ const emit = defineEmits<{
 }>()
 
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const {
   automation,
   claim,

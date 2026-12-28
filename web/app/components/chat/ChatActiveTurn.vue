@@ -4,7 +4,7 @@ import { describeError } from '~/api/api-error'
 /** Names who keeps the agent busy, and lets users who may prompt cancel the turn. */
 const props = defineProps<{ turn: ChatTurn; cancel: (turnId: string) => Promise<void> }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const toast = useToast()
 /** Stays set until the turn is over, which can take some seconds. */
 const isCancelling = ref(false)

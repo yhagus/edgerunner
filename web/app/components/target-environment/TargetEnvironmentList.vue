@@ -7,7 +7,7 @@ const emit = defineEmits<{
   delete: [environment: TargetEnvironment]
 }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 </script>
 
 <template>

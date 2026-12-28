@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Explains how to write the first Scenario. */
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { linkTo } = useQaAssets()
 
 const example = `# Checkout

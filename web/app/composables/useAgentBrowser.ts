@@ -12,7 +12,7 @@ const retryMilliseconds = 3_000
  * `handleTakeover` with what the events of the thread tell about control of it.
  */
 export function useAgentBrowser(chatThreadId: string) {
-  const { can } = usePermissions()
+  const { can } = useProjectPermissions()
   const { listRuns } = useTestRuns()
   const latest = shallowRef<TestRun>()
 

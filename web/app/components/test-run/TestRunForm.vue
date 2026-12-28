@@ -5,7 +5,7 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 const props = defineProps<{ environments: TargetEnvironment[]; draft: TestRunDraft }>()
 const emit = defineEmits<{ launched: [run: TestRun] }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { launchRun, projectId } = useTestRuns()
 
 const input = ref(testRunSettingsOf(props.draft, props.environments))

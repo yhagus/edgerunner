@@ -2,7 +2,7 @@
 /** The Test Artifacts that show a QA Finding, also those that have expired. */
 defineProps<{ finding: Pick<QaFinding, 'projectId' | 'testRun' | 'artifacts'> }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 </script>
 

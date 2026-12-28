@@ -51,10 +51,10 @@ async function deleteProject() {
 
 function projectActions(project: Project): DropdownMenuItem[] {
   const actions: DropdownMenuItem[] = []
-  if (can('projects:update')) {
+  if (hasProjectPermission(project, 'projects:update')) {
     actions.push({ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEdit(project) })
   }
-  if (can('projects:delete')) {
+  if (hasProjectPermission(project, 'projects:delete')) {
     actions.push({
       label: 'Delete',
       icon: 'i-lucide-trash-2',
@@ -132,6 +132,9 @@ function projectActions(project: Project): DropdownMenuItem[] {
         </div>
         <p v-if="project.description" class="line-clamp-2 text-sm wrap-anywhere text-default">
           {{ project.description }}
+        </p>
+        <p v-if="project.access.relationship !== 'owner'" class="text-xs wrap-anywhere text-muted">
+          {{ projectOwnerLabel(project) }}
         </p>
         <div class="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-muted">
           <span>Created <NuxtTime :datetime="project.createdAt" date-style="medium" /></span>

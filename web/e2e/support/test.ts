@@ -9,6 +9,7 @@ import { startControlPlane } from './control-plane'
 import type { ControlPlane, Settings } from './control-plane'
 import { startDashboardServer } from './dashboard-server'
 import type { DashboardServer } from './dashboard-server'
+import { workerDatabase } from './database'
 import { createGitRemote } from './git-remote'
 import type { GitRemote } from './git-remote'
 import { sharedPlatform, templateDatabase } from './platform'
@@ -62,7 +63,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   stack: [
     async ({ serverSettings }, use, { workerIndex }) => {
       const { binaryDirectory, postgresId, settings } = sharedPlatform()
-      const database = `e2e_${workerIndex}`
+      const database = workerDatabase()
       const inPostgres = (command: string, ...args: string[]) =>
         run('docker', ['exec', postgresId, command, '-U', settings.DB_USER ?? '', ...args])
       await inPostgres('createdb', '--template', templateDatabase, database)

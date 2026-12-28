@@ -7,7 +7,7 @@ const emit = defineEmits<{
 }>()
 
 const { linkTo, readTree } = useQaAssets()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const mayEdit = can('qa_assets:update')
 
 const { nodes, expanded, reveal } = useRepositoryTree(

@@ -1,6 +1,6 @@
 /** Loads what a link to the form of a new QA Finding names, see `newQaFindingLink`. */
 export function useDraftedQaFinding(draft: QaFindingDraft) {
-  const { can } = usePermissions()
+  const { can } = useProjectPermissions()
   const { projectId, listArtifacts, readRun } = useTestRuns()
   const { code, testRunId, artifactIds = [] } = draft
   const readCode = code && can('tracked_repositories:read') ? useLinkedCode(code) : undefined

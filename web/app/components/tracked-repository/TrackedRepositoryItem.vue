@@ -12,7 +12,7 @@ const emit = defineEmits<{ syncRequested: []; edit: []; delete: [] }>()
 
 const api = useApi()
 const toast = useToast()
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const headingId = useId()
 
 const syncProblem = computed(

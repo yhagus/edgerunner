@@ -2,7 +2,7 @@
 /** One commit and what it changed. Key it by commit and path. */
 const props = defineProps<{ view: Extract<QaAssetView, { view: 'commit' }> }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const { linkTo, projectId, readCommitDiff } = useQaAssets()
 const { commit: requestedSha, path } = props.view
 

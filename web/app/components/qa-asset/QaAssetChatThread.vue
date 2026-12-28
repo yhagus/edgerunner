@@ -2,7 +2,7 @@
 /** Links to the Chat Thread whose agent turn made a commit. */
 defineProps<{ threadId: string }>()
 
-const { can } = usePermissions()
+const { can } = useProjectPermissions()
 const projectId = useProject().value.id
 </script>
 
