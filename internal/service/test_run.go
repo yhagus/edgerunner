@@ -138,11 +138,25 @@ func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1
 	if err := s.Drafts.SavePublicationDraft(ctx, draft); err != nil {
 		return nil, err
 	}
-	return publicationDraftView(draft), nil
+	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id})
+}
+
+func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *v1.ReviewTestRunPublicationDraftRequest) (*v1.TestRunPublicationDraft, error) {
+	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
+		return nil, err
+	}
+	ok, err := s.Drafts.ReviewPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, biz.DraftChanged
+	}
+	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id})
 }
 
 func publicationDraftView(draft biz.PublicationDraft) *v1.TestRunPublicationDraft {
-	return &v1.TestRunPublicationDraft{InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation}
+	return &v1.TestRunPublicationDraft{InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
 }
 
 // GetTestRunReportPreview returns only facts suitable for the report summary.

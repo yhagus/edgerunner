@@ -74,6 +74,10 @@ service TestRunService {
     option (google.api.http) = {put: "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft" body: "*"};
     option (api.policy.v1.access) = {permission: "test_runs:read"};
   }
+  rpc ReviewTestRunPublicationDraft(ReviewTestRunPublicationDraftRequest) returns (TestRunPublicationDraft) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft/review" body: "*"};
+    option (api.policy.v1.access) = {permission: "test_runs:read"};
+  }
   // CancelTestRun cancels a queued run at once. It asks a running one to stop,
   // which takes a few seconds: until then cancel_requested_at is set. A run
   // that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -117,6 +121,13 @@ message TestRunPublicationDraft {
   string summary = 3;
   string limitations = 4;
   string recommendation = 5;
+  string revision = 6;
+  bool reviewed = 7;
+}
+message ReviewTestRunPublicationDraftRequest {
+  string project_id = 1;
+  string id = 2;
+  string revision = 3;
 }
 message SaveTestRunPublicationDraftRequest {
   string project_id = 1;

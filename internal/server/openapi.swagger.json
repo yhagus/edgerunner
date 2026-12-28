@@ -4456,6 +4456,50 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/review": {
+      "post": {
+        "operationId": "TestRunService_ReviewTestRunPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceReviewTestRunPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/test-runs/{id}/report-preview": {
       "get": {
         "summary": "GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.",
@@ -6922,6 +6966,14 @@
     },
     "TestRunServiceCreateTestRunPreviewLinkBody": {
       "type": "object"
+    },
+    "TestRunServiceReviewTestRunPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        }
+      }
     },
     "TestRunServiceSaveTestRunPublicationDraftBody": {
       "type": "object",
@@ -10399,6 +10451,12 @@
         },
         "recommendation": {
           "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "boolean"
         }
       }
     },

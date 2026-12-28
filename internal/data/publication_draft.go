@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"edgerunner/internal/biz"
 )
@@ -22,6 +22,25 @@ func (s *Store) PublicationDraft(ctx context.Context, projectID, runID, publishe
 }
 
 func (s *Store) SavePublicationDraft(ctx context.Context, draft biz.PublicationDraft) error {
-	row := publicationDraft(draft)
-	return s.db.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "project_id"}, {Name: "test_run_id"}, {Name: "publisher_id"}}, DoUpdates: clause.AssignmentColumns([]string{"internal_name", "title", "summary", "limitations", "recommendation"})}).Create(&row).Error
+	return s.db.WithContext(ctx).Exec(`INSERT INTO publication_drafts
+		(project_id, test_run_id, publisher_id, internal_name, title, summary, limitations, recommendation, revision, reviewed)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, false)
+		ON CONFLICT (project_id, test_run_id, publisher_id) DO UPDATE SET
+		internal_name = EXCLUDED.internal_name, title = EXCLUDED.title, summary = EXCLUDED.summary,
+		limitations = EXCLUDED.limitations, recommendation = EXCLUDED.recommendation,
+		revision = CASE WHEN (publication_drafts.internal_name, publication_drafts.title, publication_drafts.summary, publication_drafts.limitations, publication_drafts.recommendation)
+		 IS DISTINCT FROM (EXCLUDED.internal_name, EXCLUDED.title, EXCLUDED.summary, EXCLUDED.limitations, EXCLUDED.recommendation)
+		 OR publication_drafts.revision = '' THEN EXCLUDED.revision ELSE publication_drafts.revision END,
+		reviewed = CASE WHEN (publication_drafts.internal_name, publication_drafts.title, publication_drafts.summary, publication_drafts.limitations, publication_drafts.recommendation)
+		 IS DISTINCT FROM (EXCLUDED.internal_name, EXCLUDED.title, EXCLUDED.summary, EXCLUDED.limitations, EXCLUDED.recommendation)
+		 OR publication_drafts.revision = '' THEN false ELSE publication_drafts.reviewed END`,
+		draft.ProjectID, draft.TestRunID, draft.PublisherID, draft.InternalName, draft.Title, draft.Summary, draft.Limitations, draft.Recommendation, uuid.NewString()).Error
+}
+
+func (s *Store) ReviewPublicationDraft(ctx context.Context, projectID, runID, publisherID, revision string) (bool, error) {
+	if revision == "" {
+		return false, nil
+	}
+	result := s.db.WithContext(ctx).Model(&publicationDraft{}).Where("project_id = ? AND test_run_id = ? AND publisher_id = ? AND revision = ?", projectID, runID, publisherID, revision).Update("reviewed", true)
+	return result.RowsAffected == 1, result.Error
 }

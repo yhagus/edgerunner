@@ -432,10 +432,34 @@ func TestPublicationDraftCanBeSavedAndResumed(t *testing.T) {
 	env.awaitRun(t, run.ID, finished)
 	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
 	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, nil)
-	var draft struct{ Title, Summary string }
+	var draft struct {
+		Title, Summary, Revision string
+		Reviewed                 bool
+	}
 	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)
 	if draft.Title != "Release report" || draft.Summary != "Reviewed" {
 		t.Fatalf("draft = %+v", draft)
+	}
+	if draft.Revision == "" || draft.Reviewed {
+		t.Fatalf("new draft review state = %+v", draft)
+	}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, &draft)
+	if !draft.Reviewed {
+		t.Fatal("review not recorded")
+	}
+	oldRevision := draft.Revision
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if !draft.Reviewed || draft.Revision != oldRevision {
+		t.Fatalf("unchanged save lost review = %+v", draft)
+	}
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Changed", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == oldRevision {
+		t.Fatalf("edit retained review = %+v", draft)
+	}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": oldRevision}).Want(t, 409, nil)
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == oldRevision {
+		t.Fatalf("reverted edit restored old review = %+v", draft)
 	}
 	member := tr.member(t, env.srv.NewAccount(t, biz.RoleQAEngineer))
 	var other struct{ Title, Summary string }

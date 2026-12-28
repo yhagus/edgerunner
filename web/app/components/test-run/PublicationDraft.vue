@@ -14,11 +14,14 @@ const draft = reactive({
 })
 const loaded = ref(false)
 const saving = ref(false)
+const reviewed = ref(false)
+const revision = ref('')
 const error = ref('')
 const report = ref<import('~/api/api-client').Schemas['TestRunReportPreview']>()
 const path = { projectId: props.projectId, id: props.sourceId }
 let timer: ReturnType<typeof setTimeout> | undefined
 let pending = Promise.resolve()
+let editVersion = 0
 
 async function load() {
   loaded.value = false
@@ -35,8 +38,17 @@ async function load() {
         api.GET('/api/v1/projects/{projectId}/test-runs/{id}/report-preview', { params: { path } }),
       ),
     ])
-    Object.assign(draft, saved)
+    Object.assign(draft, {
+      internalName: saved.internalName,
+      title: saved.title,
+      summary: saved.summary,
+      limitations: saved.limitations,
+      recommendation: saved.recommendation,
+    })
+    revision.value = saved.revision
+    reviewed.value = saved.reviewed
     report.value = preview
+    await nextTick()
     loaded.value = true
   } catch {
     error.value = 'The draft could not be loaded. Check your access and try again.'
@@ -49,12 +61,14 @@ function save() {
     .catch(() => {})
     .then(async () => {
       try {
-        await unwrap(
+        const saved = await unwrap(
           api.PUT('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft', {
             params: { path },
             body,
           }),
         )
+        revision.value = saved.revision
+        reviewed.value = JSON.stringify(body) === JSON.stringify({ ...draft }) && saved.reviewed
         error.value = ''
       } catch {
         error.value = 'The draft could not be saved. Check your access and try again.'
@@ -67,6 +81,8 @@ watch(
   draft,
   () => {
     if (!loaded.value) return
+    reviewed.value = false
+    editVersion++
     clearTimeout(timer)
     timer = setTimeout(() => {
       timer = undefined
@@ -75,6 +91,31 @@ watch(
   },
   { deep: true },
 )
+async function confirmReview() {
+  if (timer) {
+    clearTimeout(timer)
+    timer = undefined
+    save()
+  }
+  if (!revision.value && !saving.value) save()
+  await pending
+  if (error.value || !revision.value) return
+  const reviewing = revision.value
+  const version = editVersion
+  try {
+    const result = await unwrap(
+      api.POST('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/review', {
+        params: { path },
+        body: { revision: reviewing },
+      }),
+    )
+    if (editVersion === version && revision.value === reviewing && result.revision === reviewing)
+      reviewed.value = result.reviewed
+  } catch {
+    reviewed.value = false
+    error.value = 'The draft changed or could not be reviewed. Save and review it again.'
+  }
+}
 watch(open, (value) => {
   if (value) void load()
   else if (timer) {
@@ -135,30 +176,18 @@ watch(open, (value) => {
           /></label>
           <p>Link access settings are not available yet. This draft has no recipient URL.</p>
         </div>
-        <article v-else-if="report" class="space-y-3">
-          <h2 class="text-xl font-semibold">{{ draft.title || 'Test Run Report' }}</h2>
-          <p class="whitespace-pre-wrap">{{ draft.summary }}</p>
-          <p>Recorded outcome: {{ report.status }}</p>
-          <p>Pass Rate: {{ reportPassRate(report.counts) }}</p>
+        <div v-else-if="report" class="space-y-4">
+          <TestRunRecipientReport :report="report" :draft="draft" />
           <p>
-            {{ report.counts.total }} total · {{ report.counts.passed }} passed ·
-            {{ report.counts.failed }} failed · {{ report.counts.flaky }} flaky ·
-            {{ report.counts.skipped }} skipped
+            {{
+              reviewed
+                ? 'This version has been reviewed.'
+                : 'Review this version before publication.'
+            }}
           </p>
-          <p v-if="report.failureMessage">{{ report.failureMessage }}</p>
-          <p v-if="report.resultsTruncated">
-            Individual test details were truncated. Counts cover the full Test Run.
-          </p>
-          <section v-if="draft.limitations">
-            <h3>Known limitations</h3>
-            <p class="whitespace-pre-wrap">{{ draft.limitations }}</p>
-          </section>
-          <section v-if="draft.recommendation">
-            <h3>Recommendation</h3>
-            <p class="whitespace-pre-wrap">{{ draft.recommendation }}</p>
-          </section>
-          <p>Review this preview again after making changes. Publishing is not available yet.</p>
-        </article>
+          <UButton label="Confirm review" :disabled="saving || reviewed" @click="confirmReview" />
+          <p>Publishing is not available yet.</p>
+        </div>
       </div>
     </template>
   </UModal>

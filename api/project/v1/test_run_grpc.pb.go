@@ -19,18 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TestRunService_CreateTestRun_FullMethodName                = "/api.project.v1.TestRunService/CreateTestRun"
-	TestRunService_ListTestRuns_FullMethodName                 = "/api.project.v1.TestRunService/ListTestRuns"
-	TestRunService_GetTestRun_FullMethodName                   = "/api.project.v1.TestRunService/GetTestRun"
-	TestRunService_GetTestRunSharingEligibility_FullMethodName = "/api.project.v1.TestRunService/GetTestRunSharingEligibility"
-	TestRunService_GetTestRunReportPreview_FullMethodName      = "/api.project.v1.TestRunService/GetTestRunReportPreview"
-	TestRunService_GetTestRunPublicationDraft_FullMethodName   = "/api.project.v1.TestRunService/GetTestRunPublicationDraft"
-	TestRunService_SaveTestRunPublicationDraft_FullMethodName  = "/api.project.v1.TestRunService/SaveTestRunPublicationDraft"
-	TestRunService_CancelTestRun_FullMethodName                = "/api.project.v1.TestRunService/CancelTestRun"
-	TestRunService_ListTestRunResults_FullMethodName           = "/api.project.v1.TestRunService/ListTestRunResults"
-	TestRunService_ListTestRunArtifacts_FullMethodName         = "/api.project.v1.TestRunService/ListTestRunArtifacts"
-	TestRunService_CreateTestRunEventLink_FullMethodName       = "/api.project.v1.TestRunService/CreateTestRunEventLink"
-	TestRunService_CreateTestRunPreviewLink_FullMethodName     = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
+	TestRunService_CreateTestRun_FullMethodName                 = "/api.project.v1.TestRunService/CreateTestRun"
+	TestRunService_ListTestRuns_FullMethodName                  = "/api.project.v1.TestRunService/ListTestRuns"
+	TestRunService_GetTestRun_FullMethodName                    = "/api.project.v1.TestRunService/GetTestRun"
+	TestRunService_GetTestRunSharingEligibility_FullMethodName  = "/api.project.v1.TestRunService/GetTestRunSharingEligibility"
+	TestRunService_GetTestRunReportPreview_FullMethodName       = "/api.project.v1.TestRunService/GetTestRunReportPreview"
+	TestRunService_GetTestRunPublicationDraft_FullMethodName    = "/api.project.v1.TestRunService/GetTestRunPublicationDraft"
+	TestRunService_SaveTestRunPublicationDraft_FullMethodName   = "/api.project.v1.TestRunService/SaveTestRunPublicationDraft"
+	TestRunService_ReviewTestRunPublicationDraft_FullMethodName = "/api.project.v1.TestRunService/ReviewTestRunPublicationDraft"
+	TestRunService_CancelTestRun_FullMethodName                 = "/api.project.v1.TestRunService/CancelTestRun"
+	TestRunService_ListTestRunResults_FullMethodName            = "/api.project.v1.TestRunService/ListTestRunResults"
+	TestRunService_ListTestRunArtifacts_FullMethodName          = "/api.project.v1.TestRunService/ListTestRunArtifacts"
+	TestRunService_CreateTestRunEventLink_FullMethodName        = "/api.project.v1.TestRunService/CreateTestRunEventLink"
+	TestRunService_CreateTestRunPreviewLink_FullMethodName      = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
 )
 
 // TestRunServiceClient is the client API for TestRunService service.
@@ -79,6 +80,7 @@ type TestRunServiceClient interface {
 	GetTestRunReportPreview(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunReportPreview, error)
 	GetTestRunPublicationDraft(ctx context.Context, in *GetTestRunRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error)
 	SaveTestRunPublicationDraft(ctx context.Context, in *SaveTestRunPublicationDraftRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error)
+	ReviewTestRunPublicationDraft(ctx context.Context, in *ReviewTestRunPublicationDraftRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -173,6 +175,16 @@ func (c *testRunServiceClient) SaveTestRunPublicationDraft(ctx context.Context, 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TestRunPublicationDraft)
 	err := c.cc.Invoke(ctx, TestRunService_SaveTestRunPublicationDraft_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *testRunServiceClient) ReviewTestRunPublicationDraft(ctx context.Context, in *ReviewTestRunPublicationDraftRequest, opts ...grpc.CallOption) (*TestRunPublicationDraft, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TestRunPublicationDraft)
+	err := c.cc.Invoke(ctx, TestRunService_ReviewTestRunPublicationDraft_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -275,6 +287,7 @@ type TestRunServiceServer interface {
 	GetTestRunReportPreview(context.Context, *GetTestRunRequest) (*TestRunReportPreview, error)
 	GetTestRunPublicationDraft(context.Context, *GetTestRunRequest) (*TestRunPublicationDraft, error)
 	SaveTestRunPublicationDraft(context.Context, *SaveTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error)
+	ReviewTestRunPublicationDraft(context.Context, *ReviewTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error)
 	// CancelTestRun cancels a queued run at once. It asks a running one to stop,
 	// which takes a few seconds: until then cancel_requested_at is set. A run
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
@@ -325,6 +338,9 @@ func (UnimplementedTestRunServiceServer) GetTestRunPublicationDraft(context.Cont
 }
 func (UnimplementedTestRunServiceServer) SaveTestRunPublicationDraft(context.Context, *SaveTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error) {
 	return nil, status.Error(codes.Unimplemented, "method SaveTestRunPublicationDraft not implemented")
+}
+func (UnimplementedTestRunServiceServer) ReviewTestRunPublicationDraft(context.Context, *ReviewTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewTestRunPublicationDraft not implemented")
 }
 func (UnimplementedTestRunServiceServer) CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelTestRun not implemented")
@@ -488,6 +504,24 @@ func _TestRunService_SaveTestRunPublicationDraft_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TestRunService_ReviewTestRunPublicationDraft_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewTestRunPublicationDraftRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TestRunServiceServer).ReviewTestRunPublicationDraft(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TestRunService_ReviewTestRunPublicationDraft_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TestRunServiceServer).ReviewTestRunPublicationDraft(ctx, req.(*ReviewTestRunPublicationDraftRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TestRunService_CancelTestRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CancelTestRunRequest)
 	if err := dec(in); err != nil {
@@ -612,6 +646,10 @@ var TestRunService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveTestRunPublicationDraft",
 			Handler:    _TestRunService_SaveTestRunPublicationDraft_Handler,
+		},
+		{
+			MethodName: "ReviewTestRunPublicationDraft",
+			Handler:    _TestRunService_ReviewTestRunPublicationDraft_Handler,
 		},
 		{
 			MethodName: "CancelTestRun",
