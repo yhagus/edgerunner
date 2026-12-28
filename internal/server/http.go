@@ -50,6 +50,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	artifactv1.RegisterArtifactServiceHTTPServer(srv, services.Artifacts)
 	mountRaw(srv, auth.Auth, services.Raw, services.live)
 	projectv1.RegisterProjectServiceHTTPServer(srv, services.Projects)
+	projectv1.RegisterProjectMemberServiceHTTPServer(srv, services.ProjectMembers)
 	projectv1.RegisterGitCredentialServiceHTTPServer(srv, services.GitCredentials)
 	projectv1.RegisterTrackedRepositoryServiceHTTPServer(srv, services.TrackedRepositories)
 	projectv1.RegisterQaAssetServiceHTTPServer(srv, services.QAAssets)

@@ -14,6 +14,9 @@ message Access {
   }
   // Which Project a permission has to hold in.
   ProjectSource project = 4;
+  // Only the owner of that Project may call the operation, and no
+  // administrator in their place. They still need the permission.
+  bool owner_only = 5;
 }
 
 // ProjectSource says how an operation names the Project it works on. The
