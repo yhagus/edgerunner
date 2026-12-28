@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { recordApiResponses } from './support/api-responses'
 import { createGitCredential, newPrivateKey, unreachableGitHost } from './support/git-credentials'
-import { createProject, createSyncedRepository } from './support/projects'
+import { createPrivateProject, createProject, createSyncedRepository } from './support/projects'
 import { expect, test } from './support/test'
 
 function credentialRow(page: Page, name: string) {
@@ -66,11 +66,11 @@ test('stores an SSH key and refuses text that is none', async ({ signIn }) => {
 })
 
 test('deletes a Git Credential only when no Tracked Repository uses it', async ({
-  adminApi,
+  engineerApi,
   signIn,
 }) => {
-  const { name } = await createGitCredential(adminApi)
-  const { id: projectId } = await createProject(adminApi)
+  const { name } = await createGitCredential(engineerApi)
+  const { id: projectId } = await createPrivateProject(engineerApi)
   const page = await signIn('qa_engineer', `/projects/${projectId}/tracked-repositories`)
   await page.getByRole('button', { name: 'Register repository' }).click()
   const register = page.getByRole('dialog', { name: 'Register Remote Repository' })

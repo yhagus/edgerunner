@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { createProject, createSyncedRepository } from './support/projects'
+import { createPrivateProject, createProject, createSyncedRepository } from './support/projects'
 import { createSecret, createTargetEnvironment, mapBranch } from './support/target-environments'
 import { expect, test } from './support/test'
 
@@ -13,11 +13,11 @@ async function chooseAction(page: Page, name: string, action: string) {
 }
 
 test('creates Target Environments and moves the default to the newest', async ({
-  adminApi,
+  engineerApi,
   signIn,
 }) => {
-  const { id } = await createProject(adminApi)
-  await createTargetEnvironment(adminApi, id, { name: 'dev', isDefault: true })
+  const { id } = await createPrivateProject(engineerApi)
+  await createTargetEnvironment(engineerApi, id, { name: 'dev', isDefault: true })
   const page = await signIn('qa_engineer', `/projects/${id}`)
   await page
     .getByRole('navigation', { name: 'Project' })
@@ -47,10 +47,10 @@ test('creates Target Environments and moves the default to the newest', async ({
   await expect(environmentItem(page, 'dev')).not.toContainText('Default')
 })
 
-test('changes and deletes a Target Environment', async ({ adminApi, signIn }) => {
-  const { id } = await createProject(adminApi)
-  await createTargetEnvironment(adminApi, id, { name: 'dev' })
-  await createTargetEnvironment(adminApi, id, { name: 'stg' })
+test('changes and deletes a Target Environment', async ({ engineerApi, signIn }) => {
+  const { id } = await createPrivateProject(engineerApi)
+  await createTargetEnvironment(engineerApi, id, { name: 'dev' })
+  await createTargetEnvironment(engineerApi, id, { name: 'stg' })
   const page = await signIn('qa_engineer', `/projects/${id}/environments`)
 
   await environmentItem(page, 'dev').getByRole('link', { name: 'dev', exact: true }).click()

@@ -7,6 +7,13 @@ const emit = defineEmits<{ pick: [reference: LinkedCode] }>()
 
 const projectId = useProject().value.id
 const { repositories, error } = useTrackedRepositories(projectId)
+const { can, askOwner } = useProjectPermissions()
+
+const emptyText = computed(() =>
+  can('tracked_repositories:create')
+    ? 'Register one in Remote Repository to refer to its code.'
+    : `${askOwner('register one')} Then you can refer to its code.`,
+)
 
 /** Only synced ones have code to pick. */
 const syncedRepositories = computed(() =>
@@ -73,7 +80,7 @@ function handlePick(reference: LinkedCode) {
         variant="naked"
         icon="i-lucide-folder-git-2"
         title="This Project has no synced Tracked Repository"
-        description="Register one in Remote Repository to refer to its code."
+        :description="emptyText"
       />
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">

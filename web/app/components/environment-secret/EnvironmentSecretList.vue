@@ -7,7 +7,7 @@ const props = defineProps<{ environment: TargetEnvironment }>()
 
 const api = useApi()
 const toast = useToast()
-const { can } = useProjectPermissions()
+const { can, askOwner } = useProjectPermissions()
 const headingId = useId()
 // Opening another Target Environment creates this component anew.
 const { projectId, id: targetEnvironmentId } = props.environment
@@ -31,6 +31,12 @@ const columns = computed((): TableColumn<EnvironmentSecret>[] => [
     ? [{ id: 'actions', header: () => h('span', { class: 'sr-only' }, 'Actions') }]
     : []),
 ])
+
+const emptyText = computed(() =>
+  can('environment_secrets:create')
+    ? 'Add what tests need to sign in here, such as QA_USER and QA_PASSWORD.'
+    : askOwner('add what tests need to sign in here'),
+)
 
 const formOpen = ref(false)
 const rotatedSecret = ref<EnvironmentSecret>()
@@ -101,7 +107,7 @@ async function deleteSecret() {
           variant="naked"
           icon="i-lucide-key-round"
           title="No Environment Secrets yet"
-          description="Add what tests need to sign in here, such as QA_USER and QA_PASSWORD."
+          :description="emptyText"
         />
       </template>
       <template #key-cell="{ row: { original: secret } }">
