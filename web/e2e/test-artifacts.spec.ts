@@ -248,6 +248,7 @@ test('names the files that were not stored', async ({ adminApi, signIn, stack })
 
 test('says when a file may contain the session of a person who had control', async ({
   adminApi,
+  engineerApi,
   signIn,
   stack,
 }) => {
@@ -258,7 +259,7 @@ test('says when a file may contain the session of a person who had control', asy
     { write: { path: 'test-results/cart/notes.txt', content: 'signed in' } },
   ]
   await stage.script(steps, { sessionUnknown: true })
-  const run = await stage.launch({ mode: 'ui_live' })
+  const run = await stage.launch({ mode: 'ui_live' }, engineerApi)
   const page = await signIn('qa_engineer', run.path)
   await takeControl(page)
   await stage.signal('acted')

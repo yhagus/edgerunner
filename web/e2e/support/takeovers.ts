@@ -6,15 +6,22 @@ import { createTestRunStage, testEnded, testStarted, testsFound } from './test-r
 
 type Schemas = components['schemas']
 
+interface ControllableRunOptions {
+  /** Who launches the run, and so the only one who can control it. */
+  launcherApi?: APIRequestContext
+  /** What saving its session captures, by default one cookie and one entry in the storage. */
+  authState?: Record<string, unknown>
+}
+
 /**
  * Launches a run in a visible browser. It is red and busy with an action until the
- * signal `acted`, then blue until `over`. `authState` is what saving its session
- * captures, by default one cookie and one entry in the storage.
+ * signal `acted`, then blue until `over`. It belongs to the administrator unless
+ * the options say otherwise.
  */
 export async function launchControllableRun(
   adminApi: APIRequestContext,
   runnerDirectory: string,
-  authState?: Record<string, unknown>,
+  { launcherApi = adminApi, authState }: ControllableRunOptions = {},
 ) {
   const stage = await createTestRunStage(adminApi, runnerDirectory)
   const signingIn = { title: 'signs in' }
@@ -28,7 +35,7 @@ export async function launchControllableRun(
     testEnded(signingIn, 'passed'),
   ]
   await stage.script(steps, authState && { authState })
-  return { ...stage, run: await stage.launch({ mode: 'ui_live' }) }
+  return { ...stage, run: await stage.launch({ mode: 'ui_live' }, launcherApi) }
 }
 
 /** Takes control on a page that shows the live preview of a Test Run. */
