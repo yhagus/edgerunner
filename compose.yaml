@@ -174,6 +174,7 @@ services:
             - 127.0.0.1:3000:3000
         volumes:
             - ./web:/app/web
+            - ./CHANGELOG.md:/app/CHANGELOG.md:ro
             # The API types are generated from these.
             - ./api:/app/api:ro
             - ./internal/server:/app/internal/server:ro

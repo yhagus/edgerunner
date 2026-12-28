@@ -130,6 +130,7 @@ async function handleCreated(thread: ChatThread) {
             variant="ghost"
             @click="toggle(true)"
           />
+          <ChangelogButton />
         </div>
       </header>
       <p

@@ -7,7 +7,12 @@ import { unwrap } from '~/api/api-client'
  */
 definePageMeta({
   permission: 'target_environments:read',
-  navigation: { section: 'project', label: 'Target Environments', icon: 'i-lucide-server', order: 70 },
+  navigation: {
+    section: 'project',
+    label: 'Target Environments',
+    icon: 'i-lucide-server',
+    order: 70,
+  },
 })
 
 const api = useApi()

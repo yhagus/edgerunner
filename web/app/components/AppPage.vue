@@ -16,6 +16,7 @@ useHead({ title: () => props.title })
       <UDashboardNavbar :title="title">
         <template #right>
           <slot name="actions" />
+          <ChangelogButton />
         </template>
       </UDashboardNavbar>
       <slot name="toolbar" />

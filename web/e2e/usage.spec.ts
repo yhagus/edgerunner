@@ -58,7 +58,10 @@ test('adds up turns and leads from a Project to its users and their Chat Threads
     .toBe('completed')
 
   const page = await signIn('qa_engineer')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Chat Usage' }).click()
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Chat Usage' })
+    .click()
   await page.getByRole('button', { name: 'Project: All Projects' }).click()
   await page.getByRole('option', { name: chat.project.name }).click()
   await expect(page.getByRole('table').getByRole('link')).toHaveCount(1)
