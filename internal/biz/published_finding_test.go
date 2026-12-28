@@ -66,3 +66,15 @@ func TestFindingPublicationRequiresCurrentReviewedRevisionAndAllowedStatus(t *te
 		t.Fatal("stale revision accepted")
 	}
 }
+
+func TestFindingPublicationRejectsStaleEnvironment(t *testing.T) {
+	f := QAFinding{ID: "f", ProjectID: "p", Status: FindingOpen, Environment: TargetEnvironment{ID: "e", Name: "Staging"}}
+	d := FindingPublicationDraft{ProjectID: "p", FindingID: "f", PublisherID: "u", Revision: "v1", Reviewed: true, Environment: "Staging"}
+	if _, ok := NewPublishedFindingReport(f, d, "v1", time.Now()); !ok {
+		t.Fatal("current environment rejected")
+	}
+	f.Environment.ID = ""
+	if _, ok := NewPublishedFindingReport(f, d, "v1", time.Now()); ok {
+		t.Fatal("deleted environment accepted")
+	}
+}

@@ -42,6 +42,9 @@ func NewPublishedFindingReport(f QAFinding, d FindingPublicationDraft, revision 
 	if f.ID == "" || f.ProjectID == "" || d.FindingID != f.ID || d.ProjectID != f.ProjectID || d.PublisherID == "" || !d.Reviewed || revision == "" || revision != d.Revision {
 		return PublishedFindingReport{}, false
 	}
+	if d.Environment != "" && (f.Environment.ID == "" || d.Environment != f.Environment.Name) {
+		return PublishedFindingReport{}, false
+	}
 	switch f.Status {
 	case FindingOpen, FindingInProgress, FindingResolved, FindingDismissed:
 	default:
