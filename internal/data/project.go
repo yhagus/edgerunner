@@ -55,33 +55,24 @@ func sharedProjects(db *gorm.DB, userID string) *gorm.DB {
 	return db.Raw("SELECT id FROM projects WHERE owner_id = ? UNION SELECT project_id FROM project_members WHERE user_id = ?", userID, userID)
 }
 
-func findProjects(q *gorm.DB) ([]biz.Project, error) {
+// Projects implements biz.ProjectRepo.
+func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) {
+	q := projectsWithOwners(s.db.WithContext(ctx))
+	if id != "" {
+		q = q.Where("projects.id = ?", id)
+	}
 	var rows []project
 	if err := q.Order("projects.name, projects.id").Find(&rows).Error; err != nil {
 		return nil, err
+	}
+	if id != "" && len(rows) == 0 {
+		return nil, biz.NotFound
 	}
 	projects := make([]biz.Project, len(rows))
 	for i, row := range rows {
 		projects[i] = row.entity()
 	}
 	return projects, nil
-}
-
-func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) {
-	q := projectsWithOwners(s.db.WithContext(ctx))
-	if id != "" {
-		q = q.Where("projects.id = ?", id)
-	}
-	projects, err := findProjects(q)
-	if err == nil && id != "" && len(projects) == 0 {
-		return nil, biz.NotFound
-	}
-	return projects, err
-}
-
-func (s *Store) UserProjects(ctx context.Context, userID string) ([]biz.Project, error) {
-	db := s.db.WithContext(ctx)
-	return findProjects(projectsWithOwners(db).Where("projects.id IN (?)", sharedProjects(db, userID)))
 }
 
 // projectsInScope selects the Projects of scope for the user. One that it does

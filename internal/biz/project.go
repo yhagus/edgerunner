@@ -59,9 +59,6 @@ type ProjectRepo interface {
 	// Projects returns the Project with the given ID, or every Project
 	// ordered by name when id is empty.
 	Projects(ctx context.Context, id string) ([]Project, error)
-	// UserProjects returns the Projects that the user owns or is a member of,
-	// ordered by name.
-	UserProjects(ctx context.Context, userID string) ([]Project, error)
 	// ListProjects returns the Projects that match filter for the user, ordered
 	// by name, from offset on and at most limit of them. It also returns how
 	// many match in total. It does not check who may use the scope.
