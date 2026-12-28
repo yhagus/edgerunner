@@ -6,6 +6,12 @@ const props = defineProps<{ run: TestRun; cancel: () => Promise<void> }>()
 
 const toast = useToast()
 const { can } = useProjectPermissions()
+const { profile } = useSession()
+
+const controlNote = computed(() => testRunControlNote(props.run, profile.value?.id))
+const mayCancel = computed(
+  () => props.run.canControl && isActiveTestRun(props.run) && can('test_runs:cancel'),
+)
 
 const cancelling = ref(false)
 const isStopping = computed(() => cancelling.value || Boolean(props.run.cancelRequestedAt))
@@ -54,6 +60,7 @@ const relaunchDraft = computed((): TestRunDraft | undefined => {
         <NuxtTime :datetime="run.createdAt" relative numeric="auto" title />
         <TestRunLauncher :run="run" class="ms-1" />
       </p>
+      <p v-if="controlNote" class="text-sm text-muted">{{ controlNote }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
       <UButton
@@ -75,7 +82,7 @@ const relaunchDraft = computed((): TestRunDraft | undefined => {
         :to="newRunPresetLink(run.projectId, relaunchDraft)"
       />
       <UButton
-        v-if="isActiveTestRun(run) && can('test_runs:cancel')"
+        v-if="mayCancel"
         :label="isStopping ? 'Stopping…' : 'Cancel Test Run'"
         icon="i-lucide-ban"
         color="error"

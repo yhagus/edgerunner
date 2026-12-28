@@ -195,6 +195,9 @@ moves control to each new connection, and releases it when its component or the 
 gone; the user is asked before leaving. Control needs the connection, so hide the
 preview with `v-show` while `isHolder`. The screen gets every key of the holder, also
 Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
+Only the Test Run Owner can control a run: show cancelling, taking control and saving
+a Browser Auth State only with `run.canControl`, together with the permission and the
+status that the action needs. `testRunControlNote` tells everybody else whose run it is.
 
 **Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,
 and `useBrowserAuthStates` lists, saves and deletes them. After a deletion, a Test Run
@@ -273,6 +276,8 @@ Agent turns and Test Runs use fake runners: script one with
 `stack.dashboard.cutWebSockets()` breaks its connection. `launchControllableRun` and
 `takeControl` from `e2e/support/takeovers.ts` prepare an Interactive Takeover, and
 `followScreenInput` tells which keys and clicks reached the browser.
+Only the launcher of a run can control it, so pass `launcherApi` for whoever does that
+on a page, by default the administrator.
 `createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
 a prompt needs. Only its creator can open it, so pass `creatorApi` for whoever
 signs in, such as the fixture `engineerApi`. `stack.dashboard.cutEventStreams({ refusals })` breaks live
