@@ -27,12 +27,21 @@ const captureLabels = {
   off: 'Never',
 } as const
 export type CaptureChoice = keyof typeof captureLabels
+export type CaptureChoices = Record<keyof CaptureSettings, CaptureChoice>
 
 export const captureChoices = ['project_default', 'on', 'on_failure', 'off'] as const
 export const captureItems = captureChoices.map((value) => ({ value, label: captureLabels[value] }))
 
-export function captureChoiceOf(value: string): CaptureChoice {
+export function captureChoiceOf(value: string | undefined): CaptureChoice {
   return captureChoices.find((choice) => choice === value) ?? 'project_default'
+}
+
+export function captureChoicesOf({ trace, video, screenshots }: CaptureSettings): CaptureChoices {
+  return {
+    trace: captureChoiceOf(trace),
+    video: captureChoiceOf(video),
+    screenshots: captureChoiceOf(screenshots),
+  }
 }
 
 /** Names what differs from the Playwright configuration: "Traces always, videos never". */

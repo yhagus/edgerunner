@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
+import { apiErrorOf } from '~/api/api-error'
 
 /** Chooses what to run and where, and launches it. `draft` says what to start with. */
 const props = defineProps<{ environments: TargetEnvironment[]; draft: TestRunDraft }>()
@@ -8,6 +9,7 @@ const emit = defineEmits<{ launched: [run: TestRun] }>()
 const { can } = useProjectPermissions()
 const { launchRun, projectId } = useTestRuns()
 
+const deletedEnvironment = deletedEnvironmentName(props.draft, props.environments)
 const input = ref(testRunSettingsOf(props.draft, props.environments))
 /** They belong to one Target Environment. */
 const branchOverrides = ref<BranchOverrides>(
@@ -28,26 +30,42 @@ const {
   errorMessages: {
     NOT_FOUND:
       'The Target Environment, its Browser Auth State or a Tracked Repository no longer exists.',
+    AUTH_FORBIDDEN: 'Your role does not allow this Test Run, or not with this Browser Auth State.',
   },
   fieldErrors: testRunSettingsErrors,
 })
 
 async function handleSubmit({
-  data: { isSlowMotion, authState, ...data },
+  data: { authState, slowMotionMs, ...data },
 }: FormSubmitEvent<TestRunSettings>) {
+  const body = {
+    ...data,
+    authStateId: authState?.id ?? '',
+    // Only this mode has a browser that people can watch.
+    ...(data.mode === 'ui_live' && { slowMotionMs }),
+    branchOverrides: Object.entries(branchOverrides.value).map(([repositoryId, name]) => ({
+      repositoryId,
+      ref: name,
+    })),
+  }
   await submit(async () => {
-    const run = await launchRun({
-      ...data,
-      authStateId: authState?.id ?? '',
-      // Only this mode has a browser that people can watch.
-      ...(isSlowMotion && data.mode === 'ui_live' && { slowMotionMs: slowMotionMilliseconds }),
-      branchOverrides: Object.entries(branchOverrides.value).map(([repositoryId, name]) => ({
-        repositoryId,
-        ref: name,
-      })),
-    })
-    emit('launched', run)
+    try {
+      emit('launched', await launchRun(body))
+    } catch (error) {
+      void markWhatIsGone(error, data.targetEnvironmentId)
+      throw error
+    }
   })
+}
+
+/** Loads the choices again after a refusal, so that the form shows what was deleted meanwhile. */
+async function markWhatIsGone(error: unknown, environmentId: string) {
+  const code = apiErrorOf(error)?.code
+  if (code !== 'NOT_FOUND' && code !== 'VALIDATION_FAILED') return
+  await refreshNuxtData([
+    `environment-choices-${projectId}`,
+    `browser-auth-state-choices-${environmentId}`,
+  ])
 }
 </script>
 
@@ -61,7 +79,11 @@ async function handleSubmit({
   >
     <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
 
-    <TestRunSettingsFields v-model="input" :environments="environments" />
+    <TestRunSettingsFields
+      v-model="input"
+      :environments="environments"
+      :deleted-environment="deletedEnvironment"
+    />
 
     <TestRunBranchOverrides
       v-if="input.targetEnvironmentId"

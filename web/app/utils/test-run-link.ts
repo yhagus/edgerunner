@@ -1,7 +1,9 @@
 import type { LocationQuery } from 'vue-router'
 import type { BranchOverrides } from './branch-mapping'
 import { queryText, queryTexts } from './route-query'
-import { isLaunchMode } from './test-run'
+import { captureChoiceOf } from './run-preset'
+import type { CaptureChoices } from './run-preset'
+import { isLaunchMode, maxSlowMotionMilliseconds } from './test-run'
 import type { LaunchMode } from './test-run'
 
 export interface ChosenAuthState {
@@ -12,6 +14,8 @@ export interface ChosenAuthState {
 /** What the launch form starts with. */
 export interface TestRunDraft {
   targetEnvironmentId?: string
+  /** Tells the user which one they have to replace, if it no longer exists. */
+  targetEnvironmentName?: string
   /** A Browser Auth State of the Target Environment. Its ID is empty after it was deleted. */
   authState?: ChosenAuthState | null
   mode?: LaunchMode
@@ -20,7 +24,9 @@ export interface TestRunDraft {
   /** With their @, such as `@smoke`. */
   tags?: string[]
   retries?: number
-  isSlowMotion?: boolean
+  /** How long a browser that people can watch waits before each action. */
+  slowMotionMs?: number
+  capture?: CaptureChoices
   /** Of the Target Environment. A Run Preset has none. */
   branchOverrides?: BranchOverrides
 }
@@ -87,22 +93,26 @@ export function newRunPresetLink(projectId: string, draft: TestRunDraft = {}): L
 function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
   const {
     targetEnvironmentId,
+    targetEnvironmentName,
     authState,
     mode,
     files = [],
     tags = [],
     retries,
-    isSlowMotion,
+    slowMotionMs,
+    capture,
   } = draft
   const refs = Object.entries(draft.branchOverrides ?? {}).map(([id, name]) => `${id}:${name}`)
   return {
     ...(targetEnvironmentId && { environment: targetEnvironmentId }),
+    ...(targetEnvironmentName && { environmentName: targetEnvironmentName }),
     ...(authState && { authState: authState.id, authStateLabel: authState.label }),
     ...(mode && { mode }),
     ...(files.length > 0 && { file: files }),
     ...(tags.length > 0 && { tag: tags }),
     ...(retries && { retries: String(retries) }),
-    ...(isSlowMotion && { slow: 'true' }),
+    ...(slowMotionMs && { slow: String(slowMotionMs) }),
+    ...capture,
     ...(refs.length > 0 && { ref: refs }),
   }
 }
@@ -110,21 +120,42 @@ function draftQuery(draft: TestRunDraft): Record<string, string | string[]> {
 /** Reads the draft from the query of a link. Ignores what makes no sense. */
 export function testRunDraftOf(query: LocationQuery): TestRunDraft {
   const targetEnvironmentId = queryText(query.environment)
+  const targetEnvironmentName = queryText(query.environmentName)
   const authStateId = queryText(query.authState) ?? ''
   const authStateLabel = queryText(query.authStateLabel)
   const mode = queryText(query.mode)
   const retries = Number(queryText(query.retries))
+  const slowMotionMs = Number(queryText(query.slow))
+  const capture = captureOf(query)
   const branchOverrides = branchOverridesOf(queryTexts(query.ref))
   return {
     ...(targetEnvironmentId && { targetEnvironmentId }),
+    ...(targetEnvironmentName && { targetEnvironmentName }),
     ...(authStateLabel && { authState: { id: authStateId, label: authStateLabel } }),
     ...(isLaunchMode(mode) && { mode }),
     files: queryTexts(query.file),
     tags: queryTexts(query.tag),
     ...(Number.isInteger(retries) && retries > 0 && { retries }),
-    ...(queryText(query.slow) === 'true' && { isSlowMotion: true }),
+    ...(isSlowMotion(slowMotionMs) && { slowMotionMs }),
+    ...(capture && { capture }),
     ...(Object.keys(branchOverrides).length > 0 && { branchOverrides }),
   }
+}
+
+function isSlowMotion(milliseconds: number): boolean {
+  return (
+    Number.isInteger(milliseconds) && milliseconds > 0 && milliseconds <= maxSlowMotionMilliseconds
+  )
+}
+
+function captureOf(query: LocationQuery): CaptureChoices | undefined {
+  const capture = {
+    trace: captureChoiceOf(queryText(query.trace)),
+    video: captureChoiceOf(queryText(query.video)),
+    screenshots: captureChoiceOf(queryText(query.screenshots)),
+  }
+  const isDefault = Object.values(capture).every((choice) => choice === 'project_default')
+  return isDefault ? undefined : capture
 }
 
 /** Reads texts such as "<ID of a Tracked Repository>:feature/login". */

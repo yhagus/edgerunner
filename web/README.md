@@ -149,8 +149,9 @@ data and call no API:
 **Test Runs.** `app/utils/test-run-link.ts` links to them:
 `testRunLink(projectId, runId)`, `testArtifactLink(projectId, runId, artifactId)`,
 `testRunsLink(projectId, { chatThreadId })`, and `newTestRunLink(projectId, {
-targetEnvironmentId, authState, mode, files, tags, retries, branchOverrides })` for the launch
-form, already filled in. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
+targetEnvironmentId, authState, mode, files, tags, retries, slowMotionMs, capture,
+branchOverrides })` for the launch form, already filled in. With `targetEnvironmentName`
+the form can say which one to replace after it was deleted. `<TestArtifactViewer :artifact>` shows any Test Artifact in a flex column with
 a height, `<TestSpecPicker v-model :folder>` chooses Test Specs, and
 `useArtifactLink(artifactId)` gives other elements a signed URL. Show
 `<TestArtifactSecretsNotice />` wherever a user sees screenshots or videos.

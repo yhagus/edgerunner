@@ -25,7 +25,8 @@ async function handleLaunched(run: TestRun) {
       />
       <h2 class="mt-3 text-lg font-semibold text-highlighted">New Test Run</h2>
       <p class="text-sm text-muted">
-        Playwright runs the latest Test Specs against a Target Environment, without the agent.
+        Playwright runs the latest Test Specs against a Target Environment, without the agent. It
+        will belong to you, so only you can control it.
       </p>
     </header>
 
