@@ -136,7 +136,7 @@ test('narrows the period down, also after a reload', async ({ adminApi, signIn }
 test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) => {
   const chat = await createChatStage(adminApi)
   const account = await createAccount(adminApi, newAccount('Dana Deleted'), 'qa_engineer')
-  await shareProject(chat.project.id, account)
+  await shareProject(adminApi, chat.project.id, account)
   await chat.sendPrompt('Look at the cart', await apiAs(account))
   await chat.waitUntilIdle()
   const usagePath = `/usage?project=${chat.project.id}`

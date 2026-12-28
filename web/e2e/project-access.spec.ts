@@ -64,6 +64,7 @@ test('lets an administrator outside a Project read all but its chats', async ({
     'QA Assets',
     'QA Findings',
     'Environments',
+    'Members',
   ])
   await expect(page.getByRole('region', { name: 'Chat Threads' })).toHaveCount(0)
   await expect(page.getByText('No Test Runs yet')).toBeVisible()
@@ -98,8 +99,9 @@ test('names the owner of a shared Project, and lets a member who is an administr
   apiAs,
   signIn,
 }) => {
-  const project = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
-  await shareProject(project.id, roleAccounts.admin)
+  const ownerApi = await apiAs(roleAccounts.qa_engineer)
+  const project = await createPrivateProject(ownerApi)
+  await shareProject(ownerApi, project.id, roleAccounts.admin)
   const page = await signIn('admin', '/projects')
 
   const card = projectCard(page, project.name)

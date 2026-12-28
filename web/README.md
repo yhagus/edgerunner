@@ -108,7 +108,8 @@ Below `pages/projects/[projectId].vue`, use `useProjectPermissions().can(...)`
 instead: there, what the user may do also depends on whether they own the Project,
 are a member of it, or look at it as an administrator. Page guards and the
 `project` navigation follow the same permissions. For a Project in a list, use
-`hasProjectPermission(project, 'projects:update')`.
+`hasProjectPermission(project, 'projects:update')`. Sharing a Project is for its
+owner only, whatever the permissions say: ask `mayShareProject(project)`.
 
 **API calls.** Every call rejects with an `ApiError` when it fails:
 
@@ -241,7 +242,7 @@ returns a signed-in page and `adminApi` arranges data. Each of the at most three
 workers has its own server and database, which its tests share, so give created
 records unique names. A Project is private to its creator: `createProject` shares
 it with the accounts behind `signIn('qa_engineer')` and `signIn('viewer')`,
-`createPrivateProject` with nobody, and `shareProject(project.id, account)` adds an
+`createPrivateProject` with nobody, and `shareProject(ownerApi, project.id, account)` adds an
 account of the test's own. Tests that need code to look at create it like this:
 
 ```ts

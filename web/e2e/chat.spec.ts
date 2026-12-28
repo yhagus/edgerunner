@@ -241,7 +241,7 @@ test('a teammate goes on with a thread using an Agent Profile of their own', asy
     ),
   )
   if (!starter || !teammate) throw new Error('an account is missing')
-  await shareProject(chat.project.id, starter, teammate)
+  await shareProject(adminApi, chat.project.id, starter, teammate)
   const starterApi = await apiAs(starter)
   const teammateApi = await apiAs(teammate)
   await starterApi.patch('/api/v1/agent-profile', { data: { instructions: 'Answer in Dutch.' } })
