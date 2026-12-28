@@ -10309,6 +10309,9 @@
         },
         "confidentialityNotice": {
           "type": "string"
+        },
+        "logoDataUrl": {
+          "type": "string"
         }
       }
     },
@@ -10753,6 +10756,9 @@
         },
         "relatedRun": {
           "$ref": "#/definitions/v1SharedFindingRunSummary"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
@@ -10855,6 +10861,9 @@
         },
         "hideQaNotes": {
           "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },

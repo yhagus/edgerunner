@@ -234,7 +234,13 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 		return nil, err
 	}
 	checker := biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}
-	issues, err := checker.Check(ctx, in.ProjectId, draft)
+	fields := draft.PublicationFields()
+	projectsForCheck, err := s.Projects.Projects(ctx, in.ProjectId)
+	if err != nil || len(projectsForCheck) != 1 {
+		return nil, biz.NotFound
+	}
+	projectsForCheck[0].ReportBranding.AddPublicationFields(fields)
+	issues, err := checker.CheckFields(ctx, in.ProjectId, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +261,7 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 		return nil, biz.Forbidden
 	}
 	report, ok := biz.NewPublishedTestRunReport(run, draft, in.Revision, now)
+	report.Branding = projects[0].ReportBranding
 	if !ok {
 		return nil, biz.DraftChanged
 	}
@@ -308,7 +315,7 @@ func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetS
 	for _, result := range r.Results {
 		results = append(results, &v1.SharedTestResult{Title: result.Title, Status: result.Status, Failure: result.Failure})
 	}
-	return &v1.SharedTestRunReport{Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
+	return &v1.SharedTestRunReport{Branding: brandingView(r.Branding), Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
 }
 
 // Do not echo blocked text in API responses, even to the publisher.
@@ -340,7 +347,13 @@ func applyPublicationIssues(view *v1.TestRunPublicationDraft, issues []*v1.Publi
 // publicationTextIssues checks the explicit recipient text allowlist against current project secrets.
 func (s *TestRunService) publicationTextIssues(ctx context.Context, projectID string, draft biz.PublicationDraft) ([]*v1.PublicationTextIssue, error) {
 	checker := biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}
-	checks, err := checker.Check(ctx, projectID, draft)
+	fields := draft.PublicationFields()
+	projects, err := s.Projects.Projects(ctx, projectID)
+	if err != nil || len(projects) != 1 {
+		return nil, biz.NotFound
+	}
+	projects[0].ReportBranding.AddPublicationFields(fields)
+	checks, err := checker.CheckFields(ctx, projectID, fields)
 	if err != nil {
 		return nil, err
 	}

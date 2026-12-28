@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{
+  branding?: import('~/api/api-client').Schemas['ReportBranding']
   report: import('~/api/api-client').Schemas['TestRunReportPreview']
   draft: { title: string; summary: string; limitations: string; recommendation: string }
   results?: { title: string; status: string; failure: string }[]
@@ -23,6 +24,7 @@ const interrupted = computed(
 
 <template>
   <article class="space-y-3">
+    <ReportBrandingHeader :branding="branding" />
     <h2 class="text-xl font-semibold">{{ draft.title || 'Test Run Report' }}</h2>
     <p v-if="!hideSummary" class="whitespace-pre-wrap">{{ draft.summary }}</p>
     <p>Recorded outcome: {{ report.status }}</p>
@@ -67,5 +69,6 @@ const interrupted = computed(
       <h3>Recommendation</h3>
       <p class="whitespace-pre-wrap">{{ draft.recommendation }}</p>
     </section>
+    <ReportBrandingFooter :branding="branding" />
   </article>
 </template>

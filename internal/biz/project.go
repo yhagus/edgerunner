@@ -26,7 +26,14 @@ type Project struct {
 // administrator may assign another one.
 func (p Project) OwnershipUnresolved() bool { return p.Owner.ID == "" || p.OwnerDeactivated }
 
-type ReportBranding struct{ OrganizationName, AccentColor, Footer, ConfidentialityNotice string }
+type ReportBranding struct{ OrganizationName, AccentColor, Footer, ConfidentialityNotice, LogoDataURL string }
+
+// AddPublicationFields adds visible branding to the disclosure check.
+func (b ReportBranding) AddPublicationFields(fields map[string]string) {
+	fields["branding.organization"] = b.OrganizationName
+	fields["branding.footer"] = b.Footer
+	fields["branding.confidentiality"] = b.ConfidentialityNotice
+}
 
 // SharingSettings governs future publication in a Project.
 type SharingSettings struct {

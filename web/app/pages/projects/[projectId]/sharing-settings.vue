@@ -16,10 +16,32 @@ const refreshProject = useProjectRefresh()
 const api = useApi()
 const toast = useToast()
 const settings = ref({ ...project.value.sharingSettings })
+const branding = ref({ ...project.value.reportBranding })
 const owner = computed(() => project.value.access.relationship === 'owner')
 const saving = ref(false)
 const error = ref<unknown>()
 const expiryOptions = [1, 7, 30, 90]
+const logoError = ref('')
+function selectLogo(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 262144) {
+    logoError.value = 'Choose a PNG or JPEG image up to 256 KB.'
+    input.value = ''
+    return
+  }
+  logoError.value = ''
+  const reader = new FileReader()
+  reader.addEventListener(
+    'load',
+    () => {
+      branding.value.logoDataUrl = String(reader.result)
+    },
+    { once: true },
+  )
+  reader.readAsDataURL(file)
+}
 
 async function save() {
   saving.value = true
@@ -28,11 +50,12 @@ async function save() {
     await unwrap(
       api.PATCH('/api/v1/projects/{id}', {
         params: { path: { id: project.value.id } },
-        body: { sharingSettings: settings.value },
+        body: { sharingSettings: settings.value, reportBranding: branding.value },
       }),
     )
     await refreshProject()
     settings.value = { ...project.value.sharingSettings }
+    branding.value = { ...project.value.reportBranding }
     toast.add({ title: 'Sharing settings saved', color: 'success' })
   } catch (cause) {
     error.value = cause
@@ -94,6 +117,59 @@ async function save() {
         <label class="flex gap-2"
           ><input v-model="settings.allowDownloads" type="checkbox" /> Allow downloads</label
         >
+      </fieldset>
+      <fieldset :disabled="!owner || saving" class="space-y-4">
+        <legend class="font-semibold">Report branding</legend>
+        <label class="block"
+          >Logo <input type="file" accept="image/png,image/jpeg" @change="selectLogo"
+        /></label>
+        <p v-if="logoError" role="alert">{{ logoError }}</p>
+        <img
+          v-if="branding.logoDataUrl"
+          :src="branding.logoDataUrl"
+          alt="Selected report logo"
+          class="max-h-24 max-w-full"
+        />
+        <button
+          v-if="branding.logoDataUrl"
+          type="button"
+          class="underline"
+          @click="branding.logoDataUrl = ''"
+        >
+          Remove logo
+        </button>
+
+        <label class="block"
+          >Organization name
+          <input
+            v-model="branding.organizationName"
+            maxlength="200"
+            class="block w-full rounded border border-default p-2"
+        /></label>
+        <label class="block"
+          >Accent color
+          <input
+            v-model="branding.accentColor"
+            placeholder="#123456"
+            pattern="(#[0-9a-fA-F]{6})?"
+            class="block w-full rounded border border-default p-2"
+        /></label>
+        <label class="block"
+          >Report footer
+          <textarea
+            v-model="branding.footer"
+            maxlength="2000"
+            class="block w-full rounded border border-default p-2"
+          />
+        </label>
+        <label class="block"
+          >Confidentiality notice
+          <textarea
+            v-model="branding.confidentialityNotice"
+            maxlength="2000"
+            class="block w-full rounded border border-default p-2"
+          />
+        </label>
       </fieldset>
       <UButton v-if="owner" type="submit" label="Save settings" :loading="saving" />
     </form>

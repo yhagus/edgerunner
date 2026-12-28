@@ -166,8 +166,9 @@ func TestProjectReportBrandingOwnerOnly(t *testing.T) {
 	p := createProject(t, srv, owner, "report-branding")
 	srv.Share(t, p.ID, member)
 	path := "/api/v1/projects/" + p.ID
-	branding := map[string]any{"organizationName": "Example", "accentColor": "#123456", "footer": "Footer", "confidentialityNotice": "Confidential"}
+	branding := map[string]any{"organizationName": "Example", "accentColor": "#123456", "footer": "Footer", "confidentialityNotice": "Confidential", "logoDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="}
 	srv.Do(t, "PATCH", path, member.AccessToken, map[string]any{"reportBranding": branding}).WantError(t, 403, "AUTH_FORBIDDEN")
+	srv.Do(t, "PATCH", path, owner.AccessToken, map[string]any{"reportBranding": map[string]any{"logoDataUrl": "https://private.example/logo.png"}}).Want(t, 400, nil)
 	srv.Do(t, "PATCH", path, owner.AccessToken, map[string]any{"reportBranding": branding}).Want(t, 200, nil)
 	var result struct {
 		ReportBranding struct {
@@ -175,10 +176,11 @@ func TestProjectReportBrandingOwnerOnly(t *testing.T) {
 			AccentColor           string `json:"accentColor"`
 			Footer                string `json:"footer"`
 			ConfidentialityNotice string `json:"confidentialityNotice"`
+			LogoDataURL           string `json:"logoDataUrl"`
 		} `json:"reportBranding"`
 	}
 	srv.Do(t, "GET", path, owner.AccessToken, nil).Want(t, 200, &result)
-	if result.ReportBranding.OrganizationName != "Example" || result.ReportBranding.AccentColor != "#123456" || result.ReportBranding.Footer != "Footer" || result.ReportBranding.ConfidentialityNotice != "Confidential" {
+	if result.ReportBranding.OrganizationName != "Example" || result.ReportBranding.AccentColor != "#123456" || result.ReportBranding.Footer != "Footer" || result.ReportBranding.ConfidentialityNotice != "Confidential" || result.ReportBranding.LogoDataURL == "" {
 		t.Fatalf("branding = %+v", result.ReportBranding)
 	}
 }

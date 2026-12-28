@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -17,17 +19,17 @@ type project struct {
 	Slug, Name, Description string
 	OwnerID                 *string
 	// These come from the users table.
-	OwnerName                                                                        *string `gorm:"->"`
-	OwnerDeactivated                                                                 bool    `gorm:"->"`
-	BrandOrganizationName, BrandAccentColor, BrandFooter, BrandConfidentialityNotice string
-	SharingEnabled                                                                   bool
-	SharingQAEngineers                                                               bool `gorm:"default:true"`
-	SharingRequirePasswords                                                          bool
-	SharingDefaultExpiryDays                                                         int32 `gorm:"default:7"`
-	SharingMaxExpiryDays                                                             int32 `gorm:"default:90"`
-	SharingAllowPermanent                                                            bool
-	SharingAllowEvidence                                                             bool `gorm:"default:true"`
-	SharingAllowDownloads                                                            bool `gorm:"default:true"`
+	OwnerName                                                                                          *string `gorm:"->"`
+	OwnerDeactivated                                                                                   bool    `gorm:"->"`
+	BrandOrganizationName, BrandAccentColor, BrandFooter, BrandConfidentialityNotice, BrandLogoDataURL string
+	SharingEnabled                                                                                     bool
+	SharingQAEngineers                                                                                 bool `gorm:"default:true"`
+	SharingRequirePasswords                                                                            bool
+	SharingDefaultExpiryDays                                                                           int32 `gorm:"default:7"`
+	SharingMaxExpiryDays                                                                               int32 `gorm:"default:90"`
+	SharingAllowPermanent                                                                              bool
+	SharingAllowEvidence                                                                               bool `gorm:"default:true"`
+	SharingAllowDownloads                                                                              bool `gorm:"default:true"`
 }
 
 // projectMember is a user that a Project is shared with, never its owner.
@@ -36,7 +38,7 @@ type projectMember struct{ ProjectID, UserID string }
 func (p project) entity() biz.Project {
 	return biz.Project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}, OwnerDeactivated: p.OwnerDeactivated,
-		ReportBranding:  biz.ReportBranding{OrganizationName: p.BrandOrganizationName, AccentColor: p.BrandAccentColor, Footer: p.BrandFooter, ConfidentialityNotice: p.BrandConfidentialityNotice},
+		ReportBranding:  biz.ReportBranding{OrganizationName: p.BrandOrganizationName, AccentColor: p.BrandAccentColor, Footer: p.BrandFooter, ConfidentialityNotice: p.BrandConfidentialityNotice, LogoDataURL: p.BrandLogoDataURL},
 		SharingSettings: biz.SharingSettings{Enabled: p.SharingEnabled, QAEngineersMayPublish: p.SharingQAEngineers, RequirePasswords: p.SharingRequirePasswords, DefaultExpiryDays: p.SharingDefaultExpiryDays, MaxExpiryDays: p.SharingMaxExpiryDays, AllowPermanent: p.SharingAllowPermanent, AllowEvidence: p.SharingAllowEvidence, AllowDownloads: p.SharingAllowDownloads}}
 }
 
@@ -191,12 +193,27 @@ func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz
 		changes["brand_accent_color"] = v.AccentColor
 		changes["brand_footer"] = v.Footer
 		changes["brand_confidentiality_notice"] = v.ConfidentialityNotice
+		changes["brand_logo_data_url"] = v.LogoDataURL
 	}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// A new slug needs this strength, which must not be raised later: another
 		// transaction could wait for it meanwhile.
 		if err := lockOwnedProject(tx, "UPDATE", id, ownerID); err != nil {
 			return err
+		}
+		if v := patch.ReportBranding; v != nil {
+			var current project
+			if err := tx.Where("id = ?", id).Take(&current).Error; err != nil {
+				return err
+			}
+			if current.entity().ReportBranding != *v {
+				revision := uuid.NewString()
+				for _, table := range []string{"publication_drafts", "finding_publication_drafts"} {
+					if err := tx.Table(table).Where("project_id = ?", id).Updates(map[string]any{"revision": revision, "reviewed": false}).Error; err != nil {
+						return err
+					}
+				}
+			}
 		}
 		if patch.SharingSettings != nil && !patch.SharingSettings.Enabled {
 			if err := tx.Model(&shareLink{}).Where("project_id = ?", id).Update("revoked", true).Error; err != nil {

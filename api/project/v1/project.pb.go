@@ -160,6 +160,7 @@ type ReportBranding struct {
 	AccentColor           string                 `protobuf:"bytes,2,opt,name=accent_color,json=accentColor,proto3" json:"accent_color,omitempty"`
 	Footer                string                 `protobuf:"bytes,3,opt,name=footer,proto3" json:"footer,omitempty"`
 	ConfidentialityNotice string                 `protobuf:"bytes,4,opt,name=confidentiality_notice,json=confidentialityNotice,proto3" json:"confidentiality_notice,omitempty"`
+	LogoDataUrl           string                 `protobuf:"bytes,5,opt,name=logo_data_url,json=logoDataUrl,proto3" json:"logo_data_url,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -218,6 +219,13 @@ func (x *ReportBranding) GetFooter() string {
 func (x *ReportBranding) GetConfidentialityNotice() string {
 	if x != nil {
 		return x.ConfidentialityNotice
+	}
+	return ""
+}
+
+func (x *ReportBranding) GetLogoDataUrl() string {
+	if x != nil {
+		return x.LogoDataUrl
 	}
 	return ""
 }
@@ -861,12 +869,13 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	"\x14ownership_unresolved\x18\t \x01(\bR\x13ownershipUnresolved\x12J\n" +
 	"\x10sharing_settings\x18\n" +
 	" \x01(\v2\x1f.api.project.v1.SharingSettingsR\x0fsharingSettings\x12G\n" +
-	"\x0freport_branding\x18\v \x01(\v2\x1e.api.project.v1.ReportBrandingR\x0ereportBranding\"\xec\x01\n" +
+	"\x0freport_branding\x18\v \x01(\v2\x1e.api.project.v1.ReportBrandingR\x0ereportBranding\"\x9b\x02\n" +
 	"\x0eReportBranding\x125\n" +
 	"\x11organization_name\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x10organizationName\x12@\n" +
 	"\faccent_color\x18\x02 \x01(\tB\x1d\xbaH\x1ar\x18\x18\a2\x14^(#[0-9a-fA-F]{6})?$R\vaccentColor\x12 \n" +
 	"\x06footer\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xd0\x0fR\x06footer\x12?\n" +
-	"\x16confidentiality_notice\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xd0\x0fR\x15confidentialityNotice\"\xe2\x02\n" +
+	"\x16confidentiality_notice\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xd0\x0fR\x15confidentialityNotice\x12-\n" +
+	"\rlogo_data_url\x18\x05 \x01(\tB\t\xbaH\x06r\x04\x18\x80\xb5\x18R\vlogoDataUrl\"\xe2\x02\n" +
 	"\x0fSharingSettings\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x127\n" +
 	"\x18qa_engineers_may_publish\x18\x02 \x01(\bR\x15qaEngineersMayPublish\x12+\n" +

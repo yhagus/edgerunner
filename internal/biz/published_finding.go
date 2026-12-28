@@ -26,6 +26,7 @@ func (d FindingPublicationDraft) PublicationFields() map[string]string {
 
 // PublishedFindingReport is an allowlisted immutable recipient presentation.
 type PublishedFindingReport struct {
+	Branding    ReportBranding              `json:"branding"`
 	Title       string                      `json:"title"`
 	Severity    string                      `json:"severity"`
 	Status      string                      `json:"status"`

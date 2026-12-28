@@ -57,6 +57,7 @@ onMounted(async () => {
       <p v-if="loading">Loading report…</p>
       <template v-else-if="report">
         <TestRunRecipientReport
+          :branding="report.branding"
           :report="report"
           :draft="report"
           :results="report.results"
@@ -70,7 +71,11 @@ onMounted(async () => {
         <p class="mt-6 text-sm">Published {{ new Date(report.publishedAt).toLocaleString() }}</p>
       </template>
       <template v-else-if="finding">
-        <QaFindingRecipientReport :report="finding" :related-run="finding.relatedRun" />
+        <QaFindingRecipientReport
+          :branding="finding.branding"
+          :report="finding"
+          :related-run="finding.relatedRun"
+        />
         <p class="mt-6 text-sm">Published {{ new Date(finding.publishedAt).toLocaleString() }}</p>
       </template>
       <section v-else>

@@ -63,6 +63,7 @@ message ReportBranding {
   string accent_color = 2 [(buf.validate.field).string = {max_len: 7 pattern: "^(#[0-9a-fA-F]{6})?$"}];
   string footer = 3 [(buf.validate.field).string.max_len = 2000];
   string confidentiality_notice = 4 [(buf.validate.field).string.max_len = 2000];
+  string logo_data_url = 5 [(buf.validate.field).string.max_len = 400000];
 }
 
 // SharingSettings sets the Project's boundaries for future Share Links.

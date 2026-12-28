@@ -12,6 +12,13 @@ const sharedProject: Project = {
   updatedAt: '2026-01-01T00:00:00Z',
   owner: { id: 'user-1', name: 'Olive Owner' },
   ownershipUnresolved: false,
+  reportBranding: {
+    logoDataUrl: '',
+    organizationName: '',
+    accentColor: '',
+    footer: '',
+    confidentialityNotice: '',
+  },
   sharingSettings: {
     enabled: false,
     qaEngineersMayPublish: true,

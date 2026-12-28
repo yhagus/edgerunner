@@ -355,6 +355,7 @@ message SharedFindingReport {
   string actual = 8;
   google.protobuf.Timestamp published_at = 9;
   SharedFindingRunSummary related_run = 10;
+  ReportBranding branding = 11;
 }
 
 message ChangeFindingShareLinkExpiryRequest {

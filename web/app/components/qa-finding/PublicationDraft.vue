@@ -4,6 +4,11 @@ import type { Schemas } from '~/api/api-client'
 const props = defineProps<{ projectId: string; sourceId: string; finding: QaFinding }>()
 const api = useApi()
 const project = useProject()
+const refreshProject = useProjectRefresh()
+async function selectStep(name: string) {
+  if (name === 'Preview') await refreshProject()
+  step.value = name
+}
 const path = { projectId: props.projectId, id: props.sourceId }
 const open = ref(false),
   loaded = ref(false),
@@ -199,7 +204,7 @@ async function copyLink() {
             :key="name"
             :label="name"
             :variant="step === name ? 'solid' : 'outline'"
-            @click="step = name"
+            @click="selectStep(name)"
           />
         </nav>
         <p>{{ saving ? 'Saving…' : 'Changes save automatically.' }}</p>
@@ -265,6 +270,7 @@ async function copyLink() {
         </div>
         <div v-else class="space-y-4">
           <QaFindingRecipientReport
+            :branding="project.reportBranding"
             :report="preview"
             :related-run="draft.relatedRunId ? relatedRun : null"
           />

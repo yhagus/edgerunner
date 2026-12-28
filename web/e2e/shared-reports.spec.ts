@@ -20,6 +20,18 @@ test('publishes a reviewed run for signed-in and signed-out recipients', async (
     },
   })
   expect(updated.status()).toBe(200)
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: {
+      reportBranding: {
+        organizationName: 'Example QA',
+        accentColor: '#123456',
+        footer: 'Reviewed footer',
+        confidentialityNotice: 'Confidential',
+        logoDataUrl:
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+      },
+    },
+  })
   const run = await stage.launch()
   await stage.waitUntilOver(run.id)
   const page = await signIn('admin', run.path)
@@ -30,6 +42,7 @@ test('publishes a reviewed run for signed-in and signed-out recipients', async (
   await dialog.getByRole('button', { name: 'Access', exact: true }).click()
   await dialog.getByLabel('Internal name').fill('Private client name')
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(dialog.getByText('Example QA')).toBeVisible()
   const preview = await dialog.locator('article').innerText()
   await dialog.getByRole('button', { name: 'Confirm review' }).click()
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -48,9 +61,29 @@ test('publishes a reviewed run for signed-in and signed-out recipients', async (
   await external.goto(url)
   await expect(external.getByText('Release summary')).toBeVisible()
   await expect(external.getByText('Reviewed for the client')).toBeVisible()
+  await expect(external.getByText('Example QA')).toBeVisible()
+  await expect(external.getByText('Reviewed footer')).toBeVisible()
+  const publishedLogo = external.getByRole('img', { name: 'Organization logo' })
+  await expect(publishedLogo).toBeVisible()
+  const logoSource = await publishedLogo.getAttribute('src')
+  if (!logoSource) throw new Error('Missing logo source')
+  expect(logoSource).toMatch(/^data:image\/png;base64,/)
+
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: { reportBranding: { organizationName: 'Later brand' } },
+  })
+  await external.reload()
+  await expect(external.getByText('Example QA')).toBeVisible()
+  await expect(publishedLogo).toHaveAttribute('src', logoSource)
+  await expect(external.getByText('Later brand')).toHaveCount(0)
   expect(await external.locator('article').innerText()).toBe(preview)
   await expect(external.getByText('Private client name')).toHaveCount(0)
   await expect(external.getByRole('navigation')).toHaveCount(0)
+  await external.setViewportSize({ width: 375, height: 812 })
+  expect(await external.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    375,
+  )
+  await external.setViewportSize({ width: 1280, height: 800 })
   await external.emulateMedia({ colorScheme: 'dark' })
   await expect(external.locator('main')).toHaveCSS('background-color', 'rgb(17, 24, 39)')
   await external.getByRole('button', { name: 'Light theme' }).click()
