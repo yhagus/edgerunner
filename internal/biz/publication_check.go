@@ -55,6 +55,11 @@ type PublicationTextChecker struct {
 }
 
 func (c PublicationTextChecker) Check(ctx context.Context, projectID string, draft PublicationDraft) ([]PublicationTextIssue, error) {
+	return c.CheckFields(ctx, projectID, draft.PublicationFields())
+}
+
+// CheckFields checks a source-specific allowlist against current project secrets.
+func (c PublicationTextChecker) CheckFields(ctx context.Context, projectID string, fields map[string]string) ([]PublicationTextIssue, error) {
 	environments, err := c.Environments.TargetEnvironments(ctx, projectID, "")
 	if err != nil {
 		return nil, err
@@ -69,5 +74,5 @@ func (c PublicationTextChecker) Check(ctx context.Context, projectID string, dra
 			values = append(values, secret.Reveal())
 		}
 	}
-	return CheckPublicationText(draft.PublicationFields(), values), nil
+	return CheckPublicationText(fields, values), nil
 }
