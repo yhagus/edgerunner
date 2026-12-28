@@ -38,11 +38,19 @@ const (
 )
 
 // testArtifactKinds are what a Test Run stores. test_runs:read lets a user view
-// and download it, except for an ArtifactAgentLog.
+// and download it, except for the private kinds.
 var testArtifactKinds = map[ArtifactKind]bool{
 	ArtifactReport: true, ArtifactTrace: true, ArtifactVideo: true,
 	ArtifactScreenshot: true, ArtifactLog: true, ArtifactAgentLog: true, ArtifactAttachment: true,
 }
+
+// PrivateArtifactKinds returns the kinds of Test Artifacts that belong to the
+// private conversation of a Chat Thread rather than to the Project: see
+// ArtifactStore.CheckReader.
+func PrivateArtifactKinds() []ArtifactKind { return []ArtifactKind{ArtifactAgentLog} }
+
+// Private reports whether k is one of PrivateArtifactKinds.
+func (k ArtifactKind) Private() bool { return slices.Contains(PrivateArtifactKinds(), k) }
 
 // TestArtifact reports whether k is a Test Artifact.
 func (k ArtifactKind) TestArtifact() bool { return testArtifactKinds[k] }
@@ -378,7 +386,7 @@ func (s *ArtifactStore) CheckReader(ctx context.Context, user Profile, id string
 	if !a.Kind.TestArtifact() {
 		return NotFound
 	}
-	if a.Kind != ArtifactAgentLog {
+	if !a.Kind.Private() {
 		return nil
 	}
 	threadID, err := s.Repo.ArtifactChatThread(ctx, id)
