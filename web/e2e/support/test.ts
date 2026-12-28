@@ -47,6 +47,8 @@ interface TestFixtures {
   apiAs: (account: Account) => Promise<APIRequestContext>
   /** Calls the API as the administrator, to arrange data. */
   adminApi: APIRequestContext
+  /** Calls the API as `roleAccounts.qa_engineer`, to arrange what is private to them. */
+  engineerApi: APIRequestContext
   /** Creates a Git remote with several branches, see `createGitRemote`. */
   newGitRemote: () => Promise<GitRemote>
   /** Attaches the server's logs to a failed test. */
@@ -136,6 +138,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   },
 
   adminApi: async ({ apiAs }, use) => use(await apiAs(roleAccounts.admin)),
+
+  engineerApi: async ({ apiAs }, use) => use(await apiAs(roleAccounts.qa_engineer)),
 
   newGitRemote: async ({ stack }, use) => use(() => createGitRemote(stack.storage)),
 

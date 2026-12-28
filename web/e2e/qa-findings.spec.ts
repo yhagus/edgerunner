@@ -250,8 +250,14 @@ test('starts from a Test Artifact', async ({ adminApi, signIn, stack }) => {
   await expect(page.getByRole('list', { name: 'Chosen Test Artifacts' })).toContainText('.webm')
 })
 
-test('a user reviews a draft of the agent', async ({ adminApi, newGitRemote, signIn, stack }) => {
-  const stage = await createChatStage(adminApi)
+test('a user reviews a draft of the agent', async ({
+  adminApi,
+  engineerApi,
+  newGitRemote,
+  signIn,
+  stack,
+}) => {
+  const stage = await createChatStage(adminApi, { creatorApi: engineerApi })
   const remote = await newGitRemote()
   await remote.commit('main', { 'src/cart.ts': cart })
   const repository = await createSyncedRepository(adminApi, stage.project.id, remote.url)

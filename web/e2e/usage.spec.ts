@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { createAccount, newAccount, roleAccounts } from './support/accounts'
-import { createChatStage } from './support/chats'
-import { shareProject } from './support/projects'
+import { changeRole, createAccount, newAccount, roleAccounts } from './support/accounts'
+import { createChatStage, setChatThreadCreator } from './support/chats'
 import { scriptRunner } from './support/runner'
 import { expect, test } from './support/test'
 
@@ -32,7 +31,7 @@ const turnWithoutPrice = { modelUsage: { 'claude-sonnet': { costBasis: 'unknown'
 
 test('adds up turns and leads from a Project to its users and their Chat Threads', async ({
   adminApi,
-  apiAs,
+  engineerApi,
   signIn,
   stack,
 }) => {
@@ -52,8 +51,11 @@ test('adds up turns and leads from a Project to its users and their Chat Threads
     match: `short ${key}`,
     turn: [{ text: 'Done' }, { result: { total_cost_usd: 0.26 } }],
   })
-  await chat.sendPrompt(`short ${key}`, await apiAs(roleAccounts.qa_engineer))
-  await chat.waitUntilIdle()
+  await setChatThreadCreator(chat.thread.id, roleAccounts.qa_engineer)
+  const { id } = await chat.sendPrompt(`short ${key}`, engineerApi)
+  await expect
+    .poll(async () => (await (await engineerApi.get(`${chat.apiPath}/turns/${id}`)).json()).status)
+    .toBe('completed')
 
   const page = await signIn('qa_engineer')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Usage' }).click()
@@ -134,10 +136,10 @@ test('narrows the period down, also after a reload', async ({ adminApi, signIn }
 })
 
 test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) => {
-  const chat = await createChatStage(adminApi)
   const account = await createAccount(adminApi, newAccount('Dana Deleted'), 'qa_engineer')
-  await shareProject(chat.project.id, account)
-  await chat.sendPrompt('Look at the cart', await apiAs(account))
+  const creatorApi = await apiAs(account)
+  const chat = await createChatStage(adminApi, { creatorApi, members: [account] })
+  await chat.sendPrompt('Look at the cart')
   await chat.waitUntilIdle()
   const usagePath = `/usage?project=${chat.project.id}`
   const page = await signIn('admin', `${usagePath}&group=user`)
@@ -146,11 +148,10 @@ test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) 
   await expect(page).toHaveURL(/user=/)
   const userId = new URL(page.url()).searchParams.get('user') ?? ''
 
-  const paths = [`/api/v1/users/${userId}`, chat.apiPath]
-  for (const path of paths) {
-    const deleted = await adminApi.delete(path)
-    expect(deleted.status(), await deleted.text()).toBe(204)
-  }
+  const deletedThread = await creatorApi.delete(chat.apiPath)
+  expect(deletedThread.status(), await deletedThread.text()).toBe(204)
+  const deletedUser = await adminApi.delete(`/api/v1/users/${userId}`)
+  expect(deletedUser.status(), await deletedUser.text()).toBe(204)
 
   await page.goto(`${usagePath}&group=user`)
   await expect(row(page, `Deleted user ${userId.slice(-8)}`)).toContainText('120')
@@ -167,10 +168,15 @@ test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) 
 
 test('keeps token counts and costs out of chat for all roles', async ({
   adminApi,
+  apiAs,
   signIn,
   stack,
 }) => {
-  const chat = await createChatStage(adminApi)
+  const account = await createAccount(adminApi, newAccount('Rina Reader'), 'qa_engineer')
+  const chat = await createChatStage(adminApi, {
+    creatorApi: await apiAs(account),
+    members: [account],
+  })
   const key = randomUUID()
   await scriptRunner(stack.runnerDirectory, {
     match: `list price ${key}`,
@@ -185,12 +191,9 @@ test('keeps token counts and costs out of chat for all roles', async ({
   await chat.sendPrompt(`no price ${key}`)
   await chat.waitUntilIdle()
 
-  const [engineer, viewer] = await Promise.all([
-    signIn('qa_engineer', chat.path),
-    signIn('viewer', chat.path),
-  ])
-
-  for (const page of [engineer, viewer]) {
+  for (const roleName of ['qa_engineer', 'viewer']) {
+    await changeRole(adminApi, account, roleName)
+    const page = await signIn(account, chat.path)
     for (const number of [1, 2]) {
       await expect(turnOf(page, number)).toContainText('Done')
       await expect(turnOf(page, number)).not.toContainText(/tokens read|written|Cost/)
