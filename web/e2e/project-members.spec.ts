@@ -1,11 +1,7 @@
 import type { Page } from '@playwright/test'
 import { createAccount, newAccount, roleAccounts } from './support/accounts'
-import { createPrivateProject, shareProject } from './support/projects'
+import { createPrivateProject, memberRow, shareProject } from './support/projects'
 import { expect, test } from './support/test'
-
-function memberRow(page: Page, name: string) {
-  return page.getByRole('list', { name: 'Members' }).getByRole('listitem').filter({ hasText: name })
-}
 
 function inviteDialog(page: Page) {
   return page.getByRole('dialog', { name: 'Invite a member' })

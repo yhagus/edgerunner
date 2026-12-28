@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { createAccount, deactivateAccount, newAccount, roleAccounts } from './support/accounts'
 import { createChatStage, setChatThreadCreator } from './support/chats'
 import { changeDatabase } from './support/database'
-import { createPrivateProject, shareProject } from './support/projects'
+import { createPrivateProject, projectCard, shareProject } from './support/projects'
 import { createRunPreset, createScheduledRun } from './support/scheduled-runs'
 import { createTestRunStage } from './support/test-runs'
 import { expect, test } from './support/test'
@@ -12,13 +12,6 @@ import { expect, test } from './support/test'
  * What existing Projects look like once migration 00179 made them private. Its
  * own tests prove that it leaves them in the state that is set up here.
  */
-
-function projectCard(page: Page, name: string) {
-  return page
-    .getByRole('list', { name: 'Projects' })
-    .getByRole('listitem')
-    .filter({ hasText: name })
-}
 
 function turn(page: Page, number: number) {
   return page.getByRole('article', { name: new RegExp(`^Turn ${number} by`) })

@@ -1,17 +1,9 @@
-import type { Page } from '@playwright/test'
 import { createAccount, newAccount, roleAccounts } from './support/accounts'
 import { changeDatabase } from './support/database'
 import { createChatThread } from './support/chats'
-import { createPrivateProject, shareProject } from './support/projects'
+import { createPrivateProject, projectCard, shareProject } from './support/projects'
 import { createTargetEnvironment } from './support/target-environments'
 import { expect, test } from './support/test'
-
-function projectCard(page: Page, name: string) {
-  return page
-    .getByRole('list', { name: 'Projects' })
-    .getByRole('listitem')
-    .filter({ hasText: name })
-}
 
 test('gives the owner of a Project every action in it', async ({ apiAs, signIn }) => {
   const project = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
