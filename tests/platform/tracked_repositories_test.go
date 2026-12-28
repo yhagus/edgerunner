@@ -209,6 +209,11 @@ func TestPeriodicSync(t *testing.T) {
 	broken := tr.register(t, "Broken", remote.URL+".missing", "")
 	repo := tr.register(t, "Web", remote.URL, "")
 	tr.await(t, repo.ID, syncedAt(commit))
+
+	// It is the work of the system, which needs nobody who may sync.
+	owner, admin := tr.account, tr.srv.SignIn(t, biz.RoleAdmin)
+	tr.account = tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
+	tr.srv.Do(t, "DELETE", "/api/v1/users/"+owner.ID, admin.AccessToken, nil).Want(t, 204, nil)
 	commit = remote.Commit(t, "main", "a.txt", "2")
 	tr.await(t, repo.ID, syncedAt(commit))
 	tr.await(t, broken.ID, failedWith("REPOSITORY_NOT_FOUND"))

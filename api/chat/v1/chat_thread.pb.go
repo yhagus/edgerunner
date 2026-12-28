@@ -37,9 +37,9 @@ type ChatThreadView struct {
 	// is empty after it was deleted.
 	TargetEnvironmentId string               `protobuf:"bytes,4,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
 	BranchOverrides     []*v1.BranchOverride `protobuf:"bytes,5,rep,name=branch_overrides,json=branchOverrides,proto3" json:"branch_overrides,omitempty"`
-	// With the name at that time, as all users of a thread.
+	// The caller, with the name at that time, as all users of a thread.
 	CreatedBy *v1.UserRef `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	// The queued or running turn, which keeps others from sending one; null when
+	// The queued or running turn, which keeps the next from being sent; null when
 	// there is none.
 	ActiveTurn *ActiveChatTurn        `protobuf:"bytes,7,opt,name=active_turn,json=activeTurn,proto3" json:"active_turn,omitempty"`
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`

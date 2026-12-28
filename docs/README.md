@@ -215,8 +215,13 @@ A custom role named `viewer` becomes `viewer-custom`.
 
 A role says what a user may do, and access to a Project says where. Whoever
 creates a Project owns it (`projects.owner_id`), and the users it is shared with
-are in `project_members`. Others get 404, as for an unknown ID. Administrators
-who are neither can read any Project except its Chat Threads, and change nothing.
+are in `project_members`. Only the owner edits or deletes the Project and manages
+its Tracked Repositories, Target Environments, Environment Secrets and Branch
+Mappings (`ownerPermissions` in `internal/biz/permission.go`). In everything else
+members have what their roles grant, and an administrator the Project is shared
+with is a member like any other. Others get 404, as for an unknown ID.
+Administrators who are neither can read any Project except its Chat Threads, and
+change nothing.
 A Project without an owner, because it is older than ownership or the account was
 deleted, stays open to its members and to the oversight of administrators.
 
@@ -411,8 +416,9 @@ Describe them with a `server.RawRoute` and add it to `server.Services.Raw` in
 `cmd/server/main.go`. The route gets the throttling, authentication,
 permission check, audit, error format, logs and metrics of an operation, but
 its handler runs without `REQUEST_TIMEOUT`. Name the Project in the path as
-`{projectId}`, or find it with `Project`; otherwise the route is refused. Set `Live` on a connection that
-stays open: it then ends on shutdown and within seconds of the user losing
+`{projectId}`, or find it with `Project`; otherwise the route is refused.
+When that is not enough, as for private Chat Threads, decide in `Check` who may
+reach the resource. Set `Live` on a connection that stays open: it then ends on shutdown and within seconds of the user losing
 access. `service.SignedURL` makes a link for browsers, where `EventSource` and
 `WebSocket` cannot send the header. The application's logs, traces and audit
 records leave the token out; have a proxy in front do the same for paths
@@ -1246,18 +1252,24 @@ reported when the platform stops trying, after an hour or at the next due time.
 
 ## Chat Threads
 
-A Chat Thread is a conversation of the users of a Project with the agent. Each
-prompt is a turn: `POST .../chat-threads/{id}/turns` stores and queues it, and a
+A Chat Thread is a private conversation of one user with the agent in a Project.
+Each prompt is a turn: `POST .../chat-threads/{id}/turns` stores and queues it, and a
 worker runs it in a runner of its own, within the [guardrails](#guardrails).
 
+- Only the user who created a thread can list, read, continue, rename, cancel or
+  delete it, and only while they have access to the Project. For everybody else,
+  the Project Owner and administrators included, it does not exist: 404. The
+  creator also sees the turns that others sent before threads were private. When
+  the creator's account is deleted, nobody can reach the thread any more. An open
+  event stream ends within seconds after its user lost access.
 - Use **Attach files**, drop files into the prompt or paste a screenshot.
   Send up to five files totaling 2 MiB per message. PNG, JPEG and GIF images
   go to the model as visual input, PDFs as documents and UTF-8 text files
   (including CSV, JSON, Markdown and logs) as text. Text files have a
   combined limit of 128 KiB. Choose a model that supports your file types.
-- Anyone who can read the chat can open its attachments. Remove credentials
-  and sensitive data before sharing. Deleting the thread deletes its stored
-  attachments. For API clients, send `attachments` as an array of objects
+- Only the creator of the thread can open its attachments. The agent and the
+  endpoint of the Auth Profile see them, so remove credentials and sensitive
+  data. Deleting the thread deletes its stored attachments. For API clients, send `attachments` as an array of objects
   with `name` and base64-encoded `data`. History includes file metadata.
   Use `GET .../chat-threads/{id}/turns/{turnId}?includeAttachments=true`
   to retrieve the contents.
