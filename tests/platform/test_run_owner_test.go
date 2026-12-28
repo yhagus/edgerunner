@@ -92,6 +92,18 @@ func TestOnlyItsOwnerControlsATestRun(t *testing.T) {
 		t.Fatalf("launched by %+v, want the requester", run.LaunchedBy)
 	}
 
+	// Report preview needs membership even where administrative oversight can read the run.
+	previewPath := p.path(run) + "/report-preview"
+	for name, observer := range observers {
+		want := http.StatusOK
+		if name == "an administrator on the outside" {
+			want = http.StatusForbidden
+		}
+		p.api.Do(t, "GET", previewPath, observer.AccessToken, nil).Want(t, want, nil)
+	}
+	p.api.Do(t, "GET", previewPath, outsider.AccessToken, nil).Want(t, http.StatusNotFound, nil)
+	p.api.Do(t, "GET", previewPath, "", nil).Want(t, http.StatusUnauthorized, nil)
+
 	p.wantCanControl(t, run.ID, owner, true)
 	tab := p.api.OpenPreview(t, p.path(run), owner)
 	screen := support.WatchScreen(t, tab)
@@ -136,6 +148,14 @@ func TestOnlyItsOwnerControlsATestRun(t *testing.T) {
 	}
 	for _, watched := range watching {
 		support.WantClosed(t, watched.AwaitEnd(t), websocket.CloseNormalClosure, "ended")
+	}
+	var summary struct {
+		Status, FailureCode string
+		Counts              testCounts
+	}
+	p.api.Do(t, "GET", previewPath, owner.AccessToken, nil).Want(t, http.StatusOK, &summary)
+	if summary.Status != "cancelled" || summary.FailureCode != "CANCELLED" {
+		t.Errorf("cancelled preview = %+v", summary)
 	}
 	for _, observer := range observers {
 		p.wantReadable(t, run.ID, observer)

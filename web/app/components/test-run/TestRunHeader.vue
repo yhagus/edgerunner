@@ -4,6 +4,7 @@ import { describeError } from '~/api/api-error'
 /** Names a Test Run, and lets the user cancel it, launch or save the same again or report a defect. */
 const props = defineProps<{ run: TestRun; cancel: () => Promise<void> }>()
 
+const project = useProject()
 const toast = useToast()
 const { can } = useProjectPermissions()
 const { profile } = useSession()
@@ -53,6 +54,7 @@ const relaunchDraft = computed(() =>
       <p v-if="controlNote" class="text-sm text-muted">{{ controlNote }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
+      <TestRunReportPreview v-if="project.access.relationship !== 'administrator'" :run="run" />
       <UButton
         v-if="!isActiveTestRun(run) && can('qa_findings:create')"
         label="New QA Finding"

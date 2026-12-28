@@ -22,6 +22,7 @@ const OperationTestRunServiceCreateTestRun = "/api.project.v1.TestRunService/Cre
 const OperationTestRunServiceCreateTestRunEventLink = "/api.project.v1.TestRunService/CreateTestRunEventLink"
 const OperationTestRunServiceCreateTestRunPreviewLink = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
 const OperationTestRunServiceGetTestRun = "/api.project.v1.TestRunService/GetTestRun"
+const OperationTestRunServiceGetTestRunReportPreview = "/api.project.v1.TestRunService/GetTestRunReportPreview"
 const OperationTestRunServiceListTestRunArtifacts = "/api.project.v1.TestRunService/ListTestRunArtifacts"
 const OperationTestRunServiceListTestRunResults = "/api.project.v1.TestRunService/ListTestRunResults"
 const OperationTestRunServiceListTestRuns = "/api.project.v1.TestRunService/ListTestRuns"
@@ -45,6 +46,8 @@ type TestRunServiceHTTPServer interface {
 	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
 	CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error)
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
+	// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
+	GetTestRunReportPreview(context.Context, *GetTestRunRequest) (*TestRunReportPreview, error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
 	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
 	// agent_log is part of a private Chat Thread, and exists only for the creator
@@ -62,6 +65,7 @@ func RegisterTestRunServiceHTTPServer(s *http.Server, srv TestRunServiceHTTPServ
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs", _TestRunService_CreateTestRun0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs", _TestRunService_ListTestRuns0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}", _TestRunService_GetTestRun0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/report-preview", _TestRunService_GetTestRunReportPreview0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{id}/cancel", _TestRunService_CancelTestRun0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/results", _TestRunService_ListTestRunResults0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/artifacts", _TestRunService_ListTestRunArtifacts0_HTTP_Handler(srv))
@@ -131,6 +135,28 @@ func _TestRunService_GetTestRun0_HTTP_Handler(srv TestRunServiceHTTPServer) func
 			return err
 		}
 		reply := out.(*TestRunView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TestRunService_GetTestRunReportPreview0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetTestRunRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTestRunServiceGetTestRunReportPreview)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetTestRunReportPreview(ctx, req.(*GetTestRunRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*TestRunReportPreview)
 		return ctx.Result(200, reply)
 	}
 }
@@ -264,6 +290,8 @@ type TestRunServiceHTTPClient interface {
 	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
 	CreateTestRunPreviewLink(ctx context.Context, req *CreateTestRunPreviewLinkRequest, opts ...http.CallOption) (rsp *CreateTestRunPreviewLinkResponse, err error)
 	GetTestRun(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
+	// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
+	GetTestRunReportPreview(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunReportPreview, err error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
 	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
 	// agent_log is part of a private Chat Thread, and exists only for the creator
@@ -372,6 +400,23 @@ func (c *TestRunServiceHTTPClientImpl) GetTestRun(ctx context.Context, in *GetTe
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationTestRunServiceGetTestRun),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
+func (c *TestRunServiceHTTPClientImpl) GetTestRunReportPreview(ctx context.Context, in *GetTestRunRequest, opts ...http.CallOption) (*TestRunReportPreview, error) {
+	var out TestRunReportPreview
+	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/report-preview"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTestRunServiceGetTestRunReportPreview),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
