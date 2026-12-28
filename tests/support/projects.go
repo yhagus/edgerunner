@@ -27,12 +27,25 @@ func (s *Server) Unshare(t *testing.T, projectID string, accounts ...Account) {
 // only once request, which runs beside it, waits for a lock or has returned.
 func (s *State) ChangeOwner(t *testing.T, projectID string, to Account, request func()) {
 	t.Helper()
+	s.execBeside(t, request, "UPDATE projects SET owner_id = $2 WHERE id = $1", projectID, to.ID)
+}
+
+// RemoveMember ends a membership in a transaction like that of ChangeOwner.
+func (s *State) RemoveMember(t *testing.T, projectID string, account Account, request func()) {
+	t.Helper()
+	s.execBeside(t, request, "DELETE FROM project_members WHERE project_id = $1 AND user_id = $2", projectID, account.ID)
+}
+
+// execBeside executes a statement in a transaction that ends only once request,
+// which runs beside it, waits for a lock or has returned.
+func (s *State) execBeside(t *testing.T, request func(), statement string, args ...any) {
+	t.Helper()
 	tx, err := s.db.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }() // After the commit it does nothing.
-	if _, err := tx.ExecContext(t.Context(), "UPDATE projects SET owner_id = $2 WHERE id = $1", projectID, to.ID); err != nil {
+	if _, err := tx.ExecContext(t.Context(), statement, args...); err != nil {
 		t.Fatal(err)
 	}
 	returned := make(chan struct{})
@@ -57,6 +70,7 @@ func (s *State) ChangeOwner(t *testing.T, projectID string, to Account, request 
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	<-returned
 }
 
 // InsertProject stores a Project without an owner that every account so far is a

@@ -71,10 +71,13 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 			return biz.ProjectOwnerNotRemovable
 		}
 		result := tx.Where("project_id = ? AND user_id = ?", projectID, userID).Delete(&projectMember{})
-		if result.Error == nil && result.RowsAffected == 0 {
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
-		return result.Error
+		return suspendScheduledRuns(tx, projectID, userID)
 	})
 }
 
@@ -94,6 +97,36 @@ func (s *Store) InvitableUsers(ctx context.Context, projectID, search string, li
 		users[i] = row.entity()
 	}
 	return users, nil
+}
+
+// lockParticipant reports whether the user owns the Project or is a member of it,
+// and keeps that so until tx ends.
+func lockParticipant(tx *gorm.DB, projectID, userID string) (bool, error) {
+	var row project
+	if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("owner_id").Where("id = ?", projectID).Take(&row).Error; err != nil {
+		return false, projectError(err)
+	}
+	if value(row.OwnerID) == userID {
+		return true, nil
+	}
+	var members []projectMember
+	err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("project_id = ? AND user_id = ?", projectID, userID).Find(&members).Error
+	return len(members) > 0, err
+}
+
+// outsiders narrows q to what belongs to a user who neither owns its Project nor
+// is a member of it. The columns hold the IDs of the two. An empty projectID or
+// userID stands for all. What belongs to nobody is left out.
+func outsiders(q *gorm.DB, projectColumn, userColumn, projectID, userID string) *gorm.DB {
+	if projectID != "" {
+		q = q.Where(projectColumn+" = ?", projectID)
+	}
+	if userID != "" {
+		q = q.Where(userColumn+" = ?", userID)
+	}
+	return q.Where(userColumn + " IS NOT NULL").
+		Where("NOT EXISTS (SELECT FROM projects WHERE projects.id = " + projectColumn + " AND projects.owner_id = " + userColumn + ")").
+		Where("NOT EXISTS (SELECT FROM project_members WHERE project_members.project_id = " + projectColumn + " AND project_members.user_id = " + userColumn + ")")
 }
 
 // lockOwnedProject keeps the Project and its owner as they are until tx ends. It

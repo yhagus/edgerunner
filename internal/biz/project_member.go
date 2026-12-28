@@ -20,7 +20,8 @@ type ProjectMemberRepo interface {
 	// ProjectMemberExists for the owner and those who are members.
 	AddProjectMember(ctx context.Context, projectID, ownerID, userID string) (ProjectMembership, error)
 	// RemoveProjectMember returns ProjectOwnerNotRemovable for the owner and
-	// NotFound for others who are no member. It keeps all that the user made.
+	// NotFound for others who are no member. It keeps all that the user made, and
+	// suspends their Scheduled Runs in the same step.
 	RemoveProjectMember(ctx context.Context, projectID, ownerID, userID string) error
 	// InvitableUsers returns up to limit active users by name whose name or
 	// email address contains search in any case, without the members and the

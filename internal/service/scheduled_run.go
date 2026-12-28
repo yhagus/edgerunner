@@ -89,6 +89,9 @@ func scheduledRunView(ctx context.Context, s biz.ScheduledRun) *v1.ScheduledRunV
 	if s.Owner.ID != "" {
 		view.Owner = userRef(s.Owner)
 	}
+	if s.Suspended != "" {
+		view.Suspension = &v1.ScheduleSuspension{Code: string(s.Suspended), Message: s.Suspended.Message()}
+	}
 	if s.LastRun != nil {
 		view.LastRun = &v1.ScheduledTestRun{Id: s.LastRun.ID, Status: string(s.LastRun.Status), CreatedAt: timestamppb.New(s.LastRun.CreatedAt),
 			FinishedAt: optionalTime(s.LastRun.FinishedAt)}
