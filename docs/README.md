@@ -400,8 +400,9 @@ Describe them with a `server.RawRoute` and add it to `server.Services.Raw` in
 `cmd/server/main.go`. The route gets the throttling, authentication,
 permission check, audit, error format, logs and metrics of an operation, but
 its handler runs without `REQUEST_TIMEOUT`. Name the Project in the path as
-`{projectId}`, or find it with `Project`; otherwise the route is refused. Set `Live` on a connection that
-stays open: it then ends on shutdown and within seconds of the user losing
+`{projectId}`, or find it with `Project`; otherwise the route is refused.
+When that is not enough, as for private Chat Threads, decide in `Check` who may
+reach the resource. Set `Live` on a connection that stays open: it then ends on shutdown and within seconds of the user losing
 access. `service.SignedURL` makes a link for browsers, where `EventSource` and
 `WebSocket` cannot send the header. The application's logs, traces and audit
 records leave the token out; have a proxy in front do the same for paths
