@@ -111,7 +111,7 @@
     },
     {
       "name": "UsageService",
-      "description": "UsageService reports what the turns of all Chat Threads consumed. Every turn\nthat a worker started counts, however it ended. Usage stays when the turn,\nits Chat Thread, Project or user is deleted. Callers get the usage of the\nProjects that they own or are a member of; administrators get all of it."
+      "description": "UsageService reports what the turns of all Chat Threads consumed. Every turn\nthat a worker started counts, however it ended. Usage stays when the turn,\nits Chat Thread, Project or user is deleted. Callers get the usage of the\nProjects that they own or are a member of; administrators get all of it.\nChat Threads are private: callers only tell apart those that they created and\nmay read. The others count in every total, and nothing names them."
     }
   ],
   "consumes": [
@@ -4044,6 +4044,7 @@
           },
           {
             "name": "chatThreadId",
+            "description": "The thread of somebody else matches nothing, like one that does not exist.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -4141,7 +4142,7 @@
     },
     "/api/v1/projects/{projectId}/test-runs/{id}/artifacts": {
       "get": {
-        "summary": "ListTestRunArtifacts returns the Test Artifacts of the run that have not\nexpired. GET /api/v1/artifacts/{id}/files/{name} serves their content.",
+        "summary": "ListTestRunArtifacts returns the Test Artifacts of the run that have not\nexpired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An\nagent_log is part of a private Chat Thread, and exists only for the creator\nof the thread while they may read it.",
         "operationId": "TestRunService_ListTestRunArtifacts",
         "responses": {
           "200": {
@@ -5543,7 +5544,7 @@
     },
     "/api/v1/usage": {
       "get": {
-        "summary": "ListUsage adds up turns by Project, user or Chat Thread, the most tokens\nfirst.",
+        "summary": "ListUsage adds up turns by Project, user or Chat Thread, the most tokens\nfirst. By Chat Thread, all threads of a Project that the caller may not tell\napart are one group, and so are deleted ones.",
         "operationId": "UsageService_ListUsage",
         "responses": {
           "200": {
@@ -5584,7 +5585,7 @@
           },
           {
             "name": "projectIds",
-            "description": "Only turns of one of these. None matches every turn. IDs of deleted ones\nwork too.",
+            "description": "Only turns of one of these. None matches every turn. IDs of deleted Projects\nand users work too.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -5605,6 +5606,7 @@
           },
           {
             "name": "chatThreadIds",
+            "description": "The thread of somebody else matches nothing, like one that does not exist.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -6359,7 +6361,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Test Artifacts of the Test Run, as ListTestRunArtifacts returns them."
+          "description": "Test Artifacts of the Test Run, as ListTestRunArtifacts returns them. An\nagent_log is private and cannot be one of them."
         },
         "codeReferences": {
           "type": "array",
@@ -9024,7 +9026,8 @@
           "description": "Empty for the first commit."
         },
         "message": {
-          "type": "string"
+          "type": "string",
+          "description": "\"Agent turn\" for a change of the agent, whose prompt is private."
         },
         "author": {
           "$ref": "#/definitions/v1UserRef",
@@ -9032,7 +9035,7 @@
         },
         "chatThreadId": {
           "type": "string",
-          "description": "The Chat Thread whose turn made the change. Empty for an edit in the\ndashboard."
+          "description": "The Chat Thread whose turn made the change, for its creator while they may\nread it. Empty for everybody else, for an edit in the dashboard, and after\nthe thread was deleted."
         },
         "revertedSha": {
           "type": "string",
@@ -9325,7 +9328,7 @@
         },
         "chatThreadId": {
           "type": "string",
-          "description": "The Chat Thread and turn in which the agent drafted it. Empty for any\nother finding, and after the thread was deleted."
+          "description": "The Chat Thread and turn in which the agent drafted it, for the creator of\nthe thread while they may read it. Empty for everybody else, for any other\nfinding, and after the thread was deleted."
         },
         "chatTurnId": {
           "type": "string"
@@ -10192,7 +10195,7 @@
         },
         "chatThreadId": {
           "type": "string",
-          "description": "The Chat Thread whose agent launched the run. Empty for any other run, and\nafter the thread was deleted, which the run survives."
+          "description": "The Chat Thread whose agent launched the run, for the creator of the thread\nwhile they may read it. Empty for everybody else, for any other run, and\nafter the thread was deleted, which the run survives."
         },
         "launchedBy": {
           "$ref": "#/definitions/v1UserRef",
@@ -10499,18 +10502,19 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Of the Project, user or Chat Thread. Empty for the turns of users that were\ndeleted before the turns started."
+          "description": "Of the Project, user or Chat Thread. Empty for the turns of users that were\ndeleted before the turns started, and for the group of the other Chat\nThreads of project_id."
         },
         "name": {
           "type": "string",
-          "description": "The name of the Project or user, or the title of the Chat Thread. Empty\nwhen it was deleted, for a thread without a title, and for callers without\nprojects:read or chat_threads:read respectively. Administrators do not get\nthe titles of Projects that are not shared with them."
+          "description": "The name of the Project or user, or the title of the Chat Thread. Empty\nwhen it was deleted, for a thread without a title, for the group of the\nother Chat Threads, and, for a Project, without projects:read."
         },
         "deleted": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Never set by Chat Thread."
         },
         "projectId": {
           "type": "string",
-          "description": "Set for a Chat Thread, also after it was deleted."
+          "description": "Set by Chat Thread only."
         },
         "totals": {
           "$ref": "#/definitions/v1UsageTotals"

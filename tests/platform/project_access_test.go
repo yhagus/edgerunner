@@ -257,8 +257,8 @@ func TestAccessReachesEverythingInAProject(t *testing.T) {
 	if report := usage(t, srv, c.account, byThread); len(report.Items) != 1 || report.Items[0].Name == "" {
 		t.Errorf("usage for the owner = %+v, want the thread with its title", report)
 	}
-	if report := usage(t, srv, admin, byThread); len(report.Items) != 1 || report.Items[0].Name != "" || report.Items[0].Totals.Turns != 1 {
-		t.Errorf("usage for an administrator = %+v, want the thread without its title", report)
+	if report := usage(t, srv, admin, byThread); len(report.Items) != 1 || report.Items[0].ID != "" || report.Items[0].Name != "" || report.Items[0].Totals.Turns != 1 {
+		t.Errorf("usage for an administrator = %+v, want what the thread used without its ID and title", report)
 	}
 }
 

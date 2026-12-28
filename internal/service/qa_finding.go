@@ -13,6 +13,7 @@ import (
 type QAFindingService struct {
 	v1.UnimplementedQaFindingServiceServer
 	Findings biz.QAFindingUsecase
+	Chats    biz.ChatThreadOwners
 }
 
 func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFindingsRequest) (*v1.ListQaFindingsResponse, error) {
@@ -32,7 +33,7 @@ func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFind
 }
 
 func (s *QAFindingService) GetQaFinding(ctx context.Context, in *v1.GetQaFindingRequest) (*v1.QaFindingView, error) {
-	return qaFindingView(s.Findings.Find(ctx, in.ProjectId, in.Id))
+	return s.view(ctx)(s.Findings.Find(ctx, in.ProjectId, in.Id))
 }
 
 func (s *QAFindingService) CreateQaFinding(ctx context.Context, in *v1.CreateQaFindingRequest) (*v1.QaFindingView, error) {
@@ -48,7 +49,7 @@ func (s *QAFindingService) CreateQaFinding(ctx context.Context, in *v1.CreateQaF
 	if in.TestRunId != "" {
 		content.TestRunID = &in.TestRunId
 	}
-	return qaFindingView(s.Findings.Create(ctx, Current(ctx).Profile, in.ProjectId, content))
+	return s.view(ctx)(s.Findings.Create(ctx, Current(ctx).Profile, in.ProjectId, content))
 }
 
 func (s *QAFindingService) UpdateQaFinding(ctx context.Context, in *v1.UpdateQaFindingRequest) (*v1.QaFindingView, error) {
@@ -68,7 +69,7 @@ func (s *QAFindingService) UpdateQaFinding(ctx context.Context, in *v1.UpdateQaF
 	if in.CodeReferences != nil {
 		patch.CodeReferences = new(codeLocations(in.CodeReferences.Values))
 	}
-	return qaFindingView(s.Findings.Update(ctx, Current(ctx).Profile, in.ProjectId, in.Id, patch))
+	return s.view(ctx)(s.Findings.Update(ctx, Current(ctx).Profile, in.ProjectId, in.Id, patch))
 }
 
 func (s *QAFindingService) DeleteQaFinding(ctx context.Context, in *v1.DeleteQaFindingRequest) (*v1.DeleteQaFindingResponse, error) {
@@ -95,15 +96,31 @@ func codeLocations(references []*v1.QaFindingCodeReferenceInput) []biz.CodeLocat
 	return locations
 }
 
-// qaFindingView converts the result of a use case.
-func qaFindingView(f biz.QAFinding, err error) (*v1.QaFindingView, error) {
-	if err != nil {
-		return nil, err
+// view returns a function that converts the result of a use case for the current
+// user.
+func (s *QAFindingService) view(ctx context.Context) func(biz.QAFinding, error) (*v1.QaFindingView, error) {
+	return func(f biz.QAFinding, err error) (*v1.QaFindingView, error) {
+		if err != nil {
+			return nil, err
+		}
+		refs, err := biz.FindChatThreadRefs(ctx, s.Chats, Current(ctx).Profile, f.ChatThreadID)
+		if err != nil {
+			return nil, err
+		}
+		return qaFindingView(f, refs), nil
 	}
+}
+
+// qaFindingView returns the finding for a user who may learn of the threads in
+// refs.
+func qaFindingView(f biz.QAFinding, refs biz.ChatThreadRefs) *v1.QaFindingView {
 	view := &v1.QaFindingView{Id: f.ID, ProjectId: f.ProjectID, Title: f.Title, Severity: string(f.Severity), Status: string(f.Status),
-		Description: f.Description, Steps: f.Steps, Origin: string(f.Origin), ChatThreadId: f.ChatThreadID, ChatTurnId: f.ChatTurnID,
+		Description: f.Description, Steps: f.Steps, Origin: string(f.Origin),
 		CreatedBy: userRef(f.CreatedBy),
 		CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt)}
+	if view.ChatThreadId = refs.Visible(f.ChatThreadID); view.ChatThreadId != "" {
+		view.ChatTurnId = f.ChatTurnID
+	}
 	if e := f.Environment; e.Name != "" {
 		view.Environment = &v1.QaFindingEnvironment{Id: e.ID, Name: e.Name, WebBaseUrl: e.WebBaseURL, ApiBaseUrl: e.APIBaseURL}
 	}
@@ -119,5 +136,5 @@ func qaFindingView(f biz.QAFinding, err error) (*v1.QaFindingView, error) {
 			Branch: r.Branch, Commit: r.Commit, Path: r.Path, StartLine: int32(r.StartLine), EndLine: int32(r.EndLine),
 			Excerpt: r.Excerpt, ExcerptTruncated: r.ExcerptTruncated, Available: r.Available})
 	}
-	return view, nil
+	return view
 }

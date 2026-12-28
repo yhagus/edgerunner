@@ -13,6 +13,7 @@ import (
 type QAAssetService struct {
 	v1.UnimplementedQaAssetServiceServer
 	Assets biz.AssetUsecase
+	Chats  biz.ChatThreadOwners
 }
 
 func (s *QAAssetService) GetQaAssetTree(ctx context.Context, in *v1.GetQaAssetTreeRequest) (*v1.GetTreeResponse, error) {
@@ -36,9 +37,13 @@ func (s *QAAssetService) ListQaAssetCommits(ctx context.Context, in *v1.ListQaAs
 	if err != nil {
 		return nil, err
 	}
+	threads, err := biz.FindAssetCommitThreads(ctx, s.Chats, Current(ctx).Profile, in.ProjectId, history.Commits...)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.ListQaAssetCommitsResponse{NextPageToken: history.Next}
 	for _, commit := range history.Commits {
-		out.Items = append(out.Items, assetCommitView(commit))
+		out.Items = append(out.Items, assetCommitView(commit, threads))
 	}
 	return out, nil
 }
@@ -48,7 +53,11 @@ func (s *QAAssetService) GetQaAssetCommitDiff(ctx context.Context, in *v1.GetQaA
 	if err != nil {
 		return nil, err
 	}
-	return &v1.GetQaAssetCommitDiffResponse{Commit: assetCommitView(commit), Diff: gitDiffView(diff)}, nil
+	threads, err := biz.FindAssetCommitThreads(ctx, s.Chats, Current(ctx).Profile, in.ProjectId, commit)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.GetQaAssetCommitDiffResponse{Commit: assetCommitView(commit, threads), Diff: gitDiffView(diff)}, nil
 }
 
 func (s *QAAssetService) CreateQaAsset(ctx context.Context, in *v1.CreateQaAssetRequest) (*v1.QaAssetChange, error) {
@@ -76,13 +85,15 @@ func (s *QAAssetService) RevertQaAssetCommit(ctx context.Context, in *v1.RevertQ
 	if err != nil {
 		return nil, err
 	}
-	return assetCommitView(commit), nil
+	return assetCommitView(commit, nil), nil
 }
 
-func assetCommitView(c biz.AssetCommit) *v1.QaAssetCommit {
+// assetCommitView returns the commit for a user who may learn of threads, which
+// are by commit.
+func assetCommitView(c biz.AssetCommit, threads map[string]string) *v1.QaAssetCommit {
 	return &v1.QaAssetCommit{Sha: c.ID, ParentSha: c.ParentID, Message: c.Message,
 		Author:       userRef(biz.UserRef{ID: c.Author.UserID, Name: c.Author.Name}),
-		ChatThreadId: c.Author.ThreadID, RevertedSha: c.RevertedID, CommittedAt: timestamppb.New(c.Time)}
+		ChatThreadId: threads[c.ID], RevertedSha: c.RevertedID, CommittedAt: timestamppb.New(c.Time)}
 }
 
 // currentAuthor attributes a change to the caller.

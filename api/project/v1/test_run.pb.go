@@ -50,7 +50,8 @@ type TestRunView struct {
 	// The commit of the QA Assets that ran. Empty before the start, and for a
 	// run by the agent, which tests files that are not committed yet.
 	AssetsCommit string `protobuf:"bytes,11,opt,name=assets_commit,json=assetsCommit,proto3" json:"assets_commit,omitempty"`
-	// The Chat Thread whose agent launched the run. Empty for any other run, and
+	// The Chat Thread whose agent launched the run, for the creator of the thread
+	// while they may read it. Empty for everybody else, for any other run, and
 	// after the thread was deleted, which the run survives.
 	ChatThreadId string `protobuf:"bytes,12,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
 	// The Test Run Owner: who launched the run, prompted the agent that did, or
@@ -993,11 +994,12 @@ type ListTestRunsRequest struct {
 	Status              string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	Mode                string `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`
 	TargetEnvironmentId string `protobuf:"bytes,6,opt,name=target_environment_id,json=targetEnvironmentId,proto3" json:"target_environment_id,omitempty"`
-	ChatThreadId        string `protobuf:"bytes,7,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
-	RunPresetId         string `protobuf:"bytes,8,opt,name=run_preset_id,json=runPresetId,proto3" json:"run_preset_id,omitempty"`
-	ScheduledRunId      string `protobuf:"bytes,9,opt,name=scheduled_run_id,json=scheduledRunId,proto3" json:"scheduled_run_id,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The thread of somebody else matches nothing, like one that does not exist.
+	ChatThreadId   string `protobuf:"bytes,7,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
+	RunPresetId    string `protobuf:"bytes,8,opt,name=run_preset_id,json=runPresetId,proto3" json:"run_preset_id,omitempty"`
+	ScheduledRunId string `protobuf:"bytes,9,opt,name=scheduled_run_id,json=scheduledRunId,proto3" json:"scheduled_run_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListTestRunsRequest) Reset() {

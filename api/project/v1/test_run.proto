@@ -68,7 +68,9 @@ service TestRunService {
     option (api.policy.v1.access) = {permission: "test_runs:read"};
   }
   // ListTestRunArtifacts returns the Test Artifacts of the run that have not
-  // expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+  // expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+  // agent_log is part of a private Chat Thread, and exists only for the creator
+  // of the thread while they may read it.
   rpc ListTestRunArtifacts(ListTestRunArtifactsRequest) returns (ListTestRunArtifactsResponse) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/test-runs/{id}/artifacts"};
     option (api.policy.v1.access) = {permission: "test_runs:read"};
@@ -111,7 +113,8 @@ message TestRunView {
   // The commit of the QA Assets that ran. Empty before the start, and for a
   // run by the agent, which tests files that are not committed yet.
   string assets_commit = 11;
-  // The Chat Thread whose agent launched the run. Empty for any other run, and
+  // The Chat Thread whose agent launched the run, for the creator of the thread
+  // while they may read it. Empty for everybody else, for any other run, and
   // after the thread was deleted, which the run survives.
   string chat_thread_id = 12;
   // The Test Run Owner: who launched the run, prompted the agent that did, or
@@ -278,6 +281,7 @@ message ListTestRunsRequest {
   string status = 4 [(buf.validate.field).string = {in: ["", "queued", "running", "passed", "failed", "cancelled", "timed_out", "error"]}];
   string mode = 5 [(buf.validate.field).string = {in: ["", "exploratory", "ui_headless", "ui_live", "api_only"]}];
   string target_environment_id = 6 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  // The thread of somebody else matches nothing, like one that does not exist.
   string chat_thread_id = 7 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
   string run_preset_id = 8 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
   string scheduled_run_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];

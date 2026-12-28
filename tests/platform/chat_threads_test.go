@@ -524,7 +524,7 @@ func TestChatTurnCommitsQAAssets(t *testing.T) {
 		}
 	}
 	c.srv.Do(t, "GET", assets+"/commits", c.account.AccessToken, nil).Want(t, 200, &history)
-	if commit := history.Items[0]; commit.Sha != a.CommitSha || commit.ChatThreadID != thread.ID || commit.Author.ID != c.account.ID || !strings.Contains(commit.Message, "Write tests") {
+	if commit := history.Items[0]; commit.Sha != a.CommitSha || commit.ChatThreadID != thread.ID || commit.Author.ID != c.account.ID || commit.Message != "Agent turn" {
 		t.Errorf("latest commit = %+v, want %s by the user in the thread", commit, a.CommitSha)
 	}
 }

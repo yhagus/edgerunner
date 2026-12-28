@@ -76,7 +76,9 @@ type TestRunServiceClient interface {
 	// also while the run is going on.
 	ListTestRunResults(ctx context.Context, in *ListTestRunResultsRequest, opts ...grpc.CallOption) (*ListTestRunResultsResponse, error)
 	// ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(ctx context.Context, in *ListTestRunArtifactsRequest, opts ...grpc.CallOption) (*ListTestRunArtifactsResponse, error)
 	// CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
@@ -222,7 +224,9 @@ type TestRunServiceServer interface {
 	// also while the run is going on.
 	ListTestRunResults(context.Context, *ListTestRunResultsRequest) (*ListTestRunResultsResponse, error)
 	// ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(context.Context, *ListTestRunArtifactsRequest) (*ListTestRunArtifactsResponse, error)
 	// CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.

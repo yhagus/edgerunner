@@ -13,9 +13,12 @@ option go_package = "api/usage/v1;usagev1";
 // that a worker started counts, however it ended. Usage stays when the turn,
 // its Chat Thread, Project or user is deleted. Callers get the usage of the
 // Projects that they own or are a member of; administrators get all of it.
+// Chat Threads are private: callers only tell apart those that they created and
+// may read. The others count in every total, and nothing names them.
 service UsageService {
   // ListUsage adds up turns by Project, user or Chat Thread, the most tokens
-  // first.
+  // first. By Chat Thread, all threads of a Project that the caller may not tell
+  // apart are one group, and so are deleted ones.
   rpc ListUsage(ListUsageRequest) returns (ListUsageResponse) {
     option (google.api.http) = {get: "/api/v1/usage"};
     option (api.policy.v1.access) = {permission: "usage:read"};
@@ -24,15 +27,16 @@ service UsageService {
 
 message UsageGroup {
   // Of the Project, user or Chat Thread. Empty for the turns of users that were
-  // deleted before the turns started.
+  // deleted before the turns started, and for the group of the other Chat
+  // Threads of project_id.
   string id = 1;
   // The name of the Project or user, or the title of the Chat Thread. Empty
-  // when it was deleted, for a thread without a title, and for callers without
-  // projects:read or chat_threads:read respectively. Administrators do not get
-  // the titles of Projects that are not shared with them.
+  // when it was deleted, for a thread without a title, for the group of the
+  // other Chat Threads, and, for a Project, without projects:read.
   string name = 2;
+  // Never set by Chat Thread.
   bool deleted = 3;
-  // Set for a Chat Thread, also after it was deleted.
+  // Set by Chat Thread only.
   string project_id = 4;
   UsageTotals totals = 5;
 }
@@ -74,10 +78,11 @@ message ListUsageRequest {
   // Only turns that ended in this period. to itself is not part of it.
   google.protobuf.Timestamp from = 2;
   google.protobuf.Timestamp to = 3;
-  // Only turns of one of these. None matches every turn. IDs of deleted ones
-  // work too.
+  // Only turns of one of these. None matches every turn. IDs of deleted Projects
+  // and users work too.
   repeated string project_ids = 4 [(buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}}];
   repeated string user_ids = 5 [(buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}}];
+  // The thread of somebody else matches nothing, like one that does not exist.
   repeated string chat_thread_ids = 6 [(buf.validate.field).repeated = {max_items: 50 items: {string: {uuid: true}}}];
   optional int32 page = 7 [(buf.validate.field).int32.gte = 1];
   optional int32 limit = 8 [(buf.validate.field).int32 = {gte: 1 lte: 100}];

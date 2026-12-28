@@ -28,15 +28,16 @@ const (
 type UsageGroup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Of the Project, user or Chat Thread. Empty for the turns of users that were
-	// deleted before the turns started.
+	// deleted before the turns started, and for the group of the other Chat
+	// Threads of project_id.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// The name of the Project or user, or the title of the Chat Thread. Empty
-	// when it was deleted, for a thread without a title, and for callers without
-	// projects:read or chat_threads:read respectively. Administrators do not get
-	// the titles of Projects that are not shared with them.
-	Name    string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Deleted bool   `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
-	// Set for a Chat Thread, also after it was deleted.
+	// when it was deleted, for a thread without a title, for the group of the
+	// other Chat Threads, and, for a Project, without projects:read.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Never set by Chat Thread.
+	Deleted bool `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// Set by Chat Thread only.
 	ProjectId     string       `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Totals        *UsageTotals `protobuf:"bytes,5,opt,name=totals,proto3" json:"totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -303,10 +304,11 @@ type ListUsageRequest struct {
 	// Only turns that ended in this period. to itself is not part of it.
 	From *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
 	To   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
-	// Only turns of one of these. None matches every turn. IDs of deleted ones
-	// work too.
-	ProjectIds    []string `protobuf:"bytes,4,rep,name=project_ids,json=projectIds,proto3" json:"project_ids,omitempty"`
-	UserIds       []string `protobuf:"bytes,5,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// Only turns of one of these. None matches every turn. IDs of deleted Projects
+	// and users work too.
+	ProjectIds []string `protobuf:"bytes,4,rep,name=project_ids,json=projectIds,proto3" json:"project_ids,omitempty"`
+	UserIds    []string `protobuf:"bytes,5,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// The thread of somebody else matches nothing, like one that does not exist.
 	ChatThreadIds []string `protobuf:"bytes,6,rep,name=chat_thread_ids,json=chatThreadIds,proto3" json:"chat_thread_ids,omitempty"`
 	Page          *int32   `protobuf:"varint,7,opt,name=page,proto3,oneof" json:"page,omitempty"`
 	Limit         *int32   `protobuf:"varint,8,opt,name=limit,proto3,oneof" json:"limit,omitempty"`

@@ -43,7 +43,9 @@ type TestRunServiceHTTPServer interface {
 	CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error)
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(context.Context, *ListTestRunArtifactsRequest) (*ListTestRunArtifactsResponse, error)
 	// ListTestRunResults ListTestRunResults returns the tests in the order in which they started,
 	// also while the run is going on.
@@ -257,7 +259,9 @@ type TestRunServiceHTTPClient interface {
 	CreateTestRunPreviewLink(ctx context.Context, req *CreateTestRunPreviewLinkRequest, opts ...http.CallOption) (rsp *CreateTestRunPreviewLinkResponse, err error)
 	GetTestRun(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
-	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+	// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+	// agent_log is part of a private Chat Thread, and exists only for the creator
+	// of the thread while they may read it.
 	ListTestRunArtifacts(ctx context.Context, req *ListTestRunArtifactsRequest, opts ...http.CallOption) (rsp *ListTestRunArtifactsResponse, err error)
 	// ListTestRunResults ListTestRunResults returns the tests in the order in which they started,
 	// also while the run is going on.
@@ -369,7 +373,9 @@ func (c *TestRunServiceHTTPClientImpl) GetTestRun(ctx context.Context, in *GetTe
 }
 
 // ListTestRunArtifacts ListTestRunArtifacts returns the Test Artifacts of the run that have not
-// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content.
+// expired. GET /api/v1/artifacts/{id}/files/{name} serves their content. An
+// agent_log is part of a private Chat Thread, and exists only for the creator
+// of the thread while they may read it.
 func (c *TestRunServiceHTTPClientImpl) ListTestRunArtifacts(ctx context.Context, in *ListTestRunArtifactsRequest, opts ...http.CallOption) (*ListTestRunArtifactsResponse, error) {
 	var out ListTestRunArtifactsResponse
 	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/artifacts"

@@ -97,13 +97,15 @@ type QaAssetCommit struct {
 	Sha   string                 `protobuf:"bytes,1,opt,name=sha,proto3" json:"sha,omitempty"`
 	// Empty for the first commit.
 	ParentSha string `protobuf:"bytes,2,opt,name=parent_sha,json=parentSha,proto3" json:"parent_sha,omitempty"`
-	Message   string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// "Agent turn" for a change of the agent, whose prompt is private.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	// The user who made the change, or whose prompt made the agent do it, with
 	// the name at that time. The ID is empty when the platform did not make the
 	// commit.
 	Author *v1.UserRef `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
-	// The Chat Thread whose turn made the change. Empty for an edit in the
-	// dashboard.
+	// The Chat Thread whose turn made the change, for its creator while they may
+	// read it. Empty for everybody else, for an edit in the dashboard, and after
+	// the thread was deleted.
 	ChatThreadId string `protobuf:"bytes,5,opt,name=chat_thread_id,json=chatThreadId,proto3" json:"chat_thread_id,omitempty"`
 	// The commit that this one undid. Empty for others.
 	RevertedSha   string                 `protobuf:"bytes,6,opt,name=reverted_sha,json=revertedSha,proto3" json:"reverted_sha,omitempty"`

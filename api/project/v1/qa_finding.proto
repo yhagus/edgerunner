@@ -77,8 +77,9 @@ message QaFindingView {
   repeated QaFindingCodeReference code_references = 11;
   // user, or agent for one that the agent drafted.
   string origin = 12;
-  // The Chat Thread and turn in which the agent drafted it. Empty for any
-  // other finding, and after the thread was deleted.
+  // The Chat Thread and turn in which the agent drafted it, for the creator of
+  // the thread while they may read it. Empty for everybody else, for any other
+  // finding, and after the thread was deleted.
   string chat_thread_id = 13;
   string chat_turn_id = 14;
   // The author, or the user whose prompt made the agent draft it.
@@ -211,7 +212,8 @@ message CreateQaFindingRequest {
   // environment of that run is accepted.
   string target_environment_id = 7 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
   string test_run_id = 8 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
-  // Test Artifacts of the Test Run, as ListTestRunArtifacts returns them.
+  // Test Artifacts of the Test Run, as ListTestRunArtifacts returns them. An
+  // agent_log is private and cannot be one of them.
   repeated string artifact_ids = 9 [(buf.validate.field).repeated = {
     max_items: 50
     unique: true

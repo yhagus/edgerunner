@@ -14,8 +14,9 @@ import (
 // TestRunService serves the Test Runs of a Project.
 type TestRunService struct {
 	v1.UnimplementedTestRunServiceServer
-	Runs biz.TestRunUsecase
-	Auth *biz.AuthUsecase
+	Runs  biz.TestRunUsecase
+	Auth  *biz.AuthUsecase
+	Chats biz.ChatThreadOwners
 }
 
 func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRunRequest) (*v1.TestRunView, error) {
@@ -30,19 +31,38 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run, Current(ctx).Profile), nil
+	return testRunView(run, Current(ctx).Profile, nil), nil
 }
 
 func (s *TestRunService) ListTestRuns(ctx context.Context, in *v1.ListTestRunsRequest) (*v1.ListTestRunsResponse, error) {
+	user := Current(ctx).Profile
+	out := &v1.ListTestRunsResponse{Page: in.GetPage(), Limit: in.GetLimit()}
+	if in.ChatThreadId != "" {
+		refs, err := biz.FindChatThreadRefs(ctx, s.Chats, user, in.ChatThreadId)
+		if err != nil {
+			return nil, err
+		}
+		if refs.Visible(in.ChatThreadId) == "" {
+			return out, nil // The same as for a thread that does not exist.
+		}
+	}
 	runs, total, err := s.Runs.Repo.TestRuns(ctx, in.ProjectId, biz.TestRunFilter{Status: biz.TestRunStatus(in.Status), Mode: biz.PlaywrightMode(in.Mode),
 		EnvironmentID: in.TargetEnvironmentId, ChatThreadID: in.ChatThreadId,
 		PresetID: in.RunPresetId, ScheduleID: in.ScheduledRunId}, offset(in), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ListTestRunsResponse{Total: int32(total), Page: in.GetPage(), Limit: in.GetLimit()}
+	threads := make([]string, len(runs))
+	for i, run := range runs {
+		threads[i] = run.ChatThreadID
+	}
+	refs, err := biz.FindChatThreadRefs(ctx, s.Chats, user, threads...)
+	if err != nil {
+		return nil, err
+	}
+	out.Total = int32(total)
 	for _, run := range runs {
-		out.Items = append(out.Items, testRunView(run, Current(ctx).Profile))
+		out.Items = append(out.Items, testRunView(run, user, refs))
 	}
 	return out, nil
 }
@@ -60,7 +80,7 @@ func (s *TestRunService) GetTestRun(ctx context.Context, in *v1.GetTestRunReques
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run, Current(ctx).Profile), nil
+	return s.view(ctx, run)
 }
 
 func (s *TestRunService) CancelTestRun(ctx context.Context, in *v1.CancelTestRunRequest) (*v1.TestRunView, error) {
@@ -68,7 +88,7 @@ func (s *TestRunService) CancelTestRun(ctx context.Context, in *v1.CancelTestRun
 	if err != nil {
 		return nil, err
 	}
-	return testRunView(run, Current(ctx).Profile), nil
+	return s.view(ctx, run)
 }
 
 func (s *TestRunService) ListTestRunResults(ctx context.Context, in *v1.ListTestRunResultsRequest) (*v1.ListTestRunResultsResponse, error) {
@@ -85,7 +105,7 @@ func (s *TestRunService) ListTestRunResults(ctx context.Context, in *v1.ListTest
 }
 
 func (s *TestRunService) ListTestRunArtifacts(ctx context.Context, in *v1.ListTestRunArtifactsRequest) (*v1.ListTestRunArtifactsResponse, error) {
-	artifacts, err := s.Runs.StoredArtifacts(ctx, in.ProjectId, in.Id)
+	artifacts, err := s.Runs.StoredArtifacts(ctx, Current(ctx).Profile, in.ProjectId, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -141,13 +161,24 @@ func captureView(c biz.CaptureSettings) *v1.CaptureSettings {
 	return &v1.CaptureSettings{Trace: string(c.Trace), Video: string(c.Video), Screenshots: string(c.Screenshots)}
 }
 
-// testRunView returns the run as user, the caller, sees it.
-func testRunView(run biz.TestRun, user biz.Profile) *v1.TestRunView {
+// view returns the run as the current user sees it.
+func (s *TestRunService) view(ctx context.Context, run biz.TestRun) (*v1.TestRunView, error) {
+	user := Current(ctx).Profile
+	refs, err := biz.FindChatThreadRefs(ctx, s.Chats, user, run.ChatThreadID)
+	if err != nil {
+		return nil, err
+	}
+	return testRunView(run, user, refs), nil
+}
+
+// testRunView returns the run as user, the caller, sees it, who may learn of the
+// threads in refs.
+func testRunView(run biz.TestRun, user biz.Profile, refs biz.ChatThreadRefs) *v1.TestRunView {
 	view := &v1.TestRunView{Id: run.ID, ProjectId: run.ProjectID,
 		Environment: &v1.TestRunEnvironment{Id: run.Environment.ID, Name: run.Environment.Name,
 			WebBaseUrl: run.Environment.WebBaseURL, ApiBaseUrl: run.Environment.APIBaseURL},
 		Mode: string(run.Selection.Mode), Files: run.Selection.Files, Tags: run.Selection.Tags, Retries: int32(run.Selection.Retries),
-		Status: string(run.Status), AssetsCommit: run.AssetsCommit, ChatThreadId: run.ChatThreadID,
+		Status: string(run.Status), AssetsCommit: run.AssetsCommit, ChatThreadId: refs.Visible(run.ChatThreadID),
 		Counts: &v1.TestRunCounts{Total: int32(run.Counts.Total), Passed: int32(run.Counts.Passed), Failed: int32(run.Counts.Failed),
 			Skipped: int32(run.Counts.Skipped), Flaky: int32(run.Counts.Flaky)},
 		DurationMs: float64(run.Duration().Milliseconds()), CreatedAt: timestamppb.New(run.CreatedAt), StartedAt: optionalTime(run.StartedAt),
