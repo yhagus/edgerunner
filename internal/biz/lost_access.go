@@ -26,12 +26,14 @@ type ActiveWork struct {
 }
 
 // OutsiderWorkRepo finds what acts for users in Projects that they neither own
-// nor are members of. An empty projectID or userID stands for all. Work without
-// a user, because the account was deleted, does not count.
+// nor are members of. Work without a user, because the account was deleted, does
+// not count.
 type OutsiderWorkRepo interface {
-	// SuspendOutsiderSchedules suspends the enabled Scheduled Runs with
-	// SuspendedOwnerRemoved.
+	// SuspendOutsiderSchedules suspends the enabled Scheduled Runs of the user in
+	// the Project with SuspendedOwnerRemoved.
 	SuspendOutsiderSchedules(ctx context.Context, projectID, userID string) error
+	// OutsiderWork returns the turns and Test Runs that have not ended. An empty
+	// projectID or userID stands for all.
 	OutsiderWork(ctx context.Context, projectID, userID string) (ActiveWork, error)
 }
 
@@ -60,16 +62,12 @@ type LostAccess struct {
 // and Test Runs, however these were launched, control of browsers and the
 // Scheduled Runs that act for them. Everything stored stays.
 //
-// Call it once the user has lost their membership. An empty projectID or userID
-// stands for all, but then live connections end only with their next check.
-// Calling it again does no harm. StopJob stops the running turns and Test Runs
-// that it missed because of an error, and queued ones do not start. It leaves
-// schedules alone, because a revocation suspends them in its own transaction.
+// Call it once the user has lost their membership. Calling it again does no harm.
+// StopJob stops the running turns and Test Runs that it missed because of an
+// error, and queued ones do not start. It leaves schedules alone, because a
+// revocation suspends them in its own transaction.
 func (l LostAccess) StopWork(ctx context.Context, projectID, userID string) error {
-	var announced error
-	if userID != "" {
-		announced = l.Changes.Announce(ctx, userID)
-	}
+	announced := l.Changes.Announce(ctx, userID)
 	suspended := l.Repo.SuspendOutsiderSchedules(ctx, projectID, userID)
 	work, err := l.Repo.OutsiderWork(ctx, projectID, userID)
 	if err != nil {
