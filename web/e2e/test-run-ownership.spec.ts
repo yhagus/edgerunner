@@ -42,9 +42,8 @@ test('only its owner controls a live Test Run, while everybody else in the Proje
 
   for (const page of observers) {
     await expectScreen(livePreview(page), red)
-    // Beside the name of the run, and in the preview, which also has a full size.
-    await expect(page.getByText(ownedByEngineer)).toHaveCount(2)
-    await expect(livePreview(page)).toContainText(ownedByEngineer)
+    await expect(page.getByText(ownedByEngineer)).toHaveCount(1)
+    await expect(livePreview(page)).toContainText('Nobody has control of the browser.')
     await expectNoControls(page)
   }
   await expect(owner.getByText(ownedByEngineer)).toHaveCount(0)
@@ -68,6 +67,7 @@ test('only its owner controls a live Test Run, while everybody else in the Proje
   await owner.getByRole('button', { name: 'Cancel Test Run' }).click()
   for (const page of observers) {
     await expect(page.getByRole('main').getByText('Cancelled', { exact: true })).toBeVisible()
+    await expect(page.getByText(ownedByEngineer)).toHaveCount(0)
   }
 })
 
@@ -81,8 +81,9 @@ test('shows an administrator outside the Project everything that a Test Run left
   const sample = await createSampleTestRun(await apiAs(owner), stack.runnerDirectory)
   const page = await signIn('admin', sample.run.path)
 
-  await expect(page.getByRole('main')).toContainText('Only its owner, Olga Owner, can control it.')
+  await expect(page.getByRole('main')).toContainText('by Olga Owner')
   await expect(page.getByRole('list', { name: 'Tests' })).toContainText('adds up the cart')
+  await expect(page.getByText('can control it')).toHaveCount(0)
 
   await page.goto(sample.artifactPath(({ name }) => name === 'run.log'))
   await expect(page.getByLabel('Source of run.log')).toContainText('Running 1 test using 1 worker')
@@ -98,7 +99,7 @@ test('shows an administrator outside the Project everything that a Test Run left
   await expect(trace.getByText('Expect "toBeVisible"').first()).toBeVisible()
 })
 
-test('keeps the results of a Test Run without an owner, read-only', async ({
+test('keeps the results of a finished Test Run without an owner', async ({
   adminApi,
   apiAs,
   signIn,
@@ -116,7 +117,7 @@ test('keeps the results of a Test Run without an owner, read-only', async ({
   const page = await signIn('admin', run.path)
 
   await expect(page.getByRole('main')).toContainText('by a deleted user')
-  await expect(page.getByRole('main')).toContainText('It has no owner, so it is read-only.')
   await expect(page.getByRole('list', { name: 'Tests' })).toContainText('adds up the cart')
+  await expect(page.getByText('It has no owner')).toHaveCount(0)
   await expectNoControls(page)
 })

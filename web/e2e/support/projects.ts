@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { components } from '../../app/api/schema.gen'
 import { roleAccounts } from './accounts'
 import type { Account } from './accounts'
@@ -42,7 +42,7 @@ export async function shareProject(
   for (const { email } of accounts) {
     const found = await ownerApi.get(`${path}/invitable-users`, { params: { search: email } })
     expect(found.status(), await found.text()).toBe(200)
-    const users: Schemas['InvitableUser'][] = await found.json()
+    const users: Schemas['UserMatch'][] = await found.json()
     const userId = users.find((user) => user.email === email)?.id
     const invited = await ownerApi.post(`${path}/members`, { data: { userId } })
     expect(invited.status(), await invited.text()).toBe(201)
@@ -60,6 +60,19 @@ export async function removeMember(
   const userId = members.find((member) => member.email === email)?.user.id
   const removed = await ownerApi.delete(`${path}/${userId}`)
   expect(removed.status(), await removed.text()).toBe(204)
+}
+
+/** The entry of a Project on `/projects`. */
+export function projectCard(page: Page, name: string): Locator {
+  return page
+    .getByRole('list', { name: 'Projects' })
+    .getByRole('listitem')
+    .filter({ hasText: name })
+}
+
+/** The entry of a user on the Members page of a Project. */
+export function memberRow(page: Page, name: string): Locator {
+  return page.getByRole('list', { name: 'Members' }).getByRole('listitem').filter({ hasText: name })
 }
 
 /** Registers a Tracked Repository through the API and waits until its first sync is done. */

@@ -69,7 +69,10 @@ async function changePath(newPath: string | undefined) {
         >{{ messageBody }}</pre>
       <p class="text-xs text-muted">
         {{ data.commit.author.name || 'Unknown author' }}
-        <QaAssetChatThread v-if="data.commit.chatThreadId" :thread-id="data.commit.chatThreadId" />
+        <ChatThreadReference
+          v-if="data.commit.chatThreadId"
+          :thread-id="data.commit.chatThreadId"
+        />
         ·
         <NuxtTime :datetime="data.commit.committedAt" date-style="medium" time-style="short" />
         · <code class="break-all">{{ data.commit.sha }}</code>

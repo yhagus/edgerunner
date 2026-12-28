@@ -3,16 +3,9 @@ import type { Page } from '@playwright/test'
 import { roleAccounts } from './support/accounts'
 import { createChatThread } from './support/chats'
 import { holdRequests } from './support/held-requests'
-import { createPrivateProject, createProject, shareProject } from './support/projects'
+import { createPrivateProject, createProject, projectCard, shareProject } from './support/projects'
 import { expect, test } from './support/test'
 import { createTestRunStage } from './support/test-runs'
-
-function projectCard(page: Page, name: string) {
-  return page
-    .getByRole('list', { name: 'Projects' })
-    .getByRole('listitem')
-    .filter({ hasText: name })
-}
 
 async function chooseAction(page: Page, name: string, action: string) {
   await page.getByRole('button', { name: `Actions for ${name}` }).click()

@@ -1,25 +1,21 @@
 <script setup lang="ts">
-import type { Schemas } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
-
 /** Chooses who gets a Project, among the people that `find` says can own it. */
 defineProps<{
   title: string
   description: string
   lookupKey: string
-  find: (search: string) => Promise<User[]>
+  find: (search: string) => Promise<UserMatch[]>
   minLength?: number
   /** Explains what to do when nobody can own the Project. */
   emptyAdvice: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ choose: [user: User] }>()
+const emit = defineEmits<{ choose: [user: UserMatch] }>()
 
 const search = ref('')
 watch(open, () => (search.value = ''))
 
-function handleChoose(user: User) {
+function handleChoose(user: UserMatch) {
   open.value = false
   emit('choose', user)
 }

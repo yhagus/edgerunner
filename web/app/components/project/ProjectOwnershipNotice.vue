@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
 
 /**
  * Says that the open Project has no active owner. Administrators assign
  * another one here, also when they are not members.
  */
 const api = useApi()
-const toast = useToast()
 const project = useProject()
-const refreshProject = useProjectRefresh()
 const { isAdministrator } = usePermissions()
 const projectId = project.value.id
 const mayRecover = computed(() => project.value.ownershipUnresolved && isAdministrator.value)
@@ -31,9 +26,13 @@ const advice = computed(() =>
     : 'Ask an administrator to assign a new owner.',
 )
 
-const pickerOpen = ref(false)
-const confirmationOpen = ref(false)
-const recipient = ref<User>()
+const { pickerOpen, confirmationOpen, recipient, handleChoose, changeOwner } = useOwnerChange(
+  (userId) =>
+    api.POST('/api/v1/projects/{projectId}/recover', {
+      params: { path: { projectId } },
+      body: { userId },
+    }),
+)
 
 const consequences = computed(() => {
   const { owner } = project.value
@@ -44,32 +43,12 @@ const consequences = computed(() => {
   ].join(' ')
 })
 
-function findRecipients(search: string): Promise<User[]> {
+function findRecipients(search: string): Promise<UserMatch[]> {
   return unwrap(
     api.GET('/api/v1/projects/{projectId}/recovery-recipients', {
       params: { path: { projectId }, query: { search } },
     }),
   )
-}
-
-function handleChoose(user: User) {
-  recipient.value = user
-  confirmationOpen.value = true
-}
-
-async function assignOwner() {
-  if (!recipient.value) return
-  const { id: userId, name } = recipient.value
-  try {
-    await api.POST('/api/v1/projects/{projectId}/recover', {
-      params: { path: { projectId } },
-      body: { userId },
-    })
-  } finally {
-    // A refusal means that this page is outdated.
-    await refreshProject()
-  }
-  toast.add({ title: `${name} now owns this Project`, color: 'success' })
 }
 </script>
 
@@ -83,6 +62,7 @@ async function assignOwner() {
         icon="i-lucide-user-x"
         :title="cause.title"
         :description="`${cause.description} ${advice}`"
+        :ui="{ title: 'text-highlighted', description: 'text-default' }"
         :actions="
           mayRecover
             ? [
@@ -113,12 +93,13 @@ async function assignOwner() {
       :title="`Give this Project to ${recipient?.name}?`"
       :description="consequences"
       confirm-label="Assign"
+      confirm-color="primary"
       :error-messages="{
         AUTH_FORBIDDEN: 'Only administrators can assign an owner.',
         PROJECT_HAS_OWNER: 'This Project has a working owner again, so it was not reassigned.',
         PROJECT_RECIPIENT_INELIGIBLE: `${recipient?.name} can no longer own this Project. Their role or account has changed. Choose somebody else.`,
       }"
-      :action="assignOwner"
+      :action="changeOwner"
     />
   </div>
 </template>

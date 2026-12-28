@@ -1,47 +1,26 @@
 <script setup lang="ts">
-import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
-
-type User = Schemas['InvitableUser']
 
 /** Lets the owner of the open Project hand it over to one of its members. */
 const api = useApi()
-const toast = useToast()
 const project = useProject()
-const refreshProject = useProjectRefresh()
 const projectId = project.value.id
 const mayTransfer = computed(() => mayShareProject(project.value))
 
-const pickerOpen = ref(false)
-const confirmationOpen = ref(false)
-const recipient = ref<User>()
+const { pickerOpen, confirmationOpen, recipient, handleChoose, changeOwner } = useOwnerChange(
+  (userId) =>
+    api.POST('/api/v1/projects/{projectId}/transfer', {
+      params: { path: { projectId } },
+      body: { userId },
+    }),
+)
 
-function findRecipients(search: string): Promise<User[]> {
+function findRecipients(search: string): Promise<UserMatch[]> {
   return unwrap(
     api.GET('/api/v1/projects/{projectId}/transfer-recipients', {
       params: { path: { projectId }, query: { search } },
     }),
   )
-}
-
-function handleChoose(user: User) {
-  recipient.value = user
-  confirmationOpen.value = true
-}
-
-async function transfer() {
-  if (!recipient.value) return
-  const { id: userId, name } = recipient.value
-  try {
-    await api.POST('/api/v1/projects/{projectId}/transfer', {
-      params: { path: { projectId } },
-      body: { userId },
-    })
-  } finally {
-    // A refusal means that this page is outdated.
-    await refreshProject()
-  }
-  toast.add({ title: `${name} now owns this Project`, color: 'success' })
 }
 </script>
 
@@ -75,7 +54,7 @@ async function transfer() {
         AUTH_FORBIDDEN: 'You do not own this Project any more, so you cannot transfer it.',
         PROJECT_RECIPIENT_INELIGIBLE: `${recipient?.name} can no longer own this Project. Their membership, role or account has changed. Choose somebody else.`,
       }"
-      :action="transfer"
+      :action="changeOwner"
     />
   </div>
 </template>

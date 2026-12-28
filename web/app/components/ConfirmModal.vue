@@ -5,14 +5,19 @@ import { describeError } from '~/api/api-error'
  * Asks before an action that is hard to undo, runs it and stays open with the
  * reason when it fails.
  */
-const props = defineProps<{
-  title: string
-  description: string
-  confirmLabel: string
-  action: () => Promise<void>
-  /** Wording for the API codes that this action can receive. */
-  errorMessages?: Record<string, string>
-}>()
+const props = withDefaults(
+  defineProps<{
+    title: string
+    description: string
+    confirmLabel: string
+    /** `primary` for an action that takes nothing away from anybody. */
+    confirmColor?: 'error' | 'primary'
+    action: () => Promise<void>
+    /** Wording for the API codes that this action can receive. */
+    errorMessages?: Record<string, string>
+  }>(),
+  { confirmColor: 'error' },
+)
 const open = defineModel<boolean>('open', { required: true })
 
 /** Adds to the reason why the action failed. */
@@ -63,7 +68,12 @@ async function handleConfirm() {
         :disabled="running"
         @click="open = false"
       />
-      <UButton :label="confirmLabel" color="error" :loading="running" @click="handleConfirm" />
+      <UButton
+        :label="confirmLabel"
+        :color="confirmColor"
+        :loading="running"
+        @click="handleConfirm"
+      />
     </template>
   </UModal>
 </template>

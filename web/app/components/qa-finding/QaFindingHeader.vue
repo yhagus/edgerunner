@@ -25,7 +25,7 @@ async function handleDelete() {
         <span>
           Created <NuxtTime :datetime="finding.createdAt" relative numeric="auto" title />
           {{ qaFindingAuthor(finding) }}
-          <QaAssetChatThread v-if="finding.chatThreadId" :thread-id="finding.chatThreadId" />
+          <ChatThreadReference v-if="finding.chatThreadId" :thread-id="finding.chatThreadId" />
         </span>
       </p>
     </div>

@@ -83,9 +83,8 @@ test('runs the configuration of a colleague again, as a Test Run of its own', as
   await expect(colleague.getByRole('main').getByText('Cancelled', { exact: true })).toBeVisible()
 
   await colleague.goto(source.path)
-  await expect(colleague.getByRole('main')).toContainText(
-    'Only its owner, Administrator, can control it.',
-  )
+  await expect(colleague.getByRole('main')).toContainText('by Administrator')
+  await expect(colleague.getByText('can control it')).toHaveCount(0)
   expect(await readRun(adminApi, stage.project.id, source.id)).toEqual(sourceBefore)
   const refused = await engineerApi.post(
     `/api/v1/projects/${stage.project.id}/test-runs/${source.id}/cancel`,

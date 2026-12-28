@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
 import { describeError } from '~/api/api-error'
-
-type InvitableUser = Schemas['InvitableUser']
 
 /** Finds the users who are not members of a Project yet, and invites them. */
 const props = defineProps<{ projectId: string }>()
@@ -14,7 +11,7 @@ const toast = useToast()
 const lookup = useTemplateRef('lookup')
 const search = ref('')
 
-function findInvitableUsers(text: string): Promise<InvitableUser[]> {
+function findInvitableUsers(text: string): Promise<UserMatch[]> {
   return unwrap(
     api.GET('/api/v1/projects/{projectId}/invitable-users', {
       params: { path: { projectId: props.projectId }, query: { search: text } },
@@ -26,7 +23,7 @@ const invitedId = ref<string>()
 const failure = ref<string>()
 watch(search, () => (failure.value = undefined))
 
-async function handleInvite({ id, name }: InvitableUser) {
+async function handleInvite({ id, name }: UserMatch) {
   invitedId.value = id
   failure.value = undefined
   try {

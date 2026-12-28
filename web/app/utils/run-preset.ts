@@ -32,11 +32,16 @@ export type CaptureChoices = Record<keyof CaptureSettings, CaptureChoice>
 export const captureChoices = ['project_default', 'on', 'on_failure', 'off'] as const
 export const captureItems = captureChoices.map((value) => ({ value, label: captureLabels[value] }))
 
-export function captureChoiceOf(value: string | undefined): CaptureChoice {
+function captureChoiceOf(value: string | undefined): CaptureChoice {
   return captureChoices.find((choice) => choice === value) ?? 'project_default'
 }
 
-export function captureChoicesOf({ trace, video, screenshots }: CaptureSettings): CaptureChoices {
+/** Follows the Project where nothing, or nothing known, is chosen. */
+export function captureChoicesOf({
+  trace,
+  video,
+  screenshots,
+}: Partial<CaptureSettings>): CaptureChoices {
   return {
     trace: captureChoiceOf(trace),
     video: captureChoiceOf(video),

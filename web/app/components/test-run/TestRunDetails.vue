@@ -102,7 +102,7 @@ const origins = computed(() => {
       </div>
       <div v-if="run.chatThreadId">
         <dt class="text-xs text-muted">Launched by the agent</dt>
-        <dd><QaAssetChatThread :thread-id="run.chatThreadId" /></dd>
+        <dd><ChatThreadReference :thread-id="run.chatThreadId" /></dd>
       </div>
     </dl>
     <TestRunRefs :run="run" />

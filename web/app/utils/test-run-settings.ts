@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { formErrors } from '~/api/api-error'
-import { captureChoices } from './run-preset'
+import { captureChoices, captureChoicesOf } from './run-preset'
 import {
   maxSlowMotionMilliseconds,
   maxTestRunFiles,
@@ -61,11 +61,7 @@ export function testRunSettingsOf(
     files: draft.files ?? [],
     tags: draft.tags ?? [],
     retries: Math.min(draft.retries ?? 0, maxTestRunRetries),
-    capture: draft.capture ?? {
-      trace: 'project_default',
-      video: 'project_default',
-      screenshots: 'project_default',
-    },
+    capture: draft.capture ?? captureChoicesOf({}),
   }
 }
 

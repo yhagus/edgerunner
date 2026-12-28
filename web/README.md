@@ -82,10 +82,11 @@ Sections are `general`, `administration`, `account` and `project`. `/` opens
 the first entry that the user may see. Write icons as literals: the build
 bundles the ones it finds in the sources.
 
-**Project tabs.** `pages/projects/[projectId].vue` loads the Project, frames it
-with `<AppPage>` and `<ProjectTabs />`, and renders its pages. A page in
-`pages/projects/[projectId]/` is a tab when it declares `section: 'project'`,
-so a new tab takes only its own file. The page has no `<AppPage>` of its own:
+**Project pages.** `pages/projects/[projectId].vue` loads the Project and renders its
+pages inside `<ProjectWorkspace>`: a sidebar with the pages and recent chats, a header,
+and the Repository Explorer docked beside the page. A page in
+`pages/projects/[projectId]/` is in that sidebar when it declares `section: 'project'`,
+so a new one takes only its own file. The page has no `<AppPage>` of its own:
 
 ```vue
 <script setup lang="ts">
@@ -99,8 +100,8 @@ const project = useProject()
 ```
 
 `useProject()` returns the open Project, already loaded, in these pages and
-their components. Tracked Repositories have `order: 60`. `/projects/<id>` opens
-the first tab that the user may see.
+their components. `/projects/<id>` opens the first page of the sidebar that the user
+may see.
 
 **Permissions.** Hide or disable write actions with
 `usePermissions().can('projects:create')`. Never check a role name:
@@ -132,8 +133,8 @@ const { data, error, status, refresh } = useAsyncData('git-credentials', () =>
 `<RequestError>` replaces content that did not load. A form saves with
 `useSaveForm({ open, errorMessages })`: it needs `<UForm ref="form">`, shows the messages
 of the API at their fields, and keeps the dialog open until the answer is there, once its
-`dialog` is bound to `<USlideover>` or `<UModal>`. `<ConfirmModal>` asks before a destructive
-action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
+`dialog` is bound to `<USlideover>` or `<UModal>`. `<ConfirmModal>` asks before an action
+that is hard to undo, with a red button unless it has `confirm-color="primary"`. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
 with unsaved text; `<LeavePageGuard>` asks the same for another reason. `<MarkdownEditor>` edits Markdown. The API refuses unknown
 fields, so send exactly what the request takes.
 
@@ -205,7 +206,8 @@ preview with `v-show` while `isHolder`. The screen gets every key of the holder,
 Tab and Escape, so `useScreenKeyboard` keeps one way out: Ctrl+Alt+Enter.
 Only the Test Run Owner can control a run: show cancelling, taking control and saving
 a Browser Auth State only with `run.canControl`, together with the permission and the
-status that the action needs. `testRunControlNote` tells everybody else whose run it is.
+status that the action needs. While a run is live, `testRunControlNote` tells everybody else
+whose it is; `<TestRunHeader>` shows it, so do not repeat it beside the preview.
 
 **Browser Auth States.** `<BrowserAuthStateSelect v-model :environment-id>` chooses one,
 and `useBrowserAuthStates` lists, saves and deletes them. After a deletion, a Test Run
@@ -213,7 +215,7 @@ or Run Preset has an empty ID with the old label: ask the user for another one, 
 none, and never start signed out without asking.
 
 **Private Chat Threads.** Usage, QA Assets, QA Findings and Test Runs are shared, but the
-API names a Chat Thread on them only to its creator. Show `<QaAssetChatThread>` when there
+API names a Chat Thread on them only to its creator. Show `<ChatThreadReference>` when there
 is an ID, and nothing in its place otherwise: nobody else may learn that there was one.
 `isPrivateArtifact` marks the transcript of the agent, which is no evidence for a QA Finding.
 

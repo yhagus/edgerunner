@@ -55,7 +55,7 @@ async function changePath(newPath: string | undefined) {
         :files-link="linkTo({ ref: commit.sha, path })"
       >
         <template v-if="commit.chatThreadId" #attribution>
-          <QaAssetChatThread :thread-id="commit.chatThreadId" />
+          <ChatThreadReference :thread-id="commit.chatThreadId" />
         </template>
         <template v-if="can('qa_assets:update')" #actions>
           <UTooltip text="Revert this commit">

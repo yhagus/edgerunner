@@ -10,13 +10,9 @@ import {
 } from './support/accounts'
 import type { Account } from './support/accounts'
 import { createChatThread } from './support/chats'
-import { createPrivateProject, shareProject } from './support/projects'
+import { createPrivateProject, memberRow, shareProject } from './support/projects'
 import { createTargetEnvironment } from './support/target-environments'
 import { expect, test } from './support/test'
-
-function memberRow(page: Page, name: string) {
-  return page.getByRole('list', { name: 'Members' }).getByRole('listitem').filter({ hasText: name })
-}
 
 function recipients(page: Page) {
   return page.getByRole('list', { name: 'Possible owners' }).getByRole('listitem')

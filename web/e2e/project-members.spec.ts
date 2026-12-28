@@ -1,11 +1,7 @@
 import type { Page } from '@playwright/test'
 import { createAccount, newAccount, roleAccounts } from './support/accounts'
-import { createPrivateProject, shareProject } from './support/projects'
+import { createPrivateProject, memberRow, shareProject } from './support/projects'
 import { expect, test } from './support/test'
-
-function memberRow(page: Page, name: string) {
-  return page.getByRole('list', { name: 'Members' }).getByRole('listitem').filter({ hasText: name })
-}
 
 function inviteDialog(page: Page) {
   return page.getByRole('dialog', { name: 'Invite a member' })
@@ -80,7 +76,9 @@ test('ends the access of a removed member until they are invited again', async (
   const confirmation = await openRemoval(page, 'Remy Removed')
   await expect(confirmation).toContainText('lose access to this Project at once')
   await expect(confirmation).toContainText('running chats and Test Runs stop')
-  await expect(confirmation).toContainText('Scheduled Runs are paused until somebody enables them')
+  await expect(confirmation).toContainText(
+    'Scheduled Runs are suspended until somebody enables them',
+  )
   await expect(confirmation).toContainText('is kept')
   await expect(confirmation).toContainText('invite them again')
   await confirmation.getByRole('button', { name: 'Remove' }).click()

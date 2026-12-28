@@ -1,7 +1,7 @@
 import type { LocationQuery } from 'vue-router'
 import type { BranchOverrides } from './branch-mapping'
 import { queryText, queryTexts } from './route-query'
-import { captureChoiceOf } from './run-preset'
+import { captureChoicesOf } from './run-preset'
 import type { CaptureChoices } from './run-preset'
 import { isLaunchMode, maxSlowMotionMilliseconds } from './test-run'
 import type { LaunchMode } from './test-run'
@@ -149,11 +149,11 @@ function isSlowMotion(milliseconds: number): boolean {
 }
 
 function captureOf(query: LocationQuery): CaptureChoices | undefined {
-  const capture = {
-    trace: captureChoiceOf(queryText(query.trace)),
-    video: captureChoiceOf(queryText(query.video)),
-    screenshots: captureChoiceOf(queryText(query.screenshots)),
-  }
+  const capture = captureChoicesOf({
+    trace: queryText(query.trace),
+    video: queryText(query.video),
+    screenshots: queryText(query.screenshots),
+  })
   const isDefault = Object.values(capture).every((choice) => choice === 'project_default')
   return isDefault ? undefined : capture
 }
