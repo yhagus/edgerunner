@@ -63,7 +63,7 @@ func TestLivePreviewShowsTheBrowserToWatch(t *testing.T) {
 	// The viewers are there before the browser is.
 	var screens []*support.Screen
 	opened := make(chan *support.Preview, 3)
-	accounts := []support.Account{p.api.SignIn(t, biz.RoleViewer), p.api.SignIn(t, biz.RoleQAEngineer), p.api.SignIn(t, biz.RoleAdmin)}
+	accounts := []support.Account{p.member(t, p.api.SignIn(t, biz.RoleViewer)), p.api.SignIn(t, biz.RoleQAEngineer), p.api.SignIn(t, biz.RoleAdmin)}
 	for _, account := range accounts {
 		opened <- p.api.OpenPreview(t, p.path(run), account)
 	}
@@ -159,7 +159,7 @@ func TestLivePreviewEndsWithTheRun(t *testing.T) {
 			t.Parallel()
 			p := newPreviewStage(t)
 			p.stack.ScriptRunner(t, fake.Script{Playwright: append([]fake.Step{paint("#ff0000")}, c.script...)})
-			account := p.api.NewAccount(t, biz.RoleViewer)
+			account := p.member(t, p.api.NewAccount(t, biz.RoleViewer))
 			run := p.launch(t, map[string]any{"mode": "ui_live"})
 			screen := support.WatchScreen(t, p.api.OpenPreview(t, p.path(run), account))
 			screen.Await(t, "red", support.Shows(1, 1, red))
@@ -179,7 +179,7 @@ func TestLivePreviewAccess(t *testing.T) {
 		map[string]any{"targetEnvironmentId": p.id, "mode": "ui_live", "slowMotionMs": 60_000}).WantError(t, 400, "VALIDATION_FAILED")
 	run, headless := p.launch(t, map[string]any{"mode": "ui_live"}), p.launch(t, map[string]any{"mode": "ui_headless"})
 	p.awaitPreview(t, run, "live")
-	viewer := p.api.SignIn(t, biz.RoleViewer)
+	viewer := p.member(t, p.api.SignIn(t, biz.RoleViewer))
 	if headless.Preview != "none" {
 		t.Errorf("preview of a headless run = %q", headless.Preview)
 	}

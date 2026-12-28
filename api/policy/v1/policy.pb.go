@@ -22,6 +22,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ProjectSource says how an operation names the Project it works on. The
+// caller's access to that Project is checked before the operation runs.
+type ProjectSource int32
+
+const (
+	// With the project_id of the request. An operation without that field is
+	// refused if its permission is about what belongs to a Project.
+	ProjectSource_PROJECT_SOURCE_UNSPECIFIED ProjectSource = 0
+	// With the id of the request, which is that of the Project itself.
+	ProjectSource_PROJECT_SOURCE_ID ProjectSource = 1
+	// Not at all: the operation applies the caller's access to Projects itself.
+	ProjectSource_PROJECT_SOURCE_OPERATION ProjectSource = 2
+)
+
+// Enum value maps for ProjectSource.
+var (
+	ProjectSource_name = map[int32]string{
+		0: "PROJECT_SOURCE_UNSPECIFIED",
+		1: "PROJECT_SOURCE_ID",
+		2: "PROJECT_SOURCE_OPERATION",
+	}
+	ProjectSource_value = map[string]int32{
+		"PROJECT_SOURCE_UNSPECIFIED": 0,
+		"PROJECT_SOURCE_ID":          1,
+		"PROJECT_SOURCE_OPERATION":   2,
+	}
+)
+
+func (x ProjectSource) Enum() *ProjectSource {
+	p := new(ProjectSource)
+	*p = x
+	return p
+}
+
+func (x ProjectSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProjectSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_api_policy_v1_policy_proto_enumTypes[0].Descriptor()
+}
+
+func (ProjectSource) Type() protoreflect.EnumType {
+	return &file_api_policy_v1_policy_proto_enumTypes[0]
+}
+
+func (x ProjectSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProjectSource.Descriptor instead.
+func (ProjectSource) EnumDescriptor() ([]byte, []int) {
+	return file_api_policy_v1_policy_proto_rawDescGZIP(), []int{0}
+}
+
 type Access struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Requirement:
@@ -29,7 +84,9 @@ type Access struct {
 	//	*Access_Public
 	//	*Access_Authenticated
 	//	*Access_Permission
-	Requirement   isAccess_Requirement `protobuf_oneof:"requirement"`
+	Requirement isAccess_Requirement `protobuf_oneof:"requirement"`
+	// Which Project a permission has to hold in.
+	Project       ProjectSource `protobuf:"varint,4,opt,name=project,proto3,enum=api.policy.v1.ProjectSource" json:"project,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -98,6 +155,13 @@ func (x *Access) GetPermission() string {
 	return ""
 }
 
+func (x *Access) GetProject() ProjectSource {
+	if x != nil {
+		return x.Project
+	}
+	return ProjectSource_PROJECT_SOURCE_UNSPECIFIED
+}
+
 type isAccess_Requirement interface {
 	isAccess_Requirement()
 }
@@ -157,14 +221,19 @@ var File_api_policy_v1_policy_proto protoreflect.FileDescriptor
 
 const file_api_policy_v1_policy_proto_rawDesc = "" +
 	"\n" +
-	"\x1aapi/policy/v1/policy.proto\x12\rapi.policy.v1\x1a google/protobuf/descriptor.proto\"{\n" +
+	"\x1aapi/policy/v1/policy.proto\x12\rapi.policy.v1\x1a google/protobuf/descriptor.proto\"\xb3\x01\n" +
 	"\x06Access\x12\x18\n" +
 	"\x06public\x18\x01 \x01(\bH\x00R\x06public\x12&\n" +
 	"\rauthenticated\x18\x02 \x01(\bH\x00R\rauthenticated\x12 \n" +
 	"\n" +
 	"permission\x18\x03 \x01(\tH\x00R\n" +
-	"permissionB\r\n" +
-	"\vrequirement:O\n" +
+	"permission\x126\n" +
+	"\aproject\x18\x04 \x01(\x0e2\x1c.api.policy.v1.ProjectSourceR\aprojectB\r\n" +
+	"\vrequirement*d\n" +
+	"\rProjectSource\x12\x1e\n" +
+	"\x1aPROJECT_SOURCE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11PROJECT_SOURCE_ID\x10\x01\x12\x1c\n" +
+	"\x18PROJECT_SOURCE_OPERATION\x10\x02:O\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\v2\x15.api.policy.v1.AccessR\x06access:G\n" +
 	"\x0esuccess_status\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\x05R\rsuccessStatusB\x18Z\x16api/policy/v1;policyv1b\x06proto3"
 
@@ -180,20 +249,23 @@ func file_api_policy_v1_policy_proto_rawDescGZIP() []byte {
 	return file_api_policy_v1_policy_proto_rawDescData
 }
 
+var file_api_policy_v1_policy_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_api_policy_v1_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_api_policy_v1_policy_proto_goTypes = []any{
-	(*Access)(nil),                     // 0: api.policy.v1.Access
-	(*descriptorpb.MethodOptions)(nil), // 1: google.protobuf.MethodOptions
+	(ProjectSource)(0),                 // 0: api.policy.v1.ProjectSource
+	(*Access)(nil),                     // 1: api.policy.v1.Access
+	(*descriptorpb.MethodOptions)(nil), // 2: google.protobuf.MethodOptions
 }
 var file_api_policy_v1_policy_proto_depIdxs = []int32{
-	1, // 0: api.policy.v1.access:extendee -> google.protobuf.MethodOptions
-	1, // 1: api.policy.v1.success_status:extendee -> google.protobuf.MethodOptions
-	0, // 2: api.policy.v1.access:type_name -> api.policy.v1.Access
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	2, // [2:3] is the sub-list for extension type_name
-	0, // [0:2] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0, // 0: api.policy.v1.Access.project:type_name -> api.policy.v1.ProjectSource
+	2, // 1: api.policy.v1.access:extendee -> google.protobuf.MethodOptions
+	2, // 2: api.policy.v1.success_status:extendee -> google.protobuf.MethodOptions
+	1, // 3: api.policy.v1.access:type_name -> api.policy.v1.Access
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	3, // [3:4] is the sub-list for extension type_name
+	1, // [1:3] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_api_policy_v1_policy_proto_init() }
@@ -211,13 +283,14 @@ func file_api_policy_v1_policy_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_policy_v1_policy_proto_rawDesc), len(file_api_policy_v1_policy_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   1,
 			NumExtensions: 2,
 			NumServices:   0,
 		},
 		GoTypes:           file_api_policy_v1_policy_proto_goTypes,
 		DependencyIndexes: file_api_policy_v1_policy_proto_depIdxs,
+		EnumInfos:         file_api_policy_v1_policy_proto_enumTypes,
 		MessageInfos:      file_api_policy_v1_policy_proto_msgTypes,
 		ExtensionInfos:    file_api_policy_v1_policy_proto_extTypes,
 	}.Build()

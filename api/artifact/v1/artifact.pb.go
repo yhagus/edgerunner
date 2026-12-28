@@ -131,9 +131,9 @@ const file_api_artifact_v1_artifact_proto_rawDesc = "" +
 	"\x1aCreateArtifactLinkResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\xbe\x01\n" +
-	"\x0fArtifactService\x12\xaa\x01\n" +
-	"\x12CreateArtifactLink\x12*.api.artifact.v1.CreateArtifactLinkRequest\x1a+.api.artifact.v1.CreateArtifactLinkResponse\";\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/artifacts/{id}/linksB\x1cZ\x1aapi/artifact/v1;artifactv1b\x06proto3"
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\xc0\x01\n" +
+	"\x0fArtifactService\x12\xac\x01\n" +
+	"\x12CreateArtifactLink\x12*.api.artifact.v1.CreateArtifactLinkRequest\x1a+.api.artifact.v1.CreateArtifactLinkResponse\"=\xca\xf3\x18\x12 \x02\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/artifacts/{id}/linksB\x1cZ\x1aapi/artifact/v1;artifactv1b\x06proto3"
 
 var (
 	file_api_artifact_v1_artifact_proto_rawDescOnce sync.Once

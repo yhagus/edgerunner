@@ -35,6 +35,7 @@ func TestProjectLifecycle(t *testing.T) {
 		t.Errorf("HEAD of the QA Asset repository = %q, want refs/heads/main", got)
 	}
 
+	srv.Share(t, created.ID, viewer)
 	path := "/api/v1/projects/" + created.ID
 	srv.Do(t, "PATCH", path, engineer.AccessToken, map[string]string{"slug": "rights", "description": ""}).Want(t, 200, nil)
 	want.Slug, want.Description = "rights", ""

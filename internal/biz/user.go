@@ -45,6 +45,11 @@ type Profile struct {
 // May reports whether the user has permission.
 func (p Profile) May(permission string) bool { return slices.Contains(p.Permissions, permission) }
 
+// Administrator reports whether the user has the system role of administrators.
+func (p Profile) Administrator() bool {
+	return slices.ContainsFunc(p.Roles, func(r Role) bool { return r.IsSystem && r.Name == RoleAdmin })
+}
+
 // SessionDenier ends sessions, as AuthUsecase does.
 type SessionDenier interface {
 	Deny(ctx context.Context, sessionID string) error

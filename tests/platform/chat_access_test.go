@@ -134,7 +134,7 @@ func TestManageChatThreads(t *testing.T) {
 	c := newChatStage(t, stack, stack.Start(t))
 	since := support.AuditClock()
 	first, second, third := c.thread(t), c.thread(t), c.thread(t)
-	viewer := c.srv.SignIn(t, biz.RoleViewer)
+	viewer := c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 
 	stream := c.watch(t, first.ID, viewer, "")
 	c.srv.Do(t, "PATCH", c.threads()+"/"+first.ID, c.account.AccessToken, map[string]any{"title": "  Login review "}).Want(t, 200, &first)

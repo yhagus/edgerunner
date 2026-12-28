@@ -57,7 +57,7 @@ func TestRepositoryExplorer(t *testing.T) {
 	tr := newTracker(t, stack.Start(t))
 	repo := tr.register(t, "Web", remote.URL, "").ID
 	tr.await(t, repo, syncedAt(second))
-	tr.account = tr.srv.SignIn(t, biz.RoleViewer)
+	tr.account = tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 
 	var branches, tags explorerRefs
 	tr.explore(t, repo, "branches").Want(t, 200, &branches)
@@ -206,7 +206,7 @@ func TestRepositoryExplorerConcurrency(t *testing.T) {
 		for _, branch := range branches {
 			for _, role := range []string{biz.RoleViewer, biz.RoleQAEngineer} {
 				user := tr
-				user.account = tr.srv.SignIn(t, role)
+				user.account = tr.member(t, tr.srv.SignIn(t, role))
 				t.Run(role+" on "+branch, func(t *testing.T) {
 					t.Parallel()
 					for range 5 {

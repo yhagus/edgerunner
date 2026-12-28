@@ -51,6 +51,14 @@ func newStage(t *testing.T, webURL, apiURL string, allowed []protocol.Destinatio
 	return s
 }
 
+// member shares the Project with a new Login Session of the account with role.
+func (s stage) member(t *testing.T, role string) support.Account {
+	t.Helper()
+	account := s.api.SignIn(t, role)
+	s.api.Share(t, strings.TrimPrefix(s.project, "/api/v1/projects/"), account)
+	return account
+}
+
 // call sends a request about the Project and requires its status.
 func (s stage) call(t *testing.T, method, path string, body any, status int, out any) {
 	t.Helper()

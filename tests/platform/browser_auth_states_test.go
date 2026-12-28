@@ -83,7 +83,7 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	p.awaitInput(t, "the password", contains(fake.Input{Key: 'p'}, fake.Input{Key: 'e'}))
 
 	// Only the holder can save what they signed in to.
-	other := p.api.SignIn(t, biz.RoleAdmin)
+	other := p.member(t, p.api.SignIn(t, biz.RoleAdmin))
 	p.save(t, run, other, map[string]any{"label": "theirs"}).WantError(t, 409, "TAKEOVER_HELD")
 	p.save(t, run, other, map[string]any{"label": "theirs", "takeoverId": held.TakeoverID}).WantError(t, 409, "TAKEOVER_LOST")
 	var saved authState
@@ -102,7 +102,7 @@ func TestBrowserAuthStateSignsTestRunsIn(t *testing.T) {
 	p.stack.SignalRunner(t, "saved")
 	p.awaitRun(t, run.ID, finished)
 
-	viewerAccount := p.api.SignIn(t, biz.RoleViewer)
+	viewerAccount := p.member(t, p.api.SignIn(t, biz.RoleViewer))
 	listed := p.api.Do(t, "GET", p.authStatesPath(), viewerAccount.AccessToken, nil)
 	if states := p.authStates(t, viewerAccount); len(states) != 1 || states[0].ID != saved.ID || strings.Contains(string(listed.Body), "session-cookie") {
 		t.Errorf("states = %s", listed.Body)
@@ -179,7 +179,7 @@ func TestBrowserAuthStateBelongsToItsEnvironment(t *testing.T) {
 	p.stack.ScriptRunner(t, fake.Script{Match: "live.spec.ts", Playwright: []fake.Step{paint("#ff0000"), {Hang: fake.HangUntilCancelled}}})
 	p.createAsset(t, "tests/browser/live.spec.ts")
 	run := p.awaitPreview(t, p.launch(t, map[string]any{"mode": "ui_live", "files": []string{"tests/browser/live.spec.ts"}}), "live")
-	by, onlooker := p.api.SignIn(t, biz.RoleQAEngineer), p.api.SignIn(t, biz.RoleViewer)
+	by, onlooker := p.api.SignIn(t, biz.RoleQAEngineer), p.member(t, p.api.SignIn(t, biz.RoleViewer))
 	for _, body := range []map[string]any{{"label": ""}, {"label": " x"}, {"label": strings.Repeat("x", 101)}, {"label": "a\nb"}, {}} {
 		p.save(t, run, by, body).WantError(t, 400, "VALIDATION_FAILED")
 	}

@@ -56,13 +56,17 @@ func TestChatTurnUsesCurrentPermissions(t *testing.T) {
 	srv := stack.Start(t, "api")
 	c := newChatStage(t, stack, srv)
 	leaver, admin := srv.NewAccount(t, biz.RoleQAEngineer), srv.SignIn(t, biz.RoleAdmin)
+	removed := srv.NewAccount(t, biz.RoleQAEngineer)
+	srv.Share(t, c.project.ID, leaver, removed)
 	other := createProfile(t, srv, sharedProfiles, admin, profileInput(stack, "Other", "chat-other-gateway-value"))
 
 	deactivated := c.send(t, c.thread(t).ID, leaver, "Too late")
+	uninvited := c.send(t, c.thread(t).ID, removed, "Not any more")
 	var withoutProfile chatTurn
 	c.post(t, c.thread(t).ID, c.account, "No profile", map[string]any{"authProfileId": other.ID}).Want(t, 201, &withoutProfile)
 	cancelled := c.send(t, c.thread(t).ID, c.account, "Never mind")
 	srv.Do(t, "POST", "/api/v1/users/"+leaver.ID+"/deactivate", admin.AccessToken, nil).Want(t, 200, nil)
+	srv.Unshare(t, c.project.ID, removed)
 	srv.Do(t, "DELETE", sharedProfiles+"/"+other.ID, admin.AccessToken, nil).Want(t, 204, nil)
 	var ended chatTurn
 	srv.Do(t, "POST", c.threads()+"/"+cancelled.ThreadID+"/cancel", c.account.AccessToken, nil).Want(t, 200, &ended)
@@ -72,6 +76,7 @@ func TestChatTurnUsesCurrentPermissions(t *testing.T) {
 
 	stack.Start(t, "worker")
 	wantFailure(t, c.await(t, deactivated, chatTurn.ended), "failed", "NOT_ALLOWED")
+	wantFailure(t, c.await(t, uninvited, chatTurn.ended), "failed", "NOT_ALLOWED")
 	wantFailure(t, c.await(t, withoutProfile, chatTurn.ended), "failed", "AUTH_PROFILE_UNAVAILABLE")
 	if after := c.ask(t, cancelled.ThreadID, c.account, "This instead"); after.Status != "completed" || after.Number != 2 {
 		t.Errorf("turn after the cancelled one = %+v", after)
@@ -291,7 +296,7 @@ func TestChatSaysThatAConversationWasNotSaved(t *testing.T) {
 		return chatItem{Type: "notice", Notice: "conversation_not_saved", Text: lost + next}
 	}
 
-	thread, watcher := c.thread(t), c.srv.SignIn(t, biz.RoleViewer)
+	thread, watcher := c.thread(t), c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 	c.ask(t, thread.ID, c.account, "Remember seven")
 	live := c.watch(t, thread.ID, watcher, "")
 	crashed := c.send(t, thread.ID, c.account, "Crash")

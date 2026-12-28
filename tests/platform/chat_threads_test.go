@@ -260,7 +260,7 @@ func TestChatTurnStreamsAndStays(t *testing.T) {
 		{Tool: &fake.Tool{Name: "list_env_secret_names"}},
 		{Text: "Two cases are missing."},
 	}})
-	watcher := c.srv.SignIn(t, biz.RoleViewer)
+	watcher := c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 
 	thread := c.thread(t)
 	early := c.watch(t, thread.ID, watcher, "")
@@ -317,7 +317,7 @@ func TestChatThreadContinuesForAnotherUser(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	c := newChatStage(t, stack, stack.Start(t))
-	colleague := c.srv.NewAccount(t, biz.RoleQAEngineer)
+	colleague := c.member(t, c.srv.NewAccount(t, biz.RoleQAEngineer))
 	for user, instructions := range map[support.Account]string{c.account: "Answer in Dutch.", colleague: "Answer in Indonesian."} {
 		c.srv.Do(t, "PATCH", agentProfilePath, user.AccessToken, map[string]any{"instructions": instructions}).Want(t, 200, nil)
 	}
@@ -403,7 +403,7 @@ func TestChatThreadHasOneActiveTurn(t *testing.T) {
 	c := newChatStage(t, stack, stack.Start(t))
 	stack.ScriptRunner(t, fake.Script{Match: "Never stop", Turn: []fake.Step{
 		{Write: &fake.File{Path: "tests/api/half.spec.ts", Content: "// half\n"}}, {Text: "Working"}, {Hang: fake.HangUntilCancelled}}})
-	colleague, watcher := c.srv.NewAccount(t, biz.RoleQAEngineer), c.srv.SignIn(t, biz.RoleViewer)
+	colleague, watcher := c.member(t, c.srv.NewAccount(t, biz.RoleQAEngineer)), c.member(t, c.srv.SignIn(t, biz.RoleViewer))
 
 	thread := c.thread(t)
 	running := c.send(t, thread.ID, c.account, "Never stop")

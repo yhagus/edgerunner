@@ -301,7 +301,7 @@ type TestRunUsecase struct {
 	AuthStates        BrowserAuthStateUsecase
 	AuthStateRequests AuthStateRequests
 	Artifacts         *ArtifactStore
-	Users             ProfileReader
+	Users             ProjectAccessReader
 	Worker            TestRunWorker
 	Audit             *Auditor
 	Logger            *slog.Logger
@@ -339,7 +339,7 @@ func (uc TestRunUsecase) Create(ctx context.Context, in NewTestRun) (_ TestRun, 
 		return TestRun{}, err
 	}
 	if in.Selection.AuthStateID != "" {
-		user, err := uc.Users.Profile(ctx, in.LaunchedBy)
+		user, err := ProjectProfile(ctx, uc.Users, in.ProjectID, in.LaunchedBy)
 		if errors.Is(err, NotFound) || err == nil && !user.May(PermissionUseAuthState) {
 			return TestRun{}, Forbidden
 		}

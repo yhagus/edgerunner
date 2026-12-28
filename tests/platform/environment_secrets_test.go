@@ -54,7 +54,7 @@ func TestEnvironmentSecretsAreWriteOnly(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
-	viewer := tr.srv.SignIn(t, biz.RoleViewer)
+	viewer := tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 	dev, stg := tr.environment(t, "dev"), tr.environment(t, "stg")
 	const first, rotated, padded, staging = "first-Passw0rd-value", "rotated-Passw0rd-value", " line one\nline-two \"${HOME}\" ", "staging-Passw0rd-value"
 	stack.KeepSecret(first, rotated, "line-two", staging)

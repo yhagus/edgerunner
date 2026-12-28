@@ -107,7 +107,7 @@
     },
     {
       "name": "UsageService",
-      "description": "UsageService reports what the turns of all Chat Threads consumed. Every turn\nthat a worker started counts, however it ended. Usage stays when the turn,\nits Chat Thread, Project or user is deleted."
+      "description": "UsageService reports what the turns of all Chat Threads consumed. Every turn\nthat a worker started counts, however it ended. Usage stays when the turn,\nits Chat Thread, Project or user is deleted. Callers get the usage of the\nProjects that they own or are a member of; administrators get all of it."
     }
   ],
   "consumes": [
@@ -1465,6 +1465,7 @@
     },
     "/api/v1/projects": {
       "get": {
+        "summary": "ListProjects returns the Projects that the caller owns or is a member of,\nalso to administrators.",
         "operationId": "ProjectService_ListProjects",
         "responses": {
           "200": {
@@ -1485,7 +1486,7 @@
         ]
       },
       "post": {
-        "summary": "CreateProject also creates the Project's internal QA Asset repository.",
+        "summary": "CreateProject makes the caller the owner of a private Project. It also\ncreates the Project's internal QA Asset repository.",
         "operationId": "ProjectService_CreateProject",
         "responses": {
           "200": {
@@ -1518,6 +1519,7 @@
     },
     "/api/v1/projects/{id}": {
       "get": {
+        "summary": "GetProject also lets administrators inspect the Projects of others.",
         "operationId": "ProjectService_GetProject",
         "responses": {
           "200": {
@@ -8531,6 +8533,23 @@
         }
       }
     },
+    "v1ProjectAccess": {
+      "type": "object",
+      "properties": {
+        "relationship": {
+          "type": "string",
+          "description": "owner, member, or administrator for one whom the Project is not shared with."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The permissions of the caller's roles that hold in this Project. An\nadministrator outside it can only read, and no Chat Threads."
+        }
+      },
+      "description": "ProjectAccess is what the caller may do in a Project."
+    },
     "v1ProjectView": {
       "type": "object",
       "properties": {
@@ -8553,6 +8572,13 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "owner": {
+          "$ref": "#/definitions/v1UserRef",
+          "description": "null until an administrator assigns the Project to somebody, for example\nbecause the account of its owner was deleted."
+        },
+        "access": {
+          "$ref": "#/definitions/v1ProjectAccess"
         }
       }
     },
@@ -10050,7 +10076,7 @@
         },
         "name": {
           "type": "string",
-          "description": "The name of the Project or user, or the title of the Chat Thread. Empty\nwhen it was deleted, for a thread without a title, and for callers without\nprojects:read or chat_threads:read respectively."
+          "description": "The name of the Project or user, or the title of the Chat Thread. Empty\nwhen it was deleted, for a thread without a title, and for callers without\nprojects:read or chat_threads:read respectively. Administrators do not get\nthe titles of Projects that are not shared with them."
         },
         "deleted": {
           "type": "boolean"

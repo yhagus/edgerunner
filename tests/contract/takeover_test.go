@@ -151,7 +151,7 @@ test('knows me', async ({ request }) => {
 	path := s.project + "/test-runs/" + run.ID
 	preview := s.api.OpenPreview(t, path, s.engineer)
 	screen := support.WatchScreen(t, preview)
-	other := support.WatchScreen(t, s.api.OpenPreview(t, path, s.api.SignIn(t, biz.RoleAdmin)))
+	other := support.WatchScreen(t, s.api.OpenPreview(t, path, s.member(t, biz.RoleAdmin)))
 	screen.Await(t, "the login", showsLogin)
 	time.Sleep(time.Second) // The click on "Buy" waits by now.
 

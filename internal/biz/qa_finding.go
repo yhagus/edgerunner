@@ -167,7 +167,7 @@ type QAFindingRepo interface {
 	TestRun(ctx context.Context, projectID, id string) (TestRun, error)
 	TargetEnvironments(ctx context.Context, projectID, id string) ([]TargetEnvironment, error)
 	TrackedRepositories(ctx context.Context, projectID, id string) ([]TrackedRepository, error)
-	Profile(ctx context.Context, userID string) (Profile, error)
+	ProjectAccessReader
 }
 
 // QAFindingUsecase manages the QA Findings of a Project.

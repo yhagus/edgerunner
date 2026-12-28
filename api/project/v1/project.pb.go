@@ -8,6 +8,7 @@ package projectv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "edgerunner/api/common/v1"
 	_ "edgerunner/api/policy/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -26,13 +27,17 @@ const (
 )
 
 type ProjectView struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Slug          string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug        string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// null until an administrator assigns the Project to somebody, for example
+	// because the account of its owner was deleted.
+	Owner         *v1.UserRef    `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
+	Access        *ProjectAccess `protobuf:"bytes,8,opt,name=access,proto3" json:"access,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -109,6 +114,76 @@ func (x *ProjectView) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ProjectView) GetOwner() *v1.UserRef {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *ProjectView) GetAccess() *ProjectAccess {
+	if x != nil {
+		return x.Access
+	}
+	return nil
+}
+
+// ProjectAccess is what the caller may do in a Project.
+type ProjectAccess struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// owner, member, or administrator for one whom the Project is not shared with.
+	Relationship string `protobuf:"bytes,1,opt,name=relationship,proto3" json:"relationship,omitempty"`
+	// The permissions of the caller's roles that hold in this Project. An
+	// administrator outside it can only read, and no Chat Threads.
+	Permissions   []string `protobuf:"bytes,2,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectAccess) Reset() {
+	*x = ProjectAccess{}
+	mi := &file_api_project_v1_project_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectAccess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectAccess) ProtoMessage() {}
+
+func (x *ProjectAccess) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectAccess.ProtoReflect.Descriptor instead.
+func (*ProjectAccess) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProjectAccess) GetRelationship() string {
+	if x != nil {
+		return x.Relationship
+	}
+	return ""
+}
+
+func (x *ProjectAccess) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
 type ListProjectsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -117,7 +192,7 @@ type ListProjectsRequest struct {
 
 func (x *ListProjectsRequest) Reset() {
 	*x = ListProjectsRequest{}
-	mi := &file_api_project_v1_project_proto_msgTypes[1]
+	mi := &file_api_project_v1_project_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -129,7 +204,7 @@ func (x *ListProjectsRequest) String() string {
 func (*ListProjectsRequest) ProtoMessage() {}
 
 func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[1]
+	mi := &file_api_project_v1_project_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -142,7 +217,7 @@ func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{1}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{2}
 }
 
 type ListProjectsResponse struct {
@@ -154,7 +229,7 @@ type ListProjectsResponse struct {
 
 func (x *ListProjectsResponse) Reset() {
 	*x = ListProjectsResponse{}
-	mi := &file_api_project_v1_project_proto_msgTypes[2]
+	mi := &file_api_project_v1_project_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -166,7 +241,7 @@ func (x *ListProjectsResponse) String() string {
 func (*ListProjectsResponse) ProtoMessage() {}
 
 func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[2]
+	mi := &file_api_project_v1_project_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -179,7 +254,7 @@ func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListProjectsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListProjectsResponse) GetItems() []*ProjectView {
@@ -198,7 +273,7 @@ type GetProjectRequest struct {
 
 func (x *GetProjectRequest) Reset() {
 	*x = GetProjectRequest{}
-	mi := &file_api_project_v1_project_proto_msgTypes[3]
+	mi := &file_api_project_v1_project_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -210,7 +285,7 @@ func (x *GetProjectRequest) String() string {
 func (*GetProjectRequest) ProtoMessage() {}
 
 func (x *GetProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[3]
+	mi := &file_api_project_v1_project_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -223,7 +298,7 @@ func (x *GetProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProjectRequest.ProtoReflect.Descriptor instead.
 func (*GetProjectRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetProjectRequest) GetId() string {
@@ -245,7 +320,7 @@ type CreateProjectRequest struct {
 
 func (x *CreateProjectRequest) Reset() {
 	*x = CreateProjectRequest{}
-	mi := &file_api_project_v1_project_proto_msgTypes[4]
+	mi := &file_api_project_v1_project_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -257,7 +332,7 @@ func (x *CreateProjectRequest) String() string {
 func (*CreateProjectRequest) ProtoMessage() {}
 
 func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[4]
+	mi := &file_api_project_v1_project_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -270,7 +345,7 @@ func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProjectRequest.ProtoReflect.Descriptor instead.
 func (*CreateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateProjectRequest) GetSlug() string {
@@ -306,7 +381,7 @@ type UpdateProjectRequest struct {
 
 func (x *UpdateProjectRequest) Reset() {
 	*x = UpdateProjectRequest{}
-	mi := &file_api_project_v1_project_proto_msgTypes[5]
+	mi := &file_api_project_v1_project_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -318,7 +393,7 @@ func (x *UpdateProjectRequest) String() string {
 func (*UpdateProjectRequest) ProtoMessage() {}
 
 func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[5]
+	mi := &file_api_project_v1_project_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -331,7 +406,7 @@ func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProjectRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateProjectRequest) GetId() string {
@@ -371,7 +446,7 @@ type DeleteProjectRequest struct {
 
 func (x *DeleteProjectRequest) Reset() {
 	*x = DeleteProjectRequest{}
-	mi := &file_api_project_v1_project_proto_msgTypes[6]
+	mi := &file_api_project_v1_project_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -383,7 +458,7 @@ func (x *DeleteProjectRequest) String() string {
 func (*DeleteProjectRequest) ProtoMessage() {}
 
 func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[6]
+	mi := &file_api_project_v1_project_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -396,7 +471,7 @@ func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProjectRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteProjectRequest) GetId() string {
@@ -414,7 +489,7 @@ type DeleteProjectResponse struct {
 
 func (x *DeleteProjectResponse) Reset() {
 	*x = DeleteProjectResponse{}
-	mi := &file_api_project_v1_project_proto_msgTypes[7]
+	mi := &file_api_project_v1_project_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +501,7 @@ func (x *DeleteProjectResponse) String() string {
 func (*DeleteProjectResponse) ProtoMessage() {}
 
 func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[7]
+	mi := &file_api_project_v1_project_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,14 +514,14 @@ func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProjectResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{8}
 }
 
 var File_api_project_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/project/v1/project.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\x01\n" +
+	"\x1capi/project/v1/project.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc2\x02\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x12\n" +
@@ -455,7 +530,12 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x15\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12,\n" +
+	"\x05owner\x18\a \x01(\v2\x16.api.common.v1.UserRefR\x05owner\x125\n" +
+	"\x06access\x18\b \x01(\v2\x1d.api.project.v1.ProjectAccessR\x06access\"U\n" +
+	"\rProjectAccess\x12\"\n" +
+	"\frelationship\x18\x01 \x01(\tR\frelationship\x12 \n" +
+	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"\x15\n" +
 	"\x13ListProjectsRequest\"I\n" +
 	"\x14ListProjectsResponse\x121\n" +
 	"\x05items\x18\x01 \x03(\v2\x1b.api.project.v1.ProjectViewR\x05items\"#\n" +
@@ -475,14 +555,14 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	"\f_description\"&\n" +
 	"\x14DeleteProjectRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15DeleteProjectResponse2\xbf\x05\n" +
-	"\x0eProjectService\x12\x86\x01\n" +
-	"\fListProjects\x12#.api.project.v1.ListProjectsRequest\x1a$.api.project.v1.ListProjectsResponse\"+\xca\xf3\x18\x0f\x1a\rprojects:read\x82\xd3\xe4\x93\x02\x12\x12\x10/api/v1/projects\x12~\n" +
+	"\x15DeleteProjectResponse2\xca\x05\n" +
+	"\x0eProjectService\x12\x88\x01\n" +
+	"\fListProjects\x12#.api.project.v1.ListProjectsRequest\x1a$.api.project.v1.ListProjectsResponse\"-\xca\xf3\x18\x11 \x02\x1a\rprojects:read\x82\xd3\xe4\x93\x02\x12\x12\x10/api/v1/projects\x12\x80\x01\n" +
 	"\n" +
-	"GetProject\x12!.api.project.v1.GetProjectRequest\x1a\x1b.api.project.v1.ProjectView\"0\xca\xf3\x18\x0f\x1a\rprojects:read\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/projects/{id}\x12\x84\x01\n" +
-	"\rCreateProject\x12$.api.project.v1.CreateProjectRequest\x1a\x1b.api.project.v1.ProjectView\"0\xca\xf3\x18\x11\x1a\x0fprojects:create\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/api/v1/projects\x12\x89\x01\n" +
-	"\rUpdateProject\x12$.api.project.v1.UpdateProjectRequest\x1a\x1b.api.project.v1.ProjectView\"5\xca\xf3\x18\x11\x1a\x0fprojects:update\x82\xd3\xe4\x93\x02\x1a:\x01*2\x15/api/v1/projects/{id}\x12\x90\x01\n" +
-	"\rDeleteProject\x12$.api.project.v1.DeleteProjectRequest\x1a%.api.project.v1.DeleteProjectResponse\"2\xca\xf3\x18\x11\x1a\x0fprojects:delete\x82\xd3\xe4\x93\x02\x17*\x15/api/v1/projects/{id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"GetProject\x12!.api.project.v1.GetProjectRequest\x1a\x1b.api.project.v1.ProjectView\"2\xca\xf3\x18\x11 \x01\x1a\rprojects:read\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/projects/{id}\x12\x86\x01\n" +
+	"\rCreateProject\x12$.api.project.v1.CreateProjectRequest\x1a\x1b.api.project.v1.ProjectView\"2\xca\xf3\x18\x13 \x02\x1a\x0fprojects:create\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/api/v1/projects\x12\x8b\x01\n" +
+	"\rUpdateProject\x12$.api.project.v1.UpdateProjectRequest\x1a\x1b.api.project.v1.ProjectView\"7\xca\xf3\x18\x13 \x01\x1a\x0fprojects:update\x82\xd3\xe4\x93\x02\x1a:\x01*2\x15/api/v1/projects/{id}\x12\x92\x01\n" +
+	"\rDeleteProject\x12$.api.project.v1.DeleteProjectRequest\x1a%.api.project.v1.DeleteProjectResponse\"4\xca\xf3\x18\x13 \x01\x1a\x0fprojects:delete\x82\xd3\xe4\x93\x02\x17*\x15/api/v1/projects/{id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_project_proto_rawDescOnce sync.Once
@@ -496,37 +576,41 @@ func file_api_project_v1_project_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_project_proto_rawDescData
 }
 
-var file_api_project_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_api_project_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_api_project_v1_project_proto_goTypes = []any{
 	(*ProjectView)(nil),           // 0: api.project.v1.ProjectView
-	(*ListProjectsRequest)(nil),   // 1: api.project.v1.ListProjectsRequest
-	(*ListProjectsResponse)(nil),  // 2: api.project.v1.ListProjectsResponse
-	(*GetProjectRequest)(nil),     // 3: api.project.v1.GetProjectRequest
-	(*CreateProjectRequest)(nil),  // 4: api.project.v1.CreateProjectRequest
-	(*UpdateProjectRequest)(nil),  // 5: api.project.v1.UpdateProjectRequest
-	(*DeleteProjectRequest)(nil),  // 6: api.project.v1.DeleteProjectRequest
-	(*DeleteProjectResponse)(nil), // 7: api.project.v1.DeleteProjectResponse
-	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(*ProjectAccess)(nil),         // 1: api.project.v1.ProjectAccess
+	(*ListProjectsRequest)(nil),   // 2: api.project.v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),  // 3: api.project.v1.ListProjectsResponse
+	(*GetProjectRequest)(nil),     // 4: api.project.v1.GetProjectRequest
+	(*CreateProjectRequest)(nil),  // 5: api.project.v1.CreateProjectRequest
+	(*UpdateProjectRequest)(nil),  // 6: api.project.v1.UpdateProjectRequest
+	(*DeleteProjectRequest)(nil),  // 7: api.project.v1.DeleteProjectRequest
+	(*DeleteProjectResponse)(nil), // 8: api.project.v1.DeleteProjectResponse
+	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(*v1.UserRef)(nil),            // 10: api.common.v1.UserRef
 }
 var file_api_project_v1_project_proto_depIdxs = []int32{
-	8, // 0: api.project.v1.ProjectView.created_at:type_name -> google.protobuf.Timestamp
-	8, // 1: api.project.v1.ProjectView.updated_at:type_name -> google.protobuf.Timestamp
-	0, // 2: api.project.v1.ListProjectsResponse.items:type_name -> api.project.v1.ProjectView
-	1, // 3: api.project.v1.ProjectService.ListProjects:input_type -> api.project.v1.ListProjectsRequest
-	3, // 4: api.project.v1.ProjectService.GetProject:input_type -> api.project.v1.GetProjectRequest
-	4, // 5: api.project.v1.ProjectService.CreateProject:input_type -> api.project.v1.CreateProjectRequest
-	5, // 6: api.project.v1.ProjectService.UpdateProject:input_type -> api.project.v1.UpdateProjectRequest
-	6, // 7: api.project.v1.ProjectService.DeleteProject:input_type -> api.project.v1.DeleteProjectRequest
-	2, // 8: api.project.v1.ProjectService.ListProjects:output_type -> api.project.v1.ListProjectsResponse
-	0, // 9: api.project.v1.ProjectService.GetProject:output_type -> api.project.v1.ProjectView
-	0, // 10: api.project.v1.ProjectService.CreateProject:output_type -> api.project.v1.ProjectView
-	0, // 11: api.project.v1.ProjectService.UpdateProject:output_type -> api.project.v1.ProjectView
-	7, // 12: api.project.v1.ProjectService.DeleteProject:output_type -> api.project.v1.DeleteProjectResponse
-	8, // [8:13] is the sub-list for method output_type
-	3, // [3:8] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	9,  // 0: api.project.v1.ProjectView.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 1: api.project.v1.ProjectView.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 2: api.project.v1.ProjectView.owner:type_name -> api.common.v1.UserRef
+	1,  // 3: api.project.v1.ProjectView.access:type_name -> api.project.v1.ProjectAccess
+	0,  // 4: api.project.v1.ListProjectsResponse.items:type_name -> api.project.v1.ProjectView
+	2,  // 5: api.project.v1.ProjectService.ListProjects:input_type -> api.project.v1.ListProjectsRequest
+	4,  // 6: api.project.v1.ProjectService.GetProject:input_type -> api.project.v1.GetProjectRequest
+	5,  // 7: api.project.v1.ProjectService.CreateProject:input_type -> api.project.v1.CreateProjectRequest
+	6,  // 8: api.project.v1.ProjectService.UpdateProject:input_type -> api.project.v1.UpdateProjectRequest
+	7,  // 9: api.project.v1.ProjectService.DeleteProject:input_type -> api.project.v1.DeleteProjectRequest
+	3,  // 10: api.project.v1.ProjectService.ListProjects:output_type -> api.project.v1.ListProjectsResponse
+	0,  // 11: api.project.v1.ProjectService.GetProject:output_type -> api.project.v1.ProjectView
+	0,  // 12: api.project.v1.ProjectService.CreateProject:output_type -> api.project.v1.ProjectView
+	0,  // 13: api.project.v1.ProjectService.UpdateProject:output_type -> api.project.v1.ProjectView
+	8,  // 14: api.project.v1.ProjectService.DeleteProject:output_type -> api.project.v1.DeleteProjectResponse
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_project_proto_init() }
@@ -534,14 +618,14 @@ func file_api_project_v1_project_proto_init() {
 	if File_api_project_v1_project_proto != nil {
 		return
 	}
-	file_api_project_v1_project_proto_msgTypes[5].OneofWrappers = []any{}
+	file_api_project_v1_project_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_project_proto_rawDesc), len(file_api_project_v1_project_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

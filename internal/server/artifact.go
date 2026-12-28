@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"io"
 	"mime"
@@ -46,6 +47,9 @@ func ArtifactRoutes(store *biz.ArtifactStore, dashboards []string) []RawRoute {
 	return []RawRoute{{
 		Operation: artifactFileOperation, Path: service.ArtifactFilesPath + "{id}/files/{name:.+}",
 		Permission: "test_runs:read", Serve: files.serve,
+		Project: func(ctx context.Context, vars map[string]string) (string, error) {
+			return store.Project(ctx, vars["id"])
+		},
 	}}
 }
 

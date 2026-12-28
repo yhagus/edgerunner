@@ -48,7 +48,7 @@ func TestTestRunStreamsItsProgress(t *testing.T) {
 		reported(protocol.Progress{Kind: "begin", Total: 1}), reported(begun), {Stdout: "says live-secret-value"}, {Stderr: "oops"},
 		{WaitFor: "watched"}, reported(ended),
 	}})
-	viewerAccount := dev.srv.SignIn(t, biz.RoleViewer)
+	viewerAccount := dev.member(t, dev.srv.SignIn(t, biz.RoleViewer))
 	run := dev.launch(t, nil)
 	watching := dev.watchRun(t, stack, viewerAccount, run.ID)
 
@@ -339,7 +339,7 @@ func TestTestRunAccess(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	dev := tr.environment(t, "dev")
-	viewer := tr.srv.SignIn(t, biz.RoleViewer)
+	viewer := tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 	run := dev.awaitRun(t, dev.launch(t, nil).ID, finished)
 	path := testRunsPath(tr.project)
 	launch := map[string]any{"targetEnvironmentId": dev.id, "mode": "api_only"}
@@ -477,7 +477,7 @@ func TestArtifactFilesHaveTheirOwnThrottle(t *testing.T) {
 	stack := support.NewStack(t, map[string]string{"THROTTLE_LIMIT": "20", "THROTTLE_TTL": "10m", "ARTIFACT_THROTTLE": "50/10m"})
 	srv := stack.Start(t)
 	viewer := srv.SignIn(t, biz.RoleViewer)
-	video := put(t, stack.Artifacts(t), biz.NewArtifact{Kind: biz.ArtifactVideo, Name: "video.webm"}, "0123456789")
+	video := put(t, stack.Artifacts(t), biz.NewArtifact{Kind: biz.ArtifactVideo, Name: "video.webm", Owner: sharedRun(t, stack, srv, viewer)}, "0123456789")
 	for range 50 {
 		srv.Do(t, "GET", artifactPath(video.ID, video.Name), viewer.AccessToken, nil).Want(t, 200, nil)
 	}

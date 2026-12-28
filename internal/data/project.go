@@ -15,10 +15,17 @@ type project struct {
 	CreatedAt, UpdatedAt    time.Time
 	ID                      string
 	Slug, Name, Description string
+	OwnerID                 *string
+	// OwnerName comes from the users table.
+	OwnerName *string `gorm:"->"`
 }
 
+// projectMember is a user that a Project is shared with, never its owner.
+type projectMember struct{ ProjectID, UserID string }
+
 func (p project) entity() biz.Project {
-	return biz.Project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+	return biz.Project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		Owner: biz.UserRef{ID: value(p.OwnerID), Name: value(p.OwnerName)}}
 }
 
 func projectError(err error) error {
@@ -31,17 +38,21 @@ func projectError(err error) error {
 	return err
 }
 
-func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) {
-	q := s.db.WithContext(ctx).Order("name, id")
-	if id != "" {
-		q = q.Where("id = ?", id)
-	}
+// projectsWithOwners selects Projects with the names of their owners.
+func projectsWithOwners(db *gorm.DB) *gorm.DB {
+	return db.Model(&project{}).Select("projects.*, users.name AS owner_name").Joins("LEFT JOIN users ON users.id = projects.owner_id")
+}
+
+// sharedProjects selects the IDs of the Projects that the user owns or is a
+// member of.
+func sharedProjects(db *gorm.DB, userID string) *gorm.DB {
+	return db.Raw("SELECT id FROM projects WHERE owner_id = ? UNION SELECT project_id FROM project_members WHERE user_id = ?", userID, userID)
+}
+
+func findProjects(q *gorm.DB) ([]biz.Project, error) {
 	var rows []project
-	if err := q.Find(&rows).Error; err != nil {
+	if err := q.Order("projects.name, projects.id").Find(&rows).Error; err != nil {
 		return nil, err
-	}
-	if id != "" && len(rows) == 0 {
-		return nil, biz.NotFound
 	}
 	projects := make([]biz.Project, len(rows))
 	for i, row := range rows {
@@ -50,8 +61,43 @@ func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) 
 	return projects, nil
 }
 
+func (s *Store) Projects(ctx context.Context, id string) ([]biz.Project, error) {
+	q := projectsWithOwners(s.db.WithContext(ctx))
+	if id != "" {
+		q = q.Where("projects.id = ?", id)
+	}
+	projects, err := findProjects(q)
+	if err == nil && id != "" && len(projects) == 0 {
+		return nil, biz.NotFound
+	}
+	return projects, err
+}
+
+func (s *Store) UserProjects(ctx context.Context, userID string) ([]biz.Project, error) {
+	db := s.db.WithContext(ctx)
+	return findProjects(projectsWithOwners(db).Where("projects.id IN (?)", sharedProjects(db, userID)))
+}
+
+// ProjectRelationship implements biz.ProjectAccessReader.
+func (s *Store) ProjectRelationship(ctx context.Context, projectID, userID string) (biz.ProjectRelationship, error) {
+	db := s.db.WithContext(ctx)
+	var row project
+	if err := db.Select("owner_id").Where("id = ?", projectID).Take(&row).Error; err != nil {
+		return "", projectError(err)
+	}
+	if value(row.OwnerID) == userID {
+		return biz.ProjectOwner, nil
+	}
+	var memberships int64
+	err := db.Model(&projectMember{}).Where("project_id = ? AND user_id = ?", projectID, userID).Count(&memberships).Error
+	if err != nil || memberships == 0 {
+		return "", err
+	}
+	return biz.ProjectMember, nil
+}
+
 func (s *Store) InsertProject(ctx context.Context, p biz.Project, provision func() error) (biz.Project, error) {
-	row := project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description}
+	row := project{ID: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description, OwnerID: optional(p.Owner.ID)}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&row).Error; err != nil {
 			return projectError(err)
@@ -61,6 +107,7 @@ func (s *Store) InsertProject(ctx context.Context, p biz.Project, provision func
 	if err != nil {
 		return biz.Project{}, err
 	}
+	row.OwnerName = &p.Owner.Name
 	return row.entity(), nil
 }
 
@@ -71,15 +118,18 @@ func (s *Store) UpdateProject(ctx context.Context, id string, patch biz.ProjectP
 			changes[column] = *value
 		}
 	}
-	var row project
-	result := s.db.WithContext(ctx).Model(&row).Clauses(clause.Returning{}).Where("id = ?", id).Updates(changes)
+	result := s.db.WithContext(ctx).Model(&project{}).Where("id = ?", id).Updates(changes)
 	if result.Error != nil {
 		return biz.Project{}, projectError(result.Error)
 	}
 	if result.RowsAffected == 0 {
 		return biz.Project{}, biz.NotFound
 	}
-	return row.entity(), nil
+	updated, err := s.Projects(ctx, id)
+	if err != nil {
+		return biz.Project{}, err
+	}
+	return updated[0], nil
 }
 
 func (s *Store) DeleteProject(ctx context.Context, id string) ([]string, error) {

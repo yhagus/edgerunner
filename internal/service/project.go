@@ -16,13 +16,18 @@ type ProjectService struct {
 }
 
 func (s *ProjectService) ListProjects(ctx context.Context, _ *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
-	projects, err := s.Projects.Repo.Projects(ctx, "")
+	user := Current(ctx).Profile
+	projects, err := s.Projects.Repo.UserProjects(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
 	out := &v1.ListProjectsResponse{}
 	for _, p := range projects {
-		out.Items = append(out.Items, projectView(p))
+		relationship := biz.ProjectMember
+		if p.Owner.ID == user.ID {
+			relationship = biz.ProjectOwner
+		}
+		out.Items = append(out.Items, projectView(p, biz.NewProjectAccess(user, relationship)))
 	}
 	return out, nil
 }
@@ -32,7 +37,8 @@ func (s *ProjectService) GetProject(ctx context.Context, in *v1.GetProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectView(projects[0]), nil
+	_, access := CurrentProject(ctx)
+	return projectView(projects[0], access), nil
 }
 
 func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProjectRequest) (*v1.ProjectView, error) {
@@ -40,7 +46,7 @@ func (s *ProjectService) CreateProject(ctx context.Context, in *v1.CreateProject
 	if err != nil {
 		return nil, err
 	}
-	return projectView(p), nil
+	return projectView(p, biz.NewProjectAccess(Current(ctx).Profile, biz.ProjectOwner)), nil
 }
 
 func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {
@@ -48,7 +54,8 @@ func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProject
 	if err != nil {
 		return nil, err
 	}
-	return projectView(p), nil
+	_, access := CurrentProject(ctx)
+	return projectView(p, access), nil
 }
 
 func (s *ProjectService) DeleteProject(ctx context.Context, in *v1.DeleteProjectRequest) (*v1.DeleteProjectResponse, error) {
@@ -58,7 +65,13 @@ func (s *ProjectService) DeleteProject(ctx context.Context, in *v1.DeleteProject
 	return &v1.DeleteProjectResponse{}, nil
 }
 
-func projectView(p biz.Project) *v1.ProjectView {
-	return &v1.ProjectView{Id: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description,
-		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
+// projectView returns p for a caller with access to it.
+func projectView(p biz.Project, access biz.ProjectAccess) *v1.ProjectView {
+	view := &v1.ProjectView{Id: p.ID, Slug: p.Slug, Name: p.Name, Description: p.Description,
+		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
+		Access: &v1.ProjectAccess{Relationship: string(access.Relationship), Permissions: access.Permissions}}
+	if p.Owner.ID != "" {
+		view.Owner = userRef(p.Owner)
+	}
+	return view
 }

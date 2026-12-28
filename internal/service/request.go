@@ -39,9 +39,35 @@ func RemoteIP(ctx context.Context) string {
 
 type identityKey struct{}
 
+// WithIdentity records the signed-in user.
 func WithIdentity(ctx context.Context, id biz.Identity) context.Context {
 	return context.WithValue(ctx, identityKey{}, id)
 }
+
+// Current returns the signed-in user. In a request about a Project, the
+// permissions are those that the user has there.
 func Current(ctx context.Context) biz.Identity {
 	return ctx.Value(identityKey{}).(biz.Identity)
+}
+
+type projectKey struct{}
+
+type currentProject struct {
+	id     string
+	access biz.ProjectAccess
+}
+
+// WithProject records the Project of the request with what the user of ctx may
+// do in it, and leaves them no other permissions.
+func WithProject(ctx context.Context, projectID string, access biz.ProjectAccess) context.Context {
+	id := Current(ctx)
+	id.Profile.Permissions = access.Permissions
+	return context.WithValue(WithIdentity(ctx, id), projectKey{}, currentProject{projectID, access})
+}
+
+// CurrentProject returns what WithProject recorded, or an empty ID for a request
+// that is not about one Project.
+func CurrentProject(ctx context.Context) (projectID string, access biz.ProjectAccess) {
+	p, _ := ctx.Value(projectKey{}).(currentProject)
+	return p.id, p.access
 }

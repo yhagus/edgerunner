@@ -171,7 +171,7 @@ func TestTakeoverGivesTheBrowserToOneTab(t *testing.T) {
 		reported(protocol.Progress{Kind: "begin", Total: 1}), paint("#ff0000"), {WaitFor: "action"}, paint("#0000ff"), {WaitFor: "over"}, reported(passed),
 	}})
 	run := p.launchLive(t)
-	engineer, admin, onlooker := p.api.SignIn(t, biz.RoleQAEngineer), p.api.SignIn(t, biz.RoleAdmin), p.api.SignIn(t, biz.RoleViewer)
+	engineer, admin, onlooker := p.api.SignIn(t, biz.RoleQAEngineer), p.member(t, p.api.SignIn(t, biz.RoleAdmin)), p.member(t, p.api.SignIn(t, biz.RoleViewer))
 	events := p.watchRun(t, p.stack, onlooker, run.ID)
 	tab := p.api.OpenPreview(t, p.path(run), engineer)
 	screen := support.WatchScreen(t, tab)
@@ -290,12 +290,12 @@ func TestTakeoverEndsByItself(t *testing.T) {
 			t.Parallel()
 			p := newTakeoverStage(t)
 			p.stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{paint("#ff0000"), {WaitFor: "action"}, paint("#0000ff"), {Hang: fake.HangUntilCancelled}}})
-			run, by := p.launchLive(t), p.api.NewAccount(t, biz.RoleQAEngineer)
+			run, by := p.launchLive(t), p.member(t, p.api.NewAccount(t, biz.RoleQAEngineer))
 			// This stream belongs to a process that goes on.
 			second := p.stack.Start(t, "api")
 			watched := p
 			watched.srv = second
-			events := watched.watchRun(t, p.stack, watched.srv.SignIn(t, biz.RoleViewer), run.ID)
+			events := watched.watchRun(t, p.stack, watched.member(t, second.SignIn(t, biz.RoleViewer)), run.ID)
 			onlooker := support.WatchScreen(t, second.OpenPreview(t, p.path(run), second.SignIn(t, biz.RoleViewer)))
 			tab := p.api.OpenPreview(t, p.path(run), by)
 			screen := support.WatchScreen(t, tab)
@@ -324,7 +324,7 @@ func TestTakeoverEndsByItself(t *testing.T) {
 				onlooker.Await(t, "blue", support.Shows(1, 1, blue))
 			}
 			// Whoever comes next can have it, unless there is nothing left.
-			next := second.SignIn(t, biz.RoleAdmin)
+			next := watched.member(t, second.SignIn(t, biz.RoleAdmin))
 			if res := second.Do(t, "POST", p.path(run)+"/takeover", next.AccessToken, nil); c.automation == "running" {
 				res.Want(t, 200, nil)
 			} else {
@@ -384,7 +384,7 @@ func TestTakeoverAccess(t *testing.T) {
 	p.stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{{WaitFor: "launched"}, paint("#808080"), {Hang: fake.HangUntilCancelled}}})
 	run := p.launch(t, map[string]any{"mode": "ui_live"})
 	headless := p.launch(t, map[string]any{"mode": "ui_headless"})
-	onlooker, by := p.api.SignIn(t, biz.RoleViewer), p.api.SignIn(t, biz.RoleQAEngineer)
+	onlooker, by := p.member(t, p.api.SignIn(t, biz.RoleViewer)), p.api.SignIn(t, biz.RoleQAEngineer)
 	p.api.Do(t, "POST", p.path(run)+"/takeover", by.AccessToken, nil).WantError(t, 409, "TEST_RUN_NOT_LIVE")
 	p.stack.SignalRunner(t, "launched")
 	p.awaitPreview(t, run, "live")
@@ -394,7 +394,9 @@ func TestTakeoverAccess(t *testing.T) {
 	p.api.Do(t, "POST", p.path(run)+"/takeover/release", onlooker.AccessToken, body).WantError(t, 403, "AUTH_FORBIDDEN")
 	p.api.Do(t, "POST", p.path(headless)+"/takeover", by.AccessToken, nil).WantError(t, 409, "TEST_RUN_HAS_NO_PREVIEW")
 	p.api.Do(t, "GET", p.path(headless)+"/takeover", onlooker.AccessToken, nil).WantError(t, 409, "TEST_RUN_HAS_NO_PREVIEW")
-	elsewhere := testRunsPath(createProject(t, p.api, p.account, "elsewhere")) + "/" + run.ID
+	other := createProject(t, p.api, p.account, "elsewhere")
+	p.api.Share(t, other.ID, onlooker)
+	elsewhere := testRunsPath(other) + "/" + run.ID
 	p.api.Do(t, "POST", elsewhere+"/takeover", by.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 	p.api.Do(t, "GET", elsewhere+"/takeover", onlooker.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 

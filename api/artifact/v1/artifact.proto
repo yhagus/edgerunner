@@ -15,7 +15,7 @@ service ArtifactService {
   // cannot send an Authorization header, such as a video or a report frame.
   rpc CreateArtifactLink(CreateArtifactLinkRequest) returns (CreateArtifactLinkResponse) {
     option (google.api.http) = {post: "/api/v1/artifacts/{id}/links" body: "*"};
-    option (api.policy.v1.access) = {permission: "test_runs:read"};
+    option (api.policy.v1.access) = {permission: "test_runs:read" project: PROJECT_SOURCE_OPERATION};
   }
 }
 

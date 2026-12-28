@@ -159,13 +159,16 @@ func normalize(msg protoreflect.Message) {
 	})
 }
 
+// validID reports whether id is a UUID as the API writes them, in either case.
+func validID(id string) bool { return len(id) == 36 && uuid.Validate(id) == nil }
+
 // Apply defaults only to absent fields. Explicit zeroes must reach Protovalidate.
 func prepare(msg protoreflect.Message) error {
 	fields := msg.Descriptor().Fields()
 	for _, name := range []protoreflect.Name{"id", "session_id", "project_id", "environment_id", "repository_id"} {
 		if fd := fields.ByName(name); fd != nil && fd.Kind() == protoreflect.StringKind && (!fd.HasPresence() || msg.Has(fd)) {
 			value := msg.Get(fd).String()
-			if len(value) != 36 || uuid.Validate(value) != nil {
+			if !validID(value) {
 				return badRequest
 			}
 		}

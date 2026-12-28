@@ -203,13 +203,34 @@ grants of all but `admin`; `internal/biz/permission.go` holds the catalog.
 | Role | Gets |
 | --- | --- |
 | `admin` | Every permission |
-| `qa_engineer` | Reads and writes everything in a Project, launches Test Runs, prompts the agent, claims Interactive Takeover, and manages Git Credentials and their own Auth Profiles and Agent Profile. Reads shared Auth Profiles, the MCP Catalog, Runner Settings and the usage of all users |
+| `qa_engineer` | Reads and writes everything in a Project, launches Test Runs, prompts the agent, claims Interactive Takeover, and manages Git Credentials and their own Auth Profiles and Agent Profile. Reads shared Auth Profiles, the MCP Catalog, Runner Settings and usage |
 | `viewer` | Reads everything in a Project, with Environment Secrets and Browser Auth States by name only. No access to Auth Profiles, Agent Profiles, Git Credentials, the MCP Catalog, Runner Settings, usage and cost, or accounts |
 
 `shared_auth_profiles:*` and `personal_auth_profiles:*` are separate
 permissions. Upgrading an older installation turns its `user` role into
 `viewer`: members stay, keep any extra grants and gain the read permissions.
 A custom role named `viewer` becomes `viewer-custom`.
+
+### Project access
+
+A role says what a user may do, and access to a Project says where. Whoever
+creates a Project owns it (`projects.owner_id`), and the users it is shared with
+are in `project_members`. Others get 404, as for an unknown ID. Administrators
+who are neither can read any Project except its Chat Threads, and change nothing.
+A Project without an owner, because it is older than ownership or the account was
+deleted, stays open to its members and to the oversight of administrators.
+
+`GET /api/v1/projects` lists only the Projects that the caller owns or that are
+shared with them. Each Project has its `owner` and the caller's `access`: their
+`relationship` and the `permissions` that hold there.
+
+`biz.NewProjectAccess` decides all of this. The server applies it to the
+`project_id` of each request before the operation runs, and
+`service.Current(ctx)` then has only the permissions that hold in the Project. An
+operation that names its Project differently says so with `project` in
+`(api.policy.v1.access)`. One whose permission is about Projects and that names
+none is refused. Work that runs later for a user takes their permissions from
+`biz.ProjectProfile`.
 
 ### Stored secrets
 
@@ -364,7 +385,7 @@ showing it. The files a report refers to are below the same path. Elements
 that cannot send an `Authorization` header, such as `<video>` and `<iframe>`,
 use the `url` from `POST /api/v1/artifacts/{id}/links`. It works for ten
 minutes for that artifact only, and stops when the user signs out, is
-deactivated or loses the permission.
+deactivated or loses the permission or access to the Project.
 
 Tests write these files, so nothing in them is trusted. Every file is served
 with a sandboxing `Content-Security-Policy`: only reports run scripts, in an
@@ -378,7 +399,8 @@ Downloads, server-sent events and WebSockets are not Protobuf operations.
 Describe them with a `server.RawRoute` and add it to `server.Services.Raw` in
 `cmd/server/main.go`. The route gets the throttling, authentication,
 permission check, audit, error format, logs and metrics of an operation, but
-its handler runs without `REQUEST_TIMEOUT`. Set `Live` on a connection that
+its handler runs without `REQUEST_TIMEOUT`. Name the Project in the path as
+`{projectId}`, or find it with `Project`; otherwise the route is refused. Set `Live` on a connection that
 stays open: it then ends on shutdown and within seconds of the user losing
 access. `service.SignedURL` makes a link for browsers, where `EventSource` and
 `WebSocket` cannot send the header. The application's logs, traces and audit
@@ -867,7 +889,9 @@ in `RunnerSpec.Reservation`. Without that it can block the turn.
 ### Usage
 
 `GET /api/v1/usage` adds up the tokens, cost and duration of Chat Thread turns
-by Project, user or Chat Thread, for a period, and needs `usage:read`. Every
+by Project, user or Chat Thread, for a period, and needs `usage:read`. It covers
+the Projects that the caller owns or is a member of, and for administrators
+everything, including deleted Projects. Every
 turn that a worker started counts in the moment it ended, also when it failed or
 was cancelled. The tokens include those of an answer that was cut off. What
 Claude Code did not report is counted as unknown, never as zero. `usage_records` outlives the turn, its thread, Project and user: it keeps

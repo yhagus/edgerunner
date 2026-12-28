@@ -40,13 +40,16 @@ func loadProfiles(db *gorm.DB, users []user) ([]biz.Profile, error) {
 		ids[i] = u.ID
 		index[u.ID] = i
 	}
-	var roles []struct{ UserID, ID, Name string }
-	if err := db.Table("user_roles").Select("user_id, roles.id, roles.name").Joins("JOIN roles ON roles.id=user_roles.role_id").Where("user_id IN ?", ids).Order("roles.name").Find(&roles).Error; err != nil {
+	var roles []struct {
+		UserID, ID, Name string
+		IsSystem         bool
+	}
+	if err := db.Table("user_roles").Select("user_id, roles.id, roles.name, roles.is_system").Joins("JOIN roles ON roles.id=user_roles.role_id").Where("user_id IN ?", ids).Order("roles.name").Find(&roles).Error; err != nil {
 		return nil, err
 	}
 	for _, r := range roles {
 		p := &profiles[index[r.UserID]]
-		p.Roles = append(p.Roles, biz.Role{ID: r.ID, Name: r.Name})
+		p.Roles = append(p.Roles, biz.Role{ID: r.ID, Name: r.Name, IsSystem: r.IsSystem})
 	}
 	var grants []struct{ UserID, Permission string }
 	if err := db.Table("user_roles").Distinct("user_id", "permission").Joins("JOIN role_permissions USING (role_id)").Where("user_id IN ?", ids).Order("permission").Find(&grants).Error; err != nil {

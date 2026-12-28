@@ -52,8 +52,8 @@ var engineeringPermissions = []string{
 	"browser_auth_states:create", "browser_auth_states:delete",
 	"qa_findings:create", "qa_findings:update", "qa_findings:delete",
 	"runner_settings:read",
-	// usage:read covers the turns of every user and Project, and the cost of a
-	// turn in its Chat Thread.
+	// usage:read covers the turns of every user in the Projects that the holder
+	// may access, and the cost of a turn in its Chat Thread.
 	"usage:read",
 }
 

@@ -32,7 +32,8 @@ type UsageGroup struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// The name of the Project or user, or the title of the Chat Thread. Empty
 	// when it was deleted, for a thread without a title, and for callers without
-	// projects:read or chat_threads:read respectively.
+	// projects:read or chat_threads:read respectively. Administrators do not get
+	// the titles of Projects that are not shared with them.
 	Name    string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Deleted bool   `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	// Set for a Chat Thread, also after it was deleted.

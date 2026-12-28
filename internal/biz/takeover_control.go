@@ -93,7 +93,7 @@ func equalValues[T comparable](a, b *T) bool { return a == b || a != nil && b !=
 // AccessChecker tells whether a user may still do something, as AuthUsecase
 // does.
 type AccessChecker interface {
-	StillAllowed(ctx context.Context, id Identity, permission string) error
+	StillAllowed(ctx context.Context, id Identity, projectID, permission string) error
 }
 
 // browserControl decides whether people or the automation use the browser of
@@ -515,7 +515,7 @@ func (s *steering) checkAccess(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, accessInterval)
 	defer cancel()
-	err := s.worker.Access.StillAllowed(ctx, Identity{SessionID: h.SessionID, Profile: Profile{User: User{ID: h.User.ID}}}, PermissionTakeover)
+	err := s.worker.Access.StillAllowed(ctx, Identity{SessionID: h.SessionID, Profile: Profile{User: User{ID: h.User.ID}}}, s.run.ProjectID, PermissionTakeover)
 	if !errors.Is(err, Unauthenticated) && !errors.Is(err, Forbidden) {
 		return // Including when nobody can tell.
 	}

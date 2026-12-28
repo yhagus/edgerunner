@@ -55,6 +55,7 @@ func TestTargetEnvironmentLifecycle(t *testing.T) {
 	srv := support.NewStack(t, nil).Start(t)
 	engineer, viewer := srv.SignIn(t, biz.RoleQAEngineer), srv.SignIn(t, biz.RoleViewer)
 	rights, billing := createProject(t, srv, engineer, "rights"), createProject(t, srv, engineer, "billing")
+	srv.Share(t, rights.ID, viewer)
 
 	stg := createEnvironment(t, srv, engineer, rights, environmentInput("stg"))
 	dev := createEnvironment(t, srv, engineer, rights, environmentInput("dev"))

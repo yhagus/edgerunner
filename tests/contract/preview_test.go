@@ -39,7 +39,7 @@ func TestLivePreviewThroughTheAPI(t *testing.T) {
 	path := s.project + "/test-runs/" + run.ID
 	var screens []*support.Screen
 	for _, role := range []string{biz.RoleViewer, biz.RoleAdmin} {
-		screens = append(screens, support.WatchScreen(t, s.api.OpenPreview(t, path, s.api.SignIn(t, role))))
+		screens = append(screens, support.WatchScreen(t, s.api.OpenPreview(t, path, s.member(t, role))))
 	}
 	for _, screen := range screens {
 		screen.Await(t, "the page", mostly(color.RGBA{255, 255, 255, 255}))
@@ -142,7 +142,7 @@ func TestAgentExploresWhileOthersWatch(t *testing.T) {
 	}
 
 	turnPath, run := s.explore(t, model, "Try to sign in")
-	screen := support.WatchScreen(t, s.api.OpenPreview(t, s.project+"/test-runs/"+run.ID, s.api.SignIn(t, biz.RoleViewer)))
+	screen := support.WatchScreen(t, s.api.OpenPreview(t, s.project+"/test-runs/"+run.ID, s.member(t, biz.RoleViewer)))
 	keepPicture(t, "5-explored", screen.Await(t, "the shop", mostly(green)))
 	close(watched)
 	support.WantClosed(t, screen.AwaitEnd(t), websocket.CloseNormalClosure, "ended")

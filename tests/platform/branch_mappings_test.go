@@ -66,7 +66,7 @@ func TestBranchMappings(t *testing.T) {
 	develop := web.Commit(t, "develop", "index.html", "v2")
 	backend := api.Commit(t, "main", "main.go", "package main")
 	tr := newTracker(t, support.NewStack(t, localRemotes).Start(t))
-	viewer := tr.srv.SignIn(t, biz.RoleViewer)
+	viewer := tr.member(t, tr.srv.SignIn(t, biz.RoleViewer))
 	dev, stg := tr.environment(t, "dev"), tr.environment(t, "stg")
 	if got := dev.mappings(t, viewer); len(got) != 0 {
 		t.Errorf("mappings without repositories = %+v, want none", got)

@@ -30,9 +30,13 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ProjectServiceClient interface {
+	// ListProjects returns the Projects that the caller owns or is a member of,
+	// also to administrators.
 	ListProjects(ctx context.Context, in *ListProjectsRequest, opts ...grpc.CallOption) (*ListProjectsResponse, error)
+	// GetProject also lets administrators inspect the Projects of others.
 	GetProject(ctx context.Context, in *GetProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
-	// CreateProject also creates the Project's internal QA Asset repository.
+	// CreateProject makes the caller the owner of a private Project. It also
+	// creates the Project's internal QA Asset repository.
 	CreateProject(ctx context.Context, in *CreateProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	UpdateProject(ctx context.Context, in *UpdateProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	// DeleteProject also deletes the Project's Tracked Repositories, their
@@ -102,9 +106,13 @@ func (c *projectServiceClient) DeleteProject(ctx context.Context, in *DeleteProj
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
 type ProjectServiceServer interface {
+	// ListProjects returns the Projects that the caller owns or is a member of,
+	// also to administrators.
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
+	// GetProject also lets administrators inspect the Projects of others.
 	GetProject(context.Context, *GetProjectRequest) (*ProjectView, error)
-	// CreateProject also creates the Project's internal QA Asset repository.
+	// CreateProject makes the caller the owner of a private Project. It also
+	// creates the Project's internal QA Asset repository.
 	CreateProject(context.Context, *CreateProjectRequest) (*ProjectView, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
 	// DeleteProject also deletes the Project's Tracked Repositories, their

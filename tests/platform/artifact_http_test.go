@@ -30,6 +30,15 @@ func put(t *testing.T, store *biz.ArtifactStore, in biz.NewArtifact, content str
 	return a
 }
 
+// sharedRun returns a Test Run as the owner of artifacts, in a Project that
+// members can read.
+func sharedRun(t *testing.T, stack *support.Stack, srv *support.Server, members ...support.Account) biz.ArtifactOwner {
+	t.Helper()
+	p := createProject(t, srv, srv.SignIn(t, biz.RoleQAEngineer), "rights")
+	srv.Share(t, p.ID, members...)
+	return biz.ArtifactOwner{Type: biz.TestRunArtifacts, ID: stack.State.InsertTestRun(t, p.ID)}
+}
+
 // createLink asks the API for a signed URL of the artifact.
 func createLink(t *testing.T, stack *support.Stack, srv *support.Server, user support.Account, id string) string {
 	t.Helper()
@@ -50,7 +59,8 @@ func TestArtifactDownload(t *testing.T) {
 	eachDriver(t, func(t *testing.T, stack *support.Stack) {
 		srv := stack.Start(t)
 		viewer := srv.SignIn(t, biz.RoleViewer)
-		video := put(t, stack.Artifacts(t), biz.NewArtifact{Kind: biz.ArtifactVideo, Name: "Bezahlen übersicht.webm"}, "0123456789")
+		run := sharedRun(t, stack, srv, viewer)
+		video := put(t, stack.Artifacts(t), biz.NewArtifact{Kind: biz.ArtifactVideo, Name: "Bezahlen übersicht.webm", Owner: run}, "0123456789")
 		path := artifactPath(video.ID, "Bezahlen%20%C3%BCbersicht.webm")
 
 		request := func(method, path string, header map[string]string) (*http.Response, string) {
@@ -128,8 +138,9 @@ func TestArtifactAccess(t *testing.T) {
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	admin, viewer := srv.SignIn(t, biz.RoleAdmin), srv.SignIn(t, biz.RoleViewer)
+	run := sharedRun(t, stack, srv, viewer)
 	store := stack.Artifacts(t)
-	log := put(t, store, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "run.log"}, "log line")
+	log := put(t, store, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "run.log", Owner: run}, "log line")
 	path := artifactPath(log.ID, "run.log")
 	links := "/api/v1/artifacts/" + log.ID + "/links"
 
@@ -140,7 +151,7 @@ func TestArtifactAccess(t *testing.T) {
 	srv.Do(t, "POST", "/api/v1/artifacts/01930000-0000-7000-8000-000000000009/links", viewer.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 
 	// A Chat Thread transcript is platform state, not a Test Artifact.
-	transcript := put(t, store, biz.NewArtifact{Kind: biz.ArtifactThreadTranscript, Name: "session.jsonl", Keep: true}, "{}")
+	transcript := put(t, store, biz.NewArtifact{Kind: biz.ArtifactThreadTranscript, Name: "session.jsonl", Keep: true, Owner: run}, "{}")
 	if transcript.ExpiresAt != nil {
 		t.Errorf("kept transcript expires at %v, want never", transcript.ExpiresAt)
 	}
@@ -149,13 +160,13 @@ func TestArtifactAccess(t *testing.T) {
 
 	short := *store
 	short.Retention = -time.Second
-	expired := put(t, &short, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "old.log"}, "old")
+	expired := put(t, &short, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "old.log", Owner: run}, "old")
 	srv.Do(t, "GET", artifactPath(expired.ID, "old.log"), viewer.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 
 	// A signed URL opens its artifact only, and only while its user may.
 	link := createLink(t, stack, srv, viewer, log.ID)
 	srv.Do(t, "GET", link, "", nil).Want(t, 200, nil)
-	second := put(t, store, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "run.log"}, "another run")
+	second := put(t, store, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "run.log", Owner: run}, "another run")
 	srv.Do(t, "GET", strings.Replace(link, log.ID, second.ID, 1), "", nil).WantError(t, 401, "AUTH_UNAUTHENTICATED")
 	srv.Do(t, "POST", service.SignedPrefix+tokenOf(link)+"/artifacts/"+log.ID+"/links", "", nil).WantError(t, 401, "AUTH_UNAUTHENTICATED")
 	stack.State.ReplaceGrants(t, biz.RoleViewer, "projects:read")
@@ -174,9 +185,10 @@ func TestReportIsServedInASandbox(t *testing.T) {
 		stack.Env["CORS_ORIGINS"] = "https://qa.acme.internal"
 		srv := stack.Start(t)
 		viewer := srv.SignIn(t, biz.RoleViewer)
+		run := sharedRun(t, stack, srv, viewer)
 		store := stack.Artifacts(t)
 		const index = "<!DOCTYPE html><html><head><title>Report</title></head><body><script>render()</script></body></html>"
-		report, err := store.PutReport(t.Context(), biz.NewArtifact{Kind: biz.ArtifactReport}, fstest.MapFS{
+		report, err := store.PutReport(t.Context(), biz.NewArtifact{Kind: biz.ArtifactReport, Owner: run}, fstest.MapFS{
 			"index.html":        {Data: []byte(index)},
 			"data/shot.png":     {Data: []byte("png")},
 			"data/note.md":      {Data: []byte("# Error")},
@@ -230,7 +242,7 @@ func TestReportIsServedInASandbox(t *testing.T) {
 		}
 
 		// Any other HTML gets no scripts at all.
-		html := put(t, store, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "log.html"}, "<script>alert(1)</script>")
+		html := put(t, store, biz.NewArtifact{Kind: biz.ArtifactLog, Name: "log.html", Owner: run}, "<script>alert(1)</script>")
 		res := srv.Do(t, "GET", artifactPath(html.ID, "log.html"), viewer.AccessToken, nil)
 		if policy := res.Header.Get("Content-Security-Policy"); !strings.HasPrefix(policy, "sandbox; default-src 'none'") || string(res.Body) != "<script>alert(1)</script>" {
 			t.Errorf("other HTML = %q with policy %q, want it unchanged without scripts", res.Body, policy)

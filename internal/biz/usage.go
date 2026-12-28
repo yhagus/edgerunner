@@ -26,6 +26,9 @@ type UsageFilter struct {
 	// From and To bound the end of a turn; To itself is not included.
 	From, To                           *time.Time
 	ProjectIDs, UserIDs, ChatThreadIDs []string
+	// SharedWith leaves only the Projects that this user owns or is a member
+	// of, and so none that was deleted.
+	SharedWith string
 }
 
 // UsageTotals adds up Chat Thread turns. A turn counts once a worker started

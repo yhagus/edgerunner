@@ -31,6 +31,9 @@ const (
 	// handlers must outlive.
 	rawTimeout = 300 * time.Millisecond
 	rawBase    = "/api/v1/test-runs/01930000-0000-7000-8000-000000000001"
+	// rawProject is the Project of what raw routes are about unless they say
+	// otherwise. Every account is a member.
+	rawProject = "01930000-0000-7000-8000-0000000000aa"
 )
 
 // rawServer serves the raw routes a later feature would add, next to the
@@ -53,6 +56,12 @@ func startRaw(t *testing.T, stack *support.Stack, limit int32, routes ...server.
 	}
 	cache := data.OpenRedis(stack.Env["REDIS_ADDR"], db)
 	t.Cleanup(func() { cache.Close() })
+	stack.State.InsertProject(t, rawProject)
+	for i := range routes {
+		if routes[i].Project == nil {
+			routes[i].Project = func(context.Context, map[string]string) (string, error) { return rawProject, nil }
+		}
+	}
 	logs := &lockedBuffer{}
 	auth := &biz.AuthUsecase{Repo: store, Cache: cache, Secret: []byte(stack.Env["JWT_SECRET"]), AccessTTL: time.Minute,
 		Audit: &biz.Auditor{Repo: store, Logger: slog.New(slog.NewTextHandler(logs, nil)), Context: service.AuditContext}}
@@ -230,6 +239,8 @@ func TestRawRouteAnswersLikeAnOperation(t *testing.T) {
 		server.RawRoute{Operation: "missing", Path: "/api/v1/test-runs/{id}/missing", Permission: "test_runs:read", Serve: failing(fmt.Errorf("find: %w", biz.NotFound))},
 		server.RawRoute{Operation: "broken", Path: "/api/v1/test-runs/{id}/broken", Permission: "test_runs:read", Serve: failing(errors.New("disk on fire"))},
 		server.RawRoute{Operation: "undeclared", Path: "/api/v1/test-runs/{id}/undeclared", Serve: failing(nil)},
+		server.RawRoute{Operation: "homeless", Path: "/api/v1/test-runs/{id}/homeless", Permission: "test_runs:read", Serve: failing(nil),
+			Project: func(context.Context, map[string]string) (string, error) { return "", nil }},
 	)
 	srv.wantError(t, rawBase+"/takeover", "", 401, "AUTH_UNAUTHENTICATED")
 	srv.wantError(t, rawBase+"/takeover", viewer.AccessToken, 403, "AUTH_FORBIDDEN")
@@ -239,6 +250,7 @@ func TestRawRouteAnswersLikeAnOperation(t *testing.T) {
 	srv.wantError(t, rawBase+"/missing", viewer.AccessToken, 404, "NOT_FOUND")
 	srv.wantError(t, rawBase+"/broken", viewer.AccessToken, 500, "INTERNAL_ERROR")
 	srv.wantError(t, rawBase+"/undeclared", engineer.AccessToken, 403, "AUTH_FORBIDDEN")
+	srv.wantError(t, rawBase+"/homeless", engineer.AccessToken, 403, "AUTH_FORBIDDEN")
 
 	res, err := http.Post(srv.URL+rawBase+"/takeover", "application/json", nil)
 	if err != nil {
@@ -255,7 +267,7 @@ func TestRawRouteAnswersLikeAnOperation(t *testing.T) {
 			denied = append(denied, e.Actor+" "+e.Details)
 		}
 	}
-	want := []string{viewer.ID + ` {"operation": "takeover"}`, engineer.ID + ` {"operation": "undeclared"}`}
+	want := []string{viewer.ID + ` {"operation": "takeover"}`, engineer.ID + ` {"operation": "undeclared"}`, engineer.ID + ` {"operation": "homeless"}`}
 	if !slices.Equal(denied, want) {
 		t.Errorf("denied access in the audit trail = %q, want %q", denied, want)
 	}
