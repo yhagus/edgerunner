@@ -221,3 +221,27 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 		t.Fatalf("removed publisher link revived: %+v, %v", link, err)
 	}
 }
+
+func TestPublicationRejectsMissingResultSelectionWithoutReplacingSnapshot(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "stale-selection")
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Published"}).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	var link struct{ URL string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &link)
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Changed", "showResults": true, "results": []map[string]any{{"id": "missing", "title": "Stale detail"}}}).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 409, nil)
+	token := link.URL[strings.LastIndex(link.URL, "/")+1:]
+	response := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
+	response.Want(t, 200, nil)
+	if bytes.Contains(response.Body, []byte("Stale detail")) || !bytes.Contains(response.Body, []byte("Published")) {
+		t.Fatal("failed publication changed recipient snapshot")
+	}
+}

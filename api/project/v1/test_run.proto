@@ -142,7 +142,16 @@ message SharedTestRunReport {
   string failure_code = 11;
   string failure_message = 12;
   google.protobuf.Timestamp published_at = 13;
+  repeated SharedTestResult results = 14;
+  bool results_filtered = 15;
+  bool show_results = 16;
+  string qa_notes = 17;
+  bool hide_summary = 18;
+  bool hide_duration = 19;
+  bool hide_qa_notes = 20;
 }
+message ReviewedTestResult { string id = 1; string title = 2; string failure = 3; }
+message SharedTestResult { string title = 1; string status = 2; string failure = 3; }
 
 message PublishTestRunReportRequest {
   string project_id = 1;
@@ -173,6 +182,12 @@ message TestRunPublicationDraft {
   string revision = 6;
   bool reviewed = 7;
   repeated PublicationTextIssue text_issues = 8;
+  string template = 9;
+  bool show_results = 10;
+  bool show_failures = 11;
+  repeated ReviewedTestResult results = 12;
+  string qa_notes = 13;
+  repeated string hidden_sections = 14;
 }
 message PublicationTextIssue {
   string section = 1;
@@ -192,6 +207,12 @@ message SaveTestRunPublicationDraftRequest {
   string summary = 5;
   string limitations = 6;
   string recommendation = 7;
+  string template = 8;
+  bool show_results = 9;
+  bool show_failures = 10;
+  repeated ReviewedTestResult results = 11;
+  string qa_notes = 12;
+  repeated string hidden_sections = 13;
 }
 
 message TestRunReportPreview {

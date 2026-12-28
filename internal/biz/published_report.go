@@ -5,6 +5,8 @@ import "time"
 // PublishedTestRunReport contains only recipient-visible summary fields.
 type PublishedTestRunReport struct {
 	Title, Summary, Limitations, Recommendation string
+	QANotes                                     string
+	HideSummary, HideDuration, HideQANotes      bool
 	Status                                      string
 	Counts                                      TestCounts
 	DurationMS                                  int64
@@ -12,6 +14,8 @@ type PublishedTestRunReport struct {
 	ResultsTruncated                            bool
 	FailureCode, FailureMessage                 string
 	PublishedAt                                 time.Time
+	ShowResults, ResultsFiltered                bool
+	Results                                     []PublishedTestResult
 }
 
 // NewPublishedTestRunReport freezes a reviewed revision of a completed run.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strconv"
 )
 
 // PublicationDraft contains only the Publisher's editable report text.
@@ -11,6 +12,8 @@ type PublicationDraft struct {
 	ProjectID, TestRunID, PublisherID                         string
 	InternalName, Title, Summary, Limitations, Recommendation string
 	Revision, ReviewedWarnings                                string
+	QANotes, HiddenSectionsJSON, Template, ResultsJSON        string
+	ShowResults, ShowFailures                                 bool
 	Reviewed                                                  bool
 }
 
@@ -44,4 +47,32 @@ func (d PublicationDraft) ReviewMatches(issues []PublicationTextIssue) bool {
 		}
 	}
 	return d.ReviewedWarnings == PublicationWarnings(issues)
+}
+
+// PublicationFields is the complete recipient text allowlist for review.
+func (d PublicationDraft) PublicationFields() map[string]string {
+	fields := map[string]string{"title": d.Title, "limitations": d.Limitations, "recommendation": d.Recommendation}
+	var hidden []string
+	_ = json.Unmarshal([]byte(d.HiddenSectionsJSON), &hidden)
+	hide := map[string]bool{}
+	for _, name := range hidden {
+		hide[name] = true
+	}
+	if !hide["summary"] {
+		fields["summary"] = d.Summary
+	}
+	if !hide["qa_notes"] {
+		fields["qa_notes"] = d.QANotes
+	}
+	var results []ReviewedTestResult
+	if d.ShowResults && json.Unmarshal([]byte(d.ResultsJSON), &results) == nil {
+		for i, result := range results {
+			prefix := "result." + strconv.Itoa(i) + "."
+			fields[prefix+"title"] = result.Title
+			if d.ShowFailures {
+				fields[prefix+"failure"] = result.Failure
+			}
+		}
+	}
+	return fields
 }

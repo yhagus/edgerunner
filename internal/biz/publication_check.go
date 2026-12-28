@@ -69,5 +69,5 @@ func (c PublicationTextChecker) Check(ctx context.Context, projectID string, dra
 			values = append(values, secret.Reveal())
 		}
 	}
-	return CheckPublicationText(map[string]string{"title": draft.Title, "summary": draft.Summary, "limitations": draft.Limitations, "recommendation": draft.Recommendation}, values), nil
+	return CheckPublicationText(draft.PublicationFields(), values), nil
 }

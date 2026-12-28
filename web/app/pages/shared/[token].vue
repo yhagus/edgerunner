@@ -34,7 +34,17 @@ onMounted(async () => {
   <main class="mx-auto max-w-3xl p-6 sm:p-10">
     <p v-if="loading">Loading report…</p>
     <template v-else-if="report">
-      <TestRunRecipientReport :report="report" :draft="report" />
+      <TestRunRecipientReport
+        :report="report"
+        :draft="report"
+        :results="report.results"
+        :show-results="report.showResults"
+        :results-filtered="report.resultsFiltered"
+        :qa-notes="report.qaNotes"
+        :hide-summary="report.hideSummary"
+        :hide-duration="report.hideDuration"
+        :hide-qa-notes="report.hideQaNotes"
+      />
       <p class="mt-6 text-sm">Published {{ new Date(report.publishedAt).toLocaleString() }}</p>
     </template>
     <section v-else>
