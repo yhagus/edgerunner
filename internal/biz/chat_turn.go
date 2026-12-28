@@ -110,6 +110,7 @@ func (p PlatformTools) ForScope(scope TurnScope) []AgentTool {
 
 // ChatTurnRepo is what a worker needs of the stored turns.
 type ChatTurnRepo interface {
+	LoadChatAttachments(ctx context.Context, turnID string, files []ChatAttachment) error
 	// UnfinishedChatTurn returns an active turn, or NotFound.
 	UnfinishedChatTurn(ctx context.Context, id string) (ChatTurn, error)
 	// SetChatTurnWaiting records that a queued turn waits for a runner.
@@ -458,6 +459,11 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 	if err != nil {
 		return preparation{}, err
 	}
+	if len(turn.Attachments) > 0 {
+		if err := uc.Repo.LoadChatAttachments(ctx, turn.ID, turn.Attachments); err != nil {
+			return preparation{}, err
+		}
+	}
 	transcript, err := uc.transcript(ctx, conversation)
 	if err != nil {
 		return preparation{}, err
@@ -475,7 +481,7 @@ func (uc *ChatTurnRunner) prepare(ctx context.Context, turn ChatTurn, conversati
 		hideValues(server.Environment)
 	}
 	return preparation{
-		turn: AgentTurn{Prompt: turn.Prompt, SessionID: conversation.SessionID, Transcript: transcript, SessionCostUSD: conversation.CostUSD,
+		turn: AgentTurn{Prompt: turn.Prompt, Attachments: turn.Attachments, SessionID: conversation.SessionID, Transcript: transcript, SessionCostUSD: conversation.CostUSD,
 			Auth: auth, Profile: profile, Timeout: settings.TurnTimeout, MaxTurns: settings.MaxPromptTurns,
 			MaxBudgetUSD: settings.MaxPromptBudgetUSD},
 		environment: environments[0], redact: hide,

@@ -163,7 +163,7 @@ test('keeps the usage of what was deleted', async ({ adminApi, apiAs, signIn }) 
   await expect(row(page, `Deleted Project ${chat.project.id.slice(-8)}`)).toContainText('120')
 })
 
-test('shows the cost of a turn only to those who may see the usage', async ({
+test('keeps token counts and costs out of chat for all roles', async ({
   adminApi,
   signIn,
   stack,
@@ -188,11 +188,12 @@ test('shows the cost of a turn only to those who may see the usage', async ({
     signIn('viewer', chat.path),
   ])
 
-  await expect(turnOf(engineer, 1)).toContainText('Cost $0.25 (estimate)')
-  await expect(turnOf(engineer, 2)).toContainText('Cost unknown')
-  await expect(turnOf(viewer, 1)).toContainText('300 written')
-  await expect(turnOf(viewer, 2)).toContainText('20 written')
-  await expect(viewer.getByRole('main')).not.toContainText('Cost')
+  for (const page of [engineer, viewer]) {
+    for (const number of [1, 2]) {
+      await expect(turnOf(page, number)).toContainText('Done')
+      await expect(turnOf(page, number)).not.toContainText(/tokens read|written|Cost/)
+    }
+  }
 })
 
 test('is closed to viewers', async ({ signIn }) => {

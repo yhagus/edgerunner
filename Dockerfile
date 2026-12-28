@@ -2,9 +2,10 @@
 
 # Development container: the Go toolchain and Air, with the project mounted
 # at /app. compose.yaml builds this stage; never use it for production.
-FROM golang:1.26.12-alpine AS dev
-RUN apk add --no-cache make && go install github.com/air-verse/air@v1.67.6
-# The mounted checkout has .git but the image has no git binary.
+# The standard Go image includes make for the database commands.
+FROM golang:1.26.12 AS dev
+RUN go install github.com/air-verse/air@v1.67.6
+# Keep local builds independent of the mounted checkout's Git metadata.
 ENV GOFLAGS=-buildvcs=false
 WORKDIR /app
 # Bind mounts do not always deliver file events, so poll for changes.

@@ -26,7 +26,8 @@ const outcome = computed(() => {
     icon="i-lucide-wrench"
     :loading="isRunning"
     :error="tool.status === 'failed'"
-    variant="card"
+    variant="inline"
+    :ui="{ trigger: 'min-h-8', body: 'rounded-md bg-muted p-3 mb-2' }"
     unmount-on-hide
   >
     <div class="space-y-2 text-xs">

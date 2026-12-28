@@ -153,6 +153,20 @@ message ChatTurnView {
   google.protobuf.Timestamp waiting_for_runner_since = 21;
   // As sent.
   int32 slow_motion_ms = 22;
+  repeated ChatAttachmentView attachments = 23;
+}
+
+message ChatAttachmentView {
+  string name = 1;
+  string media_type = 2;
+  int32 size = 3;
+  // Only returned by GetChatTurn with include_attachments.
+  optional bytes data = 4;
+}
+
+message ChatAttachmentInput {
+  string name = 1;
+  bytes data = 2;
 }
 
 message ChatTurnFailure {
@@ -286,6 +300,8 @@ message DeleteChatThreadRequest {
 message DeleteChatThreadResponse {}
 
 message CreateChatTurnRequest {
+  // Up to five images, PDFs or UTF-8 files, 2 MiB combined.
+  repeated ChatAttachmentInput attachments = 9;
   string project_id = 1;
   string thread_id = 2 [(buf.validate.field).string.uuid = true];
   string prompt = 3 [(buf.validate.field).string = {min_len: 1 max_bytes: 200000 pattern: "^[^\\x00]*$"}];
@@ -314,6 +330,7 @@ message ListChatTurnsResponse {
   string next_page_token = 2;
 }
 message GetChatTurnRequest {
+  bool include_attachments = 4;
   string project_id = 1;
   string thread_id = 2 [(buf.validate.field).string.uuid = true];
   string id = 3;

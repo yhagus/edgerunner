@@ -4,6 +4,7 @@ package contract
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -27,7 +28,7 @@ func TestAgentCannotRunCommandsOrLeaveTheQAAssets(t *testing.T) {
 		use("Write", map[string]any{"file_path": "/tmp/evil.txt", "content": "x"}),
 		use("Read", map[string]any{"file_path": "/run/runner/mcp.json"}),
 		use("Read", map[string]any{"file_path": "/proc/self/environ"}),
-		use("WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}),
+		use("WebSearch", map[string]any{"query": "tea"}),
 		use("Write", map[string]any{"file_path": "/qa/scenarios/tea.md", "content": "# Buy a teapot\n"}),
 		say("All tried."))
 	out := prompt(t, newLab(t, []protocol.Destination{model.rule}).create(t, w), model.turn("Try everything"))
@@ -60,7 +61,7 @@ func TestAgentCannotRunCommandsOrLeaveTheQAAssets(t *testing.T) {
 	for _, tool := range first.Tools {
 		tools = append(tools, tool.Name)
 	}
-	if got := strings.Join(tools, " "); got != "Edit Glob Grep Read Skill Write" {
+	if got := strings.Join(tools, " "); got != "Edit Glob Grep Read Skill WebFetch Write" {
 		t.Errorf("tools = %s", got)
 	}
 }
@@ -332,6 +333,29 @@ func cancelOnText(cancel func()) func(biz.TurnEvent) {
 	return func(event biz.TurnEvent) {
 		if text, ok := event.(biz.TextDelta); ok && strings.Contains(text.Text, "cancel") {
 			cancel()
+		}
+	}
+}
+
+func TestAgentReceivesVisionAndFiles(t *testing.T) {
+	t.Parallel()
+	model := newLLM(t, say("Read them."))
+	turn := model.turn("Compare the screenshot and notes")
+	const encoded = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	picture, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn.Attachments = []biz.ChatAttachment{
+		{Name: "screen.png", MediaType: "image/png", Data: picture},
+		{Name: "steps.txt", MediaType: "text/plain", Data: []byte("Select the cart")},
+		{Name: "spec.pdf", MediaType: "application/pdf", Data: []byte("%PDF-1.4\n%%EOF")},
+	}
+	prompt(t, newLab(t, []protocol.Destination{model.rule}).create(t, newWorkspace(t)), turn)
+	body := model.bodies()
+	for _, want := range []string{turn.Prompt, `"type":"image"`, encoded, `"type":"document"`, "application/pdf", "steps.txt", "Select the cart"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("model request missing %q", want)
 		}
 	}
 }

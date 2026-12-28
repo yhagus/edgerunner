@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Schemas } from '~/api/api-client'
 import { unwrap } from '~/api/api-client'
 
@@ -20,13 +20,6 @@ const {
   status,
   refresh,
 } = useAsyncData('projects', () => unwrap(api.GET('/api/v1/projects')), { default: () => [] })
-
-const wideOnly = { class: { th: 'hidden md:table-cell', td: 'hidden md:table-cell' } }
-const columns: TableColumn<Project>[] = [
-  { accessorKey: 'name', header: 'Name', meta: { class: { td: 'w-full whitespace-normal' } } },
-  { accessorKey: 'createdAt', header: 'Created', meta: wideOnly },
-  { id: 'actions', header: () => h('span', { class: 'sr-only' }, 'Actions') },
-]
 
 const formOpen = ref(false)
 const editedProject = ref<Project>()
@@ -56,7 +49,7 @@ async function deleteProject() {
   toast.add({ title: `Deleted ${name}`, color: 'success' })
 }
 
-function rowActions(project: Project): DropdownMenuItem[] {
+function projectActions(project: Project): DropdownMenuItem[] {
   const actions: DropdownMenuItem[] = []
   if (can('projects:update')) {
     actions.push({ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEdit(project) })
@@ -90,49 +83,46 @@ function rowActions(project: Project): DropdownMenuItem[] {
       :error="error"
       @retry="refresh()"
     />
-    <UTable
+    <p v-else-if="status === 'pending'" role="status" class="text-sm text-muted">
+      Loading Projects…
+    </p>
+    <UEmpty
+      v-else-if="!projects.length"
+      variant="naked"
+      icon="i-lucide-folder"
+      title="No Projects yet"
+      description="A Project holds the Tracked Repositories and QA Assets of one product under test."
+    />
+    <ul
       v-else
-      :data="projects"
-      :columns="columns"
-      :loading="status === 'pending'"
-      :get-row-id="(project) => project.id"
-      caption="Projects"
-      class="rounded-md border border-default"
+      aria-label="Projects"
+      class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4"
     >
-      <template #loading>Loading Projects…</template>
-      <template #empty>
-        <UEmpty
-          variant="naked"
-          icon="i-lucide-folder"
-          title="No Projects yet"
-          description="A Project holds the Tracked Repositories and QA Assets of one product under test."
-        />
-      </template>
-      <template #name-cell="{ row: { original: project } }">
-        <p class="flex flex-wrap items-baseline gap-x-2">
-          <ULink
-            :to="`/projects/${project.id}`"
-            class="font-medium wrap-anywhere text-highlighted hover:underline"
-          >
-            {{ project.name }}
-          </ULink>
-          <span class="font-mono text-xs break-all text-muted">{{ project.slug }}</span>
-        </p>
-        <p v-if="project.description" class="line-clamp-2 max-w-prose text-muted">
-          {{ project.description }}
-        </p>
-      </template>
-      <template #createdAt-cell="{ row: { original: project } }">
-        <NuxtTime :datetime="project.createdAt" date-style="medium" />
-      </template>
-      <template #actions-cell="{ row: { original: project } }">
-        <div class="flex justify-end">
+      <li
+        v-for="project in projects"
+        :key="project.id"
+        class="group relative flex min-w-0 flex-col gap-3 rounded-xl border border-default p-4 transition-colors hover:border-accented hover:bg-elevated/40"
+      >
+        <div class="flex items-start gap-3">
+          <UIcon name="i-lucide-folder" class="mt-0.5 size-5 shrink-0 text-primary" />
+          <div class="min-w-0 flex-1">
+            <h2 class="font-semibold wrap-anywhere text-highlighted">
+              <NuxtLink
+                :to="`/projects/${project.id}`"
+                class="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-primary"
+              >
+                {{ project.name }}
+              </NuxtLink>
+            </h2>
+            <p class="font-mono text-xs wrap-anywhere text-muted">{{ project.slug }}</p>
+          </div>
           <UDropdownMenu
-            v-if="rowActions(project).length > 0"
-            :items="rowActions(project)"
+            v-if="projectActions(project).length"
+            :items="projectActions(project)"
             :content="{ align: 'end' }"
           >
             <UButton
+              class="relative -mt-1 -me-1"
               icon="i-lucide-ellipsis"
               color="neutral"
               variant="ghost"
@@ -140,8 +130,15 @@ function rowActions(project: Project): DropdownMenuItem[] {
             />
           </UDropdownMenu>
         </div>
-      </template>
-    </UTable>
+        <p v-if="project.description" class="line-clamp-2 text-sm wrap-anywhere text-default">
+          {{ project.description }}
+        </p>
+        <div class="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-muted">
+          <span>Created <NuxtTime :datetime="project.createdAt" date-style="medium" /></span>
+          <UIcon name="i-lucide-arrow-right" class="size-4 group-hover:text-primary" />
+        </div>
+      </li>
+    </ul>
 
     <ProjectForm v-model:open="formOpen" :project="editedProject" @saved="refresh()" />
     <ConfirmModal

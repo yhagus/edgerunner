@@ -4,8 +4,11 @@ import { holdRequests } from './support/held-requests'
 import { createProject } from './support/projects'
 import { expect, test } from './support/test'
 
-function projectRow(page: Page, name: string) {
-  return page.getByRole('row').filter({ hasText: name })
+function projectCard(page: Page, name: string) {
+  return page
+    .getByRole('list', { name: 'Projects' })
+    .getByRole('listitem')
+    .filter({ hasText: name })
 }
 
 async function chooseAction(page: Page, name: string, action: string) {
@@ -23,8 +26,8 @@ test('creates a Project, opens it and changes it', async ({ signIn }) => {
   await form.getByLabel('Description').fill('Licences and royalties')
   await form.getByRole('button', { name: 'Create' }).click()
 
-  const row = projectRow(page, `rights-engine-${id}`)
-  await expect(row).toContainText('Licences and royalties')
+  const card = projectCard(page, `rights-engine-${id}`)
+  await expect(card).toContainText('Licences and royalties')
 
   await chooseAction(page, `Rights Engine ${id}`, 'Edit')
   const edit = page.getByRole('dialog', { name: `Edit Rights Engine ${id}` })
@@ -32,13 +35,30 @@ test('creates a Project, opens it and changes it', async ({ signIn }) => {
   await edit.getByRole('button', { name: 'Save' }).click()
   await expect(edit).toBeHidden()
   // Renaming keeps the short name.
-  await expect(row).toContainText(`Rights Portal ${id}`)
+  await expect(card).toContainText(`Rights Portal ${id}`)
 
-  await row.getByRole('link', { name: `Rights Portal ${id}` }).click()
-  await expect(page.getByRole('heading', { name: `Rights Portal ${id}` })).toBeVisible()
+  await card.getByRole('link', { name: `Rights Portal ${id}` }).click()
+  await expect(page.getByRole('heading', { name: `Rights Portal ${id}`, level: 1 })).toBeVisible()
   const sidebar = page.getByRole('navigation', { name: 'Project' })
   await expect(sidebar.getByRole('link', { name: /Explorer|Tracked Repositories/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Explorer' })).toBeVisible()
+})
+
+test('Back returns to Projects and Forward reopens the project', async ({ adminApi, signIn }) => {
+  const { name } = await createProject(adminApi)
+  const page = await signIn('qa_engineer', '/projects')
+  const link = page.getByRole('link', { name, exact: true })
+  await link.click()
+  const heading = page.getByRole('heading', { name, exact: true, level: 1 })
+  await expect(heading).toBeVisible()
+  const section = page.url()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/projects$/)
+  await expect(link).toBeVisible()
+  await page.goForward()
+  await expect(page).toHaveURL(section)
+  await expect(heading).toBeVisible()
 })
 
 test('explains that a short name is taken and keeps what was entered', async ({
@@ -75,7 +95,7 @@ test('stays open until the answer is there, so that it cannot close another form
   await expect(form).toBeVisible()
   saving.pass()
   await expect(form).toBeHidden()
-  await expect(projectRow(page, name)).toContainText('Licences')
+  await expect(projectCard(page, name)).toContainText('Licences')
 })
 
 test('shows why a deletion failed, however long the answer took', async ({ adminApi, signIn }) => {
@@ -107,7 +127,7 @@ test('names what a deleted Project takes with it', async ({ adminApi, signIn }) 
   await expect(confirmation).toContainText('QA Assets')
   await confirmation.getByRole('button', { name: 'Delete Project' }).click()
   await expect(confirmation).toBeHidden()
-  await expect(projectRow(page, name)).toHaveCount(0)
+  await expect(projectCard(page, name)).toHaveCount(0)
 
   await page.goto(`/projects/${id}`)
   await expect(page.getByText('This no longer exists')).toBeVisible()
@@ -118,7 +138,7 @@ test('lets a viewer look at Projects without changing them', async ({ adminApi, 
   const page = await signIn('viewer')
 
   await page.getByRole('link', { name: 'Projects' }).click()
-  await expect(projectRow(page, name)).toBeVisible()
+  await expect(projectCard(page, name)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create Project' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
 })

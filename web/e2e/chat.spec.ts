@@ -23,8 +23,10 @@ test.afterEach(({ stack }) => stack.dashboard.cutEventStreams({ refusals: 0 }))
 
 /** The Auth Profiles of other tests are there too. */
 async function chooseAuthProfile(page: Page, name: string) {
+  await page.getByRole('button', { name: /Prompt settings/ }).click()
   await page.getByRole('combobox', { name: 'Auth Profile' }).click()
   await page.getByRole('option', { name }).click()
+  await page.getByRole('textbox', { name: 'Prompt' }).click()
 }
 
 async function sendPrompt(page: Page, prompt: string) {
@@ -45,6 +47,7 @@ test('everyone watches the answer grow before the turn ends', async ({
       { text: 'I will read ' },
       { waitFor: `${prompt} 1` },
       { text: 'the cart first.' },
+      { tool: { name: 'Glob', input: { pattern: 'src/*.ts' }, output: 'src/cart.ts' } },
       { tool: { name: 'Read', input: { file_path: 'src/cart.ts' }, output: 'const items = []' } },
       { waitFor: `${prompt} 2` },
       { text: 'It has no limit.' },
@@ -66,6 +69,10 @@ test('everyone watches the answer grow before the turn ends', async ({
   await signalRunner(stack.runnerDirectory, `${prompt} 1`)
   for (const page of [engineer, viewer]) {
     await expect(turn(page, 1).getByText('the cart first.')).toBeVisible()
+    const activity = turn(page, 1).getByRole('button', { name: '2 tool calls' })
+    await expect(activity).toHaveAttribute('aria-expanded', 'false')
+    await activity.click()
+    await expect(turn(page, 1).getByRole('button', { name: 'Glob src/*.ts' })).toBeVisible()
     await turn(page, 1).getByRole('button', { name: 'Read src/cart.ts' }).click()
     await expect(turn(page, 1).getByText('const items = []')).toBeVisible()
     await expect(page.getByText('The agent is working for Quinn Engineer')).toBeVisible()
@@ -73,8 +80,8 @@ test('everyone watches the answer grow before the turn ends', async ({
   await signalRunner(stack.runnerDirectory, `${prompt} 2`)
   for (const page of [engineer, viewer]) {
     await expect(turn(page, 1).getByText('It has no limit.')).toBeVisible()
-    await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
-    await expect(turn(page, 1).getByText(/tokens read/)).toBeVisible()
+    await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
+    await expect(turn(page, 1).getByText(/tokens read/)).toHaveCount(0)
     await expect(page.getByText('The agent is working for Quinn Engineer')).toBeHidden()
   }
 })
@@ -168,7 +175,7 @@ test('a watcher who loses the connection misses and repeats nothing', async ({
   await expect(page.getByText('The agent is working for Administrator')).toBeVisible()
   await expect(turn(page, 1).getByText(/^(one|two|three)$/)).toHaveText(['one', 'two', 'three'])
   await signalRunner(stack.runnerDirectory, `${prompt} 3`)
-  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
+  await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
   await expect(turn(page, 1).getByText(/^(one|two|three)$/)).toHaveText(['one', 'two', 'three'])
 })
 
@@ -207,7 +214,7 @@ test('a teammate goes on with a thread using an Auth Profile of their own', asyn
   await sendPrompt(page, prompt)
 
   await expect(turn(page, 2)).toContainText('Quinn Engineer')
-  await expect(turn(page, 2)).toContainText('claude-opus')
+  await expect(turn(page, 2)).not.toContainText('claude-opus')
   await expect(turn(page, 2).getByText(`You said: ${prompt}`)).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue('')
   const [request] = await runnerRequests(stack.runnerDirectory, prompt)
@@ -216,6 +223,7 @@ test('a teammate goes on with a thread using an Auth Profile of their own', asyn
 
   // The next prompt starts with what this user sent last.
   await page.reload()
+  await page.getByRole('button', { name: /Prompt settings/ }).click()
   await expect(page.getByRole('combobox', { name: 'Auth Profile' })).toContainText(ownProfile)
   await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('claude-opus')
 })
@@ -281,7 +289,7 @@ test('keeps the prompt of a user who was too late, and names who is busy', async
   await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled()
   stack.dashboard.cutEventStreams({ refusals: 0 })
   await signalRunner(stack.runnerDirectory, busyPrompt)
-  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible({ timeout: 15_000 })
+  await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(turn(page, 2).getByText('You said: My own question')).toBeVisible()
 })
@@ -326,6 +334,42 @@ test('says why a turn failed', async ({ adminApi, signIn, stack }) => {
   await page.reload()
   await expect(turn(page, 1)).toContainText('This turn was interrupted')
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('retries the last failed prompt with its files only when the draft is empty', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  const prompt = uniqueText('Retry this file')
+  await scriptRunner(stack.runnerDirectory, { match: prompt, turn: [{ crash: true }] })
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Attach files' }).click()
+  await (
+    await chooser
+  ).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Original notes') })
+  await expect(page.getByText('notes.txt')).toBeVisible()
+  await sendPrompt(page, prompt)
+  const retry = page.getByRole('button', { name: 'Retry', exact: true })
+  await expect(retry).toBeEnabled()
+  await page.reload()
+  await expect(retry).toBeEnabled()
+  const input = page.getByRole('textbox', { name: 'Prompt' })
+  await input.fill('New question')
+  await expect(retry).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+  await input.clear()
+  await retry.click()
+  await expect(turn(page, 2)).toContainText(prompt)
+  await expect(turn(page, 2)).toContainText('notes.txt')
+  await expect
+    .poll(async () => (await runnerRequests(stack.runnerDirectory, prompt)).length)
+    .toBe(2)
+  const requests = await runnerRequests(stack.runnerDirectory, prompt)
+  expect(requests[1]?.stdin).toBe(requests[0]?.stdin)
 })
 
 test('stops asking for a Chat Thread that the user has left', async ({ adminApi, signIn }) => {
@@ -464,23 +508,61 @@ function branchPicker(page: Page, repositoryName: string) {
   return page.getByRole('button', { name: `Branch of ${repositoryName}` })
 }
 
+test('uses a different default branch for each repository in the selected environment', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const defaults = []
+  for (const branch of ['develop', 'dev']) {
+    const remote = await createEmptyGitRemote(stack.storage)
+    await remote.commit('main', { 'README.md': 'main' })
+    const commit = await remote.commit(branch, { 'README.md': branch })
+    const repository = await createSyncedRepository(adminApi, chat.project.id, remote.url)
+    defaults.push({ branch, commit, name: repository.name })
+  }
+
+  const page = await signIn('qa_engineer', chat.path)
+  await page.getByRole('button', { name: /Prompt settings/ }).click()
+  await page.getByRole('button', { name: 'Branches' }).click()
+  const opened = page.waitForEvent('popup')
+  await page.getByRole('link', { name: 'Edit environment defaults' }).click()
+  const settings = await opened
+  await expect(settings).toHaveURL(new RegExp(`/environments/${chat.environment.id}$`))
+  for (const { branch, name } of defaults) {
+    await branchPicker(settings, name).click()
+    await settings.getByRole('option', { name: branch, exact: true }).click()
+    await expect(branchPicker(settings, name)).toContainText(branch)
+  }
+
+  await chat.sendPrompt('Read both repositories')
+  await chat.waitUntilIdle()
+  const history = await adminApi.get(`${chat.apiPath}/turns`)
+  const { repositories } = (await history.json()).items[0]
+  for (const { branch, commit } of defaults) {
+    expect(repositories).toContainEqual(expect.objectContaining({ ref: branch, commit }))
+  }
+})
+
 test('overrides a branch for one thread', async ({ adminApi, signIn, stack }) => {
   const { chat, repositoryName } = await createStageWithBranches(adminApi, stack.storage)
   const page = await signIn('qa_engineer', chat.path)
   await chooseAuthProfile(page, chat.authProfile.name)
 
+  await page.getByRole('button', { name: /Prompt settings/ }).click()
   await page.getByRole('button', { name: 'Branches' }).click()
   await expect(branchPicker(page, repositoryName)).toContainText('main')
   await branchPicker(page, repositoryName).click()
   await page.getByRole('option', { name: 'feature/login' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
   await sendPrompt(page, 'Read the login')
-  await expect(turn(page, 1).getByRole('link', { name: 'feature/login' })).toContainText(
-    '(override)',
-  )
+  await expect(turn(page, 1)).toContainText('Read the login')
+  await expect(turn(page, 1)).not.toContainText('feature/login')
 
   // The thread keeps it, for teammates too.
   const teammate = await signIn('admin', chat.path)
+  await teammate.getByRole('button', { name: /Prompt settings/ }).click()
   await teammate.getByRole('button', { name: '1 override' }).click()
   await expect(branchPicker(teammate, repositoryName)).toContainText('feature/login')
 })
@@ -493,6 +575,7 @@ test('lets the agent read an older commit', async ({ adminApi, signIn, stack }) 
   const page = await signIn('qa_engineer', chat.path)
   await chooseAuthProfile(page, chat.authProfile.name)
 
+  await page.getByRole('button', { name: /Prompt settings/ }).click()
   await page.getByRole('button', { name: 'Branches' }).click()
   await branchPicker(page, repositoryName).click()
   await page.getByPlaceholder('Find a branch or tag, or paste a commit').fill(olderCommit)
@@ -500,10 +583,9 @@ test('lets the agent read an older commit', async ({ adminApi, signIn, stack }) 
   await page.getByRole('button', { name: 'Done' }).click()
   await sendPrompt(page, 'Read the older code')
 
-  await expect(turn(page, 1).getByRole('link', { name: repositoryName })).toHaveAttribute(
-    'href',
-    new RegExp(`ref=${olderCommit}`),
-  )
+  await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
+  const history = await adminApi.get(`${chat.apiPath}/turns`)
+  expect((await history.json()).items[0].repositories[0].commit).toBe(olderCommit)
 })
 
 test('names the repositories whose code the agent cannot read', async ({ adminApi, signIn }) => {
@@ -590,7 +672,7 @@ test('starts, renames and deletes a thread', async ({ adminApi, signIn }) => {
   await sendPrompt(page, 'Which risks has the login?')
   // The first prompt names the thread.
   await expect(threads.getByRole('link', { name: 'Which risks has the login?' })).toBeVisible()
-  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
+  await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
 
   const viewer = await signIn('viewer', new URL(page.url()).pathname)
   await expect(turn(viewer, 1)).toBeVisible()
@@ -628,7 +710,7 @@ test('a viewer reads and watches only', async ({ adminApi, signIn, stack }) => {
   await expect(page.getByRole('button', { name: 'New Chat Thread' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Actions for this Chat Thread' })).toHaveCount(0)
   await signalRunner(stack.runnerDirectory, prompt)
-  await expect(turn(page, 1).getByText(/^Took/)).toBeVisible()
+  await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
 })
 
 test('hostile text of the agent loads nothing and runs nothing', async ({
@@ -658,6 +740,7 @@ test('hostile text of the agent loads nothing and runs nothing', async ({
   page.on('request', (request) => requests.push(request.url()))
   await chat.sendPrompt(prompt)
   await expect(turn(page, 1).getByText('The end')).toBeVisible()
+  await turn(page, 1).getByRole('button', { name: '1 tool call' }).click()
   await turn(page, 1)
     .getByRole('button', { name: /WebFetch/ })
     .click()
@@ -674,4 +757,86 @@ test('hostile text of the agent loads nothing and runs nothing', async ({
   await expect(turn(page, 1).getByRole('img')).toHaveCount(0)
   await expect(page).not.toHaveTitle('owned')
   expect(requests.filter((url) => url.includes('evil.example'))).toEqual([])
+})
+
+test('sends a screenshot and notes to the model and reopens them from history', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const page = await signIn('qa_engineer', chat.path)
+  await chooseAuthProfile(page, chat.authProfile.name)
+  const prompt = uniqueText('Compare the screenshot to the expected result')
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  await scriptRunner(stack.runnerDirectory, {
+    match: prompt,
+    turn: [{ text: 'Reviewed both files.' }],
+  })
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Attach files' }).click()
+  const dialog = await chooser
+  await dialog.setFiles([
+    { name: 'cart.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') },
+    { name: 'steps.txt', mimeType: 'text/plain', buffer: Buffer.from('Add two items') },
+  ])
+  await expect(page.getByRole('img', { name: 'cart.png' })).toBeVisible()
+  await expect(page.getByText('steps.txt')).toBeVisible()
+  await sendPrompt(page, prompt)
+  await expect(turn(page, 1).getByText(/^\s*Took /)).toBeVisible()
+  const [request] = await runnerRequests(stack.runnerDirectory, prompt)
+  if (!request) throw new Error('The runner received no prompt')
+  const { message } = JSON.parse(request.stdin)
+  expect(message.content).toContainEqual({
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/png', data: png },
+  })
+  expect(request.stdin).toContain('Add two items')
+  const history = await adminApi.get(`${chat.apiPath}/turns`)
+  expect((await history.json()).items[0].attachments[0]).not.toHaveProperty('data')
+  await page.reload()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download steps.txt' }).click()
+  expect((await download).suggestedFilename()).toBe('steps.txt')
+  await page.getByRole('button', { name: 'View cart.png' }).click()
+  await expect(page.getByRole('dialog').getByRole('img')).toHaveAttribute(
+    'src',
+    `data:image/png;base64,${png}`,
+  )
+})
+
+test('pastes and removes a screenshot and rejects oversized text without losing the draft', async ({
+  adminApi,
+  signIn,
+}) => {
+  const chat = await createChatStage(adminApi)
+  const page = await signIn('qa_engineer', chat.path)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const prompt = page.getByRole('textbox', { name: 'Prompt' })
+  await prompt.fill('Check this screenshot')
+  await prompt.evaluate((input) => {
+    const clipboardData = new DataTransfer()
+    const canvas = document.createElement('canvas')
+    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1] ?? ''), (c) =>
+      c.charCodeAt(0),
+    )
+    clipboardData.items.add(new File([bytes], 'paste.png', { type: 'image/png' }))
+    input.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+    )
+  })
+  await expect(page.getByRole('img', { name: 'paste.png' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove paste.png' }).click()
+  await expect(page.getByRole('img', { name: 'paste.png' })).toHaveCount(0)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Attach files' }).click()
+  const dialog = await chooser
+  await dialog.setFiles({
+    name: 'large.log',
+    mimeType: 'text/plain',
+    buffer: Buffer.alloc(131073, 65),
+  })
+  await expect(page.getByText('Text files must total 128 KiB or less.')).toBeVisible()
+  await expect(prompt).toHaveValue('Check this screenshot')
 })

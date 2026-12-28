@@ -3,9 +3,6 @@ import type { SelectItem } from '@nuxt/ui'
 
 /**
  * Chooses what the next prompt runs with, and how fast the agent's browser works.
- * All fits in one row, unless that is very narrow: a second one would move the
- * prompt while the user types and the agent opens its browser. Beside that browser
- * the icons make room for the names.
  */
 const props = defineProps<{
   environments: TargetEnvironment[] | undefined
@@ -20,13 +17,6 @@ const isSlowMotion = defineModel<boolean>('slowMotion', { required: true })
 
 const project = useProject()
 const { can } = usePermissions()
-const selectUi = {
-  base: '@max-2xl:ps-1.5 @max-2xl:pe-6',
-  leading: '@max-2xl:hidden',
-  trailing: '@max-2xl:pe-1',
-  content: 'min-w-48',
-}
-
 const environmentItems = computed(() =>
   (props.environments ?? []).map(({ id, name }) => ({ value: id, label: name })),
 )
@@ -43,84 +33,113 @@ function authProfileGroup(scope: AuthProfileScope, label: string): SelectItem[] 
   return [{ type: 'label', label }, ...profiles.map(({ id, name }) => ({ value: id, label: name }))]
 }
 
-const modelItems = computed(
-  () => props.authProfiles?.find(({ id }) => id === authProfileId.value)?.allowedModels ?? [],
+const selectedEnvironment = computed(() =>
+  props.environments?.find(({ id }) => id === environmentId.value),
+)
+const selectedProfile = computed(() =>
+  props.authProfiles?.find(({ id }) => id === authProfileId.value),
+)
+const modelItems = computed(() => selectedProfile.value?.allowedModels ?? [])
+const settingsLabel = computed(() => {
+  if (props.environments?.length === 0) return 'Set up environment'
+  if (props.authProfiles && !selectedProfile.value)
+    return props.authProfiles.length ? 'Choose profile' : 'Set up profile'
+  return 'Settings'
+})
+const hasOverrides = computed(() => Object.keys(overrides.value).length > 0)
+const settingsSummary = computed(() =>
+  [
+    selectedEnvironment.value?.name,
+    selectedProfile.value?.name,
+    hasOverrides.value && 'Branch overrides',
+    isSlowMotion.value && 'Slow motion',
+  ]
+    .filter(Boolean)
+    .join(' · '),
 )
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1 @sm:flex-nowrap [&>button]:min-w-0">
-    <UButton
-      v-if="environments?.length === 0"
-      :to="`/projects/${project.id}/environments`"
-      :label="can('target_environments:create') ? 'Add environment' : 'Environments'"
-      icon="i-lucide-server"
-      color="neutral"
-      variant="ghost"
-    />
-    <USelect
-      v-else
-      v-model="environmentId"
-      :items="environmentItems"
-      icon="i-lucide-server"
-      variant="ghost"
-      placeholder="Target Environment"
-      aria-label="Target Environment"
-      class="max-w-32 shrink-0 @sm:max-w-24 @2xl:max-w-44"
-      :ui="selectUi"
-    />
-    <ChatBranchOverrides
-      v-if="environmentId"
-      :key="environmentId"
-      v-model="overrides"
-      :environment-id="environmentId"
-    />
-    <div
-      class="flex min-w-0 items-center gap-1 @sm:contents [&>button]:min-w-0"
-      :class="{ 'basis-full': environments?.length || authProfiles?.length }"
-    >
+  <div class="flex min-w-0 flex-1 items-center justify-between gap-2">
+    <UPopover :content="{ side: 'top', align: 'start', sideOffset: 10 }">
       <UButton
-        v-if="authProfiles?.length === 0"
-        to="/account/auth-profiles"
-        :label="can('personal_auth_profiles:create') ? 'Add auth profile' : 'Auth profiles'"
-        icon="i-lucide-key-round"
-        color="neutral"
+        icon="i-lucide-sliders-horizontal"
+        :label="settingsLabel"
+        :title="settingsSummary || 'Prompt settings'"
+        :aria-label="
+          settingsLabel === 'Settings' ? 'Prompt settings' : `Prompt settings: ${settingsLabel}`
+        "
+        :color="isSlowMotion || hasOverrides ? 'primary' : 'neutral'"
         variant="ghost"
+        class="shrink-0 rounded-full"
       />
-      <template v-else>
-        <USelect
-          v-model="authProfileId"
-          :items="authProfileItems"
-          icon="i-lucide-key-round"
-          variant="ghost"
-          placeholder="Auth Profile"
-          aria-label="Auth Profile"
-          class="max-w-44"
-          :ui="selectUi"
-        />
-        <USelect
-          v-if="modelItems.length > 0"
-          v-model="model"
-          :items="modelItems"
-          icon="i-lucide-cpu"
-          variant="ghost"
-          aria-label="Model"
-          class="max-w-52"
-          :ui="selectUi"
-        />
+      <template #content>
+        <div
+          class="max-h-[min(80dvh,24rem)] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto p-3"
+        >
+          <UFormField label="Target environment">
+            <UButton
+              v-if="environments?.length === 0"
+              :to="`/projects/${project.id}/environments`"
+              :label="can('target_environments:create') ? 'Add environment' : 'Environments'"
+              icon="i-lucide-server"
+              color="neutral"
+              variant="subtle"
+            />
+            <USelect
+              v-else
+              v-model="environmentId"
+              :items="environmentItems"
+              icon="i-lucide-server"
+              aria-label="Target Environment"
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField label="Auth profile">
+            <UButton
+              v-if="authProfiles?.length === 0"
+              to="/account/auth-profiles"
+              :label="can('personal_auth_profiles:create') ? 'Add auth profile' : 'Auth profiles'"
+              icon="i-lucide-key-round"
+              color="neutral"
+              variant="subtle"
+            />
+            <USelect
+              v-else
+              v-model="authProfileId"
+              :items="authProfileItems"
+              icon="i-lucide-key-round"
+              placeholder="Choose profile"
+              aria-label="Auth Profile"
+              class="w-full"
+            />
+          </UFormField>
+          <div v-if="environmentId" class="space-y-2 border-t border-default pt-2">
+            <ChatBranchOverrides
+              :key="environmentId"
+              v-model="overrides"
+              :environment-id="environmentId"
+            />
+            <USwitch
+              v-if="authProfiles?.length"
+              v-model="isSlowMotion"
+              label="Slow motion"
+              class="px-2 pb-1"
+            />
+          </div>
+        </div>
       </template>
-      <UButton
-        v-if="environmentId && authProfiles?.length"
-        icon="i-lucide-turtle"
-        :color="isSlowMotion ? 'primary' : 'neutral'"
-        :variant="isSlowMotion ? 'soft' : 'ghost'"
-        :aria-pressed="isSlowMotion"
-        title="Slow motion: the agent's browser waits half a second before each action, so that you can follow it."
-        class="shrink-0"
-        @click="isSlowMotion = !isSlowMotion"
-      >
-        <span class="@max-3xl:sr-only">Slow motion</span>
-      </UButton>
-    </div>
+    </UPopover>
+    <USelect
+      v-if="modelItems.length"
+      v-model="model"
+      :items="modelItems"
+      variant="ghost"
+      aria-label="Model"
+      placeholder="Model"
+      :title="model"
+      class="min-w-0 max-w-60 rounded-full text-muted"
+      :ui="{ content: 'min-w-48' }"
+    />
   </div>
 </template>

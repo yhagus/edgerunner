@@ -96,7 +96,8 @@ func TestTurnSetup(t *testing.T) {
 	args := strings.Join(request.Args, " ")
 	for _, want := range []string{
 		"--strict-mcp-config --mcp-config /run/runner/mcp.json", "--setting-sources user", "--permission-mode dontAsk",
-		"--disallowedTools Bash Edit(//repos/**) Read(//proc/**)", "--tools Read,Grep,Glob,Write,Edit,Skill",
+		"--disallowedTools Bash Edit(//repos/**) Read(//proc/**)", "--tools Read,Grep,Glob,Write,Edit,Skill,WebFetch",
+		"--allowedTools Read(//qa/**) Read(//repos/**) Skill WebFetch",
 		"mcp__platform__* mcp__thinking__* mcp__tracker__*", "--max-turns 12", "--max-budget-usd 1.5", "--session-id " + turn.SessionID,
 		`"disableAllHooks":true,"disableSkillShellExecution":true`,
 	} {

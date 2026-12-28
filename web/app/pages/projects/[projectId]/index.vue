@@ -3,9 +3,9 @@
 definePageMeta({
   middleware({ params }) {
     const [firstSection] = useNavigation('project').value
-    if (firstSection) return navigateTo({ ...firstSection.to, params }, { replace: true })
+    if (firstSection) return navigateTo({ ...firstSection.to, params })
     if (usePermissions().can('tracked_repositories:read'))
-      return navigateTo(`/projects/${params.projectId}/explorer`, { replace: true })
+      return navigateTo(`/projects/${params.projectId}/explorer`)
   },
 })
 </script>

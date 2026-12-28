@@ -5,6 +5,23 @@ export type ChatTurn = Schemas['ChatTurnView']
 export type ChatItem = Schemas['ChatItem']
 export type ChatToolUse = Schemas['ChatToolUse']
 
+/** Group consecutive tools and retries for display without changing event indexes. */
+export function groupTurnItems(items: ChatItem[]) {
+  const groups: ((ChatItem & { retryCount?: number }) | ChatToolUse[])[] = []
+  for (const item of items) {
+    const previous = groups.at(-1)
+    if (item.type === 'notice' && item.notice === 'retry') {
+      if (!Array.isArray(previous) && previous?.retryCount) {
+        previous.retryCount++
+        if (item.text && item.text !== 'unknown') previous.text = item.text
+      } else groups.push({ ...item, retryCount: 1 })
+    } else if (!item.tool) groups.push(item)
+    else if (Array.isArray(previous)) previous.push(item.tool)
+    else groups.push([item.tool])
+  }
+  return groups
+}
+
 /** Whether a turn waits or runs, so that nobody else can send one. */
 export function isActiveTurn({ status }: Pick<ChatTurn, 'status'>): boolean {
   return status === 'queued' || status === 'running'

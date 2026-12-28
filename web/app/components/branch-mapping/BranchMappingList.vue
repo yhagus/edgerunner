@@ -45,20 +45,20 @@ async function saveMapping({ repositoryId, repositoryName }: BranchMapping, bran
 <template>
   <section :aria-labelledby="headingId" class="space-y-3">
     <div class="space-y-1">
-      <h3 :id="headingId" class="font-semibold text-highlighted">Branch Mappings</h3>
+      <h3 :id="headingId" class="font-semibold text-highlighted">Default branches</h3>
       <p class="max-w-prose text-sm text-muted">
-        The branch of each Tracked Repository that is deployed here. The agent reads that code
-        unless a Chat Thread or Test Run names another branch.
+        Chats and test runs use these branches for {{ environment.name }} unless you choose another
+        branch. Changes save automatically and do not deploy code.
       </p>
     </div>
 
     <RequestError
       v-if="error"
-      title="The Branch Mappings could not load"
+      title="Default branches could not load"
       :error="error"
       @retry="refresh()"
     />
-    <div v-else-if="!mappings" role="status" aria-label="Loading Branch Mappings">
+    <div v-else-if="!mappings" role="status" aria-label="Loading default branches">
       <USkeleton class="h-24 w-full" />
     </div>
     <UEmpty
@@ -66,7 +66,7 @@ async function saveMapping({ repositoryId, repositoryName }: BranchMapping, bran
       variant="outline"
       icon="i-lucide-git-branch"
       title="This Project has no Tracked Repositories"
-      description="Register one, then choose which of its branches is deployed here."
+      description="Add a repository to choose its default branch for this environment."
       :actions="[
         {
           label: 'Remote Repository',

@@ -105,7 +105,7 @@ func checkKeys(obj map[string]any, desc protoreflect.MessageDescriptor, prefix s
 // timestampName is the message type of a time.
 var timestampName = (&timestamppb.Timestamp{}).ProtoReflect().Descriptor().FullName()
 
-// decodeQuery reads int32 and string fields, times in RFC 3339, and lists of
+// decodeQuery reads int32, bool and string fields, times in RFC 3339, and lists of
 // strings, whose parameter is repeated.
 func decodeQuery(r *http.Request, v any) error {
 	msg := v.(proto.Message)
@@ -138,6 +138,12 @@ func decodeQuery(r *http.Request, v any) error {
 				continue
 			}
 			msg.ProtoReflect().Set(fd, protoreflect.ValueOfMessage(timestamppb.New(at).ProtoReflect()))
+		case fd.Kind() == protoreflect.BoolKind:
+			if values[0] != "true" && values[0] != "false" {
+				failures.add(key, "Expected true or false")
+				continue
+			}
+			msg.ProtoReflect().Set(fd, protoreflect.ValueOfBool(values[0] == "true"))
 		case fd.Kind() == protoreflect.Int32Kind:
 			n, err := strconv.ParseInt(values[0], 10, 32)
 			if err != nil {

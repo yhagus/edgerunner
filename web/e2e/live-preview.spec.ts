@@ -345,13 +345,15 @@ test('a prompt in slow motion slows the browser of the agent down', async ({
 }) => {
   const chat = await createExploringChat(adminApi, stack.runnerDirectory)
   const page = await signIn('qa_engineer', chat.path)
+  await page.getByRole('button', { name: /Prompt settings/ }).click()
   await page.getByRole('combobox', { name: 'Auth Profile' }).click()
   await page.getByRole('option', { name: chat.authProfile.name }).click()
-  await page.getByRole('button', { name: 'Slow motion' }).click()
+  await page.getByRole('switch', { name: 'Slow motion' }).click()
+  await page.getByRole('textbox', { name: 'Prompt' }).click()
   await page.getByRole('textbox', { name: 'Prompt' }).fill(chat.prompt)
   await page.getByRole('button', { name: 'Send' }).click()
 
-  await expect(page.getByRole('list', { name: 'Used by this turn' })).toContainText('Slow motion')
+  await expect(page.getByRole('list', { name: 'Used by this turn' })).toHaveCount(0)
   await chat.signal('open')
   await expectScreen(livePreview(page, agentBrowser), red)
   // The conversation got narrower and still follows its end.

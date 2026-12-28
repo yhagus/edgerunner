@@ -92,7 +92,8 @@ func (uc ChatUsecase) Delete(ctx context.Context, projectID, id string) (err err
 
 // ChatPrompt is a request for a turn.
 type ChatPrompt struct {
-	Text string
+	Attachments []ChatAttachment
+	Text        string
 	// AuthProfileID is a shared Auth Profile or a personal one of the user. An
 	// empty Model selects its default.
 	AuthProfileID, Model string
@@ -117,6 +118,9 @@ func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user
 	if thread.Active != nil { // InsertChatTurn makes sure of it.
 		return ChatTurn{}, &ChatThreadBusyError{Turn: *thread.Active}
 	}
+	if err := validateAttachments(prompt.Attachments); err != nil {
+		return ChatTurn{}, err
+	}
 	if strings.TrimSpace(prompt.Text) == "" {
 		return ChatTurn{}, &InvalidField{Code: InvalidChatRequest, Field: "prompt", Reason: "Must not be blank"}
 	}
@@ -137,7 +141,7 @@ func (uc ChatUsecase) Send(ctx context.Context, projectID, threadID string, user
 	if err != nil {
 		return ChatTurn{}, err
 	}
-	turn := ChatTurn{ID: id.String(), ThreadID: threadID, ProjectID: projectID, Status: ChatTurnQueued, User: user, Prompt: prompt.Text,
+	turn := ChatTurn{ID: id.String(), ThreadID: threadID, ProjectID: projectID, Status: ChatTurnQueued, User: user, Prompt: prompt.Text, Attachments: prompt.Attachments,
 		EnvironmentID: target.Environment.ID, EnvironmentName: target.Environment.Name,
 		AuthProfileID: auth.ProfileID, Model: auth.Model, SlowMotion: prompt.SlowMotion, CreatedAt: databaseNow()}
 	for _, ref := range target.Repositories {

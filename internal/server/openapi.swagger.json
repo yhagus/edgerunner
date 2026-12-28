@@ -2026,6 +2026,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "includeAttachments",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -5806,6 +5812,14 @@
     "ChatThreadServiceCreateChatTurnBody": {
       "type": "object",
       "properties": {
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatAttachmentInput"
+          },
+          "description": "Up to five images, PDFs or UTF-8 files, 2 MiB combined."
+        },
         "prompt": {
           "type": "string"
         },
@@ -6768,6 +6782,38 @@
         }
       }
     },
+    "v1ChatAttachmentInput": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "format": "byte"
+        }
+      }
+    },
+    "v1ChatAttachmentView": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mediaType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "data": {
+          "type": "string",
+          "format": "byte",
+          "description": "Only returned by GetChatTurn with include_attachments."
+        }
+      }
+    },
     "v1ChatItem": {
       "type": "object",
       "properties": {
@@ -7089,6 +7135,13 @@
           "type": "integer",
           "format": "int32",
           "description": "As sent."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChatAttachmentView"
+          }
         }
       },
       "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."

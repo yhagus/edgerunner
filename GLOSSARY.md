@@ -7,8 +7,14 @@ A web-based QA automation platform where teams inspect read-only product codebas
 ### Project & Codebase
 
 **Project**:
-A QA scope representing a single product under test (such as Rights Engine) that owns its tracked repositories, target environments, QA assets, chat threads, and test runs.
+A QA scope for one product under test, private to its creator by default and shareable with other users. Administrators can see every Project.
 _Avoid_: App, product, workspace
+
+**Project Owner**:
+The user responsible for Project settings, deletion, and sharing. The creator initially owns the Project and can transfer ownership to another eligible Project Member.
+
+**Project Member**:
+The Project Owner or a user with whom the Project has been shared. Administrators have read-only oversight of Projects outside their membership.
 
 **Tracked Repository**:
 A read-only Git repository registered to a Project for code scanning, branch inspection, commit history, and diff analysis.
@@ -53,7 +59,7 @@ An administrator-curated registry of local MCP servers pre-installed in the runn
 _Avoid_: Plugin list, local MCP list
 
 **Chat Thread**:
-A Project-scoped conversation between QA users and the agent that preserves conversation state across turns and can be continued by different users using their own Agent Profiles.
+A private conversation between one user and the agent within a Project. Only its creator can read or continue it while they remain a Project Member.
 _Avoid_: Session, chat room, agent session
 
 ### Testing & Execution
@@ -75,19 +81,22 @@ A saved one-click test execution configuration on a Project specifying a Target 
 _Avoid_: Preset script, profile, job config
 
 **Scheduled Run**:
-A recurring cron schedule attached to a Run Preset for automated periodic regression execution.
+A recurring schedule attached to a Run Preset for automated regression testing. The user who last saved the schedule owns it.
 _Avoid_: Cron job, nightly build
 
 **Test Run**:
-A single execution of QA Assets or an exploratory automation session against a Target Environment, producing immutable reports, traces, recordings, and logs.
+A single execution of QA Assets or an exploratory automation session against a Target Environment. Each Test Run has one owner and produces immutable reports, traces, recordings, and logs.
 _Avoid_: Job, build, run log
 
+**Test Run Owner**:
+The user on whose behalf a Test Run started, whether they launched it directly, prompted the agent, or owned the Scheduled Run at launch. Only this user can control the Test Run while they remain a Project Member.
+
 **Test Artifact**:
-An immutable output file produced by a Test Run, such as an HTML/JSON report, Playwright trace, video recording, screenshot, or agent transcript.
+An immutable output file produced by a Test Run, such as an HTML/JSON report, Playwright trace, video recording, or screenshot.
 _Avoid_: Run file, blob, log
 
 **Interactive Takeover**:
-A live browser capability allowing a QA observer to pause an active Test Run, directly interact with the browser (for example to complete SSO, MFA, or CAPTCHA), and resume automation.
+A live browser capability allowing the Test Run Owner to pause an active Test Run, interact with the browser (for example to complete SSO, MFA, or CAPTCHA), and resume automation.
 _Avoid_: Manual mode, remote control
 
 **Browser Auth State**:

@@ -84,9 +84,10 @@ type ChatTurn struct {
 	Number int
 	Status ChatTurnStatus
 	// Failure is set when the turn failed or timed out.
-	Failure *ChatTurnFailure
-	User    UserRef
-	Prompt  string
+	Failure     *ChatTurnFailure
+	User        UserRef
+	Prompt      string
+	Attachments []ChatAttachment
 	// EnvironmentID is empty after the environment was deleted.
 	EnvironmentID, EnvironmentName string
 	// Repositories pins the code of the turn.
@@ -243,6 +244,7 @@ func (e *ChatThreadBusyError) Reason() string {
 // ChatRepo stores Chat Threads and their turns. A thread of another Project
 // is NotFound, the same as one that does not exist.
 type ChatRepo interface {
+	LoadChatAttachments(ctx context.Context, turnID string, files []ChatAttachment) error
 	// ChatThreads returns up to limit threads of the Project after the cursor,
 	// the latest activity first. It returns NotFound for an unknown Project.
 	ChatThreads(ctx context.Context, projectID string, after ChatThreadCursor, limit int) ([]ChatThread, error)

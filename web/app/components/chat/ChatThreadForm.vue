@@ -95,7 +95,7 @@ async function handleSubmit({ data }: FormSubmitEvent<ThreadInput>) {
         <UFormField
           label="Target Environment"
           name="targetEnvironmentId"
-          help="Its Branch Mappings decide which code the agent reads. You can change it with every prompt."
+          help="The agent uses the default branches for this environment. You can change them in chat settings."
         >
           <USelect
             v-model="draft.targetEnvironmentId"

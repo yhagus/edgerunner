@@ -30,9 +30,14 @@ export function useChatThreads() {
           params: { path: { projectId, threadId }, query: { limit: turnsPerPage, pageToken } },
         }),
       ),
-    readTurn: (threadId: string, id: string) =>
+    readTurn: (threadId: string, id: string, includeAttachments = false) =>
       unwrap(
-        api.GET(`${base}/{threadId}/turns/{id}`, { params: { path: { projectId, threadId, id } } }),
+        api.GET(`${base}/{threadId}/turns/{id}`, {
+          params: {
+            path: { projectId, threadId, id },
+            query: includeAttachments ? { includeAttachments } : {},
+          },
+        }),
       ),
     sendPrompt: (threadId: string, body: Schemas['ChatThreadServiceCreateChatTurnBody']) =>
       unwrap(

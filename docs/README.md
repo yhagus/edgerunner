@@ -252,6 +252,12 @@ A base URL is http or https, also on a private address. The rest follows the
 link-local or cloud metadata address. The path keeps its final slash, because
 Playwright resolves `./login` differently without it.
 
+Open **Environments**, select an environment and set **Default branches** for
+each repository. For example, the dev environment can use `develop` for the
+backend and `dev` for the frontend. This selects the code for chats and test
+runs without changing the deployment. In chat, **Settings → Branches** lets
+you override the selection for just that thread.
+
 **Branch Mappings** (`.../{targetEnvironmentId}/branch-mappings`) say which branch
 of each Tracked Repository is deployed there. The list has one item per
 repository, and one without a mapping uses its default branch. `status` tells
@@ -1209,6 +1215,20 @@ A Chat Thread is a conversation of the users of a Project with the agent. Each
 prompt is a turn: `POST .../chat-threads/{id}/turns` stores and queues it, and a
 worker runs it in a runner of its own, within the [guardrails](#guardrails).
 
+- Use **Attach files**, drop files into the prompt or paste a screenshot.
+  Send up to five files totaling 2 MiB per message. PNG, JPEG and GIF images
+  go to the model as visual input, PDFs as documents and UTF-8 text files
+  (including CSV, JSON, Markdown and logs) as text. Text files have a
+  combined limit of 128 KiB. Choose a model that supports your file types.
+- Anyone who can read the chat can open its attachments. Remove credentials
+  and sensitive data before sharing. Deleting the thread deletes its stored
+  attachments. For API clients, send `attachments` as an array of objects
+  with `name` and base64-encoded `data`. History includes file metadata.
+  Use `GET .../chat-threads/{id}/turns/{turnId}?includeAttachments=true`
+  to retrieve the contents.
+- Ask the agent to read a public URL with WebFetch. It runs under the
+  [runner network rules](#runner-network) and does not use the test browser's
+  login session. Pages that require sign-in or JavaScript may be unreadable.
 - One turn of a thread is active at a time, enforced by the database. A second
   one gets 409 `CHAT_THREAD_BUSY`, whose details name the user who is busy.
 - A turn uses the Agent Profile and an Auth Profile of the user who sends it,

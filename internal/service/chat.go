@@ -118,7 +118,11 @@ func (s *ChatThreadService) CreateChatTurn(ctx context.Context, in *v1.CreateCha
 	if err != nil {
 		return nil, err
 	}
-	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, Current(ctx).Profile.Ref(), biz.ChatPrompt{Text: in.Prompt,
+	var files []biz.ChatAttachment
+	for _, file := range in.Attachments {
+		files = append(files, biz.ChatAttachment{Name: file.GetName(), Data: file.GetData()})
+	}
+	turn, err := s.Chats.Send(ctx, in.ProjectId, in.ThreadId, Current(ctx).Profile.Ref(), biz.ChatPrompt{Text: in.Prompt, Attachments: files,
 		AuthProfileID: in.AuthProfileId, Model: in.Model, EnvironmentID: in.TargetEnvironmentId, Overrides: overrides,
 		SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond})
 	if err != nil {
@@ -160,7 +164,16 @@ func (s *ChatThreadService) GetChatTurn(ctx context.Context, in *v1.GetChatTurnR
 	if err != nil {
 		return nil, err
 	}
-	return chatTurnView(ctx, turn), nil
+	out := chatTurnView(ctx, turn)
+	if in.IncludeAttachments && len(turn.Attachments) > 0 {
+		if err := s.Chats.Repo.LoadChatAttachments(ctx, turn.ID, turn.Attachments); err != nil {
+			return nil, err
+		}
+		for i, file := range turn.Attachments {
+			out.Attachments[i].Data = file.Data
+		}
+	}
+	return out, nil
 }
 
 func (s *ChatThreadService) CancelChatTurn(ctx context.Context, in *v1.CancelChatTurnRequest) (*v1.ChatTurnView, error) {
@@ -218,6 +231,9 @@ func chatTurnView(ctx context.Context, t biz.ChatTurn) *v1.ChatTurnView {
 	}
 	if t.Failure != nil {
 		out.Failure = &v1.ChatTurnFailure{Code: string(t.Failure.Code), Message: t.Failure.Message}
+	}
+	for _, file := range t.Attachments {
+		out.Attachments = append(out.Attachments, &v1.ChatAttachmentView{Name: file.Name, MediaType: file.MediaType, Size: int32(file.Size)})
 	}
 	for _, r := range t.Repositories {
 		out.Repositories = append(out.Repositories, &v1.ChatTurnRepository{RepositoryId: r.RepositoryID, RepositoryName: r.RepositoryName,

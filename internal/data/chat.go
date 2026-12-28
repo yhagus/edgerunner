@@ -45,6 +45,7 @@ type chatTurn struct {
 	UserID                      *string
 	UserName                    string
 	Prompt                      string
+	Attachments                 []biz.ChatAttachment `gorm:"serializer:json"`
 	EnvironmentID               *string
 	EnvironmentName             string
 	Repositories                []chatRepository `gorm:"serializer:json"`
@@ -135,7 +136,7 @@ func (a chatAssets) entity() biz.ChatAssets {
 
 func (t chatTurn) entity() biz.ChatTurn {
 	out := biz.ChatTurn{ID: t.ID, ThreadID: t.ThreadID, ProjectID: t.ProjectID, Number: t.Number, Status: t.Status,
-		User: biz.UserRef{ID: value(t.UserID), Name: t.UserName}, Prompt: t.Prompt,
+		User: biz.UserRef{ID: value(t.UserID), Name: t.UserName}, Prompt: t.Prompt, Attachments: t.Attachments,
 		EnvironmentID: value(t.EnvironmentID), EnvironmentName: t.EnvironmentName,
 		AuthProfileID: value(t.AuthProfileID), Model: t.Model, SlowMotion: time.Duration(t.SlowMotionMs) * time.Millisecond,
 		Activity: biz.ChatActivity{Items: t.Activity, Seq: t.ActivitySeq, Truncated: t.ActivityTruncated},
@@ -320,11 +321,38 @@ func (s *Store) InsertChatTurn(ctx context.Context, t biz.ChatTurn, patch biz.Ch
 			return err
 		}
 		row := chatTurn{ID: t.ID, ThreadID: t.ThreadID, Number: number, Status: t.Status, UserID: optional(t.User.ID), UserName: t.User.Name,
-			Prompt: t.Prompt, EnvironmentID: optional(t.EnvironmentID), EnvironmentName: t.EnvironmentName, Repositories: chatRepositoryRows(t.Repositories),
+			Prompt: t.Prompt, Attachments: t.Attachments, EnvironmentID: optional(t.EnvironmentID), EnvironmentName: t.EnvironmentName, Repositories: chatRepositoryRows(t.Repositories),
 			AuthProfileID: optional(t.AuthProfileID), Model: t.Model, SlowMotionMs: t.SlowMotion.Milliseconds(), Activity: []biz.ChatItem{}, CreatedAt: t.CreatedAt}
-		return tx.Omit("project_id").Create(&row).Error
+		if err := tx.Omit("project_id").Create(&row).Error; err != nil || len(t.Attachments) == 0 {
+			return err
+		}
+		data := chatAttachmentData{TurnID: t.ID}
+		for _, file := range t.Attachments {
+			data.Contents = append(data.Contents, file.Data)
+		}
+		return tx.Table("chat_attachment_data").Create(&data).Error
 	})
 	return number, chatError(err)
+}
+
+type chatAttachmentData struct {
+	TurnID   string
+	Contents [][]byte `gorm:"serializer:json"`
+}
+
+// LoadChatAttachments fills an already authorized turn in its original file order.
+func (s *Store) LoadChatAttachments(ctx context.Context, turnID string, files []biz.ChatAttachment) error {
+	var data chatAttachmentData
+	if err := s.db.WithContext(ctx).Table("chat_attachment_data").Where("turn_id = ?", turnID).Take(&data).Error; err != nil {
+		return chatError(err)
+	}
+	if len(files) != len(data.Contents) {
+		return errors.New("chat attachment count mismatch")
+	}
+	for i := range files {
+		files[i].Data = data.Contents[i]
+	}
+	return nil
 }
 
 // DeleteQueuedChatTurn implements biz.ChatRepo.

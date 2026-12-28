@@ -12,7 +12,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ created: [thread: ChatThread] }>()
-const { projectId, createThread, sendPrompt } = useChatThreads()
+const { projectId, createThread, sendPrompt, readTurn } = useChatThreads()
 const { profile } = useSession()
 const draftId = props.thread?.id ?? `new-${projectId}-${profile.value?.id}`
 const prompt = useState(`chat-prompt-${draftId}`, () => '')
@@ -32,18 +32,39 @@ const {
 } = settings
 
 const sending = ref(false)
+const files = useState<File[]>(`chat-files-${profile.value?.id}-${draftId}`, () => [])
+const hasDraft = computed(() => Boolean(prompt.value.trim() || files.value.length))
+const failedTurn = computed(() => {
+  if (hasDraft.value || props.isBusy || !props.send) return
+  const last = props.turns.at(-1)
+  return last?.status === 'failed' ? last : undefined
+})
+const canSubmit = computed(() => hasDraft.value || Boolean(failedTurn.value))
+
+function selectFiles(next: File[] = []) {
+  if (sending.value) return
+  const problem = attachmentProblem(next)
+  if (problem) {
+    failure.value = { title: problem, details: [] }
+    return
+  }
+  failure.value = undefined
+  files.value = next
+}
+
 type Failure = { title: string; details: string[] }
 const failure = shallowRef<Failure>()
 // A thread and its first turn are separate requests. Carry a rejected turn
 // across navigation so the user can correct it in the newly created thread.
 type TurnBody = Schemas['ChatThreadServiceCreateChatTurnBody']
-const retries = useState<Record<string, { body: TurnBody; problem: Failure }>>(
+const retries = useState<Record<string, { body: TurnBody; problem: Failure; files: File[] }>>(
   `chat-retries-${profile.value?.id}`,
   () => ({}),
 )
 const retry = retries.value[draftId]
 if (retry) {
   const { body, problem } = retry
+  files.value = retry.files
   prompt.value = body.prompt ?? ''
   authProfileId.value = body.authProfileId
   model.value = body.model
@@ -63,7 +84,7 @@ onBeforeUnmount(() => {
 })
 
 async function handleSubmit() {
-  if (sending.value || props.isBusy || !prompt.value.trim()) return
+  if (sending.value || props.isBusy || !canSubmit.value) return
   if (settings.missing.value) {
     failure.value = { title: settings.missing.value, details: [] }
     return
@@ -71,8 +92,26 @@ async function handleSubmit() {
   sending.value = true
   failure.value = undefined
   let created: ChatThread | undefined
-  const body = { prompt: prompt.value, ...settings.request() }
+  const previous = failedTurn.value
+  const body: TurnBody = {
+    prompt: previous?.prompt ?? (prompt.value.trim() ? prompt.value : 'Review the attached files.'),
+    ...settings.request(),
+  }
   try {
+    if (previous?.attachments?.length) {
+      const { attachments } = await readTurn(previous.threadId, previous.id, true)
+      if (
+        attachments.length !== previous.attachments.length ||
+        attachments.some((file) => !file.data)
+      ) {
+        failure.value = { title: 'Could not reload the attachments. Try again.', details: [] }
+        return
+      }
+      if (!mounted || failedTurn.value?.id !== previous.id) return
+      body.attachments = attachments.map(({ name, data }) => ({ name, data }))
+    } else if (files.value.length) {
+      body.attachments = await Promise.all(files.value.map(encodeAttachment))
+    }
     if (props.send) {
       await props.send(body)
     } else {
@@ -80,12 +119,14 @@ async function handleSubmit() {
       emit('created', created)
       await sendPrompt(created.id, body)
     }
+    files.value = []
     settings.handleSent()
     prompt.value = ''
   } catch (error) {
     const problem = { title: describeError(error, chatErrors), details: detailsOf(error) }
     if (created) {
-      retries.value[created.id] = { body, problem }
+      retries.value[created.id] = { body, problem, files: files.value }
+      files.value = []
       prompt.value = ''
     } else {
       failure.value = problem
@@ -135,19 +176,35 @@ function detailsOf(error: unknown): string[] {
     />
     <UChatPrompt
       v-model="prompt"
+      :files="files"
+      :disabled="sending"
+      @update:files="selectFiles"
       aria-label="Prompt"
-      placeholder="Ask about code, explore the product or write tests"
+      placeholder="Ask a question or paste a screenshot"
       variant="subtle"
       color="neutral"
-      :readonly="sending"
-      class="rounded-2xl p-3 gap-3 dark:bg-elevated ring-accented"
-      :ui="{ base: 'px-1 py-0.5 text-base placeholder:text-muted' }"
-      :rows="2"
+      class="rounded-2xl p-2.5 gap-2 dark:bg-elevated ring-accented"
+      :ui="{
+        base: 'px-1 py-0.5 text-base placeholder:text-muted',
+        files: 'max-h-32 overflow-y-auto p-1',
+      }"
+      :rows="1"
       :maxrows="10"
       :autofocus="false"
       @submit="handleSubmit"
     >
-      <template #footer>
+      <template #footer="{ open }">
+        <UButton
+          icon="i-lucide-paperclip"
+          aria-label="Attach files"
+          title="Attach images, PDFs or text files (up to 5 files, 2 MiB total)"
+          color="neutral"
+          variant="ghost"
+          square
+          class="rounded-full"
+          :disabled="sending"
+          @click="open"
+        />
         <ChatTurnSettings
           v-model:environment-id="environmentId"
           v-model:overrides="overrides"
@@ -158,12 +215,14 @@ function detailsOf(error: unknown): string[] {
           :auth-profiles="authProfiles"
         />
         <UButton
-          type="submit"
-          icon="i-lucide-arrow-up"
-          aria-label="Send"
+          :type="failedTurn ? 'button' : 'submit'"
+          :icon="failedTurn ? 'i-lucide-rotate-cw' : 'i-lucide-arrow-up'"
+          :aria-label="failedTurn ? 'Retry' : 'Send'"
+          :title="failedTurn ? 'Retry the last prompt with current settings' : 'Send'"
+          @click="failedTurn && handleSubmit()"
           square
           :loading="sending"
-          :disabled="isBusy || !prompt.trim() || !environments?.length || !authProfiles?.length"
+          :disabled="isBusy || !canSubmit || !environments?.length || !authProfiles?.length"
           class="size-8 self-end justify-center rounded-full disabled:bg-accented disabled:text-muted"
         />
       </template>

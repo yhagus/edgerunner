@@ -4,7 +4,7 @@ import { createTargetEnvironment, mapBranch } from './support/target-environment
 import { expect, test } from './support/test'
 
 function mappingItem(page: Page, repositoryName: string) {
-  return page.getByRole('list', { name: 'Branch Mappings' }).getByRole('listitem', {
+  return page.getByRole('list', { name: 'Default branches' }).getByRole('listitem', {
     name: repositoryName,
   })
 }
@@ -30,7 +30,7 @@ test('maps a branch found by searching, then follows the default branch again', 
   const stg = await createTargetEnvironment(adminApi, id)
   const page = await signIn('qa_engineer', `/projects/${id}/environments/${stg.id}`)
   const item = mappingItem(page, name)
-  await expect(item).toContainText('Follows the default branch')
+  await expect(item).toContainText('Uses repository default')
   await expect(item).toContainText('main')
 
   const search = await openBranchPicker(page, name)
@@ -39,15 +39,15 @@ test('maps a branch found by searching, then follows the default branch again', 
   await expect(page.getByRole('option', { name: 'feature/login' })).toHaveCount(0)
   await page.getByRole('option', { name: 'staging', exact: true }).click()
 
-  await expect(item).toContainText('Mapped to a branch')
+  await expect(item).toContainText('Environment default')
   await expect(item).toContainText('staging')
   await expect(item).toContainText(stagingCommit.slice(0, 8))
   await page.reload()
-  await expect(item).toContainText('Mapped to a branch')
+  await expect(item).toContainText('Environment default')
 
   await openBranchPicker(page, name)
   await page.getByRole('option', { name: 'Follow the default branch' }).click()
-  await expect(item).toContainText('Follows the default branch')
+  await expect(item).toContainText('Uses repository default')
   await expect(item).toContainText('main')
 })
 
@@ -93,6 +93,6 @@ test('maps a branch by name before the repository is synced', async ({ adminApi,
   await page.getByRole('option', { name: 'Use “develop”' }).click()
 
   await expect(branchPicker(page, 'Backend')).toContainText('develop')
-  await expect(item).toContainText('Mapped to a branch')
+  await expect(item).toContainText('Environment default')
   await expect(item).toContainText('Not synced yet')
 })

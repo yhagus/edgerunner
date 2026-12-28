@@ -533,3 +533,29 @@ func TestChatTurnOverTheAssetLimit(t *testing.T) {
 }
 
 func filepathGlob(parts ...string) ([]string, error) { return filepath.Glob(filepath.Join(parts...)) }
+
+func TestChatRejectsInvalidAttachments(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	c := newChatStage(t, stack, stack.Start(t))
+	thread := c.thread(t)
+	type file struct {
+		Name string `json:"name"`
+		Data []byte `json:"data"`
+	}
+	for name, files := range map[string][]file{
+		"empty":         {{"empty.csv", nil}},
+		"path":          {{"../draft.txt", []byte("draft")}},
+		"fake image":    {{"not.png", []byte("text")}},
+		"fake document": {{"not.pdf", []byte("text")}},
+		"unknown":       {{"binary.exe", []byte("x")}},
+		"bad text":      {{"notes.txt", []byte{0xff}}},
+		"combined text": {{"one.txt", []byte(strings.Repeat("x", 128<<10))}, {"two.txt", []byte("x")}},
+		"large":         {{"image.jpg", make([]byte, (2<<20)+1)}},
+		"too many":      make([]file, 6),
+	} {
+		t.Run(name, func(t *testing.T) {
+			c.post(t, thread.ID, c.account, "Check the file", map[string]any{"attachments": files}).WantError(t, 400, "VALIDATION_FAILED")
+		})
+	}
+}

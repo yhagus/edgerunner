@@ -149,7 +149,8 @@ var ErrRepositoryTooLarge = errors.New("the repository is too large for a snapsh
 // AgentTurn is one prompt to Claude Code. Resolve the profiles right before
 // the turn and never store them.
 type AgentTurn struct {
-	Prompt string
+	Prompt      string
+	Attachments []ChatAttachment
 	// SessionID is a UUID that stays the same for all turns of a Chat Thread.
 	SessionID string
 	// Transcript is that of the thread's previous turn. Empty starts the

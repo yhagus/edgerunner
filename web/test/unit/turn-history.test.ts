@@ -20,6 +20,7 @@ function turnRecord(changes: Partial<ChatTurn> = {}): ChatTurn {
     targetEnvironmentId: 'e1',
     targetEnvironmentName: 'dev',
     repositories: [],
+    attachments: [],
     authProfileId: '',
     model: 'claude',
     items: [],

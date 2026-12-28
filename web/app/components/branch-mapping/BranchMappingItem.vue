@@ -15,7 +15,7 @@ const headingId = useId()
           {{ mapping.repositoryName }}
         </h4>
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-          <span>{{ isMapped(mapping) ? 'Mapped to a branch' : 'Follows the default branch' }}</span>
+          <span>{{ isMapped(mapping) ? 'Environment default' : 'Uses repository default' }}</span>
           <span v-if="mapping.commit" class="font-mono text-xs" :title="mapping.commit">
             {{ shortSha(mapping.commit) }}
           </span>

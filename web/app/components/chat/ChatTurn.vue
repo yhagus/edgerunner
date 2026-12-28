@@ -6,6 +6,7 @@ const props = defineProps<{
   isWatched: boolean
 }>()
 
+const groups = computed(() => groupTurnItems(props.turn.items))
 const isActive = computed(() => isActiveTurn(props.turn))
 
 /** Why the turn has no regular end, if so. */
@@ -38,14 +39,20 @@ const ending = computed(() => {
         <span class="text-sm font-medium wrap-anywhere text-highlighted">{{ turn.user.name }}</span>
         <NuxtTime :datetime="turn.createdAt" date-style="medium" time-style="short" />
       </p>
+      <ChatTurnAttachments v-if="turn.attachments?.length" :turn="turn" />
       <p class="whitespace-pre-wrap wrap-anywhere">{{ turn.prompt }}</p>
-      <ChatTurnContext :turn="turn" />
     </header>
 
     <div class="space-y-2">
-      <template v-for="(item, index) in turn.items" :key="index">
-        <ChatToolCall v-if="item.tool" :tool="item.tool" :is-turn-active="isActive" />
-        <ChatNotice v-else-if="item.type === 'notice'" :kind="item.notice" :text="item.text" />
+      <template v-for="(item, index) in groups" :key="index">
+        <ChatToolGroup v-if="Array.isArray(item)" :tools="item" :is-turn-active="isActive" />
+        <ChatNotice
+          v-else-if="item.type === 'notice'"
+          :kind="item.notice"
+          :text="item.text"
+          :retry-count="item.retryCount"
+          :retrying="isActive && index === groups.length - 1"
+        />
         <AgentMarkdown v-else :source="item.text" :repositories="turn.repositories" />
       </template>
     </div>
