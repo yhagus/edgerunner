@@ -35,26 +35,43 @@ func Seed(ctx context.Context, repo SeedRepo, email, password string) error {
 	}
 	admin := User{ID: id.String(), Email: NormalizeEmail(email), Name: "Administrator", PasswordDigest: digest, EmailVerified: true}
 	return repo.WithSeedTransaction(ctx, func(tx SeedWriter) error {
-		var adminRoleID string
-		for _, role := range SystemRoles() {
-			newID, err := uuid.NewV7()
-			if err != nil {
-				return err
-			}
-			role.ID = newID.String()
-			id, created, err := tx.EnsureSystemRole(role)
-			if err != nil {
-				return err
-			}
-			if role.Name == RoleAdmin {
-				adminRoleID = id
-			}
-			if created || role.Name == RoleAdmin {
-				if err := tx.ReplaceGrants(id, role.Permissions); err != nil {
-					return err
-				}
-			}
+		adminRoleID, err := ensureSystemRoles(tx)
+		if err != nil {
+			return err
 		}
 		return tx.EnsureAdministrator(admin, adminRoleID)
 	})
+}
+
+// SeedRoles does what Seed does for the system roles and leaves accounts alone.
+func SeedRoles(ctx context.Context, repo SeedRepo) error {
+	return repo.WithSeedTransaction(ctx, func(tx SeedWriter) error {
+		_, err := ensureSystemRoles(tx)
+		return err
+	})
+}
+
+// ensureSystemRoles returns the ID of the admin role.
+func ensureSystemRoles(tx SeedWriter) (string, error) {
+	var adminRoleID string
+	for _, role := range SystemRoles() {
+		newID, err := uuid.NewV7()
+		if err != nil {
+			return "", err
+		}
+		role.ID = newID.String()
+		id, created, err := tx.EnsureSystemRole(role)
+		if err != nil {
+			return "", err
+		}
+		if role.Name == RoleAdmin {
+			adminRoleID = id
+		}
+		if created || role.Name == RoleAdmin {
+			if err := tx.ReplaceGrants(id, role.Permissions); err != nil {
+				return "", err
+			}
+		}
+	}
+	return adminRoleID, nil
 }

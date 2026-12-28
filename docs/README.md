@@ -31,10 +31,15 @@ Workspaces of the runners are mounted by that path.
 
 ```sh
 docker compose up -d --wait
-docker compose exec app make db-migrate
-docker compose exec app make db-seed
 docker compose logs -f app
 ```
+
+Each `docker compose up` first runs the one-off service `setup`
+(`make db-setup`): it applies pending migrations, updates the system roles and
+creates the administrator only while no account has the `admin` role. Deleting or
+renaming the seeded administrator is therefore safe while another account has
+that role. The API starts once `setup` succeeds; if it does not, read
+`docker compose logs setup`.
 
 The first start builds the runner image with its browsers, downloads modules
 and packages and compiles the server. That can take many minutes on a slow
@@ -50,9 +55,9 @@ can take many minutes to rebuild. The database is in the volume
 `postgres-data`: `docker compose down` keeps it and `docker compose down -v`
 deletes it.
 
-Run `make db-migrate` and `make db-seed` before accepting registrations.
+Without the Compose `app`, run `make db-migrate` and `make db-seed` before accepting registrations.
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first seed.
-This creates a verified administrator. Reruns restore the admin grants and
+This creates a verified administrator. Reruns of `make db-seed` restore the admin grants and
 verification, preserving passwords and edits to the other system roles. Seeding fails
 if a custom role occupies a system name or the email belongs to a non-admin.
 
@@ -1535,8 +1540,8 @@ ports directly. `cmd/server/services.go` builds them.
 ## PostgreSQL
 
 Run `make db-status` to list pending and applied Goose migrations.
-Run `make db-migrate` after pulling new migrations. Server startup never
-changes the schema. Back up your data before `make db-rollback`, which
+Run `make db-migrate` after pulling new migrations, or `docker compose up -d`,
+which does it for you. The server itself never changes the schema. Back up your data before `make db-rollback`, which
 undoes the last migration and can drop tables. Run migrations from one
 process at a time. Use `docker compose stop` and `docker compose start`
 to retain local data. For an external database set DB_ADDR (host:port),

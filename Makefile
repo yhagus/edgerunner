@@ -118,6 +118,12 @@ db-rollback:
 db-seed:
 	go run ./cmd/seed
 
+# What Compose runs on every start: migrates, updates the system roles and
+# creates the administrator only while there is none.
+.PHONY: db-setup
+db-setup: db-migrate
+	go run ./cmd/seed -first-admin
+
 .PHONY: db-status
 db-status:
 	go run ./cmd/migrate status
@@ -125,7 +131,7 @@ db-status:
 # Leaves the runner image alone, which can take many minutes to rebuild.
 .PHONY: dev
 dev:
-	docker compose build app web
+	docker compose build app setup web
 	docker compose up
 
 .PHONY: observability

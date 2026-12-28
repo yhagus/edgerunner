@@ -28,6 +28,15 @@ func (s *Store) WithSeedTransaction(ctx context.Context, fn func(biz.SeedWriter)
 	})
 }
 
+// HasAdministrator reports whether any account, active or not, has the admin
+// system role.
+func (s *Store) HasAdministrator(ctx context.Context) (bool, error) {
+	adminRole := s.db.Model(&role{}).Select("id").Where("name = ? AND is_system", biz.RoleAdmin)
+	var count int64
+	err := s.db.WithContext(ctx).Model(&userRole{}).Where("role_id IN (?)", adminRole).Count(&count).Error
+	return count > 0, err
+}
+
 func (w seedWriter) EnsureSystemRole(r biz.Role) (string, bool, error) {
 	row := role{ID: r.ID, Name: r.Name, Description: r.Description, IsSystem: r.IsSystem}
 	result := w.tx.Clauses(clause.OnConflict{

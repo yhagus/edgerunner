@@ -6,6 +6,9 @@ services:
         build:
             context: .
             target: dev
+        depends_on:
+            setup:
+                condition: service_completed_successfully
         environment:
             DB_ADDR: postgres:5432
             REDIS_ADDR: redis:6379
@@ -132,6 +135,22 @@ services:
             dockerfile: runner/Dockerfile
         image: ${RUNNER_IMAGE:-edgerunner-runner:latest}
         scale: 0
+    # Migrates and seeds the database on every `docker compose up`, then exits.
+    # The API starts after it. Running it again changes nothing.
+    setup:
+        build:
+            context: .
+            target: dev
+        command: ["make", "db-setup"]
+        depends_on:
+            postgres:
+                condition: service_healthy
+        environment:
+            DB_ADDR: postgres:5432
+        volumes:
+            - .:/app
+            - go-mod:/go/pkg/mod
+            - go-build:/root/.cache/go-build
     web:
         build:
             context: .

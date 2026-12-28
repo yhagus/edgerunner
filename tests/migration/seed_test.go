@@ -69,4 +69,20 @@ func testSeed(t *testing.T, run func(string) string) {
 	if other.Name != "Other" || other.EmailVerified || len(other.RoleIDs) != 0 || !slices.Equal(viewer.Permissions, []string{"users:read"}) || len(engineer.Permissions) != 0 {
 		t.Fatal("seed changed unrelated data")
 	}
+
+	// The seed of every Compose start must not bring back an administrator
+	// whose email changed, and needs no credentials once there is one.
+	state.ReplaceGrants(t, "admin")
+	t.Run("first admin only", func(t *testing.T) {
+		t.Setenv("SEED_ADMIN_EMAIL", "renamed@example.test")
+		t.Setenv("SEED_ADMIN_PASSWORD", "")
+		run("db-setup")
+		if _, found := state.User(t, "renamed@example.test"); found {
+			t.Fatal("setup created a second administrator")
+		}
+		admin, _ := state.Role(t, "admin")
+		if !slices.Equal(admin.Permissions, slices.Sorted(slices.Values(biz.Permissions()))) {
+			t.Fatal("setup did not restore the admin grants")
+		}
+	})
 }

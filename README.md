@@ -25,9 +25,9 @@ Then start everything. The first start downloads browsers for the tests and can 
 
 ```sh
 docker compose up -d --wait
-docker compose exec app make db-migrate
-docker compose exec app make db-seed
 ```
+
+This also migrates the database and creates the administrator. Later starts apply new migrations and leave existing accounts alone.
 
 Open [localhost:3000](http://localhost:3000), sign in with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env`, and choose **Create Project**. Each project comes with example tests: [point them at a website and run them](docs/README.md#run-the-sample-tests). To chat with the agent, first add an [Auth Profile](docs/README.md#auth-profiles) for your AI provider.
 
@@ -43,6 +43,7 @@ docker compose build runner              # Rebuild the test runner image after a
 # Check the running services
 curl http://localhost:8000/health        # Check PostgreSQL and Redis connectivity
 docker compose logs -f app               # Follow server logs
+docker compose logs setup                # Show why a migration or the seed failed
 docker compose logs -f web               # Follow dashboard logs
 docker compose exec app make db-status   # List applied and pending migrations
 
