@@ -9727,7 +9727,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "OWNER_REMOVED: the user the schedule acted for was removed from the Project."
+          "description": "OWNER_REMOVED: the user the schedule acted for was removed from the Project.\nOWNER_WITHOUT_ACCESS: they were not a member when existing Projects became\nprivate."
         },
         "message": {
           "type": "string",
