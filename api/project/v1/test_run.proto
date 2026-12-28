@@ -39,7 +39,10 @@ option go_package = "api/project/v1;projectv1";
 // the screen of a run whose preview is starting or live, for noVNC. See "Live
 // preview" in the README.
 service TestRunService {
-  // CreateTestRun queues a run and returns it at once.
+  // CreateTestRun queues a run and returns it at once. To run the tests of
+  // another run again, send its configuration as TestRunView has it: the new run
+  // belongs to the caller, whose permissions decide about all that it uses, and
+  // has no other tie to the first one.
   rpc CreateTestRun(CreateTestRunRequest) returns (TestRunView) {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/test-runs" body: "*"};
     option (api.policy.v1.access) = {permission: "test_runs:create"};
@@ -271,6 +274,8 @@ message CreateTestRunRequest {
   // of the tests start with its cookies, and pages with its storage. It needs
   // browser_auth_states:read.
   string auth_state_id = 9 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  // What Playwright records. Without it, all is project_default.
+  CaptureSettings capture = 10;
 }
 
 message ListTestRunsRequest {

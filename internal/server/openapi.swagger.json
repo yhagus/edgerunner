@@ -4067,7 +4067,7 @@
         ]
       },
       "post": {
-        "summary": "CreateTestRun queues a run and returns it at once.",
+        "summary": "CreateTestRun queues a run and returns it at once. To run the tests of\nanother run again, send its configuration as TestRunView has it: the new run\nbelongs to the caller, whose permissions decide about all that it uses, and\nhas no other tie to the first one.",
         "operationId": "TestRunService_CreateTestRun",
         "responses": {
           "200": {
@@ -6690,6 +6690,10 @@
         "authStateId": {
           "type": "string",
           "description": "A Browser Auth State of the Target Environment. Browsers and API requests\nof the tests start with its cookies, and pages with its storage. It needs\nbrowser_auth_states:read."
+        },
+        "capture": {
+          "$ref": "#/definitions/v1CaptureSettings",
+          "description": "What Playwright records. Without it, all is project_default."
         }
       }
     },

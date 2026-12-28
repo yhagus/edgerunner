@@ -32,7 +32,10 @@ type TestRunServiceHTTPServer interface {
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
 	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(context.Context, *CancelTestRunRequest) (*TestRunView, error)
-	// CreateTestRun CreateTestRun queues a run and returns it at once.
+	// CreateTestRun CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(context.Context, *CreateTestRunRequest) (*TestRunView, error)
 	// CreateTestRunEventLink CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
@@ -248,7 +251,10 @@ type TestRunServiceHTTPClient interface {
 	// that has ended is a conflict, TEST_RUN_FINISHED. Only the Test Run Owner may:
 	// anybody else gets AUTH_FORBIDDEN.
 	CancelTestRun(ctx context.Context, req *CancelTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
-	// CreateTestRun CreateTestRun queues a run and returns it at once.
+	// CreateTestRun CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(ctx context.Context, req *CreateTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
 	// CreateTestRunEventLink CreateTestRunEventLink returns a short-lived URL of the event stream for
 	// EventSource, which cannot send an Authorization header.
@@ -299,7 +305,10 @@ func (c *TestRunServiceHTTPClientImpl) CancelTestRun(ctx context.Context, in *Ca
 	return &out, nil
 }
 
-// CreateTestRun CreateTestRun queues a run and returns it at once.
+// CreateTestRun CreateTestRun queues a run and returns it at once. To run the tests of
+// another run again, send its configuration as TestRunView has it: the new run
+// belongs to the caller, whose permissions decide about all that it uses, and
+// has no other tie to the first one.
 func (c *TestRunServiceHTTPClientImpl) CreateTestRun(ctx context.Context, in *CreateTestRunRequest, opts ...http.CallOption) (*TestRunView, error) {
 	var out TestRunView
 	pattern := "/api/v1/projects/{project_id}/test-runs"

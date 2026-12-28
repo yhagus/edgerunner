@@ -24,10 +24,14 @@ func (s *TestRunService) CreateTestRun(ctx context.Context, in *v1.CreateTestRun
 	if err != nil {
 		return nil, err
 	}
+	var capture biz.CaptureSettings
+	if in.Capture != nil {
+		capture = *captureSettings(in.Capture)
+	}
 	run, err := s.Runs.Create(ctx, biz.NewTestRun{ProjectID: in.ProjectId, EnvironmentID: in.TargetEnvironmentId, BranchOverrides: overrides,
 		LaunchedBy: Current(ctx).Profile.ID,
 		Selection: biz.TestSelection{Mode: biz.PlaywrightMode(in.Mode), Files: in.Files, Tags: in.Tags, Retries: int(in.Retries),
-			SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond, AuthStateID: in.AuthStateId}})
+			SlowMotion: time.Duration(in.SlowMotionMs) * time.Millisecond, AuthStateID: in.AuthStateId, Capture: capture}})
 	if err != nil {
 		return nil, err
 	}

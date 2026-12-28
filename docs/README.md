@@ -944,6 +944,10 @@ worker executes it in a runner of its own as soon as the
   worker holds a lease in Redis while it runs. When a worker is stopped, it ends
   its runs as `WORKER_STOPPED`. When it crashes, another worker ends them as
   `WORKER_LOST` within a minute and removes their Workspaces.
+- Running the tests of a colleague again is an ordinary launch with the
+  configuration of their run. It belongs to whoever asks for it, needs their
+  permissions for all that it uses, such as a Browser Auth State, and leaves the
+  first run, its Chat Thread and its Run Preset alone.
 - The run does not see product code. The refs of the Tracked Repositories are
   recorded at the launch, and one that cannot be resolved blocks nothing.
 - The agent launches runs with `run_playwright_ui` and `run_playwright_api`.

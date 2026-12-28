@@ -62,7 +62,10 @@ const (
 // the screen of a run whose preview is starting or live, for noVNC. See "Live
 // preview" in the README.
 type TestRunServiceClient interface {
-	// CreateTestRun queues a run and returns it at once.
+	// CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(ctx context.Context, in *CreateTestRunRequest, opts ...grpc.CallOption) (*TestRunView, error)
 	// ListTestRuns returns the latest run first.
 	ListTestRuns(ctx context.Context, in *ListTestRunsRequest, opts ...grpc.CallOption) (*ListTestRunsResponse, error)
@@ -210,7 +213,10 @@ func (c *testRunServiceClient) CreateTestRunPreviewLink(ctx context.Context, in 
 // the screen of a run whose preview is starting or live, for noVNC. See "Live
 // preview" in the README.
 type TestRunServiceServer interface {
-	// CreateTestRun queues a run and returns it at once.
+	// CreateTestRun queues a run and returns it at once. To run the tests of
+	// another run again, send its configuration as TestRunView has it: the new run
+	// belongs to the caller, whose permissions decide about all that it uses, and
+	// has no other tie to the first one.
 	CreateTestRun(context.Context, *CreateTestRunRequest) (*TestRunView, error)
 	// ListTestRuns returns the latest run first.
 	ListTestRuns(context.Context, *ListTestRunsRequest) (*ListTestRunsResponse, error)
