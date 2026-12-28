@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"edgerunner/internal/biz"
 	"edgerunner/internal/runner/fake"
 	"edgerunner/internal/runner/protocol"
 	"edgerunner/tests/support"
@@ -419,4 +420,55 @@ func TestTestRunReportPreviewForEmptySkippedAndTruncated(t *testing.T) {
 			t.Errorf("%s preview = %+v, want counts %+v truncated %t", scenario.tag, preview, want, scenario.truncated)
 		}
 	}
+}
+
+func TestPublicationDraftCanBeSavedAndResumed(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "draft")
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, nil)
+	var draft struct {
+		Title, Summary, Revision string
+		Reviewed                 bool
+	}
+	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)
+	if draft.Title != "Release report" || draft.Summary != "Reviewed" {
+		t.Fatalf("draft = %+v", draft)
+	}
+	if draft.Revision == "" || draft.Reviewed {
+		t.Fatalf("new draft review state = %+v", draft)
+	}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, &draft)
+	if !draft.Reviewed {
+		t.Fatal("review not recorded")
+	}
+	oldRevision := draft.Revision
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if !draft.Reviewed || draft.Revision != oldRevision {
+		t.Fatalf("unchanged save lost review = %+v", draft)
+	}
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Changed", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == oldRevision {
+		t.Fatalf("edit retained review = %+v", draft)
+	}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": oldRevision}).Want(t, 409, nil)
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == oldRevision {
+		t.Fatalf("reverted edit restored old review = %+v", draft)
+	}
+	member := tr.member(t, env.srv.NewAccount(t, biz.RoleQAEngineer))
+	var other struct{ Title, Summary string }
+	env.srv.Do(t, "GET", path, member.AccessToken, nil).Want(t, 200, &other)
+	if other.Title != "" || other.Summary != "" {
+		t.Fatalf("another member saw draft: %+v", other)
+	}
+	env.srv.Do(t, "GET", path, "", nil).WantError(t, 401, "AUTH_UNAUTHENTICATED")
+	env.srv.Do(t, "PUT", path, member.AccessToken, map[string]any{"title": "Private member draft"}).Want(t, 200, nil)
+	env.srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	env.srv.Do(t, "GET", path, member.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
 }

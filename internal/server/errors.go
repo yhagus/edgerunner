@@ -64,7 +64,7 @@ func describe(err error) problem {
 		biz.GitCredentialNameTaken, biz.GitCredentialInUse, biz.TrackedRepositoryNameTaken,
 		biz.TargetEnvironmentNameTaken, biz.RefsUnresolved, biz.EnvironmentSecretKeyTaken,
 		biz.TrackedRepositoryNotSynced, biz.TestRunFinished, biz.TestRunHasNoPreview,
-		biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
+		biz.DraftChanged, biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
 		biz.RunPresetNameTaken, biz.RunPresetLimitReached, biz.RunPresetEnvironmentMissing, biz.RunPresetAuthStateMissing, biz.RunPresetInUse,
 		biz.ScheduledRunNameTaken, biz.ScheduledRunLimitReached,
 		biz.ChatThreadBusy, biz.ChatThreadIdle,

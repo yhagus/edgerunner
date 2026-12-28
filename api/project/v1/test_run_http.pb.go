@@ -22,11 +22,14 @@ const OperationTestRunServiceCreateTestRun = "/api.project.v1.TestRunService/Cre
 const OperationTestRunServiceCreateTestRunEventLink = "/api.project.v1.TestRunService/CreateTestRunEventLink"
 const OperationTestRunServiceCreateTestRunPreviewLink = "/api.project.v1.TestRunService/CreateTestRunPreviewLink"
 const OperationTestRunServiceGetTestRun = "/api.project.v1.TestRunService/GetTestRun"
+const OperationTestRunServiceGetTestRunPublicationDraft = "/api.project.v1.TestRunService/GetTestRunPublicationDraft"
 const OperationTestRunServiceGetTestRunReportPreview = "/api.project.v1.TestRunService/GetTestRunReportPreview"
 const OperationTestRunServiceGetTestRunSharingEligibility = "/api.project.v1.TestRunService/GetTestRunSharingEligibility"
 const OperationTestRunServiceListTestRunArtifacts = "/api.project.v1.TestRunService/ListTestRunArtifacts"
 const OperationTestRunServiceListTestRunResults = "/api.project.v1.TestRunService/ListTestRunResults"
 const OperationTestRunServiceListTestRuns = "/api.project.v1.TestRunService/ListTestRuns"
+const OperationTestRunServiceReviewTestRunPublicationDraft = "/api.project.v1.TestRunService/ReviewTestRunPublicationDraft"
+const OperationTestRunServiceSaveTestRunPublicationDraft = "/api.project.v1.TestRunService/SaveTestRunPublicationDraft"
 
 type TestRunServiceHTTPServer interface {
 	// CancelTestRun CancelTestRun cancels a queued run at once. It asks a running one to stop,
@@ -47,6 +50,7 @@ type TestRunServiceHTTPServer interface {
 	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
 	CreateTestRunPreviewLink(context.Context, *CreateTestRunPreviewLinkRequest) (*CreateTestRunPreviewLinkResponse, error)
 	GetTestRun(context.Context, *GetTestRunRequest) (*TestRunView, error)
+	GetTestRunPublicationDraft(context.Context, *GetTestRunRequest) (*TestRunPublicationDraft, error)
 	// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
 	GetTestRunReportPreview(context.Context, *GetTestRunRequest) (*TestRunReportPreview, error)
 	GetTestRunSharingEligibility(context.Context, *GetTestRunRequest) (*SharingEligibility, error)
@@ -60,6 +64,8 @@ type TestRunServiceHTTPServer interface {
 	ListTestRunResults(context.Context, *ListTestRunResultsRequest) (*ListTestRunResultsResponse, error)
 	// ListTestRuns ListTestRuns returns the latest run first.
 	ListTestRuns(context.Context, *ListTestRunsRequest) (*ListTestRunsResponse, error)
+	ReviewTestRunPublicationDraft(context.Context, *ReviewTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error)
+	SaveTestRunPublicationDraft(context.Context, *SaveTestRunPublicationDraftRequest) (*TestRunPublicationDraft, error)
 }
 
 func RegisterTestRunServiceHTTPServer(s *http.Server, srv TestRunServiceHTTPServer) {
@@ -69,6 +75,9 @@ func RegisterTestRunServiceHTTPServer(s *http.Server, srv TestRunServiceHTTPServ
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}", _TestRunService_GetTestRun0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/sharing-eligibility", _TestRunService_GetTestRunSharingEligibility0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/report-preview", _TestRunService_GetTestRunReportPreview0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft", _TestRunService_GetTestRunPublicationDraft0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft", _TestRunService_SaveTestRunPublicationDraft0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft/review", _TestRunService_ReviewTestRunPublicationDraft0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/test-runs/{id}/cancel", _TestRunService_CancelTestRun0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/results", _TestRunService_ListTestRunResults0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/test-runs/{id}/artifacts", _TestRunService_ListTestRunArtifacts0_HTTP_Handler(srv))
@@ -182,6 +191,72 @@ func _TestRunService_GetTestRunReportPreview0_HTTP_Handler(srv TestRunServiceHTT
 			return err
 		}
 		reply := out.(*TestRunReportPreview)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TestRunService_GetTestRunPublicationDraft0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetTestRunRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTestRunServiceGetTestRunPublicationDraft)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetTestRunPublicationDraft(ctx, req.(*GetTestRunRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*TestRunPublicationDraft)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TestRunService_SaveTestRunPublicationDraft0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SaveTestRunPublicationDraftRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTestRunServiceSaveTestRunPublicationDraft)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SaveTestRunPublicationDraft(ctx, req.(*SaveTestRunPublicationDraftRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*TestRunPublicationDraft)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TestRunService_ReviewTestRunPublicationDraft0_HTTP_Handler(srv TestRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ReviewTestRunPublicationDraftRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTestRunServiceReviewTestRunPublicationDraft)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ReviewTestRunPublicationDraft(ctx, req.(*ReviewTestRunPublicationDraftRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*TestRunPublicationDraft)
 		return ctx.Result(200, reply)
 	}
 }
@@ -315,6 +390,7 @@ type TestRunServiceHTTPClient interface {
 	// TEST_RUN_HAS_NO_PREVIEW for a mode without a screen.
 	CreateTestRunPreviewLink(ctx context.Context, req *CreateTestRunPreviewLinkRequest, opts ...http.CallOption) (rsp *CreateTestRunPreviewLinkResponse, err error)
 	GetTestRun(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunView, err error)
+	GetTestRunPublicationDraft(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunPublicationDraft, err error)
 	// GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
 	GetTestRunReportPreview(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *TestRunReportPreview, err error)
 	GetTestRunSharingEligibility(ctx context.Context, req *GetTestRunRequest, opts ...http.CallOption) (rsp *SharingEligibility, err error)
@@ -328,6 +404,8 @@ type TestRunServiceHTTPClient interface {
 	ListTestRunResults(ctx context.Context, req *ListTestRunResultsRequest, opts ...http.CallOption) (rsp *ListTestRunResultsResponse, err error)
 	// ListTestRuns ListTestRuns returns the latest run first.
 	ListTestRuns(ctx context.Context, req *ListTestRunsRequest, opts ...http.CallOption) (rsp *ListTestRunsResponse, err error)
+	ReviewTestRunPublicationDraft(ctx context.Context, req *ReviewTestRunPublicationDraftRequest, opts ...http.CallOption) (rsp *TestRunPublicationDraft, err error)
+	SaveTestRunPublicationDraft(ctx context.Context, req *SaveTestRunPublicationDraftRequest, opts ...http.CallOption) (rsp *TestRunPublicationDraft, err error)
 }
 
 type TestRunServiceHTTPClientImpl struct {
@@ -435,6 +513,22 @@ func (c *TestRunServiceHTTPClientImpl) GetTestRun(ctx context.Context, in *GetTe
 	return &out, nil
 }
 
+func (c *TestRunServiceHTTPClientImpl) GetTestRunPublicationDraft(ctx context.Context, in *GetTestRunRequest, opts ...http.CallOption) (*TestRunPublicationDraft, error) {
+	var out TestRunPublicationDraft
+	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTestRunServiceGetTestRunPublicationDraft),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // GetTestRunReportPreview GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.
 func (c *TestRunServiceHTTPClientImpl) GetTestRunReportPreview(ctx context.Context, in *GetTestRunRequest, opts ...http.CallOption) (*TestRunReportPreview, error) {
 	var out TestRunReportPreview
@@ -517,6 +611,40 @@ func (c *TestRunServiceHTTPClientImpl) ListTestRuns(ctx context.Context, in *Lis
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *TestRunServiceHTTPClientImpl) ReviewTestRunPublicationDraft(ctx context.Context, in *ReviewTestRunPublicationDraftRequest, opts ...http.CallOption) (*TestRunPublicationDraft, error) {
+	var out TestRunPublicationDraft
+	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft/review"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationTestRunServiceReviewTestRunPublicationDraft),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *TestRunServiceHTTPClientImpl) SaveTestRunPublicationDraft(ctx context.Context, in *SaveTestRunPublicationDraftRequest, opts ...http.CallOption) (*TestRunPublicationDraft, error) {
+	var out TestRunPublicationDraft
+	pattern := "/api/v1/projects/{project_id}/test-runs/{id}/publication-draft"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationTestRunServiceSaveTestRunPublicationDraft),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

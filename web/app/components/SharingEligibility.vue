@@ -43,6 +43,11 @@ const messages: Record<string, string> = {
       <button class="underline" @click="refresh()">Retry</button>
     </p>
     <p v-else-if="!data">Checking sharing eligibility…</p>
+    <TestRunPublicationDraft
+      v-else-if="data.eligible && source === 'run'"
+      :project-id="projectId"
+      :source-id="sourceId"
+    />
     <p v-else-if="data.eligible">Eligible to share. Recipient access is not available yet.</p>
     <p v-else>{{ messages[data.reason] || 'This result cannot be shared.' }}</p>
   </div>
