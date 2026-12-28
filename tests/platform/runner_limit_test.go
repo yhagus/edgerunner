@@ -263,7 +263,7 @@ func TestRunnerSlotSurvivesRedis(t *testing.T) {
 		t.Run(string(fault), func(t *testing.T) {
 			t.Parallel()
 			stack := support.NewStack(t, nil)
-			link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+			link := newTCPLink(t, stack.Env["REDIS_ADDR"])
 			cutOff, others := newRunnerLimit(t, stack, link.addr, 1), newRunnerLimit(t, stack, stack.Env["REDIS_ADDR"], 1)
 			cutOff.reserve(t, biz.RunnerRequest{}, briefly)
 			link.set(fault)
@@ -286,7 +286,7 @@ func TestRunnerSlotSurvivesRedis(t *testing.T) {
 func TestRunnerSlotWaitEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	stack := support.NewStack(t, nil)
-	link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+	link := newTCPLink(t, stack.Env["REDIS_ADDR"])
 	link.set(linkFrozen)
 	slots := &data.RunnerSlots{Redis: openRedis(t, stack, link.addr)}
 	var requests sync.WaitGroup

@@ -223,10 +223,29 @@ func (c *previewControl) follow(ctx context.Context) (leave func()) {
 	return func() {
 		cancel()
 		following.Wait()
-		if err := c.takeovers.Disconnect(context.WithoutCancel(ctx), c.run, c.viewerID); err != nil {
+		end := c.disconnect
+		if errors.Is(context.Cause(ctx), errAccessLost) {
+			end = c.loseAccess
+		}
+		if err := end(context.WithoutCancel(ctx)); err != nil {
 			slog.WarnContext(ctx, "control of a browser not ended", "test_run_id", c.run, "error", err) // It expires.
 		}
 	}
+}
+
+func (c *previewControl) disconnect(ctx context.Context) error {
+	return c.takeovers.Disconnect(ctx, c.run, c.viewerID)
+}
+
+// loseAccess ends the control of a viewer whose preview closed because they lost
+// access. A mere disconnect would leave it to chance whether the worker, which
+// checks access too, gives the true reason first.
+func (c *previewControl) loseAccess(ctx context.Context) error {
+	current, err := c.takeovers.Current(ctx, c.run)
+	if err != nil || current.ControlsUntil(c.by, c.viewerID).IsZero() {
+		return err
+	}
+	return c.takeovers.End(ctx, c.run, current.Holder.ID, biz.TakeoverAccessLost)
 }
 
 // previewViewer is the browser at the other end of a WebSocket.

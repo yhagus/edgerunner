@@ -370,7 +370,7 @@ func TestLiveEventsWhileRedisIsAway(t *testing.T) {
 		t.Run(string(fault), func(t *testing.T) {
 			t.Parallel()
 			stack := support.NewStack(t, nil)
-			link := newRedisLink(t, stack.Env["REDIS_ADDR"])
+			link := newTCPLink(t, stack.Env["REDIS_ADDR"])
 			events := &data.LiveEvents{Redis: openRedis(t, stack, link.addr), Idle: time.Second}
 			stage := startLive(t, stack, events)
 			run := uuid.NewString()
