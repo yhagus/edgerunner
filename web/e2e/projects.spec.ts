@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { roleAccounts } from './support/accounts'
+import { createChatThread } from './support/chats'
+import { changeDatabase } from './support/database'
 import { holdRequests } from './support/held-requests'
-import { createPrivateProject, createProject } from './support/projects'
+import { createPrivateProject, createProject, shareProject } from './support/projects'
 import { expect, test } from './support/test'
+import { createTestRunStage } from './support/test-runs'
 
 function projectCard(page: Page, name: string) {
   return page
@@ -116,24 +119,79 @@ test('shows why a deletion failed, however long the answer took', async ({ apiAs
   await expect(confirmation).toBeHidden()
 })
 
-test('names what a deleted Project takes with it', async ({ apiAs, signIn }) => {
-  const { id, name, slug } = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
-  const page = await signIn('qa_engineer', `/projects?search=${slug}`)
+test('warns the owner that the history of every member is lost, and keeps it on Cancel', async ({
+  adminApi,
+  apiAs,
+  signIn,
+  stack,
+}) => {
+  const { project, environment, launch } = await createTestRunStage(adminApi, stack.runnerDirectory)
+  const { name, slug } = project
+  const run = await launch()
+  const memberApi = await apiAs(roleAccounts.qa_engineer)
+  const thread = await createChatThread(memberApi, environment, 'Cart review')
+  const member = await signIn('qa_engineer', `/projects/${project.id}/chat/${thread.id}`)
+  await expect(member.getByRole('heading', { name: 'Cart review' })).toBeVisible()
+  const owner = await signIn('admin', `/projects?search=${slug}`)
 
-  await chooseAction(page, name, 'Delete')
-  const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
+  await chooseAction(owner, name, 'Delete')
+  const confirmation = owner.getByRole('dialog', { name: `Delete ${name}?` })
+  await expect(confirmation).toContainText('permanently')
+  await expect(confirmation).toContainText('Chat Threads and Test Runs of every member')
+  await expect(confirmation).toContainText('results and Test Artifacts')
+  await expect(confirmation).toContainText('QA Assets')
   await expect(confirmation).toContainText('Tracked Repositories')
   await expect(confirmation).toContainText('Target Environments')
   await expect(confirmation).toContainText('Environment Secrets')
-  await expect(confirmation).toContainText('Chat Threads')
-  await expect(confirmation).toContainText('Test Runs with their results and Test Artifacts')
-  await expect(confirmation).toContainText('QA Assets')
-  await confirmation.getByRole('button', { name: 'Delete Project' }).click()
-  await expect(confirmation).toBeHidden()
-  await expect(projectCard(page, name)).toHaveCount(0)
+  await confirmation.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.goto(`/projects/${id}`)
-  await expect(page.getByText('This no longer exists')).toBeVisible()
+  await expect(confirmation).toBeHidden()
+  await expect(projectCard(owner, name)).toBeVisible()
+  await member.reload()
+  await expect(member.getByRole('heading', { name: 'Cart review' })).toBeVisible()
+  await owner.goto(run.path)
+  await expect(owner.getByRole('tab', { name: 'Tests' })).toBeVisible()
+})
+
+test('deletes a Project for every member once the owner confirms', async ({ adminApi, signIn }) => {
+  const { id, name, slug } = await createProject(adminApi)
+  const owner = await signIn('admin', `/projects?search=${slug}`)
+  const member = await signIn('qa_engineer', `/projects/${id}`)
+  await expect(member.getByRole('heading', { name, level: 1 })).toBeVisible()
+
+  await chooseAction(owner, name, 'Delete')
+  const confirmation = owner.getByRole('dialog', { name: `Delete ${name}?` })
+  await confirmation.getByRole('button', { name: 'Delete Project' }).click()
+
+  await expect(confirmation).toBeHidden()
+  await expect(owner.getByText(`No Project matches “${slug}”`)).toBeVisible()
+  await owner.goto(`/projects/${id}`)
+  await expect(owner.getByText('This no longer exists')).toBeVisible()
+  await member.reload()
+  await expect(member.getByText('This no longer exists')).toBeVisible()
+})
+
+test('refuses the deletion by somebody who no longer owns the Project', async ({
+  apiAs,
+  signIn,
+  stack,
+}) => {
+  const { id, name, slug } = await createPrivateProject(await apiAs(roleAccounts.qa_engineer))
+  const page = await signIn('qa_engineer', `/projects?search=${slug}`)
+  await chooseAction(page, name, 'Delete')
+  const admin = `(SELECT id FROM users WHERE email = '${roleAccounts.admin.email}')`
+  await changeDatabase(stack.database, `UPDATE projects SET owner_id = ${admin} WHERE id = '${id}'`)
+  await shareProject(id, roleAccounts.qa_engineer)
+
+  const confirmation = page.getByRole('dialog', { name: `Delete ${name}?` })
+  await confirmation.getByRole('button', { name: 'Delete Project' }).click()
+
+  await expect(confirmation.getByRole('alert')).toHaveText(
+    'Only the Project Owner can delete this Project.',
+  )
+  await page.reload()
+  await expect(projectCard(page, name)).toContainText('Owner: Administrator')
+  await expect(page.getByRole('button', { name: `Actions for ${name}` })).toHaveCount(0)
 })
 
 test('lets a viewer look at Projects without changing them', async ({ adminApi, signIn }) => {

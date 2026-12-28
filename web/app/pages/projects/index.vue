@@ -205,8 +205,9 @@ function projectActions(project: Project): DropdownMenuItem[] {
     <ConfirmModal
       v-model:open="deletionOpen"
       :title="`Delete ${deletedProject?.name}?`"
-      description="Its Tracked Repositories with their synced branches, its Target Environments with their Environment Secrets and Browser Auth States, its Chat Threads with all prompts and answers, its Test Runs with their results and Test Artifacts, its Run Presets, its Scheduled Runs with their webhooks, its QA Findings, and all of its QA Assets with their commit history are deleted with it. The Chat Threads, Test Runs, Run Presets, Scheduled Runs, QA Findings and QA Assets exist only here, and secret values and browser sessions cannot be shown to copy them, so nobody can bring them back. The remote Git repositories stay as they are."
+      description="Everything in this Project is permanently deleted, for everybody it is shared with. That includes the Chat Threads and Test Runs of every member, with their prompts, answers, results and Test Artifacts. The QA Assets with their commit history, QA Findings, Run Presets, Scheduled Runs with their webhooks, Target Environments with their Environment Secrets and Browser Auth States, and Tracked Repositories go too. Nobody can bring any of it back. The remote Git repositories stay as they are."
       confirm-label="Delete Project"
+      :error-messages="{ AUTH_FORBIDDEN: 'Only the Project Owner can delete this Project.' }"
       :action="deleteProject"
     />
   </AppPage>
