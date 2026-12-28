@@ -132,8 +132,8 @@ const { data, error, status, refresh } = useAsyncData('git-credentials', () =>
 `<RequestError>` replaces content that did not load. A form saves with
 `useSaveForm({ open, errorMessages })`: it needs `<UForm ref="form">`, shows the messages
 of the API at their fields, and keeps the dialog open until the answer is there, once its
-`dialog` is bound to `<USlideover>` or `<UModal>`. `<ConfirmModal>` asks before a destructive
-action. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
+`dialog` is bound to `<USlideover>` or `<UModal>`. `<ConfirmModal>` asks before an action
+that is hard to undo, with a red button unless it has `confirm-color="primary"`. `<UnsavedChangesGuard :has-changes="...">` asks before the user leaves a page
 with unsaved text; `<LeavePageGuard>` asks the same for another reason. `<MarkdownEditor>` edits Markdown. The API refuses unknown
 fields, so send exactly what the request takes.
 

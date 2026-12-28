@@ -114,6 +114,7 @@ async function assignOwner() {
       :title="`Give this Project to ${recipient?.name}?`"
       :description="consequences"
       confirm-label="Assign"
+      confirm-color="primary"
       :error-messages="{
         AUTH_FORBIDDEN: 'Only administrators can assign an owner.',
         PROJECT_HAS_OWNER: 'This Project has a working owner again, so it was not reassigned.',
