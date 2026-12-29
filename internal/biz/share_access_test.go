@@ -69,8 +69,8 @@ func TestShareExpiryRespectsProjectLimitsAndOwnership(t *testing.T) {
 		t.Fatal("project disallows permanent links")
 	}
 	settings.RequirePasswords = true
-	if _, ok := ShareExpiry(settings, 7, true, now); ok {
-		t.Fatal("password requirement cannot yet be enforced")
+	if _, ok := ShareExpiry(settings, 7, true, now); !ok {
+		t.Fatal("password policy must not prevent expiry validation")
 	}
 }
 

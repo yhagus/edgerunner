@@ -17,27 +17,56 @@ const finding = ref<Schemas['SharedFindingReport']>()
 const loading = ref(true)
 const theme = ref<'system' | 'light' | 'dark'>('system')
 
-onMounted(async () => {
+const password = ref('')
+const passwordRequired = ref(false)
+const attempted = ref(false)
+
+async function loadReport() {
+  loading.value = true
   try {
-    const response = await fetch(
-      `${config.public.apiBaseUrl}/api/v1/shared-reports/${encodeURIComponent(String(route.params.token))}`,
-      { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' },
-    )
-    if (response.ok) report.value = (await response.json()) as Schemas['SharedTestRunReport']
-    else {
-      const findingResponse = await fetch(
-        `${config.public.apiBaseUrl}/api/v1/shared-findings/${encodeURIComponent(String(route.params.token))}`,
-        { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' },
-      )
-      if (findingResponse.ok)
-        finding.value = (await findingResponse.json()) as Schemas['SharedFindingReport']
+    const options: RequestInit = {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      headers: password.value
+        ? {
+            'X-Share-Password': btoa(
+              String.fromCharCode(...new TextEncoder().encode(password.value)),
+            ),
+          }
+        : {},
     }
+    const token = encodeURIComponent(String(route.params.token))
+    const response = await fetch(
+      `${config.public.apiBaseUrl}/api/v1/shared-reports/${token}`,
+      options,
+    )
+    if (response.ok) {
+      report.value = await response.json()
+      passwordRequired.value = false
+      return
+    }
+    const findingResponse = await fetch(
+      `${config.public.apiBaseUrl}/api/v1/shared-findings/${token}`,
+      options,
+    )
+    if (findingResponse.ok) {
+      finding.value = await findingResponse.json()
+      passwordRequired.value = false
+      return
+    }
+    passwordRequired.value = response.status === 401 || findingResponse.status === 401
   } catch {
-    // The same unavailable message covers network failures and inactive links.
+    passwordRequired.value = false
   } finally {
     loading.value = false
   }
-})
+}
+function submitPassword() {
+  attempted.value = true
+  void loadReport()
+}
+onMounted(loadReport)
 </script>
 
 <template>
@@ -55,6 +84,23 @@ onMounted(async () => {
         </button>
       </div>
       <p v-if="loading">Loading report…</p>
+      <form v-else-if="passwordRequired" @submit.prevent="submitPassword">
+        <h1 class="text-xl font-semibold">Password required</h1>
+        <p class="mt-3">Enter the password provided by the sender.</p>
+        <label class="mt-3 block"
+          >Password
+          <input
+            v-model="password"
+            type="password"
+            autocomplete="current-password"
+            maxlength="128"
+            required
+        /></label>
+        <p v-if="attempted" role="alert">
+          Unable to open the report. Check the password and try again.
+        </p>
+        <button type="submit">Open report</button>
+      </form>
       <template v-else-if="report">
         <TestRunRecipientReport
           :branding="report.branding"

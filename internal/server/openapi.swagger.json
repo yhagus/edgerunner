@@ -6964,6 +6964,9 @@
         "expiryDays": {
           "type": "integer",
           "format": "int32"
+        },
+        "password": {
+          "type": "string"
         }
       }
     },
@@ -7021,6 +7024,9 @@
         "expiryDays": {
           "type": "integer",
           "format": "int32"
+        },
+        "password": {
+          "type": "string"
         }
       }
     },
@@ -7350,6 +7356,9 @@
         "expiryDays": {
           "type": "integer",
           "format": "int32"
+        },
+        "password": {
+          "type": "string"
         }
       }
     },
@@ -7419,6 +7428,9 @@
         "expiryDays": {
           "type": "integer",
           "format": "int32"
+        },
+        "password": {
+          "type": "string"
         }
       }
     },

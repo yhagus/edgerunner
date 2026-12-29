@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -26,7 +27,7 @@ type TestRunService struct {
 	Shares   interface {
 		CreateShareLink(context.Context, biz.StoredShareLink, *biz.SecretCipher) error
 		RecipientShareLink(context.Context, string, time.Time, bool) (biz.StoredShareLink, error)
-		ChangeShareLinkExpiry(context.Context, string, string, string, int32, time.Time) (*time.Time, error)
+		ChangeShareLinkExpiry(context.Context, string, string, string, *int32, *string, time.Time) (*time.Time, error)
 	}
 	WebAppURL            string
 	PublicReportsEnabled bool
@@ -284,24 +285,45 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 			return nil, biz.DraftChanged
 		}
 	}
+	digest, err := sharePasswordDigest(in.Password)
+	if err != nil {
+		return nil, err
+	}
 	var token [32]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return nil, err
 	}
 	id := base64.RawURLEncoding.EncodeToString(token[:])
-	link := biz.StoredShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
+	link := biz.StoredShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
 	if err := s.Shares.CreateShareLink(ctx, link, s.Secrets.Cipher); err != nil {
 		return nil, err
 	}
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	if digest != "" {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPasswordChange, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId, "protected": true}}, nil)
+	}
 	return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + id, Id: link.SnapshotID, ExpiresAt: optionalTime(expires)}, nil
 }
 
 // ChangeShareLinkExpiry applies the current Project policy to an owned link.
 func (s *TestRunService) ChangeShareLinkExpiry(ctx context.Context, in *v1.ChangeShareLinkExpiryRequest) (*v1.ChangeShareLinkExpiryResponse, error) {
-	expiry, err := s.Shares.ChangeShareLinkExpiry(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.ExpiryDays, time.Now().UTC())
-	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.Id, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	var digest *string
+	if in.Password != nil {
+		value, err := sharePasswordDigest(*in.Password)
+		if err != nil {
+			return nil, err
+		}
+		digest = &value
+	}
+
+	expiry, err := s.Shares.ChangeShareLinkExpiry(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.ExpiryDays, digest, time.Now().UTC())
+	if in.ExpiryDays != nil {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.Id, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	}
+	if in.Password != nil {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPasswordChange, TargetType: "share_link", TargetID: in.Id, Details: map[string]any{"project_id": in.ProjectId, "protected": *in.Password != ""}}, err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +335,14 @@ func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetS
 	if !s.PublicReportsEnabled {
 		return nil, biz.NotFound
 	}
+	if request, ok := khttp.RequestFromServerContext(ctx); ok {
+		raw, _ := base64.StdEncoding.DecodeString(request.Header.Get("X-Share-Password"))
+		ctx = biz.WithSharePassword(ctx, string(raw))
+	}
 	link, err := s.Shares.RecipientShareLink(ctx, in.Token, time.Now().UTC(), true)
+	if err == biz.Unauthenticated {
+		return nil, err
+	}
 	if err != nil {
 		return nil, biz.NotFound
 	}

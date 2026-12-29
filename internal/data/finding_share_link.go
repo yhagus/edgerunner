@@ -16,6 +16,9 @@ import (
 type findingShareLink struct {
 	ID, SnapshotID, ProjectID, FindingID, PublisherID string
 	InternalName, Revision                            string
+	PasswordDigest                                    string
+	PasswordAttempts                                  int
+	PasswordAttemptedAt                               *time.Time
 	Report                                            []byte
 	RelatedRunID                                      *string
 	ExpiresAt, FirstViewedAt, LastViewedAt            *time.Time
@@ -31,7 +34,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			return projectError(err)
 		}
 		owner := value(p.OwnerID) == link.PublisherID
-		if !p.SharingEnabled || p.SharingRequirePasswords {
+		if !p.SharingEnabled || (p.SharingRequirePasswords && link.PasswordDigest == "") {
 			return biz.Forbidden
 		}
 		if !owner {
@@ -112,32 +115,50 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if err != nil {
 			return err
 		}
-		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, RelatedRunID: optional(draft.RelatedRunID), Report: report, ExpiresAt: link.ExpiresAt}).Error
+		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), Report: report, ExpiresAt: link.ExpiresAt}).Error
 	})
 }
 
 func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now time.Time) (biz.PublishedFindingReport, error) {
 	var row findingShareLink
 	query := `SELECT l.id FROM finding_share_links l JOIN projects p ON p.id=l.project_id JOIN qa_findings f ON f.id=l.finding_id AND f.project_id=l.project_id JOIN users u ON u.id=l.publisher_id AND u.deactivated_at IS NULL
- WHERE l.id=? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at>?) AND p.sharing_enabled AND NOT p.sharing_require_passwords
+ WHERE l.id=? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at>?) AND p.sharing_enabled AND (NOT p.sharing_require_passwords OR l.password_digest <> '')
  AND (p.owner_id=u.id OR (p.sharing_qa_engineers AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=u.id) AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.is_system AND r.name=?)))
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='qa_findings:read')
  AND (coalesce(l.report->>'environment','') = '' OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='target_environments:read'))
  AND (l.report->'relatedRun' IS NULL OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='test_runs:read'))`
-	err := s.db.WithContext(ctx).Raw(`UPDATE finding_share_links SET view_count=view_count+1, first_viewed_at=coalesce(first_viewed_at,?), last_viewed_at=? WHERE id IN (`+query+`) RETURNING *`, now, now, id, now, biz.RoleQAEngineer).Scan(&row).Error
+	var decisionErr error
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Raw(`SELECT * FROM finding_share_links WHERE id IN (`+query+`) FOR UPDATE`, id, now, biz.RoleQAEngineer).Scan(&row).Error; err != nil {
+			return err
+		}
+		if row.ID == "" {
+			decisionErr = biz.NotFound
+			return nil
+		}
+		decisionErr = checkSharePassword(tx, "finding_share_links", row.ID, row.PasswordDigest, biz.SharePassword(ctx), row.PasswordAttempts, row.PasswordAttemptedAt, now)
+		if decisionErr != nil {
+			if decisionErr == biz.Unauthenticated {
+				return nil
+			}
+			return decisionErr
+		}
+		return tx.Model(&findingShareLink{}).Where("id = ?", id).Updates(map[string]any{"view_count": gorm.Expr("view_count + 1"), "first_viewed_at": gorm.Expr("coalesce(first_viewed_at, ?)", now), "last_viewed_at": now}).Error
+	})
 	if err != nil {
 		return biz.PublishedFindingReport{}, err
 	}
-	if row.ID == "" {
-		return biz.PublishedFindingReport{}, biz.NotFound
+	if decisionErr != nil {
+		return biz.PublishedFindingReport{}, decisionErr
 	}
+
 	var report biz.PublishedFindingReport
 	err = json.Unmarshal(row.Report, &report)
 	return report, err
 }
 
 // ChangeFindingShareLinkExpiry applies current policy to an owned finding link.
-func (s *Store) ChangeFindingShareLinkExpiry(ctx context.Context, projectID, findingID, snapshotID, actorID string, days int32, now time.Time) (*time.Time, error) {
+func (s *Store) ChangeFindingShareLinkExpiry(ctx context.Context, projectID, findingID, snapshotID, actorID string, days *int32, passwordDigest *string, now time.Time) (*time.Time, error) {
 	var expiry *time.Time
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var p project
@@ -170,12 +191,29 @@ func (s *Store) ChangeFindingShareLinkExpiry(ctx context.Context, projectID, fin
 		if err := lockFindingSharePublisher(tx, actorID, !owner, report.Environment != "", report.RelatedRun != nil); err != nil {
 			return err
 		}
-		var ok bool
-		expiry, ok = biz.ShareExpiry(p.entity().SharingSettings, days, owner, now)
-		if !ok {
+		effectiveDigest := link.PasswordDigest
+		if passwordDigest != nil {
+			effectiveDigest = *passwordDigest
+		}
+		if p.SharingRequirePasswords && effectiveDigest == "" {
 			return biz.Forbidden
 		}
-		return tx.Model(&findingShareLink{}).Where("id = ?", link.ID).Update("expires_at", expiry).Error
+		expiry = link.ExpiresAt
+		changes := map[string]any{}
+		if days != nil {
+			var ok bool
+			expiry, ok = biz.ShareExpiry(p.entity().SharingSettings, *days, owner, now)
+			if !ok {
+				return biz.Forbidden
+			}
+			changes["expires_at"] = expiry
+		}
+		if passwordDigest != nil {
+			changes["password_digest"] = *passwordDigest
+			changes["password_attempts"] = 0
+			changes["password_attempted_at"] = nil
+		}
+		return tx.Model(&findingShareLink{}).Where("id = ?", link.ID).Updates(changes).Error
 	})
 	return expiry, err
 }

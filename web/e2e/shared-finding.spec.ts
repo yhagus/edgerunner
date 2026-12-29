@@ -225,3 +225,46 @@ test('requires membership and prevents publishing agent drafts and inaccessible 
   })
   expect(allowed.status(), await allowed.text()).toBe(200)
 })
+
+test('protects a published finding with its own password', async ({
+  adminApi,
+  signIn,
+  browser,
+}) => {
+  const project = await createProject(adminApi)
+  await adminApi.patch(`/api/v1/projects/${project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        requirePasswords: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  const finding = await createQaFinding(adminApi, project.id, {
+    title: 'Private finding',
+    description: 'Description',
+  })
+  const page = await signIn('admin', finding.path)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share QA Finding' })
+  await dialog.getByLabel('Title', { exact: true }).fill('Protected finding')
+  await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+  await dialog.getByLabel('Password').fill('finding 密碼')
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const url = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  if (!url) throw new Error('Missing protected finding URL')
+  const context = await browser.newContext()
+  const recipient = await context.newPage()
+  await recipient.goto(url)
+  await expect(recipient.getByRole('heading', { name: 'Password required' })).toBeVisible()
+  await expect(recipient.getByText('Protected finding')).toHaveCount(0)
+  await recipient.getByLabel('Password').fill('finding 密碼')
+  await recipient.getByRole('button', { name: 'Open report' }).click()
+  await expect(recipient.getByText('Protected finding')).toBeVisible()
+  await context.close()
+})

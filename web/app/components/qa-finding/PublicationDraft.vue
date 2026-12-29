@@ -27,6 +27,8 @@ const expiresAt = ref('')
 const managing = ref(false)
 const acknowledge = ref(false)
 const issues = ref<{ section: string; blocked: boolean }[]>([])
+const password = ref('')
+const newPassword = ref('')
 const expiryDays = ref(project.value.sharingSettings.defaultExpiryDays)
 const expiryChoices = computed(() => {
   const values = [1, 7, 30, 90].filter((d) => d <= project.value.sharingSettings.maxExpiryDays)
@@ -170,7 +172,7 @@ async function publish() {
     const result = await unwrap(
       api.POST('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/publish', {
         params: { path },
-        body: { revision: revision.value, expiryDays: expiryDays.value },
+        body: { revision: revision.value, expiryDays: expiryDays.value, password: password.value },
       }),
     )
     publishedURL.value = result.url
@@ -181,12 +183,14 @@ async function publish() {
     error.value = 'The report could not be published. Check your access and review again.'
   }
 }
-async function changeExpiry() {
+async function changeExpiry(changePassword = false, removePassword = false) {
   try {
     const result = await unwrap(
       api.PATCH('/api/v1/projects/{projectId}/qa-findings/{id}/shared-reports/{shareId}', {
         params: { path: { ...path, shareId: publishedID.value } },
-        body: { expiryDays: expiryDays.value },
+        body: changePassword
+          ? { password: removePassword ? '' : newPassword.value }
+          : { expiryDays: expiryDays.value },
       }),
     )
     expiresAt.value = result.expiresAt ?? ''
@@ -265,6 +269,16 @@ async function copyLink() {
         </div>
         <div v-else-if="step === 'Access'" class="space-y-3">
           <label class="block"
+            >Password <span v-if="project.sharingSettings.requirePasswords">(required)</span>
+            <input
+              v-model="password"
+              type="password"
+              autocomplete="new-password"
+              maxlength="128"
+              class="w-full rounded border border-default p-2"
+            />
+          </label>
+          <label class="block"
             >Internal name<input
               v-model="draft.internalName"
               class="w-full rounded border p-2" /></label
@@ -320,7 +334,25 @@ async function copyLink() {
                   </option>
                 </select></label
               >
-              <UButton label="Change expiry" @click="changeExpiry" />
+              <UButton label="Change expiry" @click="changeExpiry()" />
+              <label class="block"
+                >New password
+                <input
+                  v-model="newPassword"
+                  type="password"
+                  maxlength="128"
+                  autocomplete="new-password"
+              /></label>
+              <UButton
+                label="Change password"
+                :disabled="!newPassword"
+                @click="changeExpiry(true)"
+              />
+              <UButton
+                v-if="!project.sharingSettings.requirePasswords"
+                label="Remove password"
+                @click="changeExpiry(true, true)"
+              />
             </div>
           </div>
         </div>
