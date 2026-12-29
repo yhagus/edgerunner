@@ -8,7 +8,7 @@ import (
 
 // FindingPublicationDraft is the Publisher's independent, reviewed copy.
 type FindingPublicationDraft struct {
-	EvidenceReview                                    string
+	WorkingEvidence, EvidenceReview                   string
 	RelatedRunID, InternalName, ReviewedWarnings      string
 	ProjectID, FindingID, PublisherID, Revision       string
 	Title, Description, Environment, Expected, Actual string

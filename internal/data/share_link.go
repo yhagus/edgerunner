@@ -160,8 +160,14 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 		if err := tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error; err != nil {
 			return err
 		}
-		return tx.Exec(`INSERT INTO publication_drafts SELECT (jsonb_populate_record(NULL::publication_drafts,to_jsonb(d) || jsonb_build_object('audience',?::text,'reviewed',false,'revision',gen_random_uuid()::text))).*
-           FROM publication_drafts d WHERE d.project_id=? AND d.test_run_id=? AND d.publisher_id=? AND d.audience=''`, link.SnapshotID, link.ProjectID, link.TestRunID, link.PublisherID).Error
+		if err := tx.Exec(`INSERT INTO publication_drafts SELECT (jsonb_populate_record(NULL::publication_drafts,to_jsonb(d) || jsonb_build_object('audience',?::text,'reviewed',false,'revision',gen_random_uuid()::text))).*
+           FROM publication_drafts d WHERE d.project_id=? AND d.test_run_id=? AND d.publisher_id=? AND d.audience=''`, link.SnapshotID, link.ProjectID, link.TestRunID, link.PublisherID).Error; err != nil {
+			return err
+		}
+		if len(link.Prepared.Originals) == 0 && link.Prepared.PDF == "" {
+			return nil
+		}
+		return tx.Table("publication_drafts").Where("project_id=? AND test_run_id=? AND publisher_id=? AND audience=''", link.ProjectID, link.TestRunID, link.PublisherID).Updates(map[string]any{"working_evidence": "", "evidence_review": "", "reviewed": false}).Error
 	})
 }
 

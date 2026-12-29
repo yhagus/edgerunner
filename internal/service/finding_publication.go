@@ -43,7 +43,7 @@ func (s *QAFindingService) findingDraftIssues(ctx context.Context, projectID str
 	return (biz.PublicationTextChecker{Environments: s.Environments, Secrets: s.Secrets}).CheckFields(ctx, projectID, fields)
 }
 func findingDraftView(d biz.FindingPublicationDraft, issues []biz.PublicationTextIssue) *v1.FindingPublicationDraft {
-	v := &v1.FindingPublicationDraft{Evidence: previousEvidence(d.EvidenceReview), InternalName: d.InternalName, Title: d.Title, Description: d.Description, Steps: append([]string(nil), d.Steps...), Environment: d.Environment, Expected: d.Expected, Actual: d.Actual, RelatedRunId: d.RelatedRunID, Revision: d.Revision, Reviewed: d.Reviewed}
+	v := &v1.FindingPublicationDraft{Evidence: previousEvidence(d.WorkingEvidence), InternalName: d.InternalName, Title: d.Title, Description: d.Description, Steps: append([]string(nil), d.Steps...), Environment: d.Environment, Expected: d.Expected, Actual: d.Actual, RelatedRunId: d.RelatedRunID, Revision: d.Revision, Reviewed: d.Reviewed}
 	for _, issue := range issues {
 		v.TextIssues = append(v.TextIssues, &v1.PublicationTextIssue{Section: issue.Section, Blocked: issue.Blocked})
 		if !issue.Blocked {
@@ -102,7 +102,7 @@ func (s *QAFindingService) SaveFindingPublicationDraft(ctx context.Context, in *
 	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
-	d := biz.FindingPublicationDraft{ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Description: in.Description, Steps: in.Steps, Environment: in.Environment, Expected: in.Expected, Actual: in.Actual, RelatedRunID: in.RelatedRunId}
+	d := biz.FindingPublicationDraft{WorkingEvidence: workingEvidence(in.Evidence), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Description: in.Description, Steps: in.Steps, Environment: in.Environment, Expected: in.Expected, Actual: in.Actual, RelatedRunID: in.RelatedRunId}
 	if err := s.Drafts.SaveFindingPublicationDraft(ctx, d); err != nil {
 		return nil, err
 	}

@@ -667,6 +667,19 @@ func TestShareScreenshot(t *testing.T) {
 	var draft struct{ Revision string }
 	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Gallery"}).Want(t, 200, &draft)
 	body := map[string]any{"revision": draft.Revision, "evidence": map[string]any{"confirmed": true, "pdf": true, "videos": []string{video.ID}, "reviewedVideos": []string{video.ID}, "downloads": true, "images": []any{map[string]any{"id": a.ID, "masks": []any{map[string]int{"width": 1, "height": 1}}}}}}
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Gallery", "evidence": body["evidence"]}).Want(t, 200, &draft)
+	var resumed struct {
+		Reviewed bool
+		Evidence struct {
+			Confirmed bool
+			Images    []struct{ Masks []struct{ Width int } }
+		}
+	}
+	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &resumed)
+	if resumed.Reviewed || resumed.Evidence.Confirmed || len(resumed.Evidence.Images) != 1 || len(resumed.Evidence.Images[0].Masks) != 1 || resumed.Evidence.Images[0].Masks[0].Width != 1 {
+		t.Fatal("resumed draft must keep masks and require confirmation")
+	}
+	body["revision"] = draft.Revision
 	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, body).Want(t, 200, nil)
 	body["expiryDays"] = 90
 	var result struct{ URL string }
@@ -755,6 +768,16 @@ func TestShareScreenshot(t *testing.T) {
 	env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0], "", nil).Want(t, 404, nil)
 	env.srv.Do(t, "GET", url+"?video="+report.Videos[0], "", nil).Want(t, 404, nil)
 	env.srv.Do(t, "GET", url+"?pdf="+report.PDF, "", nil).Want(t, 404, nil)
+	unavailable := &watchedBlobs{BlobStore: store.Blobs, failDelete: io.ErrUnexpectedEOF}
+	store.Blobs = unavailable
+	if _, err := store.DeleteExpired(t.Context()); err == nil {
+		t.Fatal("expected storage outage during release")
+	}
+	env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0], "", nil).Want(t, 404, nil)
+	unavailable.failDelete = nil
+	if n, err := store.DeleteExpired(t.Context()); err != nil || n < 2 {
+		t.Fatalf("retry released %d items: %v", n, err)
+	}
 	env.srv.Do(t, "POST", management+"/"+items[0].ID+"/revoke", env.account.AccessToken, map[string]any{}).Want(t, 204, nil)
 	env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0], "", nil).Want(t, 404, nil)
 	if _, err := store.Find(t.Context(), report.Screenshots[0]); err != biz.NotFound {

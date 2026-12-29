@@ -24,7 +24,7 @@ test('saves, resumes and previews a private publication draft', async ({
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
   await dialog.getByLabel('Title', { exact: true }).fill('Release report')
-  await dialog.getByLabel('Summary').fill('First summary')
+  await dialog.getByLabel('Summary', { exact: true }).fill('First summary')
   await expect
     .poll(async () => {
       const response = await adminApi.get(
@@ -37,7 +37,9 @@ test('saves, resumes and previews a private publication draft', async ({
   await page.reload()
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   await expect(dialog.getByLabel('Title', { exact: true })).toHaveValue('Release report')
-  await dialog.getByLabel('Summary').fill('<script>private text</script> person@example.com')
+  await dialog
+    .getByLabel('Summary', { exact: true })
+    .fill('<script>private text</script> person@example.com')
   await dialog.getByRole('button', { name: 'Preview' }).click()
   await expect(dialog).toContainText('<script>private text</script>')
   await expect(dialog).toContainText('Recorded outcome: passed')
@@ -47,12 +49,12 @@ test('saves, resumes and previews a private publication draft', async ({
   await dialog.getByRole('button', { name: 'Confirm review' }).click()
   await expect(dialog).toContainText('This version has been reviewed.')
   await dialog.getByRole('button', { name: 'Content' }).click()
-  await dialog.getByLabel('Summary').fill('token: synthetic-secret')
+  await dialog.getByLabel('Summary', { exact: true }).fill('token: synthetic-secret')
   await dialog.getByRole('button', { name: 'Preview' }).click()
   await dialog.getByRole('button', { name: 'Confirm review' }).click()
   await expect(dialog).toContainText('summary: Remove sensitive text before review.')
   await dialog.getByRole('button', { name: 'Content' }).click()
-  await dialog.getByLabel('Summary').fill('Changed after review')
+  await dialog.getByLabel('Summary', { exact: true }).fill('Changed after review')
   await dialog.getByRole('button', { name: 'Preview' }).click()
   await expect(dialog).toContainText('Review this version before publication.')
   await expect(dialog).toContainText('Changed after review')

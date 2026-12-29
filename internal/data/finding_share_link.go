@@ -178,8 +178,14 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if err := tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), OriginRunID: source.TestRun.ID, Report: report, ExpiresAt: link.ExpiresAt}).Error; err != nil {
 			return err
 		}
-		return tx.Exec(`INSERT INTO finding_publication_drafts SELECT (jsonb_populate_record(NULL::finding_publication_drafts,to_jsonb(d) || jsonb_build_object('audience',?::text,'reviewed',false,'revision',gen_random_uuid()::text))).*
-           FROM finding_publication_drafts d WHERE d.project_id=? AND d.finding_id=? AND d.publisher_id=? AND d.audience=''`, link.SnapshotID, link.ProjectID, link.FindingID, link.PublisherID).Error
+		if err := tx.Exec(`INSERT INTO finding_publication_drafts SELECT (jsonb_populate_record(NULL::finding_publication_drafts,to_jsonb(d) || jsonb_build_object('audience',?::text,'reviewed',false,'revision',gen_random_uuid()::text))).*
+           FROM finding_publication_drafts d WHERE d.project_id=? AND d.finding_id=? AND d.publisher_id=? AND d.audience=''`, link.SnapshotID, link.ProjectID, link.FindingID, link.PublisherID).Error; err != nil {
+			return err
+		}
+		if len(link.Prepared.Originals) == 0 && link.Prepared.PDF == "" {
+			return nil
+		}
+		return tx.Table("finding_publication_drafts").Where("project_id=? AND finding_id=? AND publisher_id=? AND audience=''", link.ProjectID, link.FindingID, link.PublisherID).Updates(map[string]any{"working_evidence": "", "evidence_review": "", "reviewed": false}).Error
 	})
 }
 

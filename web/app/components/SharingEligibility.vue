@@ -38,7 +38,7 @@ const messages: Record<string, string> = {
 
 <template>
   <div class="rounded-md border border-default p-3 text-sm" aria-label="Sharing eligibility">
-    <strong>Sharing</strong>
+    <strong class="mr-2">{{ data?.eligible ? 'Eligible to share' : 'Sharing' }}</strong>
     <p v-if="error">
       Sharing eligibility could not be checked.
       <button class="underline" @click="refresh()">Retry</button>

@@ -177,7 +177,7 @@ func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1
 	if err != nil {
 		return nil, err
 	}
-	draft := biz.PublicationDraft{ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Summary: in.Summary, Limitations: in.Limitations, Recommendation: in.Recommendation, Template: in.Template, ShowResults: in.ShowResults, ShowFailures: in.ShowFailures, ResultsJSON: string(encoded), QANotes: in.QaNotes, HiddenSectionsJSON: string(hidden)}
+	draft := biz.PublicationDraft{WorkingEvidence: workingEvidence(in.Evidence), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: Current(ctx).Profile.ID, InternalName: in.InternalName, Title: in.Title, Summary: in.Summary, Limitations: in.Limitations, Recommendation: in.Recommendation, Template: in.Template, ShowResults: in.ShowResults, ShowFailures: in.ShowFailures, ResultsJSON: string(encoded), QANotes: in.QaNotes, HiddenSectionsJSON: string(hidden)}
 	if err := s.Drafts.SavePublicationDraft(ctx, draft); err != nil {
 		return nil, err
 	}
@@ -451,7 +451,7 @@ func publicationDraftView(draft biz.PublicationDraft) *v1.TestRunPublicationDraf
 	for _, result := range results {
 		reviewed = append(reviewed, &v1.ReviewedTestResult{Id: result.ID, Title: result.Title, Failure: result.Failure})
 	}
-	return &v1.TestRunPublicationDraft{Evidence: previousEvidence(draft.EvidenceReview), QaNotes: draft.QANotes, HiddenSections: hidden, Template: draft.Template, ShowResults: draft.ShowResults, ShowFailures: draft.ShowFailures, Results: reviewed, InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
+	return &v1.TestRunPublicationDraft{Evidence: previousEvidence(draft.WorkingEvidence), QaNotes: draft.QANotes, HiddenSections: hidden, Template: draft.Template, ShowResults: draft.ShowResults, ShowFailures: draft.ShowFailures, Results: reviewed, InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
 }
 
 // GetTestRunReportPreview returns only facts suitable for the report summary.

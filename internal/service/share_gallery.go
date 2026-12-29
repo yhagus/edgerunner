@@ -165,3 +165,14 @@ func auditDownloadPermission(ctx context.Context, auth *biz.AuthUsecase, previou
 	}
 	auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.download_change", TargetType: "share_link", TargetID: id, Details: map[string]any{"project_id": projectID, "screenshots": current.Screenshots, "videos": current.Videos, "pdf": current.PDF}}, nil)
 }
+
+// Autosave never carries a confirmation across edits or browser sessions.
+func workingEvidence(selection *v1.ScreenshotSelection) string {
+	if selection == nil {
+		return ""
+	}
+	selection.Confirmed = false
+	selection.ReviewedVideos = nil
+	data, _ := json.Marshal(struct{ Evidence *v1.ScreenshotSelection }{selection})
+	return string(data)
+}

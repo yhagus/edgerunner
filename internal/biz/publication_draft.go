@@ -9,7 +9,7 @@ import (
 
 // PublicationDraft contains only the Publisher's editable report text.
 type PublicationDraft struct {
-	EvidenceReview                                            string
+	WorkingEvidence, EvidenceReview                           string
 	ProjectID, TestRunID, PublisherID                         string
 	InternalName, Title, Summary, Limitations, Recommendation string
 	Revision, ReviewedWarnings                                string

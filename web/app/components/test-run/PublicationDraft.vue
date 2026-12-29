@@ -9,24 +9,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ published: [] }>()
 const api = useApi()
-const evidence = ref<import('~/api/api-client').Schemas['ScreenshotSelection']>({
-  images: [],
-  videos: [],
-  reviewedVideos: [],
-  videoDownloads: false,
-  pdf: false,
-  downloads: false,
-  confirmed: false,
-})
-const recordings = ref<Record<string, string>>({})
-const previews = ref<Record<string, string>>({})
-watch(
-  evidence,
-  () => {
-    reviewed.value = false
-  },
-  { deep: true },
-)
+const { evidence, previews, recordings, restoreEvidence, policyNotice } = usePublicationEvidence()
 const project = useProject()
 const refreshProject = useProjectRefresh()
 const previewBranding = ref({ ...project.value.reportBranding })
@@ -129,11 +112,7 @@ async function load() {
         api.GET('/api/v1/projects/{projectId}/test-runs/{id}/report-preview', { params: { path } }),
       ),
     ])
-    if (saved.evidence) {
-      evidence.value = { ...saved.evidence, confirmed: false }
-      previews.value = {}
-      recordings.value = {}
-    }
+    restoreEvidence(saved.evidence)
     Object.assign(draft, {
       internalName: saved.internalName,
       title: saved.title,
@@ -160,7 +139,7 @@ async function load() {
       page++
     }
     revision.value = saved.revision
-    reviewed.value = saved.reviewed && !props.replaceId
+    reviewed.value = saved.reviewed && !props.replaceId && !saved.evidence
     textIssues.value = saved.textIssues ?? []
     acknowledgePersonalInformation.value = false
     report.value = preview
@@ -171,7 +150,9 @@ async function load() {
   }
 }
 function save() {
-  const body = JSON.parse(JSON.stringify(draft)) as typeof draft
+  const body = JSON.parse(
+    JSON.stringify({ ...draft, evidence: evidence.value }),
+  ) as typeof draft & { evidence: typeof evidence.value }
   saving.value = true
   pending = pending
     .catch(() => {})
@@ -185,7 +166,11 @@ function save() {
         )
         revision.value = saved.revision
         textIssues.value = saved.textIssues ?? []
-        reviewed.value = JSON.stringify(body) === JSON.stringify({ ...draft }) && saved.reviewed
+        reviewed.value =
+          JSON.stringify(body) === JSON.stringify({ ...draft, evidence: evidence.value }) &&
+          saved.reviewed &&
+          !evidence.value.images.length &&
+          !evidence.value.videos.length
         error.value = ''
       } catch {
         error.value = 'The draft could not be saved. Check your access and try again.'
@@ -195,7 +180,7 @@ function save() {
     })
 }
 watch(
-  draft,
+  [draft, evidence],
   () => {
     if (!loaded.value) return
     reviewed.value = false
@@ -263,6 +248,14 @@ async function publish() {
         },
       }),
     )
+    if (!props.replaceId) {
+      loaded.value = false
+      restoreEvidence()
+      reviewed.value = false
+      password.value = ''
+      await nextTick()
+      loaded.value = true
+    }
     publishedURL.value = result.url
     publishedID.value = result.id
     if (props.replaceId) {
@@ -312,6 +305,7 @@ watch(open, (value) => {
       icon="i-lucide-share-2"
     />
     <template #body>
+      <p v-if="policyNotice" role="status">{{ policyNotice }}</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="!loaded && !error">Loading draft…</p>
       <div v-if="loaded" class="space-y-4">

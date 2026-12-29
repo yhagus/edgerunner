@@ -1260,6 +1260,7 @@ func (x *ReviewTestRunPublicationDraftRequest) GetEvidence() *ScreenshotSelectio
 
 type SaveTestRunPublicationDraftRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
+	Evidence       *ScreenshotSelection   `protobuf:"bytes,31,opt,name=evidence,proto3" json:"evidence,omitempty"`
 	ProjectId      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Id             string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	InternalName   string                 `protobuf:"bytes,3,opt,name=internal_name,json=internalName,proto3" json:"internal_name,omitempty"`
@@ -1306,6 +1307,13 @@ func (x *SaveTestRunPublicationDraftRequest) ProtoReflect() protoreflect.Message
 // Deprecated: Use SaveTestRunPublicationDraftRequest.ProtoReflect.Descriptor instead.
 func (*SaveTestRunPublicationDraftRequest) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetEvidence() *ScreenshotSelection {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
 }
 
 func (x *SaveTestRunPublicationDraftRequest) GetProjectId() string {
@@ -3557,8 +3565,9 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\bbranding\x18\x05 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\x12\x1d\n" +
 	"\n" +
 	"replace_id\x18\x06 \x01(\tR\treplaceId\x12?\n" +
-	"\bevidence\x18\a \x01(\v2#.api.project.v1.ScreenshotSelectionR\bevidence\"\xf7\x03\n" +
-	"\"SaveTestRunPublicationDraftRequest\x12\x1d\n" +
+	"\bevidence\x18\a \x01(\v2#.api.project.v1.ScreenshotSelectionR\bevidence\"\xb8\x04\n" +
+	"\"SaveTestRunPublicationDraftRequest\x12?\n" +
+	"\bevidence\x18\x1f \x01(\v2#.api.project.v1.ScreenshotSelectionR\bevidence\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12#\n" +
@@ -3865,70 +3874,71 @@ var file_api_project_v1_test_run_proto_depIdxs = []int32{
 	5,  // 13: api.project.v1.TestRunPublicationDraft.results:type_name -> api.project.v1.ReviewedTestResult
 	40, // 14: api.project.v1.ReviewTestRunPublicationDraftRequest.branding:type_name -> api.project.v1.ReportBranding
 	1,  // 15: api.project.v1.ReviewTestRunPublicationDraftRequest.evidence:type_name -> api.project.v1.ScreenshotSelection
-	5,  // 16: api.project.v1.SaveTestRunPublicationDraftRequest.results:type_name -> api.project.v1.ReviewedTestResult
-	22, // 17: api.project.v1.TestRunReportPreview.counts:type_name -> api.project.v1.TestRunCounts
-	39, // 18: api.project.v1.TestRunReportPreview.started_at:type_name -> google.protobuf.Timestamp
-	39, // 19: api.project.v1.TestRunReportPreview.finished_at:type_name -> google.protobuf.Timestamp
-	19, // 20: api.project.v1.TestRunView.environment:type_name -> api.project.v1.TestRunEnvironment
-	20, // 21: api.project.v1.TestRunView.failure:type_name -> api.project.v1.TestRunFailure
-	21, // 22: api.project.v1.TestRunView.refs:type_name -> api.project.v1.TestRunRef
-	41, // 23: api.project.v1.TestRunView.launched_by:type_name -> api.common.v1.UserRef
-	22, // 24: api.project.v1.TestRunView.counts:type_name -> api.project.v1.TestRunCounts
-	39, // 25: api.project.v1.TestRunView.created_at:type_name -> google.protobuf.Timestamp
-	39, // 26: api.project.v1.TestRunView.started_at:type_name -> google.protobuf.Timestamp
-	39, // 27: api.project.v1.TestRunView.cancel_requested_at:type_name -> google.protobuf.Timestamp
-	39, // 28: api.project.v1.TestRunView.finished_at:type_name -> google.protobuf.Timestamp
-	23, // 29: api.project.v1.TestRunView.omitted_artifacts:type_name -> api.project.v1.OmittedArtifact
-	39, // 30: api.project.v1.TestRunView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
-	18, // 31: api.project.v1.TestRunView.capture:type_name -> api.project.v1.CaptureSettings
-	17, // 32: api.project.v1.TestRunView.auth_state:type_name -> api.project.v1.TestRunAuthState
-	39, // 33: api.project.v1.TestRunView.time_limit_at:type_name -> google.protobuf.Timestamp
-	42, // 34: api.project.v1.CreateTestRunRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
-	18, // 35: api.project.v1.CreateTestRunRequest.capture:type_name -> api.project.v1.CaptureSettings
-	16, // 36: api.project.v1.ListTestRunsResponse.items:type_name -> api.project.v1.TestRunView
-	29, // 37: api.project.v1.ListTestRunResultsResponse.items:type_name -> api.project.v1.TestRunResultView
-	39, // 38: api.project.v1.TestArtifactView.created_at:type_name -> google.protobuf.Timestamp
-	39, // 39: api.project.v1.TestArtifactView.expires_at:type_name -> google.protobuf.Timestamp
-	32, // 40: api.project.v1.ListTestRunArtifactsResponse.items:type_name -> api.project.v1.TestArtifactView
-	39, // 41: api.project.v1.CreateTestRunPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	39, // 42: api.project.v1.CreateTestRunEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	24, // 43: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
-	25, // 44: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
-	27, // 45: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
-	27, // 46: api.project.v1.TestRunService.GetTestRunSharingEligibility:input_type -> api.project.v1.GetTestRunRequest
-	27, // 47: api.project.v1.TestRunService.GetTestRunReportPreview:input_type -> api.project.v1.GetTestRunRequest
-	27, // 48: api.project.v1.TestRunService.GetTestRunPublicationDraft:input_type -> api.project.v1.GetTestRunRequest
-	14, // 49: api.project.v1.TestRunService.SaveTestRunPublicationDraft:input_type -> api.project.v1.SaveTestRunPublicationDraftRequest
-	13, // 50: api.project.v1.TestRunService.ReviewTestRunPublicationDraft:input_type -> api.project.v1.ReviewTestRunPublicationDraftRequest
-	7,  // 51: api.project.v1.TestRunService.PublishTestRunReport:input_type -> api.project.v1.PublishTestRunReportRequest
-	0,  // 52: api.project.v1.TestRunService.GetSharedTestRunReport:input_type -> api.project.v1.GetSharedTestRunReportRequest
-	9,  // 53: api.project.v1.TestRunService.ChangeShareLinkExpiry:input_type -> api.project.v1.ChangeShareLinkExpiryRequest
-	28, // 54: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
-	30, // 55: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
-	33, // 56: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
-	37, // 57: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
-	35, // 58: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
-	16, // 59: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
-	26, // 60: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
-	16, // 61: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
-	43, // 62: api.project.v1.TestRunService.GetTestRunSharingEligibility:output_type -> api.project.v1.SharingEligibility
-	15, // 63: api.project.v1.TestRunService.GetTestRunReportPreview:output_type -> api.project.v1.TestRunReportPreview
-	11, // 64: api.project.v1.TestRunService.GetTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
-	11, // 65: api.project.v1.TestRunService.SaveTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
-	11, // 66: api.project.v1.TestRunService.ReviewTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
-	8,  // 67: api.project.v1.TestRunService.PublishTestRunReport:output_type -> api.project.v1.PublishTestRunReportResponse
-	4,  // 68: api.project.v1.TestRunService.GetSharedTestRunReport:output_type -> api.project.v1.SharedTestRunReport
-	10, // 69: api.project.v1.TestRunService.ChangeShareLinkExpiry:output_type -> api.project.v1.ChangeShareLinkExpiryResponse
-	16, // 70: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
-	31, // 71: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
-	34, // 72: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
-	38, // 73: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
-	36, // 74: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
-	59, // [59:75] is the sub-list for method output_type
-	43, // [43:59] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	1,  // 16: api.project.v1.SaveTestRunPublicationDraftRequest.evidence:type_name -> api.project.v1.ScreenshotSelection
+	5,  // 17: api.project.v1.SaveTestRunPublicationDraftRequest.results:type_name -> api.project.v1.ReviewedTestResult
+	22, // 18: api.project.v1.TestRunReportPreview.counts:type_name -> api.project.v1.TestRunCounts
+	39, // 19: api.project.v1.TestRunReportPreview.started_at:type_name -> google.protobuf.Timestamp
+	39, // 20: api.project.v1.TestRunReportPreview.finished_at:type_name -> google.protobuf.Timestamp
+	19, // 21: api.project.v1.TestRunView.environment:type_name -> api.project.v1.TestRunEnvironment
+	20, // 22: api.project.v1.TestRunView.failure:type_name -> api.project.v1.TestRunFailure
+	21, // 23: api.project.v1.TestRunView.refs:type_name -> api.project.v1.TestRunRef
+	41, // 24: api.project.v1.TestRunView.launched_by:type_name -> api.common.v1.UserRef
+	22, // 25: api.project.v1.TestRunView.counts:type_name -> api.project.v1.TestRunCounts
+	39, // 26: api.project.v1.TestRunView.created_at:type_name -> google.protobuf.Timestamp
+	39, // 27: api.project.v1.TestRunView.started_at:type_name -> google.protobuf.Timestamp
+	39, // 28: api.project.v1.TestRunView.cancel_requested_at:type_name -> google.protobuf.Timestamp
+	39, // 29: api.project.v1.TestRunView.finished_at:type_name -> google.protobuf.Timestamp
+	23, // 30: api.project.v1.TestRunView.omitted_artifacts:type_name -> api.project.v1.OmittedArtifact
+	39, // 31: api.project.v1.TestRunView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
+	18, // 32: api.project.v1.TestRunView.capture:type_name -> api.project.v1.CaptureSettings
+	17, // 33: api.project.v1.TestRunView.auth_state:type_name -> api.project.v1.TestRunAuthState
+	39, // 34: api.project.v1.TestRunView.time_limit_at:type_name -> google.protobuf.Timestamp
+	42, // 35: api.project.v1.CreateTestRunRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
+	18, // 36: api.project.v1.CreateTestRunRequest.capture:type_name -> api.project.v1.CaptureSettings
+	16, // 37: api.project.v1.ListTestRunsResponse.items:type_name -> api.project.v1.TestRunView
+	29, // 38: api.project.v1.ListTestRunResultsResponse.items:type_name -> api.project.v1.TestRunResultView
+	39, // 39: api.project.v1.TestArtifactView.created_at:type_name -> google.protobuf.Timestamp
+	39, // 40: api.project.v1.TestArtifactView.expires_at:type_name -> google.protobuf.Timestamp
+	32, // 41: api.project.v1.ListTestRunArtifactsResponse.items:type_name -> api.project.v1.TestArtifactView
+	39, // 42: api.project.v1.CreateTestRunPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 43: api.project.v1.CreateTestRunEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	24, // 44: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
+	25, // 45: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
+	27, // 46: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
+	27, // 47: api.project.v1.TestRunService.GetTestRunSharingEligibility:input_type -> api.project.v1.GetTestRunRequest
+	27, // 48: api.project.v1.TestRunService.GetTestRunReportPreview:input_type -> api.project.v1.GetTestRunRequest
+	27, // 49: api.project.v1.TestRunService.GetTestRunPublicationDraft:input_type -> api.project.v1.GetTestRunRequest
+	14, // 50: api.project.v1.TestRunService.SaveTestRunPublicationDraft:input_type -> api.project.v1.SaveTestRunPublicationDraftRequest
+	13, // 51: api.project.v1.TestRunService.ReviewTestRunPublicationDraft:input_type -> api.project.v1.ReviewTestRunPublicationDraftRequest
+	7,  // 52: api.project.v1.TestRunService.PublishTestRunReport:input_type -> api.project.v1.PublishTestRunReportRequest
+	0,  // 53: api.project.v1.TestRunService.GetSharedTestRunReport:input_type -> api.project.v1.GetSharedTestRunReportRequest
+	9,  // 54: api.project.v1.TestRunService.ChangeShareLinkExpiry:input_type -> api.project.v1.ChangeShareLinkExpiryRequest
+	28, // 55: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
+	30, // 56: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
+	33, // 57: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
+	37, // 58: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
+	35, // 59: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
+	16, // 60: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
+	26, // 61: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
+	16, // 62: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
+	43, // 63: api.project.v1.TestRunService.GetTestRunSharingEligibility:output_type -> api.project.v1.SharingEligibility
+	15, // 64: api.project.v1.TestRunService.GetTestRunReportPreview:output_type -> api.project.v1.TestRunReportPreview
+	11, // 65: api.project.v1.TestRunService.GetTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
+	11, // 66: api.project.v1.TestRunService.SaveTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
+	11, // 67: api.project.v1.TestRunService.ReviewTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
+	8,  // 68: api.project.v1.TestRunService.PublishTestRunReport:output_type -> api.project.v1.PublishTestRunReportResponse
+	4,  // 69: api.project.v1.TestRunService.GetSharedTestRunReport:output_type -> api.project.v1.SharedTestRunReport
+	10, // 70: api.project.v1.TestRunService.ChangeShareLinkExpiry:output_type -> api.project.v1.ChangeShareLinkExpiryResponse
+	16, // 71: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
+	31, // 72: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
+	34, // 73: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
+	38, // 74: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
+	36, // 75: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
+	60, // [60:76] is the sub-list for method output_type
+	44, // [44:60] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_test_run_proto_init() }

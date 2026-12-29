@@ -7229,6 +7229,9 @@
     "QaFindingServiceSaveFindingPublicationDraftBody": {
       "type": "object",
       "properties": {
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
+        },
         "internalName": {
           "type": "string"
         },
@@ -7651,6 +7654,9 @@
     "TestRunServiceSaveTestRunPublicationDraftBody": {
       "type": "object",
       "properties": {
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
+        },
         "internalName": {
           "type": "string"
         },

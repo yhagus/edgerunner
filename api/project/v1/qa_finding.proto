@@ -317,6 +317,7 @@ message FindingPublicationDraft {
   repeated PublicationTextIssue text_issues = 11;
 }
 message SaveFindingPublicationDraftRequest {
+  ScreenshotSelection evidence = 31;
   string project_id = 1;
   string id = 2;
   string internal_name = 3;

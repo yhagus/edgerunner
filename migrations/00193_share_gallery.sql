@@ -1,6 +1,6 @@
 -- +goose Up
-ALTER TABLE publication_drafts ADD COLUMN evidence_review text NOT NULL DEFAULT '';
-ALTER TABLE finding_publication_drafts ADD COLUMN evidence_review text NOT NULL DEFAULT '';
+ALTER TABLE publication_drafts ADD COLUMN working_evidence text NOT NULL DEFAULT '', ADD COLUMN evidence_review text NOT NULL DEFAULT '';
+ALTER TABLE finding_publication_drafts ADD COLUMN working_evidence text NOT NULL DEFAULT '', ADD COLUMN evidence_review text NOT NULL DEFAULT '';
 
 ALTER TABLE finding_publication_drafts ADD COLUMN reviewed_source_version integer NOT NULL DEFAULT 0;
 
@@ -31,5 +31,5 @@ ALTER TABLE finding_publication_drafts DROP COLUMN reviewed_source_version;
 DROP TRIGGER finding_gallery ON finding_share_links;
 DROP TRIGGER share_gallery ON share_links;
 DROP FUNCTION release_share_gallery();
-ALTER TABLE finding_publication_drafts DROP COLUMN evidence_review;
-ALTER TABLE publication_drafts DROP COLUMN evidence_review;
+ALTER TABLE finding_publication_drafts DROP COLUMN working_evidence, DROP COLUMN evidence_review;
+ALTER TABLE publication_drafts DROP COLUMN working_evidence, DROP COLUMN evidence_review;

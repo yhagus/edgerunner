@@ -241,6 +241,7 @@ message ReviewTestRunPublicationDraftRequest {
   ScreenshotSelection evidence = 7;
 }
 message SaveTestRunPublicationDraftRequest {
+  ScreenshotSelection evidence = 31;
   string project_id = 1;
   string id = 2;
   string internal_name = 3;
