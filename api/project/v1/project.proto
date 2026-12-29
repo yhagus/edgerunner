@@ -32,6 +32,14 @@ service ProjectService {
     option (google.api.http) = {patch: "/api/v1/projects/{id}" body: "*"};
     option (api.policy.v1.access) = {permission: "projects:update" project: PROJECT_SOURCE_ID};
   }
+  rpc ListSharedReports(ListSharedReportsRequest) returns (ListSharedReportsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{id}/shared-reports"};
+    option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_ID};
+  }
+  rpc RevokeSharedReport(RevokeSharedReportRequest) returns (RevokeSharedReportResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{id}/shared-reports/{share_id}/revoke" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_ID};
+  }
   // DeleteProject also deletes the Project's Tracked Repositories, their
   // mirrors and its QA Assets.
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
@@ -127,3 +135,23 @@ message UpdateProjectRequest {
 }
 message DeleteProjectRequest { string id = 1; }
 message DeleteProjectResponse {}
+
+message ListSharedReportsRequest { string id = 1; }
+message ListSharedReportsResponse { repeated SharedReport items = 1; }
+message SharedReport {
+  string id = 1;
+  string source_type = 2;
+  string source_id = 3;
+  string title = 4;
+  string internal_name = 5;
+  string publisher = 6;
+  string status = 7;
+  google.protobuf.Timestamp expires_at = 8;
+  int64 view_count = 9;
+  google.protobuf.Timestamp first_viewed_at = 10;
+  google.protobuf.Timestamp last_viewed_at = 11;
+  string url = 12;
+  bool owned = 13;
+}
+message RevokeSharedReportRequest { string id = 1; string share_id = 2; }
+message RevokeSharedReportResponse {}

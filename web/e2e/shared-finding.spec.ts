@@ -60,6 +60,25 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   await expect(external.getByText('Reviewed title')).toBeVisible()
   await expect(external.getByText('Finding brand')).toBeVisible()
   expect(await external.locator('article').innerText()).toBe(preview)
+  const currentDraft = await (await adminApi.get(draftPath)).json()
+  const secondResponse = await adminApi.post(`${draftPath}/publish`, {
+    data: { revision: currentDraft.revision, expiryDays: 7 },
+  })
+  expect(secondResponse.ok()).toBe(true)
+  const second = await secondResponse.json()
+  const managePage = await signIn('admin', `/projects/${project.id}/shared-reports`)
+  const secondCard = managePage
+    .locator('article')
+    .filter({ has: managePage.locator(`a[href="${second.url}"]`) })
+  await expect(secondCard).toBeVisible()
+  managePage.once('dialog', (confirmation) => confirmation.accept())
+  await secondCard.getByRole('button', { name: 'Revoke link' }).click()
+  await expect(secondCard).toHaveCount(0)
+  await expect(managePage.getByText(/Status: revoked/)).toBeVisible()
+  expect(
+    (await adminApi.get(`/api/v1/shared-findings/${second.url.split('/').pop()}`)).status(),
+  ).toBe(404)
+  expect((await adminApi.get(`/api/v1/shared-findings/${url.split('/').pop()}`)).status()).toBe(200)
   await adminApi.patch(`/api/v1/projects/${project.id}`, {
     data: { reportBranding: { organizationName: 'New brand' } },
   })
@@ -77,6 +96,13 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   expect(edit.ok()).toBeTruthy()
   await external.reload()
   await expect(external.getByText('Reviewed title')).toBeVisible()
+  const management = await signIn('admin', `/projects/${project.id}/shared-reports`)
+  await expect(management.getByRole('heading', { name: 'Reviewed title' }).first()).toBeVisible()
+  await management.getByLabel('Search').fill('no such report')
+  await expect(management.getByText('No Shared Reports found.')).toBeVisible()
+  await management.getByLabel('Search').fill('Reviewed')
+  await management.getByLabel('State').selectOption('active')
+  await expect(management.getByRole('heading', { name: 'Reviewed title' })).toBeVisible()
   const disable = await adminApi.patch(`/api/v1/projects/${project.id}`, {
     data: {
       sharingSettings: {
@@ -267,4 +293,76 @@ test('protects a published finding with its own password', async ({
   await recipient.getByRole('button', { name: 'Open report' }).click()
   await expect(recipient.getByText('Protected finding')).toBeVisible()
   await context.close()
+})
+
+test('engineer searches and manages only their own Shared Reports', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+}) => {
+  const project = await createProject(adminApi)
+  const settings = await adminApi.patch(`/api/v1/projects/${project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  expect(settings.status()).toBe(200)
+  const finding = await createQaFinding(adminApi, project.id)
+  const draftPath = `/api/v1/projects/${project.id}/qa-findings/${finding.id}/publication-draft`
+  async function publish(api: typeof adminApi, title: string, internalName: string) {
+    const saved = await api.put(draftPath, { data: { title, internalName } })
+    expect(saved.status(), await saved.text()).toBe(200)
+    const draft = await saved.json()
+    const review = await api.post(`${draftPath}/review`, { data: { revision: draft.revision } })
+    expect(review.status(), await review.text()).toBe(200)
+    const result = await api.post(`${draftPath}/publish`, {
+      data: { revision: draft.revision, expiryDays: 7 },
+    })
+    expect(result.status(), await result.text()).toBe(200)
+    return result.json()
+  }
+  const ownerLink = await publish(adminApi, 'Owner report', 'Owner audience')
+  const clientLink = await publish(engineerApi, 'Engineer client report', 'Client audience')
+  const developerLink = await publish(
+    engineerApi,
+    'Engineer developer report',
+    'Developer audience',
+  )
+  const page = await signIn('qa_engineer', `/projects/${project.id}/shared-reports`)
+  await expect(page.getByRole('heading', { name: 'Owner report' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Engineer client report' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Engineer developer report' })).toBeVisible()
+  await page.getByLabel('Search').fill('Client audience')
+  const client = page.locator('article').filter({ hasText: 'Engineer client report' })
+  await expect(client).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Engineer developer report' })).toHaveCount(0)
+  await expect(client.getByRole('link', { name: 'Open report' })).toHaveAttribute(
+    'href',
+    clientLink.url,
+  )
+  const expires = await client.getByText(/Status: active/).textContent()
+  await client.getByLabel('New expiry').selectOption('30')
+  await client.getByRole('button', { name: 'Change expiry' }).click()
+  await expect(client.getByText(/Status: active/)).not.toHaveText(expires ?? '')
+  page.once('dialog', (confirmation) => confirmation.accept())
+  await client.getByRole('button', { name: 'Revoke link' }).click()
+  await expect(client).toContainText('Status: revoked')
+  await page.getByLabel('State').selectOption('active')
+  await expect(client).toHaveCount(0)
+  await page.getByLabel('Search').fill('Developer audience')
+  await expect(page.getByRole('heading', { name: 'Engineer developer report' })).toBeVisible()
+  expect(
+    (await adminApi.get(`/api/v1/shared-findings/${clientLink.url.split('/').pop()}`)).status(),
+  ).toBe(404)
+  expect(
+    (await adminApi.get(`/api/v1/shared-findings/${developerLink.url.split('/').pop()}`)).status(),
+  ).toBe(200)
+  expect(
+    (await adminApi.get(`/api/v1/shared-findings/${ownerLink.url.split('/').pop()}`)).status(),
+  ).toBe(200)
 })
