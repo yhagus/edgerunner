@@ -26,6 +26,1138 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type GetSharedTestRunReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSharedTestRunReportRequest) Reset() {
+	*x = GetSharedTestRunReportRequest{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSharedTestRunReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSharedTestRunReportRequest) ProtoMessage() {}
+
+func (x *GetSharedTestRunReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSharedTestRunReportRequest.ProtoReflect.Descriptor instead.
+func (*GetSharedTestRunReportRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *GetSharedTestRunReportRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type SharedTestRunReport struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Title            string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Summary          string                 `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
+	Limitations      string                 `protobuf:"bytes,3,opt,name=limitations,proto3" json:"limitations,omitempty"`
+	Recommendation   string                 `protobuf:"bytes,4,opt,name=recommendation,proto3" json:"recommendation,omitempty"`
+	Status           string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Counts           *TestRunCounts         `protobuf:"bytes,6,opt,name=counts,proto3" json:"counts,omitempty"`
+	DurationMs       float64                `protobuf:"fixed64,7,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	StartedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt       *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	ResultsTruncated bool                   `protobuf:"varint,10,opt,name=results_truncated,json=resultsTruncated,proto3" json:"results_truncated,omitempty"`
+	FailureCode      string                 `protobuf:"bytes,11,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
+	FailureMessage   string                 `protobuf:"bytes,12,opt,name=failure_message,json=failureMessage,proto3" json:"failure_message,omitempty"`
+	PublishedAt      *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	Results          []*SharedTestResult    `protobuf:"bytes,14,rep,name=results,proto3" json:"results,omitempty"`
+	ResultsFiltered  bool                   `protobuf:"varint,15,opt,name=results_filtered,json=resultsFiltered,proto3" json:"results_filtered,omitempty"`
+	ShowResults      bool                   `protobuf:"varint,16,opt,name=show_results,json=showResults,proto3" json:"show_results,omitempty"`
+	QaNotes          string                 `protobuf:"bytes,17,opt,name=qa_notes,json=qaNotes,proto3" json:"qa_notes,omitempty"`
+	HideSummary      bool                   `protobuf:"varint,18,opt,name=hide_summary,json=hideSummary,proto3" json:"hide_summary,omitempty"`
+	HideDuration     bool                   `protobuf:"varint,19,opt,name=hide_duration,json=hideDuration,proto3" json:"hide_duration,omitempty"`
+	HideQaNotes      bool                   `protobuf:"varint,20,opt,name=hide_qa_notes,json=hideQaNotes,proto3" json:"hide_qa_notes,omitempty"`
+	Branding         *ReportBranding        `protobuf:"bytes,21,opt,name=branding,proto3" json:"branding,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SharedTestRunReport) Reset() {
+	*x = SharedTestRunReport{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SharedTestRunReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SharedTestRunReport) ProtoMessage() {}
+
+func (x *SharedTestRunReport) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SharedTestRunReport.ProtoReflect.Descriptor instead.
+func (*SharedTestRunReport) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SharedTestRunReport) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetLimitations() string {
+	if x != nil {
+		return x.Limitations
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetRecommendation() string {
+	if x != nil {
+		return x.Recommendation
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetCounts() *TestRunCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *SharedTestRunReport) GetDurationMs() float64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *SharedTestRunReport) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *SharedTestRunReport) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *SharedTestRunReport) GetResultsTruncated() bool {
+	if x != nil {
+		return x.ResultsTruncated
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetFailureCode() string {
+	if x != nil {
+		return x.FailureCode
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetFailureMessage() string {
+	if x != nil {
+		return x.FailureMessage
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
+}
+
+func (x *SharedTestRunReport) GetResults() []*SharedTestResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *SharedTestRunReport) GetResultsFiltered() bool {
+	if x != nil {
+		return x.ResultsFiltered
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetShowResults() bool {
+	if x != nil {
+		return x.ShowResults
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetQaNotes() string {
+	if x != nil {
+		return x.QaNotes
+	}
+	return ""
+}
+
+func (x *SharedTestRunReport) GetHideSummary() bool {
+	if x != nil {
+		return x.HideSummary
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetHideDuration() bool {
+	if x != nil {
+		return x.HideDuration
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetHideQaNotes() bool {
+	if x != nil {
+		return x.HideQaNotes
+	}
+	return false
+}
+
+func (x *SharedTestRunReport) GetBranding() *ReportBranding {
+	if x != nil {
+		return x.Branding
+	}
+	return nil
+}
+
+type ReviewedTestResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Failure       string                 `protobuf:"bytes,3,opt,name=failure,proto3" json:"failure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewedTestResult) Reset() {
+	*x = ReviewedTestResult{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewedTestResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewedTestResult) ProtoMessage() {}
+
+func (x *ReviewedTestResult) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewedTestResult.ProtoReflect.Descriptor instead.
+func (*ReviewedTestResult) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReviewedTestResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReviewedTestResult) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ReviewedTestResult) GetFailure() string {
+	if x != nil {
+		return x.Failure
+	}
+	return ""
+}
+
+type SharedTestResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Failure       string                 `protobuf:"bytes,3,opt,name=failure,proto3" json:"failure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SharedTestResult) Reset() {
+	*x = SharedTestResult{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SharedTestResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SharedTestResult) ProtoMessage() {}
+
+func (x *SharedTestResult) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SharedTestResult.ProtoReflect.Descriptor instead.
+func (*SharedTestResult) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SharedTestResult) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SharedTestResult) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *SharedTestResult) GetFailure() string {
+	if x != nil {
+		return x.Failure
+	}
+	return ""
+}
+
+type PublishTestRunReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	ExpiryDays    int32                  `protobuf:"varint,4,opt,name=expiry_days,json=expiryDays,proto3" json:"expiry_days,omitempty"`
+	Password      string                 `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishTestRunReportRequest) Reset() {
+	*x = PublishTestRunReportRequest{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishTestRunReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishTestRunReportRequest) ProtoMessage() {}
+
+func (x *PublishTestRunReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishTestRunReportRequest.ProtoReflect.Descriptor instead.
+func (*PublishTestRunReportRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PublishTestRunReportRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *PublishTestRunReportRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PublishTestRunReportRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *PublishTestRunReportRequest) GetExpiryDays() int32 {
+	if x != nil {
+		return x.ExpiryDays
+	}
+	return 0
+}
+
+func (x *PublishTestRunReportRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type PublishTestRunReportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishTestRunReportResponse) Reset() {
+	*x = PublishTestRunReportResponse{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishTestRunReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishTestRunReportResponse) ProtoMessage() {}
+
+func (x *PublishTestRunReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishTestRunReportResponse.ProtoReflect.Descriptor instead.
+func (*PublishTestRunReportResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PublishTestRunReportResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *PublishTestRunReportResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PublishTestRunReportResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type ChangeShareLinkExpiryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	ExpiryDays    *int32                 `protobuf:"varint,3,opt,name=expiry_days,json=expiryDays,proto3,oneof" json:"expiry_days,omitempty"`
+	Password      *string                `protobuf:"bytes,4,opt,name=password,proto3,oneof" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeShareLinkExpiryRequest) Reset() {
+	*x = ChangeShareLinkExpiryRequest{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeShareLinkExpiryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeShareLinkExpiryRequest) ProtoMessage() {}
+
+func (x *ChangeShareLinkExpiryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeShareLinkExpiryRequest.ProtoReflect.Descriptor instead.
+func (*ChangeShareLinkExpiryRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ChangeShareLinkExpiryRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ChangeShareLinkExpiryRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChangeShareLinkExpiryRequest) GetExpiryDays() int32 {
+	if x != nil && x.ExpiryDays != nil {
+		return *x.ExpiryDays
+	}
+	return 0
+}
+
+func (x *ChangeShareLinkExpiryRequest) GetPassword() string {
+	if x != nil && x.Password != nil {
+		return *x.Password
+	}
+	return ""
+}
+
+type ChangeShareLinkExpiryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeShareLinkExpiryResponse) Reset() {
+	*x = ChangeShareLinkExpiryResponse{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeShareLinkExpiryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeShareLinkExpiryResponse) ProtoMessage() {}
+
+func (x *ChangeShareLinkExpiryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeShareLinkExpiryResponse.ProtoReflect.Descriptor instead.
+func (*ChangeShareLinkExpiryResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ChangeShareLinkExpiryResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type TestRunPublicationDraft struct {
+	state          protoimpl.MessageState  `protogen:"open.v1"`
+	InternalName   string                  `protobuf:"bytes,1,opt,name=internal_name,json=internalName,proto3" json:"internal_name,omitempty"`
+	Title          string                  `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Summary        string                  `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	Limitations    string                  `protobuf:"bytes,4,opt,name=limitations,proto3" json:"limitations,omitempty"`
+	Recommendation string                  `protobuf:"bytes,5,opt,name=recommendation,proto3" json:"recommendation,omitempty"`
+	Revision       string                  `protobuf:"bytes,6,opt,name=revision,proto3" json:"revision,omitempty"`
+	Reviewed       bool                    `protobuf:"varint,7,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
+	TextIssues     []*PublicationTextIssue `protobuf:"bytes,8,rep,name=text_issues,json=textIssues,proto3" json:"text_issues,omitempty"`
+	Template       string                  `protobuf:"bytes,9,opt,name=template,proto3" json:"template,omitempty"`
+	ShowResults    bool                    `protobuf:"varint,10,opt,name=show_results,json=showResults,proto3" json:"show_results,omitempty"`
+	ShowFailures   bool                    `protobuf:"varint,11,opt,name=show_failures,json=showFailures,proto3" json:"show_failures,omitempty"`
+	Results        []*ReviewedTestResult   `protobuf:"bytes,12,rep,name=results,proto3" json:"results,omitempty"`
+	QaNotes        string                  `protobuf:"bytes,13,opt,name=qa_notes,json=qaNotes,proto3" json:"qa_notes,omitempty"`
+	HiddenSections []string                `protobuf:"bytes,14,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *TestRunPublicationDraft) Reset() {
+	*x = TestRunPublicationDraft{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestRunPublicationDraft) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestRunPublicationDraft) ProtoMessage() {}
+
+func (x *TestRunPublicationDraft) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestRunPublicationDraft.ProtoReflect.Descriptor instead.
+func (*TestRunPublicationDraft) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *TestRunPublicationDraft) GetInternalName() string {
+	if x != nil {
+		return x.InternalName
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetLimitations() string {
+	if x != nil {
+		return x.Limitations
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetRecommendation() string {
+	if x != nil {
+		return x.Recommendation
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetReviewed() bool {
+	if x != nil {
+		return x.Reviewed
+	}
+	return false
+}
+
+func (x *TestRunPublicationDraft) GetTextIssues() []*PublicationTextIssue {
+	if x != nil {
+		return x.TextIssues
+	}
+	return nil
+}
+
+func (x *TestRunPublicationDraft) GetTemplate() string {
+	if x != nil {
+		return x.Template
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetShowResults() bool {
+	if x != nil {
+		return x.ShowResults
+	}
+	return false
+}
+
+func (x *TestRunPublicationDraft) GetShowFailures() bool {
+	if x != nil {
+		return x.ShowFailures
+	}
+	return false
+}
+
+func (x *TestRunPublicationDraft) GetResults() []*ReviewedTestResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *TestRunPublicationDraft) GetQaNotes() string {
+	if x != nil {
+		return x.QaNotes
+	}
+	return ""
+}
+
+func (x *TestRunPublicationDraft) GetHiddenSections() []string {
+	if x != nil {
+		return x.HiddenSections
+	}
+	return nil
+}
+
+type PublicationTextIssue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Section       string                 `protobuf:"bytes,1,opt,name=section,proto3" json:"section,omitempty"`
+	Blocked       bool                   `protobuf:"varint,2,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicationTextIssue) Reset() {
+	*x = PublicationTextIssue{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicationTextIssue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicationTextIssue) ProtoMessage() {}
+
+func (x *PublicationTextIssue) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicationTextIssue.ProtoReflect.Descriptor instead.
+func (*PublicationTextIssue) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PublicationTextIssue) GetSection() string {
+	if x != nil {
+		return x.Section
+	}
+	return ""
+}
+
+func (x *PublicationTextIssue) GetBlocked() bool {
+	if x != nil {
+		return x.Blocked
+	}
+	return false
+}
+
+type ReviewTestRunPublicationDraftRequest struct {
+	state                          protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId                      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id                             string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Revision                       string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	AcknowledgePersonalInformation bool                   `protobuf:"varint,4,opt,name=acknowledge_personal_information,json=acknowledgePersonalInformation,proto3" json:"acknowledge_personal_information,omitempty"`
+	Branding                       *ReportBranding        `protobuf:"bytes,5,opt,name=branding,proto3" json:"branding,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) Reset() {
+	*x = ReviewTestRunPublicationDraftRequest{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewTestRunPublicationDraftRequest) ProtoMessage() {}
+
+func (x *ReviewTestRunPublicationDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewTestRunPublicationDraftRequest.ProtoReflect.Descriptor instead.
+func (*ReviewTestRunPublicationDraftRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) GetAcknowledgePersonalInformation() bool {
+	if x != nil {
+		return x.AcknowledgePersonalInformation
+	}
+	return false
+}
+
+func (x *ReviewTestRunPublicationDraftRequest) GetBranding() *ReportBranding {
+	if x != nil {
+		return x.Branding
+	}
+	return nil
+}
+
+type SaveTestRunPublicationDraftRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id             string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	InternalName   string                 `protobuf:"bytes,3,opt,name=internal_name,json=internalName,proto3" json:"internal_name,omitempty"`
+	Title          string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Summary        string                 `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	Limitations    string                 `protobuf:"bytes,6,opt,name=limitations,proto3" json:"limitations,omitempty"`
+	Recommendation string                 `protobuf:"bytes,7,opt,name=recommendation,proto3" json:"recommendation,omitempty"`
+	Template       string                 `protobuf:"bytes,8,opt,name=template,proto3" json:"template,omitempty"`
+	ShowResults    bool                   `protobuf:"varint,9,opt,name=show_results,json=showResults,proto3" json:"show_results,omitempty"`
+	ShowFailures   bool                   `protobuf:"varint,10,opt,name=show_failures,json=showFailures,proto3" json:"show_failures,omitempty"`
+	Results        []*ReviewedTestResult  `protobuf:"bytes,11,rep,name=results,proto3" json:"results,omitempty"`
+	QaNotes        string                 `protobuf:"bytes,12,opt,name=qa_notes,json=qaNotes,proto3" json:"qa_notes,omitempty"`
+	HiddenSections []string               `protobuf:"bytes,13,rep,name=hidden_sections,json=hiddenSections,proto3" json:"hidden_sections,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SaveTestRunPublicationDraftRequest) Reset() {
+	*x = SaveTestRunPublicationDraftRequest{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveTestRunPublicationDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveTestRunPublicationDraftRequest) ProtoMessage() {}
+
+func (x *SaveTestRunPublicationDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveTestRunPublicationDraftRequest.ProtoReflect.Descriptor instead.
+func (*SaveTestRunPublicationDraftRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetInternalName() string {
+	if x != nil {
+		return x.InternalName
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetLimitations() string {
+	if x != nil {
+		return x.Limitations
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetRecommendation() string {
+	if x != nil {
+		return x.Recommendation
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetTemplate() string {
+	if x != nil {
+		return x.Template
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetShowResults() bool {
+	if x != nil {
+		return x.ShowResults
+	}
+	return false
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetShowFailures() bool {
+	if x != nil {
+		return x.ShowFailures
+	}
+	return false
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetResults() []*ReviewedTestResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetQaNotes() string {
+	if x != nil {
+		return x.QaNotes
+	}
+	return ""
+}
+
+func (x *SaveTestRunPublicationDraftRequest) GetHiddenSections() []string {
+	if x != nil {
+		return x.HiddenSections
+	}
+	return nil
+}
+
+type TestRunReportPreview struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Status           string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Counts           *TestRunCounts         `protobuf:"bytes,2,opt,name=counts,proto3" json:"counts,omitempty"`
+	DurationMs       float64                `protobuf:"fixed64,3,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	StartedAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	ResultsTruncated bool                   `protobuf:"varint,6,opt,name=results_truncated,json=resultsTruncated,proto3" json:"results_truncated,omitempty"`
+	FailureCode      string                 `protobuf:"bytes,7,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
+	FailureMessage   string                 `protobuf:"bytes,8,opt,name=failure_message,json=failureMessage,proto3" json:"failure_message,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *TestRunReportPreview) Reset() {
+	*x = TestRunReportPreview{}
+	mi := &file_api_project_v1_test_run_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestRunReportPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestRunReportPreview) ProtoMessage() {}
+
+func (x *TestRunReportPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_test_run_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestRunReportPreview.ProtoReflect.Descriptor instead.
+func (*TestRunReportPreview) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *TestRunReportPreview) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *TestRunReportPreview) GetCounts() *TestRunCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *TestRunReportPreview) GetDurationMs() float64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *TestRunReportPreview) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *TestRunReportPreview) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *TestRunReportPreview) GetResultsTruncated() bool {
+	if x != nil {
+		return x.ResultsTruncated
+	}
+	return false
+}
+
+func (x *TestRunReportPreview) GetFailureCode() string {
+	if x != nil {
+		return x.FailureCode
+	}
+	return ""
+}
+
+func (x *TestRunReportPreview) GetFailureMessage() string {
+	if x != nil {
+		return x.FailureMessage
+	}
+	return ""
+}
+
 type TestRunView struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -112,7 +1244,7 @@ type TestRunView struct {
 
 func (x *TestRunView) Reset() {
 	*x = TestRunView{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[0]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -124,7 +1256,7 @@ func (x *TestRunView) String() string {
 func (*TestRunView) ProtoMessage() {}
 
 func (x *TestRunView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[0]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -137,7 +1269,7 @@ func (x *TestRunView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunView.ProtoReflect.Descriptor instead.
 func (*TestRunView) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{0}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TestRunView) GetId() string {
@@ -390,7 +1522,7 @@ type TestRunAuthState struct {
 
 func (x *TestRunAuthState) Reset() {
 	*x = TestRunAuthState{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[1]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -402,7 +1534,7 @@ func (x *TestRunAuthState) String() string {
 func (*TestRunAuthState) ProtoMessage() {}
 
 func (x *TestRunAuthState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[1]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -415,7 +1547,7 @@ func (x *TestRunAuthState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunAuthState.ProtoReflect.Descriptor instead.
 func (*TestRunAuthState) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{1}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TestRunAuthState) GetId() string {
@@ -448,7 +1580,7 @@ type CaptureSettings struct {
 
 func (x *CaptureSettings) Reset() {
 	*x = CaptureSettings{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[2]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -460,7 +1592,7 @@ func (x *CaptureSettings) String() string {
 func (*CaptureSettings) ProtoMessage() {}
 
 func (x *CaptureSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[2]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +1605,7 @@ func (x *CaptureSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureSettings.ProtoReflect.Descriptor instead.
 func (*CaptureSettings) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CaptureSettings) GetTrace() string {
@@ -511,7 +1643,7 @@ type TestRunEnvironment struct {
 
 func (x *TestRunEnvironment) Reset() {
 	*x = TestRunEnvironment{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[3]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -523,7 +1655,7 @@ func (x *TestRunEnvironment) String() string {
 func (*TestRunEnvironment) ProtoMessage() {}
 
 func (x *TestRunEnvironment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[3]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -536,7 +1668,7 @@ func (x *TestRunEnvironment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunEnvironment.ProtoReflect.Descriptor instead.
 func (*TestRunEnvironment) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TestRunEnvironment) GetId() string {
@@ -584,7 +1716,7 @@ type TestRunFailure struct {
 
 func (x *TestRunFailure) Reset() {
 	*x = TestRunFailure{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[4]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +1728,7 @@ func (x *TestRunFailure) String() string {
 func (*TestRunFailure) ProtoMessage() {}
 
 func (x *TestRunFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[4]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +1741,7 @@ func (x *TestRunFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunFailure.ProtoReflect.Descriptor instead.
 func (*TestRunFailure) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TestRunFailure) GetCode() string {
@@ -652,7 +1784,7 @@ type TestRunRef struct {
 
 func (x *TestRunRef) Reset() {
 	*x = TestRunRef{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[5]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -664,7 +1796,7 @@ func (x *TestRunRef) String() string {
 func (*TestRunRef) ProtoMessage() {}
 
 func (x *TestRunRef) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[5]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -677,7 +1809,7 @@ func (x *TestRunRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunRef.ProtoReflect.Descriptor instead.
 func (*TestRunRef) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TestRunRef) GetRepositoryId() string {
@@ -739,7 +1871,7 @@ type TestRunCounts struct {
 
 func (x *TestRunCounts) Reset() {
 	*x = TestRunCounts{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[6]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -751,7 +1883,7 @@ func (x *TestRunCounts) String() string {
 func (*TestRunCounts) ProtoMessage() {}
 
 func (x *TestRunCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[6]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -764,7 +1896,7 @@ func (x *TestRunCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunCounts.ProtoReflect.Descriptor instead.
 func (*TestRunCounts) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TestRunCounts) GetTotal() int32 {
@@ -820,7 +1952,7 @@ type OmittedArtifact struct {
 
 func (x *OmittedArtifact) Reset() {
 	*x = OmittedArtifact{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[7]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -832,7 +1964,7 @@ func (x *OmittedArtifact) String() string {
 func (*OmittedArtifact) ProtoMessage() {}
 
 func (x *OmittedArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[7]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -845,7 +1977,7 @@ func (x *OmittedArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OmittedArtifact.ProtoReflect.Descriptor instead.
 func (*OmittedArtifact) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *OmittedArtifact) GetName() string {
@@ -897,7 +2029,7 @@ type CreateTestRunRequest struct {
 
 func (x *CreateTestRunRequest) Reset() {
 	*x = CreateTestRunRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[8]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -909,7 +2041,7 @@ func (x *CreateTestRunRequest) String() string {
 func (*CreateTestRunRequest) ProtoMessage() {}
 
 func (x *CreateTestRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[8]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -922,7 +2054,7 @@ func (x *CreateTestRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTestRunRequest.ProtoReflect.Descriptor instead.
 func (*CreateTestRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateTestRunRequest) GetProjectId() string {
@@ -1014,7 +2146,7 @@ type ListTestRunsRequest struct {
 
 func (x *ListTestRunsRequest) Reset() {
 	*x = ListTestRunsRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[9]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1026,7 +2158,7 @@ func (x *ListTestRunsRequest) String() string {
 func (*ListTestRunsRequest) ProtoMessage() {}
 
 func (x *ListTestRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[9]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1039,7 +2171,7 @@ func (x *ListTestRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListTestRunsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListTestRunsRequest) GetProjectId() string {
@@ -1117,7 +2249,7 @@ type ListTestRunsResponse struct {
 
 func (x *ListTestRunsResponse) Reset() {
 	*x = ListTestRunsResponse{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[10]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +2261,7 @@ func (x *ListTestRunsResponse) String() string {
 func (*ListTestRunsResponse) ProtoMessage() {}
 
 func (x *ListTestRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[10]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +2274,7 @@ func (x *ListTestRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListTestRunsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{10}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListTestRunsResponse) GetItems() []*TestRunView {
@@ -1183,7 +2315,7 @@ type GetTestRunRequest struct {
 
 func (x *GetTestRunRequest) Reset() {
 	*x = GetTestRunRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[11]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +2327,7 @@ func (x *GetTestRunRequest) String() string {
 func (*GetTestRunRequest) ProtoMessage() {}
 
 func (x *GetTestRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[11]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +2340,7 @@ func (x *GetTestRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTestRunRequest.ProtoReflect.Descriptor instead.
 func (*GetTestRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{11}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetTestRunRequest) GetProjectId() string {
@@ -1235,7 +2367,7 @@ type CancelTestRunRequest struct {
 
 func (x *CancelTestRunRequest) Reset() {
 	*x = CancelTestRunRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[12]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1247,7 +2379,7 @@ func (x *CancelTestRunRequest) String() string {
 func (*CancelTestRunRequest) ProtoMessage() {}
 
 func (x *CancelTestRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[12]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1260,7 +2392,7 @@ func (x *CancelTestRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTestRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelTestRunRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{12}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CancelTestRunRequest) GetProjectId() string {
@@ -1299,7 +2431,7 @@ type TestRunResultView struct {
 
 func (x *TestRunResultView) Reset() {
 	*x = TestRunResultView{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[13]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +2443,7 @@ func (x *TestRunResultView) String() string {
 func (*TestRunResultView) ProtoMessage() {}
 
 func (x *TestRunResultView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[13]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +2456,7 @@ func (x *TestRunResultView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRunResultView.ProtoReflect.Descriptor instead.
 func (*TestRunResultView) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{13}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TestRunResultView) GetId() string {
@@ -1397,7 +2529,7 @@ type ListTestRunResultsRequest struct {
 
 func (x *ListTestRunResultsRequest) Reset() {
 	*x = ListTestRunResultsRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[14]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1409,7 +2541,7 @@ func (x *ListTestRunResultsRequest) String() string {
 func (*ListTestRunResultsRequest) ProtoMessage() {}
 
 func (x *ListTestRunResultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[14]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1422,7 +2554,7 @@ func (x *ListTestRunResultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestRunResultsRequest.ProtoReflect.Descriptor instead.
 func (*ListTestRunResultsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{14}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListTestRunResultsRequest) GetProjectId() string {
@@ -1472,7 +2604,7 @@ type ListTestRunResultsResponse struct {
 
 func (x *ListTestRunResultsResponse) Reset() {
 	*x = ListTestRunResultsResponse{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[15]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +2616,7 @@ func (x *ListTestRunResultsResponse) String() string {
 func (*ListTestRunResultsResponse) ProtoMessage() {}
 
 func (x *ListTestRunResultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[15]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +2629,7 @@ func (x *ListTestRunResultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestRunResultsResponse.ProtoReflect.Descriptor instead.
 func (*ListTestRunResultsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListTestRunResultsResponse) GetItems() []*TestRunResultView {
@@ -1550,7 +2682,7 @@ type TestArtifactView struct {
 
 func (x *TestArtifactView) Reset() {
 	*x = TestArtifactView{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[16]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +2694,7 @@ func (x *TestArtifactView) String() string {
 func (*TestArtifactView) ProtoMessage() {}
 
 func (x *TestArtifactView) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[16]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +2707,7 @@ func (x *TestArtifactView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestArtifactView.ProtoReflect.Descriptor instead.
 func (*TestArtifactView) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *TestArtifactView) GetId() string {
@@ -1637,7 +2769,7 @@ type ListTestRunArtifactsRequest struct {
 
 func (x *ListTestRunArtifactsRequest) Reset() {
 	*x = ListTestRunArtifactsRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[17]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1649,7 +2781,7 @@ func (x *ListTestRunArtifactsRequest) String() string {
 func (*ListTestRunArtifactsRequest) ProtoMessage() {}
 
 func (x *ListTestRunArtifactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[17]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1662,7 +2794,7 @@ func (x *ListTestRunArtifactsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestRunArtifactsRequest.ProtoReflect.Descriptor instead.
 func (*ListTestRunArtifactsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{17}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListTestRunArtifactsRequest) GetProjectId() string {
@@ -1688,7 +2820,7 @@ type ListTestRunArtifactsResponse struct {
 
 func (x *ListTestRunArtifactsResponse) Reset() {
 	*x = ListTestRunArtifactsResponse{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[18]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1700,7 +2832,7 @@ func (x *ListTestRunArtifactsResponse) String() string {
 func (*ListTestRunArtifactsResponse) ProtoMessage() {}
 
 func (x *ListTestRunArtifactsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[18]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1713,7 +2845,7 @@ func (x *ListTestRunArtifactsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestRunArtifactsResponse.ProtoReflect.Descriptor instead.
 func (*ListTestRunArtifactsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{18}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListTestRunArtifactsResponse) GetItems() []*TestArtifactView {
@@ -1733,7 +2865,7 @@ type CreateTestRunPreviewLinkRequest struct {
 
 func (x *CreateTestRunPreviewLinkRequest) Reset() {
 	*x = CreateTestRunPreviewLinkRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[19]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1745,7 +2877,7 @@ func (x *CreateTestRunPreviewLinkRequest) String() string {
 func (*CreateTestRunPreviewLinkRequest) ProtoMessage() {}
 
 func (x *CreateTestRunPreviewLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[19]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1758,7 +2890,7 @@ func (x *CreateTestRunPreviewLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTestRunPreviewLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateTestRunPreviewLinkRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{19}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CreateTestRunPreviewLinkRequest) GetProjectId() string {
@@ -1788,7 +2920,7 @@ type CreateTestRunPreviewLinkResponse struct {
 
 func (x *CreateTestRunPreviewLinkResponse) Reset() {
 	*x = CreateTestRunPreviewLinkResponse{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[20]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1800,7 +2932,7 @@ func (x *CreateTestRunPreviewLinkResponse) String() string {
 func (*CreateTestRunPreviewLinkResponse) ProtoMessage() {}
 
 func (x *CreateTestRunPreviewLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[20]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1813,7 +2945,7 @@ func (x *CreateTestRunPreviewLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTestRunPreviewLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateTestRunPreviewLinkResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{20}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreateTestRunPreviewLinkResponse) GetUrl() string {
@@ -1847,7 +2979,7 @@ type CreateTestRunEventLinkRequest struct {
 
 func (x *CreateTestRunEventLinkRequest) Reset() {
 	*x = CreateTestRunEventLinkRequest{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[21]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1859,7 +2991,7 @@ func (x *CreateTestRunEventLinkRequest) String() string {
 func (*CreateTestRunEventLinkRequest) ProtoMessage() {}
 
 func (x *CreateTestRunEventLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[21]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1872,7 +3004,7 @@ func (x *CreateTestRunEventLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTestRunEventLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateTestRunEventLinkRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{21}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateTestRunEventLinkRequest) GetProjectId() string {
@@ -1900,7 +3032,7 @@ type CreateTestRunEventLinkResponse struct {
 
 func (x *CreateTestRunEventLinkResponse) Reset() {
 	*x = CreateTestRunEventLinkResponse{}
-	mi := &file_api_project_v1_test_run_proto_msgTypes[22]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1912,7 +3044,7 @@ func (x *CreateTestRunEventLinkResponse) String() string {
 func (*CreateTestRunEventLinkResponse) ProtoMessage() {}
 
 func (x *CreateTestRunEventLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_test_run_proto_msgTypes[22]
+	mi := &file_api_project_v1_test_run_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1925,7 +3057,7 @@ func (x *CreateTestRunEventLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTestRunEventLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateTestRunEventLinkResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{22}
+	return file_api_project_v1_test_run_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CreateTestRunEventLinkResponse) GetUrl() string {
@@ -1946,7 +3078,123 @@ var File_api_project_v1_test_run_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\n" +
-	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\f\n" +
+	"\x1dapi/project/v1/test_run.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1capi/project/v1/project.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"5\n" +
+	"\x1dGetSharedTestRunReportRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xfc\x06\n" +
+	"\x13SharedTestRunReport\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x02 \x01(\tR\asummary\x12 \n" +
+	"\vlimitations\x18\x03 \x01(\tR\vlimitations\x12&\n" +
+	"\x0erecommendation\x18\x04 \x01(\tR\x0erecommendation\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x125\n" +
+	"\x06counts\x18\x06 \x01(\v2\x1d.api.project.v1.TestRunCountsR\x06counts\x12\x1f\n" +
+	"\vduration_ms\x18\a \x01(\x01R\n" +
+	"durationMs\x129\n" +
+	"\n" +
+	"started_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
+	"\vfinished_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12+\n" +
+	"\x11results_truncated\x18\n" +
+	" \x01(\bR\x10resultsTruncated\x12!\n" +
+	"\ffailure_code\x18\v \x01(\tR\vfailureCode\x12'\n" +
+	"\x0ffailure_message\x18\f \x01(\tR\x0efailureMessage\x12=\n" +
+	"\fpublished_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12:\n" +
+	"\aresults\x18\x0e \x03(\v2 .api.project.v1.SharedTestResultR\aresults\x12)\n" +
+	"\x10results_filtered\x18\x0f \x01(\bR\x0fresultsFiltered\x12!\n" +
+	"\fshow_results\x18\x10 \x01(\bR\vshowResults\x12\x19\n" +
+	"\bqa_notes\x18\x11 \x01(\tR\aqaNotes\x12!\n" +
+	"\fhide_summary\x18\x12 \x01(\bR\vhideSummary\x12#\n" +
+	"\rhide_duration\x18\x13 \x01(\bR\fhideDuration\x12\"\n" +
+	"\rhide_qa_notes\x18\x14 \x01(\bR\vhideQaNotes\x12:\n" +
+	"\bbranding\x18\x15 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"T\n" +
+	"\x12ReviewedTestResult\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\afailure\x18\x03 \x01(\tR\afailure\"Z\n" +
+	"\x10SharedTestResult\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
+	"\afailure\x18\x03 \x01(\tR\afailure\"\xa5\x01\n" +
+	"\x1bPublishTestRunReportRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12\x1f\n" +
+	"\vexpiry_days\x18\x04 \x01(\x05R\n" +
+	"expiryDays\x12\x1a\n" +
+	"\bpassword\x18\x05 \x01(\tR\bpassword\"{\n" +
+	"\x1cPublishTestRunReportResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xb1\x01\n" +
+	"\x1cChangeShareLinkExpiryRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12$\n" +
+	"\vexpiry_days\x18\x03 \x01(\x05H\x00R\n" +
+	"expiryDays\x88\x01\x01\x12\x1f\n" +
+	"\bpassword\x18\x04 \x01(\tH\x01R\bpassword\x88\x01\x01B\x0e\n" +
+	"\f_expiry_daysB\v\n" +
+	"\t_password\"Z\n" +
+	"\x1dChangeShareLinkExpiryResponse\x129\n" +
+	"\n" +
+	"expires_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9d\x04\n" +
+	"\x17TestRunPublicationDraft\x12#\n" +
+	"\rinternal_name\x18\x01 \x01(\tR\finternalName\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x12 \n" +
+	"\vlimitations\x18\x04 \x01(\tR\vlimitations\x12&\n" +
+	"\x0erecommendation\x18\x05 \x01(\tR\x0erecommendation\x12\x1a\n" +
+	"\brevision\x18\x06 \x01(\tR\brevision\x12\x1a\n" +
+	"\breviewed\x18\a \x01(\bR\breviewed\x12E\n" +
+	"\vtext_issues\x18\b \x03(\v2$.api.project.v1.PublicationTextIssueR\n" +
+	"textIssues\x12\x1a\n" +
+	"\btemplate\x18\t \x01(\tR\btemplate\x12!\n" +
+	"\fshow_results\x18\n" +
+	" \x01(\bR\vshowResults\x12#\n" +
+	"\rshow_failures\x18\v \x01(\bR\fshowFailures\x12<\n" +
+	"\aresults\x18\f \x03(\v2\".api.project.v1.ReviewedTestResultR\aresults\x12\x19\n" +
+	"\bqa_notes\x18\r \x01(\tR\aqaNotes\x12'\n" +
+	"\x0fhidden_sections\x18\x0e \x03(\tR\x0ehiddenSections\"J\n" +
+	"\x14PublicationTextIssue\x12\x18\n" +
+	"\asection\x18\x01 \x01(\tR\asection\x12\x18\n" +
+	"\ablocked\x18\x02 \x01(\bR\ablocked\"\xf7\x01\n" +
+	"$ReviewTestRunPublicationDraftRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12H\n" +
+	" acknowledge_personal_information\x18\x04 \x01(\bR\x1eacknowledgePersonalInformation\x12:\n" +
+	"\bbranding\x18\x05 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"\xd8\x03\n" +
+	"\"SaveTestRunPublicationDraftRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12#\n" +
+	"\rinternal_name\x18\x03 \x01(\tR\finternalName\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\x12 \n" +
+	"\vlimitations\x18\x06 \x01(\tR\vlimitations\x12&\n" +
+	"\x0erecommendation\x18\a \x01(\tR\x0erecommendation\x12\x1a\n" +
+	"\btemplate\x18\b \x01(\tR\btemplate\x12!\n" +
+	"\fshow_results\x18\t \x01(\bR\vshowResults\x12#\n" +
+	"\rshow_failures\x18\n" +
+	" \x01(\bR\fshowFailures\x12<\n" +
+	"\aresults\x18\v \x03(\v2\".api.project.v1.ReviewedTestResultR\aresults\x12\x19\n" +
+	"\bqa_notes\x18\f \x01(\tR\aqaNotes\x12'\n" +
+	"\x0fhidden_sections\x18\r \x03(\tR\x0ehiddenSections\"\xf7\x02\n" +
+	"\x14TestRunReportPreview\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x125\n" +
+	"\x06counts\x18\x02 \x01(\v2\x1d.api.project.v1.TestRunCountsR\x06counts\x12\x1f\n" +
+	"\vduration_ms\x18\x03 \x01(\x01R\n" +
+	"durationMs\x129\n" +
+	"\n" +
+	"started_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
+	"\vfinished_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12+\n" +
+	"\x11results_truncated\x18\x06 \x01(\bR\x10resultsTruncated\x12!\n" +
+	"\ffailure_code\x18\a \x01(\tR\vfailureCode\x12'\n" +
+	"\x0ffailure_message\x18\b \x01(\tR\x0efailureMessage\"\x9b\f\n" +
 	"\vTestRunView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2126,12 +3374,20 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\x1eCreateTestRunEventLinkResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\xca\v\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2\x99\x18\n" +
 	"\x0eTestRunService\x12\x9c\x01\n" +
 	"\rCreateTestRun\x12$.api.project.v1.CreateTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"H\xca\xf3\x18\x12\x1a\x10test_runs:create\x82\xd3\xe4\x93\x02,:\x01*\"'/api/v1/projects/{project_id}/test-runs\x12\x9e\x01\n" +
 	"\fListTestRuns\x12#.api.project.v1.ListTestRunsRequest\x1a$.api.project.v1.ListTestRunsResponse\"C\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02)\x12'/api/v1/projects/{project_id}/test-runs\x12\x96\x01\n" +
 	"\n" +
-	"GetTestRun\x12!.api.project.v1.GetTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"H\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02.\x12,/api/v1/projects/{project_id}/test-runs/{id}\x12\xa8\x01\n" +
+	"GetTestRun\x12!.api.project.v1.GetTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"H\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02.\x12,/api/v1/projects/{project_id}/test-runs/{id}\x12\xc3\x01\n" +
+	"\x1cGetTestRunSharingEligibility\x12!.api.project.v1.GetTestRunRequest\x1a\".api.project.v1.SharingEligibility\"\\\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02B\x12@/api/v1/projects/{project_id}/test-runs/{id}/sharing-eligibility\x12\xbb\x01\n" +
+	"\x17GetTestRunReportPreview\x12!.api.project.v1.GetTestRunRequest\x1a$.api.project.v1.TestRunReportPreview\"W\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02=\x12;/api/v1/projects/{project_id}/test-runs/{id}/report-preview\x12\xc4\x01\n" +
+	"\x1aGetTestRunPublicationDraft\x12!.api.project.v1.GetTestRunRequest\x1a'.api.project.v1.TestRunPublicationDraft\"Z\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02@\x12>/api/v1/projects/{project_id}/test-runs/{id}/publication-draft\x12\xd9\x01\n" +
+	"\x1bSaveTestRunPublicationDraft\x122.api.project.v1.SaveTestRunPublicationDraftRequest\x1a'.api.project.v1.TestRunPublicationDraft\"]\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02C:\x01*\x1a>/api/v1/projects/{project_id}/test-runs/{id}/publication-draft\x12\xe4\x01\n" +
+	"\x1dReviewTestRunPublicationDraft\x124.api.project.v1.ReviewTestRunPublicationDraftRequest\x1a'.api.project.v1.TestRunPublicationDraft\"d\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02J:\x01*\"E/api/v1/projects/{project_id}/test-runs/{id}/publication-draft/review\x12\xd8\x01\n" +
+	"\x14PublishTestRunReport\x12+.api.project.v1.PublishTestRunReportRequest\x1a,.api.project.v1.PublishTestRunReportResponse\"e\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x02K:\x01*\"F/api/v1/projects/{project_id}/test-runs/{id}/publication-draft/publish\x12\x9a\x01\n" +
+	"\x16GetSharedTestRunReport\x12-.api.project.v1.GetSharedTestRunReportRequest\x1a#.api.project.v1.SharedTestRunReport\",\xca\xf3\x18\x02\b\x01\x82\xd3\xe4\x93\x02 \x12\x1e/api/v1/shared-reports/{token}\x12\xc6\x01\n" +
+	"\x15ChangeShareLinkExpiry\x12,.api.project.v1.ChangeShareLinkExpiryRequest\x1a-.api.project.v1.ChangeShareLinkExpiryResponse\"P\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x026:\x01*21/api/v1/projects/{project_id}/shared-reports/{id}\x12\xa8\x01\n" +
 	"\rCancelTestRun\x12$.api.project.v1.CancelTestRunRequest\x1a\x1b.api.project.v1.TestRunView\"T\xca\xf3\x18\x12\x1a\x10test_runs:cancel\x82\xd3\xe4\x93\x028:\x01*\"3/api/v1/projects/{project_id}/test-runs/{id}/cancel\x12\xbd\x01\n" +
 	"\x12ListTestRunResults\x12).api.project.v1.ListTestRunResultsRequest\x1a*.api.project.v1.ListTestRunResultsResponse\"P\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x026\x124/api/v1/projects/{project_id}/test-runs/{id}/results\x12\xc5\x01\n" +
 	"\x14ListTestRunArtifacts\x12+.api.project.v1.ListTestRunArtifactsRequest\x1a,.api.project.v1.ListTestRunArtifactsResponse\"R\xca\xf3\x18\x10\x1a\x0etest_runs:read\x82\xd3\xe4\x93\x028\x126/api/v1/projects/{project_id}/test-runs/{id}/artifacts\x12\xd0\x01\n" +
@@ -2150,80 +3406,126 @@ func file_api_project_v1_test_run_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_test_run_proto_rawDescData
 }
 
-var file_api_project_v1_test_run_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_api_project_v1_test_run_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_api_project_v1_test_run_proto_goTypes = []any{
-	(*TestRunView)(nil),                      // 0: api.project.v1.TestRunView
-	(*TestRunAuthState)(nil),                 // 1: api.project.v1.TestRunAuthState
-	(*CaptureSettings)(nil),                  // 2: api.project.v1.CaptureSettings
-	(*TestRunEnvironment)(nil),               // 3: api.project.v1.TestRunEnvironment
-	(*TestRunFailure)(nil),                   // 4: api.project.v1.TestRunFailure
-	(*TestRunRef)(nil),                       // 5: api.project.v1.TestRunRef
-	(*TestRunCounts)(nil),                    // 6: api.project.v1.TestRunCounts
-	(*OmittedArtifact)(nil),                  // 7: api.project.v1.OmittedArtifact
-	(*CreateTestRunRequest)(nil),             // 8: api.project.v1.CreateTestRunRequest
-	(*ListTestRunsRequest)(nil),              // 9: api.project.v1.ListTestRunsRequest
-	(*ListTestRunsResponse)(nil),             // 10: api.project.v1.ListTestRunsResponse
-	(*GetTestRunRequest)(nil),                // 11: api.project.v1.GetTestRunRequest
-	(*CancelTestRunRequest)(nil),             // 12: api.project.v1.CancelTestRunRequest
-	(*TestRunResultView)(nil),                // 13: api.project.v1.TestRunResultView
-	(*ListTestRunResultsRequest)(nil),        // 14: api.project.v1.ListTestRunResultsRequest
-	(*ListTestRunResultsResponse)(nil),       // 15: api.project.v1.ListTestRunResultsResponse
-	(*TestArtifactView)(nil),                 // 16: api.project.v1.TestArtifactView
-	(*ListTestRunArtifactsRequest)(nil),      // 17: api.project.v1.ListTestRunArtifactsRequest
-	(*ListTestRunArtifactsResponse)(nil),     // 18: api.project.v1.ListTestRunArtifactsResponse
-	(*CreateTestRunPreviewLinkRequest)(nil),  // 19: api.project.v1.CreateTestRunPreviewLinkRequest
-	(*CreateTestRunPreviewLinkResponse)(nil), // 20: api.project.v1.CreateTestRunPreviewLinkResponse
-	(*CreateTestRunEventLinkRequest)(nil),    // 21: api.project.v1.CreateTestRunEventLinkRequest
-	(*CreateTestRunEventLinkResponse)(nil),   // 22: api.project.v1.CreateTestRunEventLinkResponse
-	(*v1.UserRef)(nil),                       // 23: api.common.v1.UserRef
-	(*timestamppb.Timestamp)(nil),            // 24: google.protobuf.Timestamp
-	(*v1.BranchOverride)(nil),                // 25: api.common.v1.BranchOverride
+	(*GetSharedTestRunReportRequest)(nil),        // 0: api.project.v1.GetSharedTestRunReportRequest
+	(*SharedTestRunReport)(nil),                  // 1: api.project.v1.SharedTestRunReport
+	(*ReviewedTestResult)(nil),                   // 2: api.project.v1.ReviewedTestResult
+	(*SharedTestResult)(nil),                     // 3: api.project.v1.SharedTestResult
+	(*PublishTestRunReportRequest)(nil),          // 4: api.project.v1.PublishTestRunReportRequest
+	(*PublishTestRunReportResponse)(nil),         // 5: api.project.v1.PublishTestRunReportResponse
+	(*ChangeShareLinkExpiryRequest)(nil),         // 6: api.project.v1.ChangeShareLinkExpiryRequest
+	(*ChangeShareLinkExpiryResponse)(nil),        // 7: api.project.v1.ChangeShareLinkExpiryResponse
+	(*TestRunPublicationDraft)(nil),              // 8: api.project.v1.TestRunPublicationDraft
+	(*PublicationTextIssue)(nil),                 // 9: api.project.v1.PublicationTextIssue
+	(*ReviewTestRunPublicationDraftRequest)(nil), // 10: api.project.v1.ReviewTestRunPublicationDraftRequest
+	(*SaveTestRunPublicationDraftRequest)(nil),   // 11: api.project.v1.SaveTestRunPublicationDraftRequest
+	(*TestRunReportPreview)(nil),                 // 12: api.project.v1.TestRunReportPreview
+	(*TestRunView)(nil),                          // 13: api.project.v1.TestRunView
+	(*TestRunAuthState)(nil),                     // 14: api.project.v1.TestRunAuthState
+	(*CaptureSettings)(nil),                      // 15: api.project.v1.CaptureSettings
+	(*TestRunEnvironment)(nil),                   // 16: api.project.v1.TestRunEnvironment
+	(*TestRunFailure)(nil),                       // 17: api.project.v1.TestRunFailure
+	(*TestRunRef)(nil),                           // 18: api.project.v1.TestRunRef
+	(*TestRunCounts)(nil),                        // 19: api.project.v1.TestRunCounts
+	(*OmittedArtifact)(nil),                      // 20: api.project.v1.OmittedArtifact
+	(*CreateTestRunRequest)(nil),                 // 21: api.project.v1.CreateTestRunRequest
+	(*ListTestRunsRequest)(nil),                  // 22: api.project.v1.ListTestRunsRequest
+	(*ListTestRunsResponse)(nil),                 // 23: api.project.v1.ListTestRunsResponse
+	(*GetTestRunRequest)(nil),                    // 24: api.project.v1.GetTestRunRequest
+	(*CancelTestRunRequest)(nil),                 // 25: api.project.v1.CancelTestRunRequest
+	(*TestRunResultView)(nil),                    // 26: api.project.v1.TestRunResultView
+	(*ListTestRunResultsRequest)(nil),            // 27: api.project.v1.ListTestRunResultsRequest
+	(*ListTestRunResultsResponse)(nil),           // 28: api.project.v1.ListTestRunResultsResponse
+	(*TestArtifactView)(nil),                     // 29: api.project.v1.TestArtifactView
+	(*ListTestRunArtifactsRequest)(nil),          // 30: api.project.v1.ListTestRunArtifactsRequest
+	(*ListTestRunArtifactsResponse)(nil),         // 31: api.project.v1.ListTestRunArtifactsResponse
+	(*CreateTestRunPreviewLinkRequest)(nil),      // 32: api.project.v1.CreateTestRunPreviewLinkRequest
+	(*CreateTestRunPreviewLinkResponse)(nil),     // 33: api.project.v1.CreateTestRunPreviewLinkResponse
+	(*CreateTestRunEventLinkRequest)(nil),        // 34: api.project.v1.CreateTestRunEventLinkRequest
+	(*CreateTestRunEventLinkResponse)(nil),       // 35: api.project.v1.CreateTestRunEventLinkResponse
+	(*timestamppb.Timestamp)(nil),                // 36: google.protobuf.Timestamp
+	(*ReportBranding)(nil),                       // 37: api.project.v1.ReportBranding
+	(*v1.UserRef)(nil),                           // 38: api.common.v1.UserRef
+	(*v1.BranchOverride)(nil),                    // 39: api.common.v1.BranchOverride
+	(*SharingEligibility)(nil),                   // 40: api.project.v1.SharingEligibility
 }
 var file_api_project_v1_test_run_proto_depIdxs = []int32{
-	3,  // 0: api.project.v1.TestRunView.environment:type_name -> api.project.v1.TestRunEnvironment
-	4,  // 1: api.project.v1.TestRunView.failure:type_name -> api.project.v1.TestRunFailure
-	5,  // 2: api.project.v1.TestRunView.refs:type_name -> api.project.v1.TestRunRef
-	23, // 3: api.project.v1.TestRunView.launched_by:type_name -> api.common.v1.UserRef
-	6,  // 4: api.project.v1.TestRunView.counts:type_name -> api.project.v1.TestRunCounts
-	24, // 5: api.project.v1.TestRunView.created_at:type_name -> google.protobuf.Timestamp
-	24, // 6: api.project.v1.TestRunView.started_at:type_name -> google.protobuf.Timestamp
-	24, // 7: api.project.v1.TestRunView.cancel_requested_at:type_name -> google.protobuf.Timestamp
-	24, // 8: api.project.v1.TestRunView.finished_at:type_name -> google.protobuf.Timestamp
-	7,  // 9: api.project.v1.TestRunView.omitted_artifacts:type_name -> api.project.v1.OmittedArtifact
-	24, // 10: api.project.v1.TestRunView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
-	2,  // 11: api.project.v1.TestRunView.capture:type_name -> api.project.v1.CaptureSettings
-	1,  // 12: api.project.v1.TestRunView.auth_state:type_name -> api.project.v1.TestRunAuthState
-	24, // 13: api.project.v1.TestRunView.time_limit_at:type_name -> google.protobuf.Timestamp
-	25, // 14: api.project.v1.CreateTestRunRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
-	2,  // 15: api.project.v1.CreateTestRunRequest.capture:type_name -> api.project.v1.CaptureSettings
-	0,  // 16: api.project.v1.ListTestRunsResponse.items:type_name -> api.project.v1.TestRunView
-	13, // 17: api.project.v1.ListTestRunResultsResponse.items:type_name -> api.project.v1.TestRunResultView
-	24, // 18: api.project.v1.TestArtifactView.created_at:type_name -> google.protobuf.Timestamp
-	24, // 19: api.project.v1.TestArtifactView.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 20: api.project.v1.ListTestRunArtifactsResponse.items:type_name -> api.project.v1.TestArtifactView
-	24, // 21: api.project.v1.CreateTestRunPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	24, // 22: api.project.v1.CreateTestRunEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	8,  // 23: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
-	9,  // 24: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
-	11, // 25: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
-	12, // 26: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
-	14, // 27: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
-	17, // 28: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
-	21, // 29: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
-	19, // 30: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
-	0,  // 31: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
-	10, // 32: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
-	0,  // 33: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
-	0,  // 34: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
-	15, // 35: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
-	18, // 36: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
-	22, // 37: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
-	20, // 38: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	19, // 0: api.project.v1.SharedTestRunReport.counts:type_name -> api.project.v1.TestRunCounts
+	36, // 1: api.project.v1.SharedTestRunReport.started_at:type_name -> google.protobuf.Timestamp
+	36, // 2: api.project.v1.SharedTestRunReport.finished_at:type_name -> google.protobuf.Timestamp
+	36, // 3: api.project.v1.SharedTestRunReport.published_at:type_name -> google.protobuf.Timestamp
+	3,  // 4: api.project.v1.SharedTestRunReport.results:type_name -> api.project.v1.SharedTestResult
+	37, // 5: api.project.v1.SharedTestRunReport.branding:type_name -> api.project.v1.ReportBranding
+	36, // 6: api.project.v1.PublishTestRunReportResponse.expires_at:type_name -> google.protobuf.Timestamp
+	36, // 7: api.project.v1.ChangeShareLinkExpiryResponse.expires_at:type_name -> google.protobuf.Timestamp
+	9,  // 8: api.project.v1.TestRunPublicationDraft.text_issues:type_name -> api.project.v1.PublicationTextIssue
+	2,  // 9: api.project.v1.TestRunPublicationDraft.results:type_name -> api.project.v1.ReviewedTestResult
+	37, // 10: api.project.v1.ReviewTestRunPublicationDraftRequest.branding:type_name -> api.project.v1.ReportBranding
+	2,  // 11: api.project.v1.SaveTestRunPublicationDraftRequest.results:type_name -> api.project.v1.ReviewedTestResult
+	19, // 12: api.project.v1.TestRunReportPreview.counts:type_name -> api.project.v1.TestRunCounts
+	36, // 13: api.project.v1.TestRunReportPreview.started_at:type_name -> google.protobuf.Timestamp
+	36, // 14: api.project.v1.TestRunReportPreview.finished_at:type_name -> google.protobuf.Timestamp
+	16, // 15: api.project.v1.TestRunView.environment:type_name -> api.project.v1.TestRunEnvironment
+	17, // 16: api.project.v1.TestRunView.failure:type_name -> api.project.v1.TestRunFailure
+	18, // 17: api.project.v1.TestRunView.refs:type_name -> api.project.v1.TestRunRef
+	38, // 18: api.project.v1.TestRunView.launched_by:type_name -> api.common.v1.UserRef
+	19, // 19: api.project.v1.TestRunView.counts:type_name -> api.project.v1.TestRunCounts
+	36, // 20: api.project.v1.TestRunView.created_at:type_name -> google.protobuf.Timestamp
+	36, // 21: api.project.v1.TestRunView.started_at:type_name -> google.protobuf.Timestamp
+	36, // 22: api.project.v1.TestRunView.cancel_requested_at:type_name -> google.protobuf.Timestamp
+	36, // 23: api.project.v1.TestRunView.finished_at:type_name -> google.protobuf.Timestamp
+	20, // 24: api.project.v1.TestRunView.omitted_artifacts:type_name -> api.project.v1.OmittedArtifact
+	36, // 25: api.project.v1.TestRunView.waiting_for_runner_since:type_name -> google.protobuf.Timestamp
+	15, // 26: api.project.v1.TestRunView.capture:type_name -> api.project.v1.CaptureSettings
+	14, // 27: api.project.v1.TestRunView.auth_state:type_name -> api.project.v1.TestRunAuthState
+	36, // 28: api.project.v1.TestRunView.time_limit_at:type_name -> google.protobuf.Timestamp
+	39, // 29: api.project.v1.CreateTestRunRequest.branch_overrides:type_name -> api.common.v1.BranchOverride
+	15, // 30: api.project.v1.CreateTestRunRequest.capture:type_name -> api.project.v1.CaptureSettings
+	13, // 31: api.project.v1.ListTestRunsResponse.items:type_name -> api.project.v1.TestRunView
+	26, // 32: api.project.v1.ListTestRunResultsResponse.items:type_name -> api.project.v1.TestRunResultView
+	36, // 33: api.project.v1.TestArtifactView.created_at:type_name -> google.protobuf.Timestamp
+	36, // 34: api.project.v1.TestArtifactView.expires_at:type_name -> google.protobuf.Timestamp
+	29, // 35: api.project.v1.ListTestRunArtifactsResponse.items:type_name -> api.project.v1.TestArtifactView
+	36, // 36: api.project.v1.CreateTestRunPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	36, // 37: api.project.v1.CreateTestRunEventLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	21, // 38: api.project.v1.TestRunService.CreateTestRun:input_type -> api.project.v1.CreateTestRunRequest
+	22, // 39: api.project.v1.TestRunService.ListTestRuns:input_type -> api.project.v1.ListTestRunsRequest
+	24, // 40: api.project.v1.TestRunService.GetTestRun:input_type -> api.project.v1.GetTestRunRequest
+	24, // 41: api.project.v1.TestRunService.GetTestRunSharingEligibility:input_type -> api.project.v1.GetTestRunRequest
+	24, // 42: api.project.v1.TestRunService.GetTestRunReportPreview:input_type -> api.project.v1.GetTestRunRequest
+	24, // 43: api.project.v1.TestRunService.GetTestRunPublicationDraft:input_type -> api.project.v1.GetTestRunRequest
+	11, // 44: api.project.v1.TestRunService.SaveTestRunPublicationDraft:input_type -> api.project.v1.SaveTestRunPublicationDraftRequest
+	10, // 45: api.project.v1.TestRunService.ReviewTestRunPublicationDraft:input_type -> api.project.v1.ReviewTestRunPublicationDraftRequest
+	4,  // 46: api.project.v1.TestRunService.PublishTestRunReport:input_type -> api.project.v1.PublishTestRunReportRequest
+	0,  // 47: api.project.v1.TestRunService.GetSharedTestRunReport:input_type -> api.project.v1.GetSharedTestRunReportRequest
+	6,  // 48: api.project.v1.TestRunService.ChangeShareLinkExpiry:input_type -> api.project.v1.ChangeShareLinkExpiryRequest
+	25, // 49: api.project.v1.TestRunService.CancelTestRun:input_type -> api.project.v1.CancelTestRunRequest
+	27, // 50: api.project.v1.TestRunService.ListTestRunResults:input_type -> api.project.v1.ListTestRunResultsRequest
+	30, // 51: api.project.v1.TestRunService.ListTestRunArtifacts:input_type -> api.project.v1.ListTestRunArtifactsRequest
+	34, // 52: api.project.v1.TestRunService.CreateTestRunEventLink:input_type -> api.project.v1.CreateTestRunEventLinkRequest
+	32, // 53: api.project.v1.TestRunService.CreateTestRunPreviewLink:input_type -> api.project.v1.CreateTestRunPreviewLinkRequest
+	13, // 54: api.project.v1.TestRunService.CreateTestRun:output_type -> api.project.v1.TestRunView
+	23, // 55: api.project.v1.TestRunService.ListTestRuns:output_type -> api.project.v1.ListTestRunsResponse
+	13, // 56: api.project.v1.TestRunService.GetTestRun:output_type -> api.project.v1.TestRunView
+	40, // 57: api.project.v1.TestRunService.GetTestRunSharingEligibility:output_type -> api.project.v1.SharingEligibility
+	12, // 58: api.project.v1.TestRunService.GetTestRunReportPreview:output_type -> api.project.v1.TestRunReportPreview
+	8,  // 59: api.project.v1.TestRunService.GetTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
+	8,  // 60: api.project.v1.TestRunService.SaveTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
+	8,  // 61: api.project.v1.TestRunService.ReviewTestRunPublicationDraft:output_type -> api.project.v1.TestRunPublicationDraft
+	5,  // 62: api.project.v1.TestRunService.PublishTestRunReport:output_type -> api.project.v1.PublishTestRunReportResponse
+	1,  // 63: api.project.v1.TestRunService.GetSharedTestRunReport:output_type -> api.project.v1.SharedTestRunReport
+	7,  // 64: api.project.v1.TestRunService.ChangeShareLinkExpiry:output_type -> api.project.v1.ChangeShareLinkExpiryResponse
+	13, // 65: api.project.v1.TestRunService.CancelTestRun:output_type -> api.project.v1.TestRunView
+	28, // 66: api.project.v1.TestRunService.ListTestRunResults:output_type -> api.project.v1.ListTestRunResultsResponse
+	31, // 67: api.project.v1.TestRunService.ListTestRunArtifacts:output_type -> api.project.v1.ListTestRunArtifactsResponse
+	35, // 68: api.project.v1.TestRunService.CreateTestRunEventLink:output_type -> api.project.v1.CreateTestRunEventLinkResponse
+	33, // 69: api.project.v1.TestRunService.CreateTestRunPreviewLink:output_type -> api.project.v1.CreateTestRunPreviewLinkResponse
+	54, // [54:70] is the sub-list for method output_type
+	38, // [38:54] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_test_run_proto_init() }
@@ -2231,15 +3533,17 @@ func file_api_project_v1_test_run_proto_init() {
 	if File_api_project_v1_test_run_proto != nil {
 		return
 	}
-	file_api_project_v1_test_run_proto_msgTypes[9].OneofWrappers = []any{}
-	file_api_project_v1_test_run_proto_msgTypes[14].OneofWrappers = []any{}
+	file_api_project_v1_project_proto_init()
+	file_api_project_v1_test_run_proto_msgTypes[6].OneofWrappers = []any{}
+	file_api_project_v1_test_run_proto_msgTypes[22].OneofWrappers = []any{}
+	file_api_project_v1_test_run_proto_msgTypes[27].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_test_run_proto_rawDesc), len(file_api_project_v1_test_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

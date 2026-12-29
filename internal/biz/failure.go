@@ -24,6 +24,8 @@ func (e *InvalidField) Unwrap() error { return e.Code }
 // The failures the business and data layers report. internal/server maps
 // each to a response status; any other error is an internal error.
 const (
+	// DraftChanged rejects review of a stale draft revision.
+	DraftChanged Failure = "PUBLICATION_DRAFT_CHANGED"
 	// NotFound reports that the addressed resource does not exist.
 	NotFound Failure = "NOT_FOUND"
 	// Unauthenticated rejects a request without a valid access token.

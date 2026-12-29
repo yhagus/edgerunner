@@ -93,7 +93,7 @@ func newGitFeature(cfg *conf.Config, logger *slog.Logger, store *data.Store, sec
 		Timeout: timeout, Interval: interval, Jobs: jobs}
 	assets := gitstore.Assets{Root: cfg.QaAssetRoot, Lock: store.LockProject}
 	return gitFeature{
-		projects: &service.ProjectService{Projects: biz.ProjectUsecase{
+		projects: &service.ProjectService{WebAppURL: cfg.WebAppUrl, Projects: biz.ProjectUsecase{
 			Repo: store, Assets: assets, Mirrors: mirrors, Audit: audit, Logger: logger}},
 		credentials: &service.GitCredentialService{Credentials: biz.GitCredentialUsecase{Repo: store, Cipher: secrets, Audit: audit}},
 		repositories: &service.TrackedRepositoryService{Repositories: biz.TrackedRepositoryUsecase{

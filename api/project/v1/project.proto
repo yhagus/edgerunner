@@ -32,6 +32,14 @@ service ProjectService {
     option (google.api.http) = {patch: "/api/v1/projects/{id}" body: "*"};
     option (api.policy.v1.access) = {permission: "projects:update" project: PROJECT_SOURCE_ID};
   }
+  rpc ListSharedReports(ListSharedReportsRequest) returns (ListSharedReportsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{id}/shared-reports"};
+    option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_ID};
+  }
+  rpc RevokeSharedReport(RevokeSharedReportRequest) returns (RevokeSharedReportResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{id}/shared-reports/{share_id}/revoke" body: "*"};
+    option (api.policy.v1.access) = {permission: "projects:read" project: PROJECT_SOURCE_ID};
+  }
   // DeleteProject also deletes the Project's Tracked Repositories, their
   // mirrors and its QA Assets.
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
@@ -54,6 +62,34 @@ message ProjectView {
   // Whether an administrator has to find a new owner: there is none, or the
   // account of the one above is deactivated.
   bool ownership_unresolved = 9;
+  SharingSettings sharing_settings = 10;
+  ReportBranding report_branding = 11;
+}
+
+message ReportBranding {
+  string organization_name = 1 [(buf.validate.field).string.max_len = 200];
+  string accent_color = 2 [(buf.validate.field).string = {max_len: 7 pattern: "^(#[0-9a-fA-F]{6})?$"}];
+  string footer = 3 [(buf.validate.field).string.max_len = 2000];
+  string confidentiality_notice = 4 [(buf.validate.field).string.max_len = 2000];
+  string logo_data_url = 5 [(buf.validate.field).string.max_len = 400000];
+}
+
+// SharingSettings sets the Project's boundaries for future Share Links.
+message SharingSettings {
+  bool enabled = 1;
+  bool qa_engineers_may_publish = 2;
+  bool require_passwords = 3;
+  int32 default_expiry_days = 4;
+  int32 max_expiry_days = 5;
+  bool allow_permanent = 6;
+  bool allow_evidence = 7;
+  bool allow_downloads = 8;
+}
+
+// SharingEligibility is an authenticated decision; no recipient URL exists yet.
+message SharingEligibility {
+  bool eligible = 1;
+  string reason = 2;
 }
 
 // ProjectAccess is what the caller may do in a Project.
@@ -94,6 +130,28 @@ message UpdateProjectRequest {
   optional string slug = 2 [(buf.validate.field).string = {pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" min_len: 2 max_len: 50}];
   optional string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
   optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+  SharingSettings sharing_settings = 5;
+  ReportBranding report_branding = 6;
 }
 message DeleteProjectRequest { string id = 1; }
 message DeleteProjectResponse {}
+
+message ListSharedReportsRequest { string id = 1; }
+message ListSharedReportsResponse { repeated SharedReport items = 1; }
+message SharedReport {
+  string id = 1;
+  string source_type = 2;
+  string source_id = 3;
+  string title = 4;
+  string internal_name = 5;
+  string publisher = 6;
+  string status = 7;
+  google.protobuf.Timestamp expires_at = 8;
+  int64 view_count = 9;
+  google.protobuf.Timestamp first_viewed_at = 10;
+  google.protobuf.Timestamp last_viewed_at = 11;
+  string url = 12;
+  bool owned = 13;
+}
+message RevokeSharedReportRequest { string id = 1; string share_id = 2; }
+message RevokeSharedReportResponse {}

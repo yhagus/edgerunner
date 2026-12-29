@@ -225,12 +225,21 @@ test('cancels a Test Run and launches the same again', async ({
   const page = await signIn('qa_engineer', run.path)
   await expect(page.getByRole('list', { name: 'Running now' })).toContainText('waits forever')
 
+  await page.getByRole('button', { name: 'Preview report' }).click()
+  const preview = page.getByRole('dialog', { name: 'Test Run Report preview' })
+  await expect(preview).toContainText('A final report is available after it ends')
+  await page.keyboard.press('Escape')
+
   await page.getByRole('button', { name: 'Cancel Test Run' }).click()
 
   await expect(page.getByRole('region', { name: failureRegion })).toContainText(
     'The run was cancelled.',
   )
   await expect(testItem(page, 'waits forever')).toContainText('Interrupted')
+  await page.getByRole('button', { name: 'Preview report' }).click()
+  await expect(preview).toContainText('Execution was cut short')
+  await expect(preview).toContainText('N/A')
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Run again' }).click()
   await expect(page.getByRole('heading', { name: 'New Test Run' })).toBeVisible()
   await expect(page.getByText(stage.tag)).toBeVisible()
@@ -357,4 +366,32 @@ test('links a Test Run of the agent with its Chat Thread', async ({
   await row.getByRole('link').click()
   await details(page).getByRole('link', { name: 'Chat Thread' }).click()
   await expect(page).toHaveURL(new RegExp(`/chat/${stage.thread.id}$`))
+})
+
+test('previews a private summary using the full Test Run counts', async ({
+  adminApi,
+  signIn,
+  stack,
+}) => {
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  const steps = [testsFound(100)]
+  for (let i = 0; i < 100; i++) {
+    const item = { title: `test ${i}` }
+    steps.push(
+      testStarted(item),
+      testEnded(item, i < 85 ? 'passed' : i < 90 ? 'failed' : i < 95 ? 'flaky' : 'skipped'),
+    )
+  }
+  await stage.script(steps)
+  const run = await stage.launch()
+  await stage.waitUntilOver(run.id)
+  const page = await signIn('viewer', run.path)
+  await page.getByRole('button', { name: 'Preview report' }).click()
+  const preview = page.getByRole('dialog', { name: 'Test Run Report preview' })
+  await expect(preview).toContainText('89.47%')
+  await expect(preview).toContainText('85 passed')
+  await expect(preview).toContainText('5 flaky')
+  await expect(preview).toContainText('5 skipped')
+  await expect(preview).not.toContainText('tests/browser/cart.spec.ts')
+  await expect(preview).not.toContainText('https://')
 })

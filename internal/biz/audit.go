@@ -78,6 +78,12 @@ const (
 	AuditEnvironmentSecretRotate AuditAction = "environment_secret.rotate"
 	AuditEnvironmentSecretDelete AuditAction = "environment_secret.delete"
 
+	AuditShareLinkRevoke         AuditAction = "share_link.revoke"
+	AuditShareLinkCreate         AuditAction = "share_link.create"
+	AuditShareLinkPublish        AuditAction = "share_link.publish"
+	AuditShareLinkExpiryChange   AuditAction = "share_link.expiry_change"
+	AuditShareLinkPasswordChange AuditAction = "share_link.password_change"
+
 	AuditTestRunCreate AuditAction = "test_run.create"
 	AuditTestRunCancel AuditAction = "test_run.cancel"
 

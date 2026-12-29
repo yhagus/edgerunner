@@ -73,12 +73,12 @@
       "description": "QaAssetService reads and edits the QA Asset files of a Project. Every\nchange is a commit in the Project's internal Git repository, attributed to\nthe caller.\n\nReads work as in RepositoryExplorerService. ref is a commit SHA, for looking\nat the past; empty means the latest commit."
     },
     {
-      "name": "QaFindingService",
-      "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
-    },
-    {
       "name": "TestRunService",
       "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:\n    {reason, user: {id, name}} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+    },
+    {
+      "name": "QaFindingService",
+      "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
     },
     {
       "name": "RunPresetService",
@@ -1647,6 +1647,80 @@
         ]
       }
     },
+    "/api/v1/projects/{id}/shared-reports": {
+      "get": {
+        "operationId": "ProjectService_ListSharedReports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSharedReportsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/shared-reports/{shareId}/revoke": {
+      "post": {
+        "operationId": "ProjectService_RevokeSharedReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeSharedReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceRevokeSharedReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/chat-threads": {
       "get": {
         "summary": "ListChatThreads returns the threads that the caller created, with the latest\nactivity first.",
@@ -2820,6 +2894,258 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft": {
+      "get": {
+        "operationId": "QaFindingService_GetFindingPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FindingPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      },
+      "put": {
+        "operationId": "QaFindingService_SaveFindingPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FindingPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceSaveFindingPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/publish": {
+      "post": {
+        "operationId": "QaFindingService_PublishFindingReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublishTestRunReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServicePublishFindingReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/review": {
+      "post": {
+        "operationId": "QaFindingService_ReviewFindingPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FindingPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceReviewFindingPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/shared-reports/{shareId}": {
+      "patch": {
+        "operationId": "QaFindingService_ChangeFindingShareLinkExpiry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeShareLinkExpiryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QaFindingServiceChangeFindingShareLinkExpiryBody"
+            }
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/qa-findings/{id}/sharing-eligibility": {
+      "get": {
+        "operationId": "QaFindingService_GetQaFindingSharingEligibility",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharingEligibility"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/recover": {
       "post": {
         "summary": "RecoverProject lets an administrator give a Project whose ownership is\nunresolved to a user, who need not be a member. A deactivated owner becomes\na member. The administrator does not become one.",
@@ -3453,6 +3779,50 @@
         ],
         "tags": [
           "ScheduledRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/shared-reports/{id}": {
+      "patch": {
+        "operationId": "TestRunService_ChangeShareLinkExpiry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeShareLinkExpiryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceChangeShareLinkExpiryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
         ]
       }
     },
@@ -4342,6 +4712,209 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/test-runs/{id}/publication-draft": {
+      "get": {
+        "operationId": "TestRunService_GetTestRunPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      },
+      "put": {
+        "operationId": "TestRunService_SaveTestRunPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceSaveTestRunPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/publish": {
+      "post": {
+        "operationId": "TestRunService_PublishTestRunReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublishTestRunReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServicePublishTestRunReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/review": {
+      "post": {
+        "operationId": "TestRunService_ReviewTestRunPublicationDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunPublicationDraft"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TestRunServiceReviewTestRunPublicationDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/report-preview": {
+      "get": {
+        "summary": "GetTestRunReportPreview returns a private, allowlisted summary of a Test Run.",
+        "operationId": "TestRunService_GetTestRunReportPreview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TestRunReportPreview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/test-runs/{id}/results": {
       "get": {
         "summary": "ListTestRunResults returns the tests in the order in which they started,\nalso while the run is going on.",
@@ -4392,6 +4965,42 @@
             "description": "Empty matches every test.",
             "in": "query",
             "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/test-runs/{id}/sharing-eligibility": {
+      "get": {
+        "operationId": "TestRunService_GetTestRunSharingEligibility",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharingEligibility"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
             "type": "string"
           }
         ],
@@ -5572,6 +6181,66 @@
         ]
       }
     },
+    "/api/v1/shared-findings/{token}": {
+      "get": {
+        "operationId": "QaFindingService_GetSharedFindingReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharedFindingReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "QaFindingService"
+        ]
+      }
+    },
+    "/api/v1/shared-reports/{token}": {
+      "get": {
+        "operationId": "TestRunService_GetSharedTestRunReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SharedTestRunReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TestRunService"
+        ]
+      }
+    },
     "/api/v1/usage": {
       "get": {
         "summary": "ListUsage adds up turns by Project, user or Chat Thread, the most tokens\nfirst. By Chat Thread, all threads of a Project that the caller may not tell\napart are one group, and so are deleted ones.",
@@ -6305,6 +6974,9 @@
         }
       }
     },
+    "ProjectServiceRevokeSharedReportBody": {
+      "type": "object"
+    },
     "ProjectServiceUpdateProjectBody": {
       "type": "object",
       "properties": {
@@ -6316,6 +6988,12 @@
         },
         "description": {
           "type": "string"
+        },
+        "sharingSettings": {
+          "$ref": "#/definitions/v1SharingSettings"
+        },
+        "reportBranding": {
+          "$ref": "#/definitions/v1ReportBranding"
         }
       }
     },
@@ -6353,6 +7031,18 @@
           "type": "string"
         },
         "message": {
+          "type": "string"
+        }
+      }
+    },
+    "QaFindingServiceChangeFindingShareLinkExpiryBody": {
+      "type": "object",
+      "properties": {
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "password": {
           "type": "string"
         }
       }
@@ -6399,6 +7089,67 @@
             "type": "object",
             "$ref": "#/definitions/v1QaFindingCodeReferenceInput"
           }
+        }
+      }
+    },
+    "QaFindingServicePublishFindingReportBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "QaFindingServiceReviewFindingPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "acknowledgePersonalInformation": {
+          "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
+        }
+      }
+    },
+    "QaFindingServiceSaveFindingPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "internalName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "relatedRunId": {
+          "type": "string"
         }
       }
     },
@@ -6676,6 +7427,18 @@
     "TestRunServiceCancelTestRunBody": {
       "type": "object"
     },
+    "TestRunServiceChangeShareLinkExpiryBody": {
+      "type": "object",
+      "properties": {
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "password": {
+          "type": "string"
+        }
+      }
+    },
     "TestRunServiceCreateTestRunBody": {
       "type": "object",
       "properties": {
@@ -6732,6 +7495,80 @@
     },
     "TestRunServiceCreateTestRunPreviewLinkBody": {
       "type": "object"
+    },
+    "TestRunServicePublishTestRunReportBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "expiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "TestRunServiceReviewTestRunPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "acknowledgePersonalInformation": {
+          "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
+        }
+      }
+    },
+    "TestRunServiceSaveTestRunPublicationDraftBody": {
+      "type": "object",
+      "properties": {
+        "internalName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "limitations": {
+          "type": "string"
+        },
+        "recommendation": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "showResults": {
+          "type": "boolean"
+        },
+        "showFailures": {
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReviewedTestResult"
+          }
+        },
+        "qaNotes": {
+          "type": "string"
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "TrackedRepositoryServiceCreateTrackedRepositoryBody": {
       "type": "object",
@@ -7138,6 +7975,15 @@
     },
     "v1ChangePasswordResponse": {
       "type": "object"
+    },
+    "v1ChangeShareLinkExpiryResponse": {
+      "type": "object",
+      "properties": {
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1ChatAssetConflict": {
       "type": "object",
@@ -7859,6 +8705,51 @@
         }
       }
     },
+    "v1FindingPublicationDraft": {
+      "type": "object",
+      "properties": {
+        "internalName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "relatedRunId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "textIssues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PublicationTextIssue"
+          }
+        }
+      }
+    },
     "v1ForgotPasswordRequest": {
       "type": "object",
       "properties": {
@@ -8557,6 +9448,18 @@
         }
       }
     },
+    "v1ListSharedReportsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharedReport"
+          }
+        }
+      }
+    },
     "v1ListTagsResponse": {
       "type": "object",
       "properties": {
@@ -9027,6 +9930,38 @@
         "ownershipUnresolved": {
           "type": "boolean",
           "description": "Whether an administrator has to find a new owner: there is none, or the\naccount of the one above is deactivated."
+        },
+        "sharingSettings": {
+          "$ref": "#/definitions/v1SharingSettings"
+        },
+        "reportBranding": {
+          "$ref": "#/definitions/v1ReportBranding"
+        }
+      }
+    },
+    "v1PublicationTextIssue": {
+      "type": "object",
+      "properties": {
+        "section": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1PublishTestRunReportResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
@@ -9467,6 +10402,26 @@
       },
       "description": "RemoteMcpServerView never carries header values, which are write-only."
     },
+    "v1ReportBranding": {
+      "type": "object",
+      "properties": {
+        "organizationName": {
+          "type": "string"
+        },
+        "accentColor": {
+          "type": "string"
+        },
+        "footer": {
+          "type": "string"
+        },
+        "confidentialityNotice": {
+          "type": "string"
+        },
+        "logoDataUrl": {
+          "type": "string"
+        }
+      }
+    },
     "v1ResendVerificationRequest": {
       "type": "object",
       "properties": {
@@ -9492,6 +10447,20 @@
     "v1ResetPasswordResponse": {
       "type": "object"
     },
+    "v1ReviewedTestResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "failure": {
+          "type": "string"
+        }
+      }
+    },
     "v1RevokeMySessionResponse": {
       "type": "object"
     },
@@ -9499,6 +10468,9 @@
       "type": "object"
     },
     "v1RevokeProjectMemberResponse": {
+      "type": "object"
+    },
+    "v1RevokeSharedReportResponse": {
       "type": "object"
     },
     "v1RevokeUserSessionResponse": {
@@ -9858,6 +10830,245 @@
         }
       }
     },
+    "v1SharedFindingReport": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environment": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "relatedRun": {
+          "$ref": "#/definitions/v1SharedFindingRunSummary"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
+        }
+      }
+    },
+    "v1SharedFindingRunSummary": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "v1SharedReport": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sourceType": {
+          "type": "string"
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "internalName": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "viewCount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "firstViewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastViewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "url": {
+          "type": "string"
+        },
+        "owned": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1SharedTestResult": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "failure": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SharedTestRunReport": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "limitations": {
+          "type": "string"
+        },
+        "recommendation": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resultsTruncated": {
+          "type": "boolean"
+        },
+        "failureCode": {
+          "type": "string"
+        },
+        "failureMessage": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharedTestResult"
+          }
+        },
+        "resultsFiltered": {
+          "type": "boolean"
+        },
+        "showResults": {
+          "type": "boolean"
+        },
+        "qaNotes": {
+          "type": "string"
+        },
+        "hideSummary": {
+          "type": "boolean"
+        },
+        "hideDuration": {
+          "type": "boolean"
+        },
+        "hideQaNotes": {
+          "type": "boolean"
+        },
+        "branding": {
+          "$ref": "#/definitions/v1ReportBranding"
+        }
+      }
+    },
+    "v1SharingEligibility": {
+      "type": "object",
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "SharingEligibility is an authenticated decision; no recipient URL exists yet."
+    },
+    "v1SharingSettings": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "qaEngineersMayPublish": {
+          "type": "boolean"
+        },
+        "requirePasswords": {
+          "type": "boolean"
+        },
+        "defaultExpiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxExpiryDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "allowPermanent": {
+          "type": "boolean"
+        },
+        "allowEvidence": {
+          "type": "boolean"
+        },
+        "allowDownloads": {
+          "type": "boolean"
+        }
+      },
+      "description": "SharingSettings sets the Project's boundaries for future Share Links."
+    },
     "v1SkillSummary": {
       "type": "object",
       "properties": {
@@ -10125,6 +11336,64 @@
         }
       }
     },
+    "v1TestRunPublicationDraft": {
+      "type": "object",
+      "properties": {
+        "internalName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "limitations": {
+          "type": "string"
+        },
+        "recommendation": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "textIssues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PublicationTextIssue"
+          }
+        },
+        "template": {
+          "type": "string"
+        },
+        "showResults": {
+          "type": "boolean"
+        },
+        "showFailures": {
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReviewedTestResult"
+          }
+        },
+        "qaNotes": {
+          "type": "string"
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "v1TestRunRef": {
       "type": "object",
       "properties": {
@@ -10149,6 +11418,38 @@
         "commit": {
           "type": "string",
           "description": "Empty unless resolved."
+        }
+      }
+    },
+    "v1TestRunReportPreview": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TestRunCounts"
+        },
+        "durationMs": {
+          "type": "number",
+          "format": "double"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resultsTruncated": {
+          "type": "boolean"
+        },
+        "failureCode": {
+          "type": "string"
+        },
+        "failureMessage": {
+          "type": "string"
         }
       }
     },

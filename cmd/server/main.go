@@ -135,7 +135,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	defer testRuns.close()
 	schedules := newScheduledRunFeature(cfg, logger, store, secrets, testRuns.service.Runs, audit)
 	defer schedules.close()
-	findings := newQAFindingService(cfg, store, artifacts, git, audit)
+	findings := newQAFindingService(cfg, store, artifacts, git, audit, secrets, testRuns.service.Runs, auth.Auth)
 	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)

@@ -12,8 +12,17 @@ import (
 // QAFindingService serves the QA Findings of a Project.
 type QAFindingService struct {
 	v1.UnimplementedQaFindingServiceServer
-	Findings biz.QAFindingUsecase
-	Chats    biz.ChatThreadOwners
+	Findings             biz.QAFindingUsecase
+	Chats                biz.ChatThreadOwners
+	Projects             biz.ProjectRepo
+	Drafts               findingDraftRepo
+	Environments         biz.TargetEnvironmentRepo
+	Secrets              biz.EnvironmentSecretUsecase
+	Runs                 biz.TestRunUsecase
+	Auth                 *biz.AuthUsecase
+	Shares               findingShareRepo
+	WebAppURL            string
+	PublicReportsEnabled bool
 }
 
 func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFindingsRequest) (*v1.ListQaFindingsResponse, error) {
@@ -34,6 +43,21 @@ func (s *QAFindingService) ListQaFindings(ctx context.Context, in *v1.ListQaFind
 
 func (s *QAFindingService) GetQaFinding(ctx context.Context, in *v1.GetQaFindingRequest) (*v1.QaFindingView, error) {
 	return s.view(ctx)(s.Findings.Find(ctx, in.ProjectId, in.Id))
+}
+
+func (s *QAFindingService) GetQaFindingSharingEligibility(ctx context.Context, in *v1.GetQaFindingRequest) (*v1.SharingEligibility, error) {
+	finding, err := s.Findings.Find(ctx, in.ProjectId, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	result, err := sharingEligibility(ctx, s.Projects, in.ProjectId, "qa_findings:read")
+	if err != nil || !result.Eligible {
+		return result, err
+	}
+	if finding.Status == biz.FindingDraft {
+		return &v1.SharingEligibility{Reason: "finding_draft"}, nil
+	}
+	return result, nil
 }
 
 func (s *QAFindingService) CreateQaFinding(ctx context.Context, in *v1.CreateQaFindingRequest) (*v1.QaFindingView, error) {

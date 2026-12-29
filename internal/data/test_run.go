@@ -120,7 +120,25 @@ func (s *Store) InsertTestRun(ctx context.Context, r biz.TestRun) error {
 
 // DeleteTestRun implements biz.TestRunRepo.
 func (s *Store) DeleteTestRun(ctx context.Context, id string) error {
-	return s.db.WithContext(ctx).Where("id = ?", id).Delete(&testRun{}).Error
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var run testRun
+		if err := tx.Select("project_id").Where("id = ?", id).Take(&run).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		var p project
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", run.ProjectID).Take(&p).Error; err != nil {
+			return projectError(err)
+		}
+		if err := withdrawShares(tx, "share_links", "project_id = ? AND test_run_id = ?", "test_run_deleted", run.ProjectID, id); err != nil {
+			return err
+		}
+		if err := withdrawShares(tx, "finding_share_links", "project_id = ? AND (origin_run_id = ? OR related_run_id::text = ?)", "test_run_deleted", run.ProjectID, id, id); err != nil {
+			return err
+		}
+		return tx.Where("id = ?", id).Delete(&testRun{}).Error
+	})
 }
 
 // testRunsWithUsers selects runs with the name of the user behind each.

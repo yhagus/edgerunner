@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"edgerunner/internal/biz"
 	"edgerunner/internal/runner/fake"
 	"edgerunner/internal/runner/protocol"
 	"edgerunner/tests/support"
@@ -240,6 +241,23 @@ func TestTestRunKeepsResultsAndArtifactsWithoutSecrets(t *testing.T) {
 		run.Environment.Name != "dev" || run.Environment.WebBaseURL != "https://dev.acme.test" || run.AssetsCommit == "" || run.OmittedArtifactCount != 0 {
 		t.Errorf("run = %+v, %s", run, run.failureCode())
 	}
+	// A report preview uses full-run counts and excludes private source details.
+	preview := dev.srv.Do(t, "GET", testRunsPath(dev.project)+"/"+run.ID+"/report-preview", dev.account.AccessToken, nil)
+	var summary struct {
+		Status           string
+		Counts           testCounts
+		ResultsTruncated bool
+	}
+	preview.Want(t, 200, &summary)
+	if summary.Status != "failed" || summary.Counts != (testCounts{4, 1, 1, 1, 1}) {
+		t.Errorf("report preview = %+v", summary)
+	}
+	for _, private := range []string{secret, file, "https://", "first try", "chatThreadId"} {
+		if strings.Contains(string(preview.Body), private) {
+			t.Errorf("preview contains private data %q", private)
+		}
+	}
+	dev.srv.Do(t, "GET", testRunsPath(dev.project)+"/"+run.ID+"/report-preview", "", nil).Want(t, 401, nil)
 	results, total := dev.results(t, run.ID, "")
 	if total != 4 || len(results) != 4 {
 		t.Fatalf("results = %+v, want 4", results)
@@ -328,4 +346,187 @@ func TestTestRunKeepsResultsAndArtifactsWithoutSecrets(t *testing.T) {
 		}
 	}
 	wantNothingLeft(t, stack, dev.srv)
+}
+
+func TestTestRunReportPreviewUsesFullCounts(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "report")
+	file := "tests/api/availability.spec.ts"
+	steps := []fake.Step{reported(protocol.Progress{Kind: "begin", Total: 100})}
+	for i := range 100 {
+		status := "passed"
+		switch {
+		case i >= 95:
+			status = "skipped"
+		case i >= 90:
+			status = "flaky"
+		case i >= 85:
+			status = "failed"
+		}
+		id := fmt.Sprintf("test-%d", i)
+		steps = append(steps, reported(protocol.Progress{Kind: "test_end", ID: id, Title: id, File: file, Status: status, Final: true}))
+	}
+	stack.ScriptRunner(t, fake.Script{Match: file, Playwright: steps})
+	run := env.launch(t, map[string]any{"files": []string{file}})
+	env.awaitRun(t, run.ID, finished)
+	var preview struct {
+		Counts testCounts
+		Status string
+	}
+	env.srv.Do(t, "GET", testRunsPath(env.project)+"/"+run.ID+"/report-preview", env.account.AccessToken, nil).Want(t, 200, &preview)
+	if preview.Counts != (testCounts{100, 85, 5, 5, 5}) {
+		t.Errorf("preview counts = %+v", preview.Counts)
+	}
+}
+
+func TestTestRunReportPreviewForEmptySkippedAndTruncated(t *testing.T) {
+	t.Parallel()
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "report")
+	for _, scenario := range []struct {
+		tag                     string
+		passed, failed, skipped int
+		truncated               bool
+	}{
+		{"@empty-report", 0, 0, 0, false},
+		{"@skipped-report", 0, 0, 2, false},
+		{"@truncated-report", 5000, 1250, 0, true},
+	} {
+		total := scenario.passed + scenario.failed + scenario.skipped
+		steps := []fake.Step{reported(protocol.Progress{Kind: "begin", Total: total})}
+		for i := range total {
+			status := "passed"
+			if i >= scenario.passed+scenario.failed {
+				status = "skipped"
+			} else if i >= scenario.passed {
+				status = "failed"
+			}
+			id := fmt.Sprintf("test-%d", i)
+			steps = append(steps, reported(protocol.Progress{Kind: "test_end", ID: id, Title: id, Status: status, Final: true}))
+		}
+		stack.ScriptRunner(t, fake.Script{Match: scenario.tag, Playwright: steps})
+		run := env.launch(t, map[string]any{"tags": []string{scenario.tag}})
+		env.awaitRun(t, run.ID, finished)
+		var preview struct {
+			Counts           testCounts
+			ResultsTruncated bool
+		}
+		env.srv.Do(t, "GET", testRunsPath(env.project)+"/"+run.ID+"/report-preview", env.account.AccessToken, nil).Want(t, 200, &preview)
+		want := testCounts{total, scenario.passed, scenario.failed, scenario.skipped, 0}
+		if preview.Counts != want || preview.ResultsTruncated != scenario.truncated {
+			t.Errorf("%s preview = %+v, want counts %+v truncated %t", scenario.tag, preview, want, scenario.truncated)
+		}
+	}
+}
+
+func TestPublicationDraftCanBeSavedAndResumed(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "draft")
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, nil)
+	var draft struct {
+		Title, Summary, Revision string
+		Reviewed                 bool
+	}
+	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)
+	if draft.Title != "Release report" || draft.Summary != "Reviewed" {
+		t.Fatalf("draft = %+v", draft)
+	}
+	if draft.Revision == "" || draft.Reviewed {
+		t.Fatalf("new draft review state = %+v", draft)
+	}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, &draft)
+	if !draft.Reviewed {
+		t.Fatal("review not recorded")
+	}
+	oldRevision := draft.Revision
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if !draft.Reviewed || draft.Revision != oldRevision {
+		t.Fatalf("unchanged save lost review = %+v", draft)
+	}
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Changed", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == oldRevision {
+		t.Fatalf("edit retained review = %+v", draft)
+	}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": oldRevision}).Want(t, 409, nil)
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Release report", "summary": "Reviewed"}).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == oldRevision {
+		t.Fatalf("reverted edit restored old review = %+v", draft)
+	}
+	member := tr.member(t, env.srv.NewAccount(t, biz.RoleQAEngineer))
+	var other struct{ Title, Summary string }
+	env.srv.Do(t, "GET", path, member.AccessToken, nil).Want(t, 200, &other)
+	if other.Title != "" || other.Summary != "" {
+		t.Fatalf("another member saw draft: %+v", other)
+	}
+	env.srv.Do(t, "GET", path, "", nil).WantError(t, 401, "AUTH_UNAUTHENTICATED")
+	env.srv.Do(t, "PUT", path, member.AccessToken, map[string]any{"title": "Private member draft"}).Want(t, 200, nil)
+	env.srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	env.srv.Do(t, "GET", path, member.AccessToken, nil).WantError(t, 404, "NOT_FOUND")
+}
+
+func TestPublicationTextReview(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "sensitive")
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct {
+		Revision, Summary string
+		Reviewed          bool
+		TextIssues        []struct {
+			Section string
+			Blocked bool
+		}
+	}
+	save := func(summary string) {
+		t.Helper()
+		env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"summary": summary}).Want(t, 200, &draft)
+	}
+	review := func(ack bool) {
+		t.Helper()
+		env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision, "acknowledgePersonalInformation": ack}).Want(t, 200, &draft)
+	}
+	save("Contact person@example.com")
+	review(false)
+	if draft.Reviewed || len(draft.TextIssues) != 1 || draft.TextIssues[0].Blocked {
+		t.Fatalf("warning review = %+v", draft)
+	}
+	review(true)
+	if !draft.Reviewed {
+		t.Fatal("acknowledged warning was not reviewed")
+	}
+	save("contains xy")
+	review(false)
+	if !draft.Reviewed {
+		t.Fatal("initial review was not recorded")
+	}
+	env.createSecret(t, "QA_SHORT", "xy").Want(t, 201, nil)
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 409, nil)
+	draft.Reviewed = false
+	draft.Summary = ""
+	env.srv.Do(t, "GET", path, env.account.AccessToken, nil).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Summary != "" {
+		t.Fatal("new secret did not invalidate review or was echoed")
+	}
+	review(true)
+	if draft.Reviewed || len(draft.TextIssues) != 1 || !draft.TextIssues[0].Blocked {
+		t.Fatalf("known secret review = %+v", draft)
+	}
+	save("No sensitive text")
+	review(false)
+	if !draft.Reviewed {
+		t.Fatal("corrected text was not reviewed")
+	}
 }

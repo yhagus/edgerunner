@@ -18,14 +18,42 @@ type Project struct {
 	Owner UserRef
 	// OwnerDeactivated tells that the account of the owner is deactivated.
 	OwnerDeactivated bool
+	SharingSettings  SharingSettings
+	ReportBranding   ReportBranding
 }
 
 // OwnershipUnresolved reports whether nobody can act as the owner, so that an
 // administrator may assign another one.
 func (p Project) OwnershipUnresolved() bool { return p.Owner.ID == "" || p.OwnerDeactivated }
 
+type ReportBranding struct{ OrganizationName, AccentColor, Footer, ConfidentialityNotice, LogoDataURL string }
+
+// AddPublicationFields adds visible branding to the disclosure check.
+func (b ReportBranding) AddPublicationFields(fields map[string]string) {
+	fields["branding.organization"] = b.OrganizationName
+	fields["branding.footer"] = b.Footer
+	fields["branding.confidentiality"] = b.ConfidentialityNotice
+}
+
+// SharingSettings governs future publication in a Project.
+type SharingSettings struct {
+	Enabled, QAEngineersMayPublish, RequirePasswords bool
+	DefaultExpiryDays, MaxExpiryDays                 int32
+	AllowPermanent, AllowEvidence, AllowDownloads    bool
+}
+
+// Valid reports whether the expiry choices obey the Project limits.
+func (s SharingSettings) Valid() bool {
+	valid := func(n int32) bool { return n == 1 || n == 7 || n == 30 || n == 90 }
+	return valid(s.DefaultExpiryDays) && valid(s.MaxExpiryDays) && s.DefaultExpiryDays <= s.MaxExpiryDays
+}
+
 // ProjectPatch lists the changes to a Project; nil fields stay as they are.
-type ProjectPatch struct{ Slug, Name, Description *string }
+type ProjectPatch struct {
+	Slug, Name, Description *string
+	SharingSettings         *SharingSettings
+	ReportBranding          *ReportBranding
+}
 
 // ProjectScope says which Projects a list is about.
 type ProjectScope string
@@ -56,6 +84,8 @@ type RelatedProject struct {
 
 // ProjectRepo stores Projects.
 type ProjectRepo interface {
+	ListManagedShares(context.Context, string, string) ([]ManagedShare, error)
+	RevokeManagedShare(context.Context, string, string, string) error
 	// Projects returns the Project with the given ID, or every Project
 	// ordered by name when id is empty.
 	Projects(ctx context.Context, id string) ([]Project, error)
@@ -127,6 +157,9 @@ func (uc ProjectUsecase) Update(ctx context.Context, id, ownerID string, patch P
 	}
 	if patch.Description != nil {
 		event.Details["description_changed"] = true
+	}
+	if patch.SharingSettings != nil {
+		event.Details["sharing_enabled"] = patch.SharingSettings.Enabled
 	}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.UpdateProject(ctx, id, ownerID, patch)

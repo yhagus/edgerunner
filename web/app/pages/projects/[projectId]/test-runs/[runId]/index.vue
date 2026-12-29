@@ -48,6 +48,12 @@ const tab = computed({
     </div>
     <template v-else>
       <TestRunHeader :run="run" :cancel="cancel" />
+      <SharingEligibility
+        :project-id="projectId"
+        :source-id="runId"
+        source="run"
+        :revision="run.status"
+      />
       <TestRunFailure v-if="run.failure" :run="run" :failure="run.failure" />
       <TestRunActivity
         v-if="isActive"
