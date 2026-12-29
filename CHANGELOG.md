@@ -1,3 +1,55 @@
+# v0.3.0
+
+#### Notable changes
+
+**Upgrade**
+* Apply database migrations 00180–00191. Public report publication and recipient access are gated to the test application environment; they are unavailable in other environments. [a9146c9](https://github.com/yhagus/edgerunner/commit/a9146c90d59975f435fd43a4814f562b067b746d), [b2c15ec](https://github.com/yhagus/edgerunner/commit/b2c15eca87fe205368acd4cf3e7d2443f1e106ff), [819e978](https://github.com/yhagus/edgerunner/commit/819e978a89688f05a9e056553b478165b1b2ebd8), [2f12289](https://github.com/yhagus/edgerunner/commit/2f122896701a3d55a35a4f1a8bde9e8f436ea2c1), [2351024](https://github.com/yhagus/edgerunner/commit/23510246a5605bb1571d8ea6d49d75692ef0538e), [89dd1fc](https://github.com/yhagus/edgerunner/commit/89dd1fcae44e036c52ff3fa90c1c80b7e3ffebd0), [a9ca83e](https://github.com/yhagus/edgerunner/commit/a9ca83e5fc70a3cb39510c268c682f09ac0eecc3), [97ea9b6](https://github.com/yhagus/edgerunner/commit/97ea9b6280fe116f71afd0cbd33b998b695b7335), [a55d2f8](https://github.com/yhagus/edgerunner/commit/a55d2f86780751e7d6d7d2202ea6d4db1daa5068), [a997172](https://github.com/yhagus/edgerunner/commit/a997172a2d7f0e2f436fab1b67eb8ecaeecfa061), [dd7646d](https://github.com/yhagus/edgerunner/commit/dd7646d109edc31dca52122bdead7a0d9dac1f84)
+
+**Report drafts and review**
+* Project owners can configure sharing; eligible users can preview Test Runs, prepare private drafts, review selections and acknowledge sensitive-content warnings. [2fef73c](https://github.com/yhagus/edgerunner/commit/2fef73cd86be42f8191e1d741889d29d7baf6466), [537787c](https://github.com/yhagus/edgerunner/commit/537787cf266e2368317b2b53e7c62b7c2e908f80), [2351024](https://github.com/yhagus/edgerunner/commit/23510246a5605bb1571d8ea6d49d75692ef0538e), [a9ca83e](https://github.com/yhagus/edgerunner/commit/a9ca83e5fc70a3cb39510c268c682f09ac0eecc3), [c53b853](https://github.com/yhagus/edgerunner/commit/c53b853c18cb70a3517db9a10a9581d0892ea796), [a55d2f8](https://github.com/yhagus/edgerunner/commit/a55d2f86780751e7d6d7d2202ea6d4db1daa5068), [a997172](https://github.com/yhagus/edgerunner/commit/a997172a2d7f0e2f436fab1b67eb8ecaeecfa061), [4ad0203](https://github.com/yhagus/edgerunner/commit/4ad020376401a8ae311f7105bc2848ef1b7160e9), [84caab3](https://github.com/yhagus/edgerunner/commit/84caab32308b7b7576b0a35c51a6b38bd686e968)
+
+**Shared reports**
+* Reviewed Test Run and QA Finding snapshots support links, expiry, passwords, branding and print presentation. Links can be managed or revoked and are withdrawn when authority or source access ends. [2fe5d72](https://github.com/yhagus/edgerunner/commit/2fe5d721f109507c7b5d39b33679fb3e78f7e4cc), [12650af](https://github.com/yhagus/edgerunner/commit/12650af90b1ddb4529432fd6a1ab0d94b19e475f), [4bfa784](https://github.com/yhagus/edgerunner/commit/4bfa784ea3d364ef9e24d7e49d2f67886265cf4e), [a9146c9](https://github.com/yhagus/edgerunner/commit/a9146c90d59975f435fd43a4814f562b067b746d), [f131505](https://github.com/yhagus/edgerunner/commit/f131505117d56ece6ff5b8cfb7558e3a414377cf), [9c4dae7](https://github.com/yhagus/edgerunner/commit/9c4dae73f53f806681bff1fd5a481f6b80bbd837), [b2c15ec](https://github.com/yhagus/edgerunner/commit/b2c15eca87fe205368acd4cf3e7d2443f1e106ff), [47f287d](https://github.com/yhagus/edgerunner/commit/47f287d2a27f24296b386e5d3cede0c160e3a597), [3b91639](https://github.com/yhagus/edgerunner/commit/3b91639d7b481c168081352f3a76bfa0e02f52ac), [360c9cc](https://github.com/yhagus/edgerunner/commit/360c9ccf003f66009ee02b69b0beafacd1d87be4), [f17fc07](https://github.com/yhagus/edgerunner/commit/f17fc079783083dff2a6e89c3652463e4765c13d), [819e978](https://github.com/yhagus/edgerunner/commit/819e978a89688f05a9e056553b478165b1b2ebd8), [b644b87](https://github.com/yhagus/edgerunner/commit/b644b87076a4779d120c6add5016598b8427c7c7), [d041ba5](https://github.com/yhagus/edgerunner/commit/d041ba516c92f0e0da6cb8600a3ba6df95ef937d), [cf7acf7](https://github.com/yhagus/edgerunner/commit/cf7acf7307c8764fb5fc06fb55edb13a55c75dbe), [2f12289](https://github.com/yhagus/edgerunner/commit/2f122896701a3d55a35a4f1a8bde9e8f436ea2c1), [fc9a0e6](https://github.com/yhagus/edgerunner/commit/fc9a0e610fa10b87521a0d8828e3e889a6beffc6), [89dd1fc](https://github.com/yhagus/edgerunner/commit/89dd1fcae44e036c52ff3fa90c1c80b7e3ffebd0), [6879f17](https://github.com/yhagus/edgerunner/commit/6879f170ffdc5d406942a6b033780b76383540cd)
+
+#### Changes
+
+* [0bda6e6](https://github.com/yhagus/edgerunner/commit/0bda6e61d353bbbe279d64b3be2ee413359322bc) docs: clarify shared report publication
+* [ca8de7c](https://github.com/yhagus/edgerunner/commit/ca8de7c9618f612424e5a4c63191e74be1fd07b9) Cover shared report withdrawal journeys
+* [2fe5d72](https://github.com/yhagus/edgerunner/commit/2fe5d721f109507c7b5d39b33679fb3e78f7e4cc) Withdraw shared reports when their authority or source ends
+* [b71a215](https://github.com/yhagus/edgerunner/commit/b71a215c2a9819576a208d15fdce2384029c34dd) Test engineer shared report management
+* [12650af](https://github.com/yhagus/edgerunner/commit/12650af90b1ddb4529432fd6a1ab0d94b19e475f) Add shared report management and revocation
+* [4bfa784](https://github.com/yhagus/edgerunner/commit/4bfa784ea3d364ef9e24d7e49d2f67886265cf4e) Verify and manage shared report passwords
+* [a9146c9](https://github.com/yhagus/edgerunner/commit/a9146c90d59975f435fd43a4814f562b067b746d) Store share link password digests with fail-closed access
+* [f131505](https://github.com/yhagus/edgerunner/commit/f131505117d56ece6ff5b8cfb7558e3a414377cf) Bind publication review to previewed branding
+* [9c4dae7](https://github.com/yhagus/edgerunner/commit/9c4dae73f53f806681bff1fd5a481f6b80bbd837) Freeze reviewed branding in shared reports
+* [b2c15ec](https://github.com/yhagus/edgerunner/commit/b2c15eca87fe205368acd4cf3e7d2443f1e106ff) Persist owner-controlled report branding fields
+* [47f287d](https://github.com/yhagus/edgerunner/commit/47f287d2a27f24296b386e5d3cede0c160e3a597) Add recipient theme and print presentation
+* [62bd224](https://github.com/yhagus/edgerunner/commit/62bd22413d74f7845289b0151959252a749ac570) Format finding publication imports
+* [3b91639](https://github.com/yhagus/edgerunner/commit/3b91639d7b481c168081352f3a76bfa0e02f52ac) Manage finding link expiry and cover permissions
+* [360c9cc](https://github.com/yhagus/edgerunner/commit/360c9ccf003f66009ee02b69b0beafacd1d87be4) Publish reviewed QA finding snapshots
+* [f17fc07](https://github.com/yhagus/edgerunner/commit/f17fc079783083dff2a6e89c3652463e4765c13d) Expose private finding publication drafts
+* [819e978](https://github.com/yhagus/edgerunner/commit/819e978a89688f05a9e056553b478165b1b2ebd8) Persist private finding publication drafts
+* [b644b87](https://github.com/yhagus/edgerunner/commit/b644b87076a4779d120c6add5016598b8427c7c7) Allow publication checks for other source types
+* [d041ba5](https://github.com/yhagus/edgerunner/commit/d041ba516c92f0e0da6cb8600a3ba6df95ef937d) Validate related run selection for finding reports
+* [cf7acf7](https://github.com/yhagus/edgerunner/commit/cf7acf7307c8764fb5fc06fb55edb13a55c75dbe) Reject stale finding environment in publication
+* [2f12289](https://github.com/yhagus/edgerunner/commit/2f122896701a3d55a35a4f1a8bde9e8f436ea2c1) Model reviewed QA finding publication snapshots
+* [2fef73c](https://github.com/yhagus/edgerunner/commit/2fef73cd86be42f8191e1d741889d29d7baf6466) Complete report template sections and coverage
+* [537787c](https://github.com/yhagus/edgerunner/commit/537787cf266e2368317b2b53e7c62b7c2e908f80) Publish reviewed Test Run result selections
+* [2351024](https://github.com/yhagus/edgerunner/commit/23510246a5605bb1571d8ea6d49d75692ef0538e) Model reviewed Test Run result selections
+* [fc9a0e6](https://github.com/yhagus/edgerunner/commit/fc9a0e610fa10b87521a0d8828e3e889a6beffc6) Publish reviewed run reports behind share links
+* [89dd1fc](https://github.com/yhagus/edgerunner/commit/89dd1fcae44e036c52ff3fa90c1c80b7e3ffebd0) Store reviewed share link snapshots
+* [a9ca83e](https://github.com/yhagus/edgerunner/commit/a9ca83e5fc70a3cb39510c268c682f09ac0eecc3) Bind publication review to acknowledged warning sections
+* [97ea9b6](https://github.com/yhagus/edgerunner/commit/97ea9b6280fe116f71afd0cbd33b998b695b7335) Require rollout gate for shared report access
+* [6879f17](https://github.com/yhagus/edgerunner/commit/6879f170ffdc5d406942a6b033780b76383540cd) Add fail-closed shared report access primitives
+* [c53b853](https://github.com/yhagus/edgerunner/commit/c53b853c18cb70a3517db9a10a9581d0892ea796) Check publication draft text before review
+* [a55d2f8](https://github.com/yhagus/edgerunner/commit/a55d2f86780751e7d6d7d2202ea6d4db1daa5068) Record draft review revisions
+* [a997172](https://github.com/yhagus/edgerunner/commit/a997172a2d7f0e2f436fab1b67eb8ecaeecfa061) Save private Test Run publication drafts
+* [4ad0203](https://github.com/yhagus/edgerunner/commit/4ad020376401a8ae311f7105bc2848ef1b7160e9) Explain sharing eligibility and expose project settings
+* [84caab3](https://github.com/yhagus/edgerunner/commit/84caab32308b7b7576b0a35c51a6b38bd686e968) Add private Test Run report preview
+* [dd7646d](https://github.com/yhagus/edgerunner/commit/dd7646d109edc31dca52122bdead7a0d9dac1f84) Persist project sharing policy
+
+**Full Changelog**: https://github.com/yhagus/edgerunner/compare/v0.2.1...v0.3.0
+
 # v0.2.1
 
 #### Notable changes
