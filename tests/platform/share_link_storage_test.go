@@ -3,6 +3,7 @@ package platform_test
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -482,5 +483,120 @@ func TestFindingShareWithdrawsWhenOriginalRunIsDeleted(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("missing finding withdrawal audit")
+	}
+}
+
+func publishFindingForLifecycle(t *testing.T, tr tracker, publisher support.Account, findingID string) (string, string) {
+	t.Helper()
+	path := findingsPath(tr.project) + "/" + findingID + "/publication-draft"
+	var draft struct{ Revision string }
+	tr.srv.Do(t, "PUT", path, publisher.AccessToken, map[string]any{"title": "Reviewed finding"}).Want(t, 200, &draft)
+	tr.srv.Do(t, "POST", path+"/review", publisher.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	var link struct{ URL, ID string }
+	tr.srv.Do(t, "POST", path+"/publish", publisher.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &link)
+	return link.ID, link.URL[strings.LastIndex(link.URL, "/")+1:]
+}
+
+func TestFindingAndProjectDeletionWithdrawOnlyAssociatedReports(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	tr := newTracker(t, srv)
+	settings := sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}
+	srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	member := tr.member(t, srv.NewAccount(t, biz.RoleQAEngineer))
+	removedFinding := tr.report(t, nil)
+	survivor := tr.report(t, map[string]any{"title": "Other finding"})
+	removedID, removedToken := publishFindingForLifecycle(t, tr, member, removedFinding.ID)
+	_, survivorToken := publishFindingForLifecycle(t, tr, tr.account, survivor.ID)
+	var otherProject project
+	srv.Do(t, "POST", "/api/v1/projects", tr.account.AccessToken, map[string]string{"slug": "other-lifecycle", "name": "Other lifecycle"}).Want(t, 201, &otherProject)
+	other := tracker{srv: srv, account: tr.account, project: otherProject}
+	srv.Do(t, "PATCH", "/api/v1/projects/"+other.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": settings}).Want(t, 200, nil)
+	other.member(t, member)
+	otherFinding := other.report(t, nil)
+	_, otherToken := publishFindingForLifecycle(t, other, member, otherFinding.ID)
+	since := support.AuditClock()
+	srv.Do(t, "DELETE", findingsPath(tr.project)+"/"+removedFinding.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	invalid := srv.Do(t, "GET", "/api/v1/shared-findings/invalid", "", nil)
+	gone := srv.Do(t, "GET", "/api/v1/shared-findings/"+removedToken, "", nil)
+	gone.Want(t, 404, nil)
+	if !bytes.Equal(gone.Body, invalid.Body) {
+		t.Fatal("deleted finding response differs")
+	}
+	srv.Do(t, "GET", "/api/v1/shared-findings/"+survivorToken, "", nil).Want(t, 200, nil)
+	srv.Do(t, "GET", "/api/v1/shared-findings/"+otherToken, "", nil).Want(t, 200, nil)
+	found := false
+	for _, e := range stack.State.AuditEvents(t, since) {
+		if e.Action == "share_link.revoke" && e.Target == removedID && strings.Contains(e.Details, "finding_deleted") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing finding deletion audit")
+	}
+	srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	srv.Do(t, "GET", "/api/v1/shared-findings/"+otherToken, "", nil).Want(t, 200, nil)
+	since = support.AuditClock()
+	srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	gone = srv.Do(t, "GET", "/api/v1/shared-findings/"+survivorToken, "", nil)
+	gone.Want(t, 404, nil)
+	if !bytes.Equal(gone.Body, invalid.Body) {
+		t.Fatal("deleted project response differs")
+	}
+	srv.Do(t, "GET", "/api/v1/shared-findings/"+otherToken, "", nil).Want(t, 200, nil)
+	found = false
+	for _, e := range stack.State.AuditEvents(t, since) {
+		if e.Action == "share_link.revoke" && strings.Contains(e.Details, "project_deleted") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing project deletion audit")
+	}
+}
+
+func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	tr := newTracker(t, srv)
+	srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	member := tr.member(t, srv.NewAccount(t, biz.RoleQAEngineer))
+	finding := tr.report(t, nil)
+	path := findingsPath(tr.project) + "/" + finding.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	srv.Do(t, "PUT", path, member.AccessToken, map[string]any{"title": "Concurrent report"}).Want(t, 200, &draft)
+	srv.Do(t, "POST", path+"/review", member.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	start := make(chan struct{})
+	published := make(chan support.Response, 1)
+	removed := make(chan support.Response, 1)
+	go func() {
+		<-start
+		published <- srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7})
+	}()
+	go func() {
+		<-start
+		removed <- srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil)
+	}()
+	close(start)
+	p, r := <-published, <-removed
+	r.Want(t, 204, nil)
+	if p.Status == 200 {
+		var link struct{ URL string }
+		if err := json.Unmarshal(p.Body, &link); err != nil {
+			t.Fatal(err)
+		}
+		token := link.URL[strings.LastIndex(link.URL, "/")+1:]
+		srv.Do(t, "GET", "/api/v1/shared-findings/"+token, "", nil).Want(t, 404, nil)
+	} else if p.Status != 403 && p.Status != 404 {
+		t.Fatalf("publication returned %d: %s", p.Status, p.Body)
+	}
+	tr.member(t, member)
+	if p.Status == 200 {
+		var link struct{ URL string }
+		if err := json.Unmarshal(p.Body, &link); err != nil {
+			t.Fatal(err)
+		}
+		token := link.URL[strings.LastIndex(link.URL, "/")+1:]
+		srv.Do(t, "GET", "/api/v1/shared-findings/"+token, "", nil).Want(t, 404, nil)
 	}
 }
