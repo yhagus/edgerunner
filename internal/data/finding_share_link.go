@@ -43,8 +43,23 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			if link.Replacement == nil || old.InternalName != link.InternalName {
 				return biz.DraftChanged
 			}
-			link.PasswordDigest, link.ExpiresAt = old.PasswordDigest, old.ExpiresAt
-			link.Replacement.Token, link.Replacement.ExpiresAt = old.ID, old.ExpiresAt
+			var previous biz.Gallery
+			if err := json.Unmarshal(old.Report, &previous); err != nil {
+				return err
+			}
+			link.Replacement.PreviousDownloads = previous.Permissions()
+			link.PasswordDigest = old.PasswordDigest
+			if link.Replacement.Renew {
+				if old.ExpiresAt == nil || old.ExpiresAt.After(link.Report.PublishedAt) {
+					return biz.DraftChanged
+				}
+				if err := recordRenewal(tx, link.ProjectID, link.PublisherID, target, link.Report.PublishedAt); err != nil {
+					return err
+				}
+			} else {
+				link.ExpiresAt = old.ExpiresAt
+			}
+			link.Replacement.Token, link.Replacement.ExpiresAt = old.ID, link.ExpiresAt
 		}
 		owner := value(p.OwnerID) == link.PublisherID
 		if !p.SharingEnabled || (p.SharingRequirePasswords && link.PasswordDigest == "") {
@@ -100,7 +115,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if err != nil {
 			return err
 		}
-		if draft.Revision != link.Revision || draft.ReviewedWarnings != link.ReviewedWarnings || draft.InternalName != link.InternalName {
+		if row.ReviewedSourceVersion != source.Version || draft.Revision != link.Revision || draft.ReviewedWarnings != link.ReviewedWarnings || draft.InternalName != link.InternalName {
 			return biz.DraftChanged
 		}
 		// Related resource grants are required whenever their details are included.
@@ -158,7 +173,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			if err := tx.Table("finding_publication_drafts").Where("audience=? AND publisher_id=? AND finding_id=?", target, link.PublisherID, link.FindingID).Updates(map[string]any{"reviewed": false, "revision": link.SnapshotID}).Error; err != nil {
 				return err
 			}
-			return tx.Table("finding_share_links").Where("snapshot_id=?", target).Updates(map[string]any{"report": report, "revision": link.Revision, "related_run_id": optional(draft.RelatedRunID)}).Error
+			return tx.Table("finding_share_links").Where("snapshot_id=?", target).Updates(map[string]any{"expires_at": link.ExpiresAt, "report": report, "revision": link.Revision, "related_run_id": optional(draft.RelatedRunID)}).Error
 		}
 		if err := tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), OriginRunID: source.TestRun.ID, Report: report, ExpiresAt: link.ExpiresAt}).Error; err != nil {
 			return err
@@ -176,7 +191,7 @@ func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now ti
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='qa_findings:read')
  AND (coalesce(l.report->>'environment','') = '' OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='target_environments:read'))
  AND (l.origin_run_id = '' OR EXISTS (SELECT 1 FROM test_runs original WHERE original.id::text=l.origin_run_id AND original.project_id=l.project_id))
- AND ((l.report->'relatedRun' IS NULL AND l.report->'screenshots' IS NULL) OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='test_runs:read'))`
+ AND ((l.report->'relatedRun' IS NULL AND l.report->'screenshots' IS NULL AND l.report->'videos' IS NULL) OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='test_runs:read'))`
 	var decisionErr error
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Raw(`SELECT * FROM finding_share_links WHERE id IN (`+query+`) FOR UPDATE`, id, now, biz.RoleQAEngineer).Scan(&row).Error; err != nil {

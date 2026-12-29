@@ -424,6 +424,8 @@ test('reviews redacted screenshot pixels before sharing', async ({
   await page.mouse.up()
   await expect(confirm).not.toBeChecked()
   await confirm.check()
+  await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+  await dialog.getByLabel('Allow PDF download').check()
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
   await dialog.getByRole('button', { name: 'Confirm review' }).click()
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -443,5 +445,8 @@ test('reviews redacted screenshot pixels before sharing', async ({
     }),
   ).toEqual([0, 0, 0, 255])
   await expect(recipient.getByText('Download screenshot')).toHaveCount(0)
+  const download = recipient.waitForEvent('download')
+  await recipient.getByRole('button', { name: 'Download PDF' }).click()
+  expect((await download).suggestedFilename()).toBe('report.pdf')
   await recipient.close()
 })

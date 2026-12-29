@@ -12,6 +12,7 @@ import (
 )
 
 type findingPublicationDraft struct {
+	ReviewedSourceVersion             int
 	EvidenceReview                    string
 	ProjectID, FindingID, PublisherID string
 	Content                           []byte
@@ -37,7 +38,7 @@ func (s *Store) FindingPublicationDraft(ctx context.Context, projectID, findingI
 	if err := json.Unmarshal(row.Content, &content); err != nil {
 		return biz.FindingPublicationDraft{}, err
 	}
-	return biz.FindingPublicationDraft{ProjectID: row.ProjectID, FindingID: row.FindingID, PublisherID: row.PublisherID, Revision: row.Revision, Reviewed: row.Reviewed, ReviewedWarnings: row.ReviewedWarnings, InternalName: content.InternalName, Title: content.Title, Description: content.Description, Environment: content.Environment, Expected: content.Expected, Actual: content.Actual, RelatedRunID: content.RelatedRunID, Steps: content.Steps}, nil
+	return biz.FindingPublicationDraft{EvidenceReview: row.EvidenceReview, ProjectID: row.ProjectID, FindingID: row.FindingID, PublisherID: row.PublisherID, Revision: row.Revision, Reviewed: row.Reviewed, ReviewedWarnings: row.ReviewedWarnings, InternalName: content.InternalName, Title: content.Title, Description: content.Description, Environment: content.Environment, Expected: content.Expected, Actual: content.Actual, RelatedRunID: content.RelatedRunID, Steps: content.Steps}, nil
 }
 
 func (s *Store) SaveFindingPublicationDraft(ctx context.Context, d biz.FindingPublicationDraft) error {
@@ -56,6 +57,6 @@ func (s *Store) ReviewFindingPublicationDraft(ctx context.Context, projectID, fi
 	if revision == "" {
 		return false, nil
 	}
-	result := s.db.WithContext(ctx).Model(&findingPublicationDraft{}).Where("project_id = ? AND finding_id = ? AND publisher_id = ? AND revision = ? AND audience = ?", projectID, findingID, publisherID, revision, biz.Audience(ctx)).Updates(map[string]any{"evidence_review": evidence, "reviewed": true, "reviewed_warnings": warnings})
+	result := s.db.WithContext(ctx).Model(&findingPublicationDraft{}).Where("project_id = ? AND finding_id = ? AND publisher_id = ? AND revision = ? AND audience = ?", projectID, findingID, publisherID, revision, biz.Audience(ctx)).Updates(map[string]any{"reviewed_source_version": gorm.Expr("(SELECT version FROM qa_findings WHERE id=? AND project_id=?)", findingID, projectID), "evidence_review": evidence, "reviewed": true, "reviewed_warnings": warnings})
 	return result.RowsAffected == 1, result.Error
 }

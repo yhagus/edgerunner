@@ -8,6 +8,7 @@ import (
 
 // FindingPublicationDraft is the Publisher's independent, reviewed copy.
 type FindingPublicationDraft struct {
+	EvidenceReview                                    string
 	RelatedRunID, InternalName, ReviewedWarnings      string
 	ProjectID, FindingID, PublisherID, Revision       string
 	Title, Description, Environment, Expected, Actual string
@@ -81,7 +82,7 @@ func AddFindingRelatedRun(report *PublishedFindingReport, finding QAFinding, dra
 // StoredFindingShareLink is private publication state.
 type StoredFindingShareLink struct {
 	Prepared                                          PreparedGallery
-	Replacement                                       *ManagedShare
+	Replacement                                       *ShareReplacement
 	ID, SnapshotID, ProjectID, FindingID, PublisherID string
 	InternalName, Revision, ReviewedWarnings          string
 	PasswordDigest                                    string

@@ -1,10 +1,24 @@
 <script setup lang="ts">
 import { unwrap } from '~/api/api-client'
 
-const props = defineProps<{ replaceId?: string; projectId: string; sourceId: string }>()
+const props = defineProps<{
+  renew?: boolean
+  replaceId?: string
+  projectId: string
+  sourceId: string
+}>()
 const emit = defineEmits<{ published: [] }>()
 const api = useApi()
-const evidence = ref<import('~/api/api-client').Schemas['ScreenshotSelection']>({})
+const evidence = ref<import('~/api/api-client').Schemas['ScreenshotSelection']>({
+  images: [],
+  videos: [],
+  reviewedVideos: [],
+  videoDownloads: false,
+  pdf: false,
+  downloads: false,
+  confirmed: false,
+})
+const recordings = ref<Record<string, string>>({})
 const previews = ref<Record<string, string>>({})
 watch(
   evidence,
@@ -115,6 +129,11 @@ async function load() {
         api.GET('/api/v1/projects/{projectId}/test-runs/{id}/report-preview', { params: { path } }),
       ),
     ])
+    if (saved.evidence) {
+      evidence.value = { ...saved.evidence, confirmed: false }
+      previews.value = {}
+      recordings.value = {}
+    }
     Object.assign(draft, {
       internalName: saved.internalName,
       title: saved.title,
@@ -238,6 +257,7 @@ async function publish() {
           evidence: evidence.value,
           replaceId: props.replaceId,
           revision: revision.value,
+          renew: props.renew,
           expiryDays: expiryDays.value,
           password: password.value,
         },
@@ -287,7 +307,10 @@ watch(open, (value) => {
 
 <template>
   <UModal v-model:open="open" title="Share Test Run" description="Private publication draft">
-    <UButton :label="replaceId ? 'Update report' : 'Share'" icon="i-lucide-share-2" />
+    <UButton
+      :label="renew ? 'Review and renew' : replaceId ? 'Update report' : 'Share'"
+      icon="i-lucide-share-2"
+    />
     <template #body>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="!loaded && !error">Loading draft…</p>
@@ -403,12 +426,28 @@ watch(open, (value) => {
           v-else-if="step === 'Evidence'"
           v-model="evidence"
           v-model:previews="previews"
+          v-model:recordings="recordings"
           :run-id="sourceId"
         />
         <div v-else-if="step === 'Access' && replaceId">
-          The private name, expiry, password and permissions stay unchanged.
+          The private name and password stay unchanged.
+          <label v-if="project.sharingSettings.allowDownloads" class="block"
+            ><input type="checkbox" v-model="evidence.pdf" /> Allow PDF download</label
+          >
+          <label v-if="renew"
+            >Renew for
+            <select v-model.number="expiryDays">
+              <option v-for="days in expiryChoices" :key="days" :value="days">
+                {{ days ? days + ' days' : 'No expiry' }}
+              </option>
+            </select>
+          </label>
+          <p v-else>The current expiry stays unchanged.</p>
         </div>
         <div v-else-if="step === 'Access'" class="space-y-3">
+          <label v-if="project.sharingSettings.allowDownloads" class="block"
+            ><input type="checkbox" v-model="evidence.pdf" /> Allow PDF download</label
+          >
           <label class="block"
             >Password <span v-if="project.sharingSettings.requirePasswords">(required)</span>
             <input
@@ -451,8 +490,10 @@ watch(open, (value) => {
             alt="Reviewed screenshot"
             class="w-full"
           />
-          <p v-if="evidence.images?.length && !evidence.confirmed">
-            Confirm the selected screenshots in Evidence before publishing.
+          <video v-for="(src, id) in recordings" :key="id" :src="src" controls class="w-full" />
+          <p v-if="evidence.pdf">PDF download enabled</p>
+          <p v-if="evidence.images.length + evidence.videos.length > 0 && !evidence.confirmed">
+            Review the selection in Evidence. Confirm or remove unavailable items before publishing.
           </p>
           <p>
             {{
@@ -477,11 +518,15 @@ watch(open, (value) => {
           </label>
           <UButton
             label="Confirm review"
-            :disabled="saving || reviewed || (!!evidence.images?.length && !evidence.confirmed)"
+            :disabled="
+              saving ||
+              reviewed ||
+              (evidence.images.length + evidence.videos.length > 0 && !evidence.confirmed)
+            "
             @click="confirmReview"
           />
           <UButton
-            :label="replaceId ? 'Republish' : 'Publish'"
+            :label="renew ? 'Republish and renew' : replaceId ? 'Republish' : 'Publish'"
             :disabled="saving || !reviewed || publishing"
             @click="publish"
           />

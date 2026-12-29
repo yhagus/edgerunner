@@ -42,8 +42,23 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			if link.Replacement == nil || old.InternalName != link.InternalName {
 				return biz.DraftChanged
 			}
-			link.PasswordDigest, link.ExpiresAt = old.PasswordDigest, old.ExpiresAt
-			link.Replacement.Token, link.Replacement.ExpiresAt = old.ID, old.ExpiresAt
+			var previous biz.Gallery
+			if err := json.Unmarshal(old.Report, &previous); err != nil {
+				return err
+			}
+			link.Replacement.PreviousDownloads = previous.Permissions()
+			link.PasswordDigest = old.PasswordDigest
+			if link.Replacement.Renew {
+				if old.ExpiresAt == nil || old.ExpiresAt.After(link.Report.PublishedAt) {
+					return biz.DraftChanged
+				}
+				if err := recordRenewal(tx, link.ProjectID, link.PublisherID, target, link.Report.PublishedAt); err != nil {
+					return err
+				}
+			} else {
+				link.ExpiresAt = old.ExpiresAt
+			}
+			link.Replacement.Token, link.Replacement.ExpiresAt = old.ID, link.ExpiresAt
 		}
 		owner := value(projectRow.OwnerID) == link.PublisherID
 		if !projectRow.SharingEnabled || (projectRow.SharingRequirePasswords && link.PasswordDigest == "") {
@@ -140,7 +155,7 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			if err := tx.Table("publication_drafts").Where("audience=? AND publisher_id=? AND test_run_id=?", target, link.PublisherID, link.TestRunID).Updates(map[string]any{"reviewed": false, "revision": link.SnapshotID}).Error; err != nil {
 				return err
 			}
-			return tx.Table("share_links").Where("snapshot_id=?", target).Updates(map[string]any{"report": report, "revision": link.Revision}).Error
+			return tx.Table("share_links").Where("snapshot_id=?", target).Updates(map[string]any{"expires_at": link.ExpiresAt, "report": report, "revision": link.Revision}).Error
 		}
 		if err := tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error; err != nil {
 			return err

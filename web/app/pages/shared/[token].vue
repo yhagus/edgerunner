@@ -42,8 +42,34 @@ async function screenshot(url: string, options: RequestInit, id: string, downloa
     galleryError.value = true
   }
 }
+const videos = ref<Record<string, string>>({})
+const published = computed(() => report.value ?? finding.value)
+let exportFile: (kind: 'video' | 'pdf', id: string, download: boolean) => Promise<void>
+onBeforeUnmount(() => {
+  for (const src of Object.values(videos.value)) URL.revokeObjectURL(src)
+})
 let downloadImage: (id: string) => void
 function loadGallery(url: string, options: RequestInit, ids: string[] = []) {
+  exportFile = async (kind, id, download) => {
+    try {
+      const response = await fetch(
+        url + '?' + kind + '=' + encodeURIComponent(id) + (download ? '&download=true' : ''),
+        options,
+      )
+      if (!response.ok) throw new Error()
+      const src = URL.createObjectURL(await response.blob())
+      if (download) {
+        const a = document.createElement('a')
+        a.href = src
+        a.download = kind === 'pdf' ? 'report.pdf' : 'recording.webm'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(src), 30000)
+      } else videos.value[id] = src
+    } catch {
+      galleryError.value = true
+    }
+  }
+  for (const id of published.value?.videos ?? []) void exportFile('video', id, false)
   downloadImage = (id) => void screenshot(url, options, id, true)
   for (const id of ids) void screenshot(url, options, id)
 }
@@ -156,7 +182,20 @@ onMounted(loadReport)
         <h1 class="text-xl font-semibold">This report is unavailable</h1>
         <p class="mt-3">Please contact the sender for an updated link.</p>
       </section>
-      <p v-if="galleryError" role="alert">A screenshot is unavailable. Contact the sender.</p>
+      <p v-if="galleryError" role="alert">A file is unavailable. Contact the sender.</p>
+      <button
+        v-if="published?.pdf"
+        class="print:hidden"
+        @click="exportFile('pdf', published.pdf, true)"
+      >
+        Download PDF
+      </button>
+      <figure v-for="(src, id) in videos" :key="id" class="mt-4 print:hidden">
+        <video controls :src="src" class="max-w-full" controlslist="nodownload" />
+        <button v-if="published?.videoDownloads" @click="exportFile('video', String(id), true)">
+          Download video
+        </button>
+      </figure>
       <figure v-for="(src, id) in gallery" :key="id" class="mt-4">
         <img :src="src" alt="Published screenshot" class="max-w-full" />
         <button

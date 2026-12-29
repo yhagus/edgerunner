@@ -662,19 +662,51 @@ func TestShareScreenshot(t *testing.T) {
 	}
 	store := stack.Artifacts(t)
 	a := put(t, store, biz.NewArtifact{Kind: biz.ArtifactScreenshot, Name: "original.png", Owner: biz.ArtifactOwner{Type: biz.TestRunArtifacts, ID: run.ID}}, original.String())
+	video := put(t, store, biz.NewArtifact{Kind: biz.ArtifactVideo, Name: "private.webm", Owner: a.Owner}, "0123456789")
 	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
 	var draft struct{ Revision string }
 	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Gallery"}).Want(t, 200, &draft)
-	body := map[string]any{"revision": draft.Revision, "evidence": map[string]any{"confirmed": true, "downloads": true, "images": []any{map[string]any{"id": a.ID, "masks": []any{map[string]int{"width": 1, "height": 1}}}}}}
+	body := map[string]any{"revision": draft.Revision, "evidence": map[string]any{"confirmed": true, "pdf": true, "videos": []string{video.ID}, "reviewedVideos": []string{video.ID}, "downloads": true, "images": []any{map[string]any{"id": a.ID, "masks": []any{map[string]int{"width": 1, "height": 1}}}}}}
 	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, body).Want(t, 200, nil)
 	body["expiryDays"] = 90
 	var result struct{ URL string }
 	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, body).Want(t, 200, &result)
 	url := "/api/v1/shared-reports/" + result.URL[strings.LastIndex(result.URL, "/")+1:]
-	var report struct{ Screenshots []string }
+	var report struct {
+		Screenshots, Videos []string
+		PDF                 string
+	}
 	env.srv.Do(t, "GET", url, "", nil).Want(t, 200, &report)
 	if len(report.Screenshots) != 1 || report.Screenshots[0] == a.ID {
 		t.Fatal("missing separate copy")
+	}
+	if len(report.Videos) != 1 || report.PDF == "" {
+		t.Fatal("missing video or PDF")
+	}
+	pdf := env.srv.Do(t, "GET", url+"?pdf="+report.PDF, "", nil)
+	pdf.Want(t, 200, nil)
+	if !bytes.HasPrefix(pdf.Body, []byte("%PDF-")) {
+		t.Fatal("invalid PDF")
+	}
+	env.srv.Do(t, "GET", url+"?video="+report.Videos[0]+"&download=true", "", nil).Want(t, 404, nil)
+	clip := env.srv.Do(t, "GET", url+"?video="+report.Videos[0], "", nil)
+	clip.Want(t, 200, nil)
+	if string(clip.Body) != "0123456789" {
+		t.Fatal("wrong recording")
+	}
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, env.srv.URL+url+"?video="+report.Videos[0], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Range", "bytes=2-5")
+	partial, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chunk, err := io.ReadAll(partial.Body)
+	partial.Body.Close()
+	if err != nil || partial.StatusCode != http.StatusPartialContent || string(chunk) != "2345" {
+		t.Fatalf("wrong range %d %q %v", partial.StatusCode, chunk, err)
 	}
 	if err := store.Delete(t.Context(), a.ID); err != nil {
 		t.Fatal(err)
@@ -695,9 +727,34 @@ func TestShareScreenshot(t *testing.T) {
 		ViewCount, DownloadCount json.Number
 	}
 	env.srv.Do(t, "GET", management, env.account.AccessToken, nil).Want(t, 200, &items)
-	if len(items) != 1 || items[0].ViewCount.String() != "1" || items[0].DownloadCount.String() != "1" {
+	if len(items) != 1 || items[0].ViewCount.String() != "1" || items[0].DownloadCount.String() != "2" {
 		t.Fatalf("unexpected activity %+v", items)
 	}
+	id := items[0].ID
+	var update struct {
+		Revision string
+		Evidence struct {
+			Images               []struct{ ID string }
+			Downloads, Confirmed bool
+		}
+	}
+	env.srv.Do(t, "GET", path+"?replaceId="+id, env.account.AccessToken, nil).Want(t, 200, &update)
+	if len(update.Evidence.Images) != 1 || update.Evidence.Images[0].ID != a.ID || !update.Evidence.Downloads || update.Evidence.Confirmed {
+		t.Fatalf("missing review selection: %+v", update)
+	}
+	if _, err := stack.OpenDB(t).ExecContext(t.Context(), "UPDATE share_links SET expires_at=now()-interval '1 day' WHERE snapshot_id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	env.srv.Do(t, "PATCH", management+"/"+id, env.account.AccessToken, map[string]any{"expiryDays": 7}).Want(t, 409, nil)
+	replacement := map[string]any{"replaceId": id, "revision": update.Revision}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, replacement).Want(t, 200, nil)
+	replacement["renew"] = true
+	replacement["expiryDays"] = 7
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, replacement).Want(t, 200, nil)
+	env.srv.Do(t, "GET", url, "", nil).Want(t, 200, nil)
+	env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0], "", nil).Want(t, 404, nil)
+	env.srv.Do(t, "GET", url+"?video="+report.Videos[0], "", nil).Want(t, 404, nil)
+	env.srv.Do(t, "GET", url+"?pdf="+report.PDF, "", nil).Want(t, 404, nil)
 	env.srv.Do(t, "POST", management+"/"+items[0].ID+"/revoke", env.account.AccessToken, map[string]any{}).Want(t, 204, nil)
 	env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0], "", nil).Want(t, 404, nil)
 	if _, err := store.Find(t.Context(), report.Screenshots[0]); err != biz.NotFound {

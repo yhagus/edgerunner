@@ -22,6 +22,7 @@ import (
 
 	"edgerunner/internal/biz"
 	"edgerunner/internal/conf"
+	"edgerunner/internal/service"
 	"edgerunner/internal/telemetry"
 )
 
@@ -67,7 +68,11 @@ type requestInfoKey struct{}
 // browser controls reject or no route matches are observed too.
 func (o Observer) http(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var complete func() error
 		if strings.HasPrefix(r.URL.Path, "/api/v1/shared-reports/") || strings.HasPrefix(r.URL.Path, "/api/v1/shared-findings/") {
+			var tracked context.Context
+			tracked, complete = service.TrackShareResponse(r.Context())
+			r = r.WithContext(tracked)
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
@@ -85,6 +90,11 @@ func (o Observer) http(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r.WithContext(ctx))
 
+		if complete != nil && rec.status == http.StatusOK && !rec.failed && r.Method == http.MethodGet {
+			if err := complete(); err != nil {
+				slog.WarnContext(ctx, "could not record shared report activity")
+			}
+		}
 		operation := info.operation
 		switch {
 		case operation != "":
@@ -174,6 +184,7 @@ type statusRecorder struct {
 	http.ResponseWriter
 	status      int
 	wroteHeader bool
+	failed      bool
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
@@ -185,7 +196,11 @@ func (r *statusRecorder) WriteHeader(code int) {
 
 func (r *statusRecorder) Write(b []byte) (int, error) {
 	r.wroteHeader = true
-	return r.ResponseWriter.Write(b)
+	n, err := r.ResponseWriter.Write(b)
+	if err != nil || n != len(b) {
+		r.failed = true
+	}
+	return n, err
 }
 
 // Hijack implements http.Hijacker, which WebSocket libraries look for. The

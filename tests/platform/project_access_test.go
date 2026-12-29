@@ -195,13 +195,16 @@ func TestEveryProjectOperationChecksAccess(t *testing.T) {
 				t.Errorf("RPC as an outsider = %v, want NotFound", got)
 			}
 			permission := op.access.GetPermission()
-			mayInspect := strings.HasSuffix(permission, ":read") && permission != "chat_threads:read"
+			// Only Publishers and the Project Owner can manage Share Links, even when
+			// an administrator can inspect the underlying Project.
+			shareManagement := op.name == "/api.project.v1.ProjectService/ListSharedReports" || op.name == "/api.project.v1.ProjectService/RevokeSharedReport"
+			mayInspect := !shareManagement && strings.HasSuffix(permission, ":read") && permission != "chat_threads:read"
 			if got := call(admin); (got == codes.PermissionDenied) == mayInspect {
 				t.Errorf("RPC with %s as an administrator = %v, want it permitted: %t", permission, got, mayInspect)
 			}
 			forOwner := op.access.GetOwnerOnly() || slices.Contains(ownerGrants, permission)
 			// Recovery is for administrators, invited or not.
-			for name, refused := range map[string]bool{"engineer": forOwner || op.access.GetRecovery(), "administrator": forOwner} {
+			for name, refused := range map[string]bool{"engineer": forOwner || op.access.GetRecovery(), "administrator": forOwner || shareManagement} {
 				member := map[string]support.Account{"engineer": engineer, "administrator": invitedAdmin}[name]
 				if got := call(member); (got == codes.PermissionDenied) != refused {
 					t.Errorf("RPC with %s as an invited %s = %v, want it refused: %t", permission, name, got, refused)

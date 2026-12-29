@@ -153,19 +153,21 @@ async function copy(url: string) {
       </details>
       <div v-if="item.owned && item.url && item.status !== 'revoked'" class="flex flex-wrap gap-3">
         <TestRunPublicationDraft
-          v-if="item.sourceType === 'test_run' && item.status === 'active'"
+          v-if="item.sourceType === 'test_run'"
           :project-id="project.id"
           :source-id="item.sourceId"
           :replace-id="item.id"
+          :renew="item.status === 'expired'"
           @published="refresh()"
         />
-        <template v-else-if="item.sourceType === 'finding' && item.status === 'active'">
+        <template v-else-if="item.sourceType === 'finding'">
           <QaFindingPublicationDraft
             v-if="findings[item.sourceId]"
             :finding="findings[item.sourceId]!"
             :project-id="project.id"
             :source-id="item.sourceId"
             :replace-id="item.id"
+            :renew="item.status === 'expired'"
             @published="refresh()"
           />
           <button v-else type="button" @click="openFinding(item.sourceId)">

@@ -11,17 +11,25 @@ import (
 	"io"
 	"slices"
 
+	"github.com/google/uuid"
+
 	v1 "edgerunner/api/project/v1"
 	"edgerunner/internal/biz"
 )
 
 func evidenceReview(e *v1.ScreenshotSelection, branding *v1.ReportBranding) (string, error) {
-	if len(e.GetImages()) == 0 {
+	if branding == nil {
+		branding = &v1.ReportBranding{}
+	}
+	if len(e.GetVideos()) > 0 && (!e.Confirmed || !slices.Equal(e.Videos, e.ReviewedVideos) || len(e.Videos) > 5) {
+		return "", biz.DraftChanged
+	}
+	if len(e.GetImages()) == 0 && len(e.GetVideos()) == 0 && !e.GetPdf() {
 		if branding.GetOrganizationName() == "" && branding.GetAccentColor() == "" && branding.GetFooter() == "" && branding.GetConfidentialityNotice() == "" && branding.GetLogoDataUrl() == "" {
 			return "", nil
 		}
 		e = nil
-	} else if !e.Confirmed || len(e.Images) > 20 {
+	} else if len(e.Images) > 0 && (!e.Confirmed || len(e.Images) > 20) {
 		return "", biz.DraftChanged
 	}
 	data, err := json.Marshal(struct {
@@ -36,13 +44,34 @@ func prepareGallery(ctx context.Context, store *biz.ArtifactStore, runID, owner 
 	policy := project.SharingSettings
 	review, err := evidenceReview(selection, brandingView(project.ReportBranding))
 	out.Review = review
-	if err != nil || len(selection.GetImages()) == 0 {
+	if err != nil || selection == nil {
 		return out, err
 	}
-	if !policy.AllowEvidence || selection.Downloads && !policy.AllowDownloads {
+	if !policy.AllowEvidence && (len(selection.Images)+len(selection.Videos) > 0) || (selection.Downloads || selection.VideoDownloads || selection.Pdf) && !policy.AllowDownloads {
 		return out, biz.Forbidden
 	}
-	out.ScreenshotDownloads = selection.Downloads
+	if selection.Pdf {
+		out.PDF = uuid.NewString()
+	}
+	out.ScreenshotDownloads = selection.Downloads && len(selection.Images) > 0
+	out.VideoDownloads = selection.VideoDownloads && len(selection.Videos) > 0
+	for _, id := range selection.Videos {
+		a, err := store.Find(ctx, id)
+		if err != nil || a.Kind != biz.ArtifactVideo || a.Owner.Type != biz.TestRunArtifacts || a.Owner.ID != runID {
+			return out, biz.DraftChanged
+		}
+		_, file, err := store.Open(ctx, a.ID, a.Name)
+		if err != nil {
+			return out, biz.DraftChanged
+		}
+		recording, err := store.Put(ctx, biz.NewArtifact{Kind: biz.ArtifactVideo, Name: "recording.webm", Owner: biz.ArtifactOwner{Type: "shared_report", ID: owner}}, file)
+		file.Close()
+		if err != nil {
+			return out, err
+		}
+		out.Videos = append(out.Videos, recording.ID)
+		out.Originals = append(out.Originals, a.ID)
+	}
 	for _, item := range selection.Images {
 		a, err := store.Find(ctx, item.GetId())
 		if err != nil || a.Kind != biz.ArtifactScreenshot || a.Owner.Type != biz.TestRunArtifacts || a.Owner.ID != runID || a.Size > 32<<20 {
@@ -112,7 +141,27 @@ func readScreenshot(ctx context.Context, store *biz.ArtifactStore, g biz.Gallery
 }
 
 func discardGallery(ctx context.Context, store *biz.ArtifactStore, g biz.PreparedGallery) {
-	for _, id := range g.Screenshots {
+	for _, id := range g.Files() {
 		_ = store.Delete(ctx, id)
 	}
+}
+
+func previousEvidence(review string) *v1.ScreenshotSelection {
+	var saved struct{ Evidence *v1.ScreenshotSelection }
+	if review == "" || json.Unmarshal([]byte(review), &saved) != nil || saved.Evidence == nil {
+		return nil
+	}
+	saved.Evidence.Confirmed = false
+	saved.Evidence.ReviewedVideos = nil
+	return saved.Evidence
+}
+
+func auditDownloadPermission(ctx context.Context, auth *biz.AuthUsecase, previous, current biz.DownloadPermissions, projectID, id, target string) {
+	if previous == current {
+		return
+	}
+	if target != "" {
+		id = target
+	}
+	auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.download_change", TargetType: "share_link", TargetID: id, Details: map[string]any{"project_id": projectID, "screenshots": current.Screenshots, "videos": current.Videos, "pdf": current.PDF}}, nil)
 }

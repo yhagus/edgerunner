@@ -6258,6 +6258,18 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "video",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "pdf",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -6300,6 +6312,18 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "video",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "pdf",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -7161,6 +7185,9 @@
     "QaFindingServicePublishFindingReportBody": {
       "type": "object",
       "properties": {
+        "renew": {
+          "type": "boolean"
+        },
         "revision": {
           "type": "string"
         },
@@ -7580,6 +7607,9 @@
     "TestRunServicePublishTestRunReportBody": {
       "type": "object",
       "properties": {
+        "renew": {
+          "type": "boolean"
+        },
         "revision": {
           "type": "string"
         },
@@ -8804,6 +8834,9 @@
     "v1FindingPublicationDraft": {
       "type": "object",
       "properties": {
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
+        },
         "internalName": {
           "type": "string"
         },
@@ -10926,6 +10959,24 @@
         },
         "downloads": {
           "type": "boolean"
+        },
+        "videos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reviewedVideos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "videoDownloads": {
+          "type": "boolean"
+        },
+        "pdf": {
+          "type": "boolean"
         }
       }
     },
@@ -11013,6 +11064,18 @@
         "content": {
           "type": "string",
           "format": "byte"
+        },
+        "videos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "videoDownloads": {
+          "type": "boolean"
+        },
+        "pdf": {
+          "type": "string"
         },
         "title": {
           "type": "string"
@@ -11156,6 +11219,18 @@
         "content": {
           "type": "string",
           "format": "byte"
+        },
+        "videos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "videoDownloads": {
+          "type": "boolean"
+        },
+        "pdf": {
+          "type": "string"
         },
         "title": {
           "type": "string"
@@ -11544,6 +11619,9 @@
     "v1TestRunPublicationDraft": {
       "type": "object",
       "properties": {
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
+        },
         "internalName": {
           "type": "string"
         },

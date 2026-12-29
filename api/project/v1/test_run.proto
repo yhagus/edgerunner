@@ -131,11 +131,17 @@ message GetSharedTestRunReportRequest {
   string token = 1;
   string image = 2;
   bool download = 3;
+  string video = 4;
+  string pdf = 5;
 }
 message ScreenshotSelection {
   repeated Screenshot images = 1;
   bool confirmed = 2;
   bool downloads = 3;
+  repeated string videos = 4;
+  repeated string reviewed_videos = 5;
+  bool video_downloads = 6;
+  bool pdf = 7;
 }
 message Screenshot {
   string id = 1;
@@ -151,6 +157,9 @@ message SharedTestRunReport {
   repeated string screenshots = 40;
   bool screenshot_downloads = 41;
   bytes content = 42;
+  repeated string videos = 43;
+  bool video_downloads = 44;
+  string pdf = 45;
   string title = 1;
   string summary = 2;
   string limitations = 3;
@@ -177,6 +186,7 @@ message ReviewedTestResult { string id = 1; string title = 2; string failure = 3
 message SharedTestResult { string title = 1; string status = 2; string failure = 3; }
 
 message PublishTestRunReportRequest {
+  bool renew = 8;
   string project_id = 1;
   string id = 2;
   string revision = 3;
@@ -201,6 +211,7 @@ message ChangeShareLinkExpiryResponse {
 }
 
 message TestRunPublicationDraft {
+  ScreenshotSelection evidence = 31;
   string internal_name = 1;
   string title = 2;
   string summary = 3;

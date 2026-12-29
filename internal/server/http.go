@@ -79,6 +79,9 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // encodeResponse writes value with the status successStatus gives its
 // operation.
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
+	if service.WriteDerivative(w, r) {
+		return nil
+	}
 	msg := value.(proto.Message)
 	fields := msg.ProtoReflect().Descriptor().Fields()
 	status := successStatus(r, fields.Len() == 0)

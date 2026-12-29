@@ -26,7 +26,7 @@ type TestRunService struct {
 	Drafts   biz.PublicationDraftRepo
 	Shares   interface {
 		CreateShareLink(context.Context, biz.StoredShareLink, *biz.SecretCipher) error
-		RecordShareDownload(context.Context, string, string, bool) error
+		shareActivityStore
 		RecipientShareLink(context.Context, string, time.Time, bool) (biz.StoredShareLink, error)
 		ChangeShareLinkExpiry(context.Context, string, string, string, *int32, *string, time.Time) (*time.Time, error)
 	}
@@ -274,7 +274,7 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 	_, access := CurrentProject(ctx)
 	now := time.Now().UTC()
 	expires, ok := biz.ShareExpiry(projects[0].SharingSettings, in.ExpiryDays, access.Relationship == biz.ProjectOwner, now)
-	if !ok && in.ReplaceId == "" {
+	if !ok && (in.ReplaceId == "" || in.Renew) {
 		return nil, biz.Forbidden
 	}
 	report, ok := biz.NewPublishedTestRunReport(run, draft, in.Revision, now)
@@ -303,7 +303,7 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 		return nil, err
 	}
 	id := base64.RawURLEncoding.EncodeToString(token[:])
-	link := biz.StoredShareLink{Replacement: &biz.ManagedShare{}, ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
+	link := biz.StoredShareLink{Replacement: &biz.ShareReplacement{Renew: in.Renew}, ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
 	link.Prepared, err = prepareGallery(ctx, s.Runs.Artifacts, run.ID, link.SnapshotID, in.Evidence, projects[0])
 	if err != nil {
 		discardGallery(ctx, s.Runs.Artifacts, link.Prepared)
@@ -313,13 +313,7 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 		discardGallery(ctx, s.Runs.Artifacts, link.Prepared)
 		return nil, err
 	}
-	if link.Prepared.ScreenshotDownloads {
-		target := link.SnapshotID
-		if in.ReplaceId != "" {
-			target = in.ReplaceId
-		}
-		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.download_change", TargetType: "share_link", TargetID: target, Details: map[string]any{"project_id": in.ProjectId, "screenshots": true}}, nil)
-	}
+	auditDownloadPermission(ctx, s.Auth, link.Replacement.PreviousDownloads, link.Prepared.Permissions(), link.ProjectID, link.SnapshotID, in.ReplaceId)
 	if in.ReplaceId != "" {
 		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.republish", TargetType: "share_link", TargetID: in.ReplaceId, Details: map[string]any{"project_id": in.ProjectId}}, nil)
 		return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + link.Replacement.Token, Id: in.ReplaceId, ExpiresAt: optionalTime(link.Replacement.ExpiresAt)}, nil
@@ -358,14 +352,14 @@ func (s *TestRunService) ChangeShareLinkExpiry(ctx context.Context, in *v1.Chang
 
 // GetSharedTestRunReport exposes only the current, allowlisted Snapshot.
 func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetSharedTestRunReportRequest) (*v1.SharedTestRunReport, error) {
-	if !s.PublicReportsEnabled {
+	if !s.PublicReportsEnabled || (in.Download && in.Image == "" && in.Video == "" && in.Pdf == "") {
 		return nil, biz.NotFound
 	}
 	if request, ok := khttp.RequestFromServerContext(ctx); ok {
 		raw, _ := base64.StdEncoding.DecodeString(request.Header.Get("X-Share-Password"))
 		ctx = biz.WithSharePassword(ctx, string(raw))
 	}
-	link, err := s.Shares.RecipientShareLink(ctx, in.Token, time.Now().UTC(), in.Image == "")
+	link, err := s.Shares.RecipientShareLink(ctx, in.Token, time.Now().UTC(), false)
 	if err == biz.Unauthenticated {
 		return nil, err
 	}
@@ -377,19 +371,29 @@ func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetS
 	for _, result := range r.Results {
 		results = append(results, &v1.SharedTestResult{Title: result.Title, Status: result.Status, Failure: result.Failure})
 	}
+	if in.Video != "" || in.Pdf != "" {
+		if err := serveDerivative(ctx, s.Runs.Artifacts, r.Gallery, in, func() ([]byte, error) {
+			return reportPDF(ctx, s.Runs.Artifacts, r.Gallery, r.Branding, r.Title, r.PublishedAt, runLines(r))
+		}); err != nil {
+			return nil, err
+		}
+		if in.Download || in.Pdf != "" {
+			recordShareActivity(ctx, s.Shares, in.Token, true, false)
+		}
+		return &v1.SharedTestRunReport{}, nil
+	}
 	if in.Image != "" {
 		content, err := readScreenshot(ctx, s.Runs.Artifacts, r.Gallery, in)
 		if err != nil {
 			return nil, err
 		}
 		if in.Download {
-			if err := s.Shares.RecordShareDownload(ctx, in.Token, in.Image, false); err != nil {
-				return nil, err
-			}
+			recordShareActivity(ctx, s.Shares, in.Token, true, false)
 		}
 		return &v1.SharedTestRunReport{Content: content}, nil
 	}
-	return &v1.SharedTestRunReport{Screenshots: r.Screenshots, ScreenshotDownloads: r.ScreenshotDownloads, Branding: brandingView(r.Branding), Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
+	recordShareActivity(ctx, s.Shares, in.Token, false, false)
+	return &v1.SharedTestRunReport{Videos: r.Videos, VideoDownloads: r.VideoDownloads, Pdf: r.PDF, Screenshots: r.Screenshots, ScreenshotDownloads: r.ScreenshotDownloads, Branding: brandingView(r.Branding), Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
 }
 
 // Do not echo blocked text in API responses, even to the publisher.
@@ -447,7 +451,7 @@ func publicationDraftView(draft biz.PublicationDraft) *v1.TestRunPublicationDraf
 	for _, result := range results {
 		reviewed = append(reviewed, &v1.ReviewedTestResult{Id: result.ID, Title: result.Title, Failure: result.Failure})
 	}
-	return &v1.TestRunPublicationDraft{QaNotes: draft.QANotes, HiddenSections: hidden, Template: draft.Template, ShowResults: draft.ShowResults, ShowFailures: draft.ShowFailures, Results: reviewed, InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
+	return &v1.TestRunPublicationDraft{Evidence: previousEvidence(draft.EvidenceReview), QaNotes: draft.QANotes, HiddenSections: hidden, Template: draft.Template, ShowResults: draft.ShowResults, ShowFailures: draft.ShowFailures, Results: reviewed, InternalName: draft.InternalName, Title: draft.Title, Summary: draft.Summary, Limitations: draft.Limitations, Recommendation: draft.Recommendation, Revision: draft.Revision, Reviewed: draft.Reviewed}
 }
 
 // GetTestRunReportPreview returns only facts suitable for the report summary.
