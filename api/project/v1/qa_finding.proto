@@ -226,6 +226,7 @@ message ListQaFindingsResponse {
 message GetQaFindingRequest {
   string project_id = 1;
   string id = 2;
+  string replace_id = 30;
 }
 message CreateQaFindingRequest {
   string project_id = 1;
@@ -325,6 +326,7 @@ message SaveFindingPublicationDraftRequest {
   string expected = 8;
   string actual = 9;
   string related_run_id = 10;
+  string replace_id = 30;
 }
 message ReviewFindingPublicationDraftRequest {
   string project_id = 1;
@@ -332,6 +334,8 @@ message ReviewFindingPublicationDraftRequest {
   string revision = 3;
   bool acknowledge_personal_information = 4;
   ReportBranding branding = 5;
+  string replace_id = 6;
+  ScreenshotSelection evidence = 7;
 }
 
 message PublishFindingReportRequest {
@@ -340,6 +344,8 @@ message PublishFindingReportRequest {
   string revision = 3;
   int32 expiry_days = 4;
   string password = 5;
+  string replace_id = 6;
+  ScreenshotSelection evidence = 7;
 }
 message SharedFindingRunSummary {
   string status = 1;
@@ -347,6 +353,9 @@ message SharedFindingRunSummary {
   double duration_ms = 3;
 }
 message SharedFindingReport {
+  repeated string screenshots = 40;
+  bool screenshot_downloads = 41;
+  bytes content = 42;
   string title = 1;
   string severity = 2;
   string status = 3;

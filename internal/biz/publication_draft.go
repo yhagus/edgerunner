@@ -9,6 +9,7 @@ import (
 
 // PublicationDraft contains only the Publisher's editable report text.
 type PublicationDraft struct {
+	EvidenceReview                                            string
 	ProjectID, TestRunID, PublisherID                         string
 	InternalName, Title, Summary, Limitations, Recommendation string
 	Revision, ReviewedWarnings                                string
@@ -20,7 +21,7 @@ type PublicationDraft struct {
 type PublicationDraftRepo interface {
 	PublicationDraft(context.Context, string, string, string) (PublicationDraft, error)
 	SavePublicationDraft(context.Context, PublicationDraft) error
-	ReviewPublicationDraft(context.Context, string, string, string, string, string) (bool, error)
+	ReviewPublicationDraft(context.Context, string, string, string, string, string, string) (bool, error)
 }
 
 // PublicationWarnings identifies warning sections without retaining sensitive text.
@@ -76,3 +77,10 @@ func (d PublicationDraft) PublicationFields() map[string]string {
 	}
 	return fields
 }
+
+type audienceKey struct{}
+
+func WithAudience(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, audienceKey{}, id)
+}
+func Audience(ctx context.Context) string { id, _ := ctx.Value(audienceKey{}).(string); return id }

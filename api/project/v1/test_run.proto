@@ -127,8 +127,30 @@ service TestRunService {
   }
 }
 
-message GetSharedTestRunReportRequest { string token = 1; }
+message GetSharedTestRunReportRequest {
+  string token = 1;
+  string image = 2;
+  bool download = 3;
+}
+message ScreenshotSelection {
+  repeated Screenshot images = 1;
+  bool confirmed = 2;
+  bool downloads = 3;
+}
+message Screenshot {
+  string id = 1;
+  repeated ScreenshotMask masks = 2;
+}
+message ScreenshotMask {
+  int32 x = 1;
+  int32 y = 2;
+  int32 width = 3;
+  int32 height = 4;
+}
 message SharedTestRunReport {
+  repeated string screenshots = 40;
+  bool screenshot_downloads = 41;
+  bytes content = 42;
   string title = 1;
   string summary = 2;
   string limitations = 3;
@@ -160,6 +182,8 @@ message PublishTestRunReportRequest {
   string revision = 3;
   int32 expiry_days = 4;
   string password = 5;
+  string replace_id = 6;
+  ScreenshotSelection evidence = 7;
 }
 message PublishTestRunReportResponse {
   string url = 1;
@@ -202,6 +226,8 @@ message ReviewTestRunPublicationDraftRequest {
   string revision = 3;
   bool acknowledge_personal_information = 4;
   ReportBranding branding = 5;
+  string replace_id = 6;
+  ScreenshotSelection evidence = 7;
 }
 message SaveTestRunPublicationDraftRequest {
   string project_id = 1;
@@ -217,6 +243,7 @@ message SaveTestRunPublicationDraftRequest {
   repeated ReviewedTestResult results = 11;
   string qa_notes = 12;
   repeated string hidden_sections = 13;
+  string replace_id = 30;
 }
 
 message TestRunReportPreview {
@@ -438,6 +465,7 @@ message ListTestRunsResponse {
 message GetTestRunRequest {
   string project_id = 1;
   string id = 2;
+  string replace_id = 30;
 }
 message CancelTestRunRequest {
   string project_id = 1;

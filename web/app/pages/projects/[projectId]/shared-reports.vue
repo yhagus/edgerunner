@@ -8,6 +8,15 @@ definePageMeta({
 })
 const project = useProject()
 const api = useApi()
+const { readFinding } = useQaFindings()
+const findings = ref<Record<string, QaFinding>>({})
+async function openFinding(id: string) {
+  try {
+    findings.value[id] = await readFinding(id)
+  } catch (cause) {
+    actionError.value = cause
+  }
+}
 const search = ref('')
 const state = ref('all')
 const actionError = ref<unknown>()
@@ -131,7 +140,38 @@ async function copy(url: string) {
           {{ item.lastViewedAt ? new Date(item.lastViewedAt).toLocaleString() : '—' }}</span
         >
       </p>
+      <p>Downloads: {{ item.downloadCount || 0 }}</p>
+      <details>
+        <summary class="cursor-pointer">Management history</summary>
+        <ol class="space-y-1 text-sm">
+          <li v-for="(event, index) in item.history" :key="index">
+            {{ new Date(event.occurredAt).toLocaleString() }} · {{ event.actor }} ·
+            {{ event.action.replace('share_link.', '').replaceAll('_', ' ') }}
+            <span v-if="event.cause">({{ event.cause.replaceAll('_', ' ') }})</span>
+          </li>
+        </ol>
+      </details>
       <div v-if="item.owned && item.url && item.status !== 'revoked'" class="flex flex-wrap gap-3">
+        <TestRunPublicationDraft
+          v-if="item.sourceType === 'test_run' && item.status === 'active'"
+          :project-id="project.id"
+          :source-id="item.sourceId"
+          :replace-id="item.id"
+          @published="refresh()"
+        />
+        <template v-else-if="item.sourceType === 'finding' && item.status === 'active'">
+          <QaFindingPublicationDraft
+            v-if="findings[item.sourceId]"
+            :finding="findings[item.sourceId]!"
+            :project-id="project.id"
+            :source-id="item.sourceId"
+            :replace-id="item.id"
+            @published="refresh()"
+          />
+          <button v-else type="button" @click="openFinding(item.sourceId)">
+            Load finding for update
+          </button>
+        </template>
         <a :href="item.url" target="_blank" rel="noopener noreferrer">Open report</a>
         <button type="button" @click="copy(item.url)">Copy link</button>
         <label

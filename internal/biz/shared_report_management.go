@@ -6,6 +6,12 @@ import "time"
 type ManagedShare struct {
 	ID, Token, SourceType, SourceID, Title, InternalName, PublisherID, Publisher string
 	ExpiresAt, FirstViewedAt, LastViewedAt                                       *time.Time
-	ViewCount                                                                    int64
+	History                                                                      []ShareEvent
+	DownloadCount, ViewCount                                                     int64
 	Revoked                                                                      bool
+}
+
+type ShareEvent struct {
+	TargetID, Action, Actor, Cause string
+	OccurredAt                     time.Time
 }

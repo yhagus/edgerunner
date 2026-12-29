@@ -4,6 +4,8 @@ import "time"
 
 // StoredShareLink is a private record and is not a recipient response.
 type StoredShareLink struct {
+	Prepared                                          PreparedGallery
+	Replacement                                       *ManagedShare
 	ID, SnapshotID, ProjectID, TestRunID, PublisherID string
 	InternalName, Revision, ReviewedWarnings          string
 	PasswordDigest                                    string

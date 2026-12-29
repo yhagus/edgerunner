@@ -953,6 +953,8 @@ type SharedReport struct {
 	LastViewedAt  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_viewed_at,json=lastViewedAt,proto3" json:"last_viewed_at,omitempty"`
 	Url           string                 `protobuf:"bytes,12,opt,name=url,proto3" json:"url,omitempty"`
 	Owned         bool                   `protobuf:"varint,13,opt,name=owned,proto3" json:"owned,omitempty"`
+	History       []*ShareEvent          `protobuf:"bytes,14,rep,name=history,proto3" json:"history,omitempty"`
+	DownloadCount int64                  `protobuf:"varint,15,opt,name=download_count,json=downloadCount,proto3" json:"download_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1078,6 +1080,88 @@ func (x *SharedReport) GetOwned() bool {
 	return false
 }
 
+func (x *SharedReport) GetHistory() []*ShareEvent {
+	if x != nil {
+		return x.History
+	}
+	return nil
+}
+
+func (x *SharedReport) GetDownloadCount() int64 {
+	if x != nil {
+		return x.DownloadCount
+	}
+	return 0
+}
+
+type ShareEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Action        string                 `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	Actor         string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Cause         string                 `protobuf:"bytes,4,opt,name=cause,proto3" json:"cause,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareEvent) Reset() {
+	*x = ShareEvent{}
+	mi := &file_api_project_v1_project_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareEvent) ProtoMessage() {}
+
+func (x *ShareEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_project_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareEvent.ProtoReflect.Descriptor instead.
+func (*ShareEvent) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ShareEvent) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ShareEvent) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *ShareEvent) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *ShareEvent) GetCause() string {
+	if x != nil {
+		return x.Cause
+	}
+	return ""
+}
+
 type RevokeSharedReportRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1088,7 +1172,7 @@ type RevokeSharedReportRequest struct {
 
 func (x *RevokeSharedReportRequest) Reset() {
 	*x = RevokeSharedReportRequest{}
-	mi := &file_api_project_v1_project_proto_msgTypes[15]
+	mi := &file_api_project_v1_project_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1100,7 +1184,7 @@ func (x *RevokeSharedReportRequest) String() string {
 func (*RevokeSharedReportRequest) ProtoMessage() {}
 
 func (x *RevokeSharedReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[15]
+	mi := &file_api_project_v1_project_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1113,7 +1197,7 @@ func (x *RevokeSharedReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSharedReportRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSharedReportRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RevokeSharedReportRequest) GetId() string {
@@ -1138,7 +1222,7 @@ type RevokeSharedReportResponse struct {
 
 func (x *RevokeSharedReportResponse) Reset() {
 	*x = RevokeSharedReportResponse{}
-	mi := &file_api_project_v1_project_proto_msgTypes[16]
+	mi := &file_api_project_v1_project_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1234,7 @@ func (x *RevokeSharedReportResponse) String() string {
 func (*RevokeSharedReportResponse) ProtoMessage() {}
 
 func (x *RevokeSharedReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_project_proto_msgTypes[16]
+	mi := &file_api_project_v1_project_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1247,7 @@ func (x *RevokeSharedReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSharedReportResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSharedReportResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_project_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_project_proto_rawDescGZIP(), []int{17}
 }
 
 var File_api_project_v1_project_proto protoreflect.FileDescriptor
@@ -1242,7 +1326,7 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	"\x18ListSharedReportsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"O\n" +
 	"\x19ListSharedReportsResponse\x122\n" +
-	"\x05items\x18\x01 \x03(\v2\x1c.api.project.v1.SharedReportR\x05items\"\xd5\x03\n" +
+	"\x05items\x18\x01 \x03(\v2\x1c.api.project.v1.SharedReportR\x05items\"\xb2\x04\n" +
 	"\fSharedReport\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vsource_type\x18\x02 \x01(\tR\n" +
@@ -1260,7 +1344,16 @@ const file_api_project_v1_project_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\rfirstViewedAt\x12@\n" +
 	"\x0elast_viewed_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\flastViewedAt\x12\x10\n" +
 	"\x03url\x18\f \x01(\tR\x03url\x12\x14\n" +
-	"\x05owned\x18\r \x01(\bR\x05owned\"F\n" +
+	"\x05owned\x18\r \x01(\bR\x05owned\x124\n" +
+	"\ahistory\x18\x0e \x03(\v2\x1a.api.project.v1.ShareEventR\ahistory\x12%\n" +
+	"\x0edownload_count\x18\x0f \x01(\x03R\rdownloadCount\"\x8d\x01\n" +
+	"\n" +
+	"ShareEvent\x12\x16\n" +
+	"\x06action\x18\x01 \x01(\tR\x06action\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\x12;\n" +
+	"\voccurred_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x14\n" +
+	"\x05cause\x18\x04 \x01(\tR\x05cause\"F\n" +
 	"\x19RevokeSharedReportRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bshare_id\x18\x02 \x01(\tR\ashareId\"\x1c\n" +
@@ -1287,7 +1380,7 @@ func file_api_project_v1_project_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_project_proto_rawDescData
 }
 
-var file_api_project_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_project_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_api_project_v1_project_proto_goTypes = []any{
 	(*ProjectView)(nil),                // 0: api.project.v1.ProjectView
 	(*ReportBranding)(nil),             // 1: api.project.v1.ReportBranding
@@ -1304,15 +1397,16 @@ var file_api_project_v1_project_proto_goTypes = []any{
 	(*ListSharedReportsRequest)(nil),   // 12: api.project.v1.ListSharedReportsRequest
 	(*ListSharedReportsResponse)(nil),  // 13: api.project.v1.ListSharedReportsResponse
 	(*SharedReport)(nil),               // 14: api.project.v1.SharedReport
-	(*RevokeSharedReportRequest)(nil),  // 15: api.project.v1.RevokeSharedReportRequest
-	(*RevokeSharedReportResponse)(nil), // 16: api.project.v1.RevokeSharedReportResponse
-	(*timestamppb.Timestamp)(nil),      // 17: google.protobuf.Timestamp
-	(*v1.UserRef)(nil),                 // 18: api.common.v1.UserRef
+	(*ShareEvent)(nil),                 // 15: api.project.v1.ShareEvent
+	(*RevokeSharedReportRequest)(nil),  // 16: api.project.v1.RevokeSharedReportRequest
+	(*RevokeSharedReportResponse)(nil), // 17: api.project.v1.RevokeSharedReportResponse
+	(*timestamppb.Timestamp)(nil),      // 18: google.protobuf.Timestamp
+	(*v1.UserRef)(nil),                 // 19: api.common.v1.UserRef
 }
 var file_api_project_v1_project_proto_depIdxs = []int32{
-	17, // 0: api.project.v1.ProjectView.created_at:type_name -> google.protobuf.Timestamp
-	17, // 1: api.project.v1.ProjectView.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 2: api.project.v1.ProjectView.owner:type_name -> api.common.v1.UserRef
+	18, // 0: api.project.v1.ProjectView.created_at:type_name -> google.protobuf.Timestamp
+	18, // 1: api.project.v1.ProjectView.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 2: api.project.v1.ProjectView.owner:type_name -> api.common.v1.UserRef
 	4,  // 3: api.project.v1.ProjectView.access:type_name -> api.project.v1.ProjectAccess
 	2,  // 4: api.project.v1.ProjectView.sharing_settings:type_name -> api.project.v1.SharingSettings
 	1,  // 5: api.project.v1.ProjectView.report_branding:type_name -> api.project.v1.ReportBranding
@@ -1320,28 +1414,30 @@ var file_api_project_v1_project_proto_depIdxs = []int32{
 	2,  // 7: api.project.v1.UpdateProjectRequest.sharing_settings:type_name -> api.project.v1.SharingSettings
 	1,  // 8: api.project.v1.UpdateProjectRequest.report_branding:type_name -> api.project.v1.ReportBranding
 	14, // 9: api.project.v1.ListSharedReportsResponse.items:type_name -> api.project.v1.SharedReport
-	17, // 10: api.project.v1.SharedReport.expires_at:type_name -> google.protobuf.Timestamp
-	17, // 11: api.project.v1.SharedReport.first_viewed_at:type_name -> google.protobuf.Timestamp
-	17, // 12: api.project.v1.SharedReport.last_viewed_at:type_name -> google.protobuf.Timestamp
-	5,  // 13: api.project.v1.ProjectService.ListProjects:input_type -> api.project.v1.ListProjectsRequest
-	7,  // 14: api.project.v1.ProjectService.GetProject:input_type -> api.project.v1.GetProjectRequest
-	8,  // 15: api.project.v1.ProjectService.CreateProject:input_type -> api.project.v1.CreateProjectRequest
-	9,  // 16: api.project.v1.ProjectService.UpdateProject:input_type -> api.project.v1.UpdateProjectRequest
-	12, // 17: api.project.v1.ProjectService.ListSharedReports:input_type -> api.project.v1.ListSharedReportsRequest
-	15, // 18: api.project.v1.ProjectService.RevokeSharedReport:input_type -> api.project.v1.RevokeSharedReportRequest
-	10, // 19: api.project.v1.ProjectService.DeleteProject:input_type -> api.project.v1.DeleteProjectRequest
-	6,  // 20: api.project.v1.ProjectService.ListProjects:output_type -> api.project.v1.ListProjectsResponse
-	0,  // 21: api.project.v1.ProjectService.GetProject:output_type -> api.project.v1.ProjectView
-	0,  // 22: api.project.v1.ProjectService.CreateProject:output_type -> api.project.v1.ProjectView
-	0,  // 23: api.project.v1.ProjectService.UpdateProject:output_type -> api.project.v1.ProjectView
-	13, // 24: api.project.v1.ProjectService.ListSharedReports:output_type -> api.project.v1.ListSharedReportsResponse
-	16, // 25: api.project.v1.ProjectService.RevokeSharedReport:output_type -> api.project.v1.RevokeSharedReportResponse
-	11, // 26: api.project.v1.ProjectService.DeleteProject:output_type -> api.project.v1.DeleteProjectResponse
-	20, // [20:27] is the sub-list for method output_type
-	13, // [13:20] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	18, // 10: api.project.v1.SharedReport.expires_at:type_name -> google.protobuf.Timestamp
+	18, // 11: api.project.v1.SharedReport.first_viewed_at:type_name -> google.protobuf.Timestamp
+	18, // 12: api.project.v1.SharedReport.last_viewed_at:type_name -> google.protobuf.Timestamp
+	15, // 13: api.project.v1.SharedReport.history:type_name -> api.project.v1.ShareEvent
+	18, // 14: api.project.v1.ShareEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	5,  // 15: api.project.v1.ProjectService.ListProjects:input_type -> api.project.v1.ListProjectsRequest
+	7,  // 16: api.project.v1.ProjectService.GetProject:input_type -> api.project.v1.GetProjectRequest
+	8,  // 17: api.project.v1.ProjectService.CreateProject:input_type -> api.project.v1.CreateProjectRequest
+	9,  // 18: api.project.v1.ProjectService.UpdateProject:input_type -> api.project.v1.UpdateProjectRequest
+	12, // 19: api.project.v1.ProjectService.ListSharedReports:input_type -> api.project.v1.ListSharedReportsRequest
+	16, // 20: api.project.v1.ProjectService.RevokeSharedReport:input_type -> api.project.v1.RevokeSharedReportRequest
+	10, // 21: api.project.v1.ProjectService.DeleteProject:input_type -> api.project.v1.DeleteProjectRequest
+	6,  // 22: api.project.v1.ProjectService.ListProjects:output_type -> api.project.v1.ListProjectsResponse
+	0,  // 23: api.project.v1.ProjectService.GetProject:output_type -> api.project.v1.ProjectView
+	0,  // 24: api.project.v1.ProjectService.CreateProject:output_type -> api.project.v1.ProjectView
+	0,  // 25: api.project.v1.ProjectService.UpdateProject:output_type -> api.project.v1.ProjectView
+	13, // 26: api.project.v1.ProjectService.ListSharedReports:output_type -> api.project.v1.ListSharedReportsResponse
+	17, // 27: api.project.v1.ProjectService.RevokeSharedReport:output_type -> api.project.v1.RevokeSharedReportResponse
+	11, // 28: api.project.v1.ProjectService.DeleteProject:output_type -> api.project.v1.DeleteProjectResponse
+	22, // [22:29] is the sub-list for method output_type
+	15, // [15:22] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_project_proto_init() }
@@ -1357,7 +1453,7 @@ func file_api_project_v1_project_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_project_proto_rawDesc), len(file_api_project_v1_project_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

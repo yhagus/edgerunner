@@ -1,0 +1,32 @@
+-- +goose Up
+ALTER TABLE publication_drafts ADD COLUMN evidence_review text NOT NULL DEFAULT '';
+ALTER TABLE finding_publication_drafts ADD COLUMN evidence_review text NOT NULL DEFAULT '';
+
+-- Every publication owns distinct copies. Retention retries physical removal.
+-- +goose StatementBegin
+CREATE FUNCTION release_share_gallery() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'DELETE' OR NEW.revoked OR NEW.report IS DISTINCT FROM OLD.report THEN
+        UPDATE artifacts SET expires_at = now()
+        WHERE owner_type = 'shared_report' AND id IN
+          (SELECT value::uuid FROM jsonb_array_elements_text(OLD.report->'screenshots'));
+    ELSIF NEW.expires_at IS DISTINCT FROM OLD.expires_at THEN
+        UPDATE artifacts SET expires_at = NEW.expires_at
+        WHERE owner_type = 'shared_report' AND id IN
+          (SELECT value::uuid FROM jsonb_array_elements_text(OLD.report->'screenshots'));
+    END IF;
+    RETURN NULL;
+END;
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER share_gallery AFTER UPDATE OF revoked, expires_at, report OR DELETE ON share_links
+FOR EACH ROW EXECUTE FUNCTION release_share_gallery();
+CREATE TRIGGER finding_gallery AFTER UPDATE OF revoked, expires_at, report OR DELETE ON finding_share_links
+FOR EACH ROW EXECUTE FUNCTION release_share_gallery();
+
+-- +goose Down
+DROP TRIGGER finding_gallery ON finding_share_links;
+DROP TRIGGER share_gallery ON share_links;
+DROP FUNCTION release_share_gallery();
+ALTER TABLE finding_publication_drafts DROP COLUMN evidence_review;
+ALTER TABLE publication_drafts DROP COLUMN evidence_review;

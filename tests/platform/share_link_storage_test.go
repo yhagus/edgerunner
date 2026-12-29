@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"net/http"
 	"strings"
@@ -92,11 +95,17 @@ func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
 	if result.URL == "" {
 		t.Fatal("missing share URL")
 	}
-	var listed []struct{ Id, Title, InternalName, Status string }
+	var listed []struct {
+		Id, Title, InternalName, Status string
+		History                         []struct{ Action, Actor string }
+	}
 	management := "/api/v1/projects/" + tr.project.ID + "/shared-reports"
 	env.srv.Do(t, "GET", management, env.account.AccessToken, nil).Want(t, 200, &listed)
 	if len(listed) != 1 || listed[0].Id != result.Id || listed[0].Title != "Reviewed" || listed[0].InternalName != "client" || listed[0].Status != "active" {
 		t.Fatalf("listed reports = %+v", listed)
+	}
+	if len(listed[0].History) < 2 {
+		t.Fatalf("missing publication history: %+v", listed)
 	}
 	store, err := data.NewStore(stack.OpenDB(t))
 	if err != nil {
@@ -598,5 +607,100 @@ func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing
 		}
 		token := link.URL[strings.LastIndex(link.URL, "/")+1:]
 		srv.Do(t, "GET", "/api/v1/shared-findings/"+token, "", nil).Want(t, 404, nil)
+	}
+}
+
+func TestRepublishFindingRequiresIndependentReview(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	srv := stack.Start(t)
+	tr := newTracker(t, srv)
+	srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	f := tr.report(t, nil)
+	id, token := publishFindingForLifecycle(t, tr, tr.account, f.ID)
+	_, other := publishFindingForLifecycle(t, tr, tr.account, f.ID)
+	path := findingsPath(tr.project) + "/" + f.ID + "/publication-draft"
+	var draft struct {
+		Revision string
+		Reviewed bool
+	}
+	srv.Do(t, "GET", path+"?replaceId="+id, tr.account.AccessToken, nil).Want(t, 200, &draft)
+	if draft.Reviewed || draft.Revision == "" {
+		t.Fatal("replacement needs a fresh review")
+	}
+	srv.Do(t, "PUT", path, tr.account.AccessToken, map[string]any{"replaceId": id, "title": "Changed"}).Want(t, 200, &draft)
+	body := map[string]any{"revision": draft.Revision, "replaceId": id}
+	srv.Do(t, "POST", path+"/publish", tr.account.AccessToken, body).Want(t, 409, nil)
+	srv.Do(t, "POST", path+"/review", tr.account.AccessToken, body).Want(t, 200, nil)
+	var result struct{ URL string }
+	srv.Do(t, "POST", path+"/publish", tr.account.AccessToken, body).Want(t, 200, &result)
+	if !strings.HasSuffix(result.URL, "/"+token) {
+		t.Fatal("URL changed")
+	}
+	srv.Do(t, "POST", path+"/publish", tr.account.AccessToken, body).Want(t, 409, nil)
+	for key, title := range map[string]string{token: "Changed", other: "Reviewed finding"} {
+		var report struct{ Title string }
+		srv.Do(t, "GET", "/api/v1/shared-findings/"+key, "", nil).Want(t, 200, &report)
+		if report.Title != title {
+			t.Fatalf("wrong audience: %s", report.Title)
+		}
+	}
+}
+
+func TestShareScreenshot(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "gallery")
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, AllowEvidence: true, AllowDownloads: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	img := image.NewRGBA(image.Rect(0, 0, 2, 1))
+	img.Set(0, 0, color.White)
+	img.Set(1, 0, color.White)
+	var original bytes.Buffer
+	if err := png.Encode(&original, img); err != nil {
+		t.Fatal(err)
+	}
+	store := stack.Artifacts(t)
+	a := put(t, store, biz.NewArtifact{Kind: biz.ArtifactScreenshot, Name: "original.png", Owner: biz.ArtifactOwner{Type: biz.TestRunArtifacts, ID: run.ID}}, original.String())
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Gallery"}).Want(t, 200, &draft)
+	body := map[string]any{"revision": draft.Revision, "evidence": map[string]any{"confirmed": true, "downloads": true, "images": []any{map[string]any{"id": a.ID, "masks": []any{map[string]int{"width": 1, "height": 1}}}}}}
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, body).Want(t, 200, nil)
+	body["expiryDays"] = 90
+	var result struct{ URL string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, body).Want(t, 200, &result)
+	url := "/api/v1/shared-reports/" + result.URL[strings.LastIndex(result.URL, "/")+1:]
+	var report struct{ Screenshots []string }
+	env.srv.Do(t, "GET", url, "", nil).Want(t, 200, &report)
+	if len(report.Screenshots) != 1 || report.Screenshots[0] == a.ID {
+		t.Fatal("missing separate copy")
+	}
+	if err := store.Delete(t.Context(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	env.srv.Do(t, "GET", url+"?image="+a.ID, "", nil).Want(t, 404, nil)
+	for _, suffix := range []string{"", "&download=true"} {
+		var file struct{ Content []byte }
+		env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0]+suffix, "", nil).Want(t, 200, &file)
+		got, err := png.Decode(bytes.NewReader(file.Content))
+		if err != nil || color.GrayModel.Convert(got.At(0, 0)) != (color.Gray{0}) || color.GrayModel.Convert(got.At(1, 0)) != (color.Gray{255}) {
+			t.Fatalf("wrong redaction: %v", err)
+		}
+	}
+
+	management := "/api/v1/projects/" + tr.project.ID + "/shared-reports"
+	var items []struct {
+		ID                       string
+		ViewCount, DownloadCount json.Number
+	}
+	env.srv.Do(t, "GET", management, env.account.AccessToken, nil).Want(t, 200, &items)
+	if len(items) != 1 || items[0].ViewCount.String() != "1" || items[0].DownloadCount.String() != "1" {
+		t.Fatalf("unexpected activity %+v", items)
+	}
+	env.srv.Do(t, "POST", management+"/"+items[0].ID+"/revoke", env.account.AccessToken, map[string]any{}).Want(t, 204, nil)
+	env.srv.Do(t, "GET", url+"?image="+report.Screenshots[0], "", nil).Want(t, 404, nil)
+	if _, err := store.Find(t.Context(), report.Screenshots[0]); err != biz.NotFound {
+		t.Fatalf("copy retained after withdrawal: %v", err)
 	}
 }

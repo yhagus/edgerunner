@@ -33,6 +33,18 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", link.ProjectID).Take(&projectRow).Error; err != nil {
 			return projectError(err)
 		}
+		target := biz.Audience(ctx)
+		if target != "" {
+			var old shareLink
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("snapshot_id=? AND project_id=? AND publisher_id=? AND test_run_id=? AND NOT revoked", target, link.ProjectID, link.PublisherID, link.TestRunID).Take(&old).Error; err != nil {
+				return projectError(err)
+			}
+			if link.Replacement == nil || old.InternalName != link.InternalName {
+				return biz.DraftChanged
+			}
+			link.PasswordDigest, link.ExpiresAt = old.PasswordDigest, old.ExpiresAt
+			link.Replacement.Token, link.Replacement.ExpiresAt = old.ID, old.ExpiresAt
+		}
 		owner := value(projectRow.OwnerID) == link.PublisherID
 		if !projectRow.SharingEnabled || (projectRow.SharingRequirePasswords && link.PasswordDigest == "") {
 			return biz.Forbidden
@@ -80,7 +92,7 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			return err
 		}
 		var draft publicationDraft
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND test_run_id = ? AND publisher_id = ?", link.ProjectID, link.TestRunID, link.PublisherID).Take(&draft).Error
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND test_run_id = ? AND publisher_id = ? AND audience = ?", link.ProjectID, link.TestRunID, link.PublisherID, biz.Audience(ctx)).Take(&draft).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return biz.DraftChanged
 		}
@@ -116,11 +128,25 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 		if !ok || !reflect.DeepEqual(expected, link.Report) {
 			return biz.DraftChanged
 		}
+		if err := attachGallery(tx, projectRow, draft.EvidenceReview, link.TestRunID, link.SnapshotID, link.ExpiresAt, link.Prepared); err != nil {
+			return err
+		}
+		link.Report.Gallery = link.Prepared.Gallery
 		report, err := json.Marshal(link.Report)
 		if err != nil {
 			return err
 		}
-		return tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error
+		if target != "" {
+			if err := tx.Table("publication_drafts").Where("audience=? AND publisher_id=? AND test_run_id=?", target, link.PublisherID, link.TestRunID).Updates(map[string]any{"reviewed": false, "revision": link.SnapshotID}).Error; err != nil {
+				return err
+			}
+			return tx.Table("share_links").Where("snapshot_id=?", target).Updates(map[string]any{"report": report, "revision": link.Revision}).Error
+		}
+		if err := tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO publication_drafts SELECT (jsonb_populate_record(NULL::publication_drafts,to_jsonb(d) || jsonb_build_object('audience',?::text,'reviewed',false,'revision',gen_random_uuid()::text))).*
+           FROM publication_drafts d WHERE d.project_id=? AND d.test_run_id=? AND d.publisher_id=? AND d.audience=''`, link.SnapshotID, link.ProjectID, link.TestRunID, link.PublisherID).Error
 	})
 }
 
@@ -166,6 +192,11 @@ func (s *Store) RecipientShareLink(ctx context.Context, id string, now time.Time
 				return nil
 			}
 			return decisionErr
+		}
+		var err error
+		row.Report, err = applyGalleryPolicy(tx, row.ProjectID, row.Report)
+		if err != nil {
+			return err
 		}
 		if recordView {
 			return tx.Model(&shareLink{}).Where("id = ?", id).Updates(map[string]any{"view_count": gorm.Expr("view_count + 1"), "first_viewed_at": gorm.Expr("coalesce(first_viewed_at, ?)", now), "last_viewed_at": now}).Error
@@ -230,6 +261,11 @@ func (s *Store) ChangeShareLinkExpiry(ctx context.Context, projectID, snapshotID
 			expiry, ok = biz.ShareExpiry(p.entity().SharingSettings, *days, owner, now)
 			if !ok {
 				return biz.Forbidden
+			}
+			if link.ExpiresAt != nil && !link.ExpiresAt.After(now) {
+				if err := auditRenewal(tx, projectID, actorID, snapshotID, link.Report, now); err != nil {
+					return err
+				}
 			}
 			changes["expires_at"] = expiry
 		}

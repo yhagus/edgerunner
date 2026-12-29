@@ -152,6 +152,14 @@ message SharedReport {
   google.protobuf.Timestamp last_viewed_at = 11;
   string url = 12;
   bool owned = 13;
+  repeated ShareEvent history = 14;
+  int64 download_count = 15;
+}
+message ShareEvent {
+  string action = 1;
+  string actor = 2;
+  google.protobuf.Timestamp occurred_at = 3;
+  string cause = 4;
 }
 message RevokeSharedReportRequest { string id = 1; string share_id = 2; }
 message RevokeSharedReportResponse {}

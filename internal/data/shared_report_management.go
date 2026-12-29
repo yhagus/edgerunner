@@ -39,7 +39,7 @@ type managedShareRow struct {
 	ID, SnapshotID, SourceID, TestRunID, PublisherID, Publisher, InternalName string
 	Report                                                                    []byte
 	ExpiresAt, FirstViewedAt, LastViewedAt                                    *time.Time
-	ViewCount                                                                 int64
+	DownloadCount, ViewCount                                                  int64
 	Revoked                                                                   bool
 }
 
@@ -59,7 +59,7 @@ func (s *Store) ListManagedShares(ctx context.Context, projectID, actorID string
 				}
 			}
 			var rows []managedShareRow
-			q := tx.Table(source.table+" AS l").Select("l.id, l.snapshot_id, l."+source.column+" AS source_id, l.publisher_id, u.name AS publisher, l.internal_name, l.report, l.expires_at, l.first_viewed_at, l.last_viewed_at, l.view_count, l.revoked").Joins("JOIN users u ON u.id = l.publisher_id").Where("l.project_id = ?", projectID)
+			q := tx.Table(source.table+" AS l").Select("l.id, l.snapshot_id, l."+source.column+" AS source_id, l.publisher_id, u.name AS publisher, l.internal_name, l.report, l.expires_at, l.first_viewed_at, l.last_viewed_at, l.download_count, l.view_count, l.revoked").Joins("JOIN users u ON u.id = l.publisher_id").Where("l.project_id = ?", projectID)
 			if !owner {
 				q = q.Where("l.publisher_id = ?", actorID)
 			}
@@ -91,12 +91,33 @@ func (s *Store) ListManagedShares(ctx context.Context, projectID, actorID string
 						return err
 					}
 				}
-				item := biz.ManagedShare{ID: row.SnapshotID, SourceType: source.kind, SourceID: row.SourceID, Title: report.Title, InternalName: row.InternalName, PublisherID: row.PublisherID, Publisher: row.Publisher, ExpiresAt: row.ExpiresAt, FirstViewedAt: row.FirstViewedAt, LastViewedAt: row.LastViewedAt, ViewCount: row.ViewCount, Revoked: row.Revoked}
+				item := biz.ManagedShare{ID: row.SnapshotID, SourceType: source.kind, SourceID: row.SourceID, Title: report.Title, InternalName: row.InternalName, PublisherID: row.PublisherID, Publisher: row.Publisher, ExpiresAt: row.ExpiresAt, FirstViewedAt: row.FirstViewedAt, LastViewedAt: row.LastViewedAt, DownloadCount: row.DownloadCount, ViewCount: row.ViewCount, Revoked: row.Revoked}
 				if row.PublisherID == actorID && !row.Revoked {
 					item.Token = row.ID
 				}
 				result = append(result, item)
 			}
+		}
+		if len(result) == 0 {
+			return nil
+		}
+		ids := make([]string, len(result))
+		byID := make(map[string]*biz.ManagedShare, len(result))
+		for i := range result {
+			ids[i] = result[i].ID
+			byID[ids[i]] = &result[i]
+		}
+		var events []biz.ShareEvent
+		err = tx.Raw(`SELECT a.target_id, a.occurred_at, a.action, coalesce(u.name, a.actor_id::text, 'System') AS actor,
+          coalesce(a.details->>'cause','') AS cause FROM audit_events a LEFT JOIN users u ON a.actor_id=u.id
+          WHERE a.target_type='share_link' AND a.target_id IN ? AND a.outcome='success' AND a.details->>'project_id'=?
+          ORDER BY a.occurred_at DESC`, ids, projectID).Scan(&events).Error
+		if err != nil {
+			return err
+		}
+		for _, event := range events {
+			item := byID[event.TargetID]
+			item.History = append(item.History, event)
 		}
 		return nil
 	})

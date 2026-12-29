@@ -26,6 +26,7 @@ func (d FindingPublicationDraft) PublicationFields() map[string]string {
 
 // PublishedFindingReport is an allowlisted immutable recipient presentation.
 type PublishedFindingReport struct {
+	Gallery
 	Branding    ReportBranding              `json:"branding"`
 	Title       string                      `json:"title"`
 	Severity    string                      `json:"severity"`
@@ -79,6 +80,8 @@ func AddFindingRelatedRun(report *PublishedFindingReport, finding QAFinding, dra
 
 // StoredFindingShareLink is private publication state.
 type StoredFindingShareLink struct {
+	Prepared                                          PreparedGallery
+	Replacement                                       *ManagedShare
 	ID, SnapshotID, ProjectID, FindingID, PublisherID string
 	InternalName, Revision, ReviewedWarnings          string
 	PasswordDigest                                    string

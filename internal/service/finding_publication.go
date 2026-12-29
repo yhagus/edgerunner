@@ -20,7 +20,7 @@ import (
 type findingDraftRepo interface {
 	FindingPublicationDraft(context.Context, string, string, string) (biz.FindingPublicationDraft, error)
 	SaveFindingPublicationDraft(context.Context, biz.FindingPublicationDraft) error
-	ReviewFindingPublicationDraft(context.Context, string, string, string, string, string) (bool, error)
+	ReviewFindingPublicationDraft(context.Context, string, string, string, string, string, string) (bool, error)
 }
 
 func (s *QAFindingService) findingDraftAllowed(ctx context.Context, projectID, id string) error {
@@ -73,6 +73,7 @@ func findingDraftView(d biz.FindingPublicationDraft, issues []biz.PublicationTex
 	return v
 }
 func (s *QAFindingService) GetFindingPublicationDraft(ctx context.Context, in *v1.GetQaFindingRequest) (*v1.FindingPublicationDraft, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
@@ -97,6 +98,7 @@ func (s *QAFindingService) GetFindingPublicationDraft(ctx context.Context, in *v
 	return findingDraftView(d, issues), nil
 }
 func (s *QAFindingService) SaveFindingPublicationDraft(ctx context.Context, in *v1.SaveFindingPublicationDraftRequest) (*v1.FindingPublicationDraft, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
@@ -104,9 +106,10 @@ func (s *QAFindingService) SaveFindingPublicationDraft(ctx context.Context, in *
 	if err := s.Drafts.SaveFindingPublicationDraft(ctx, d); err != nil {
 		return nil, err
 	}
-	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id})
+	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id, ReplaceId: in.ReplaceId})
 }
 func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in *v1.ReviewFindingPublicationDraftRequest) (*v1.FindingPublicationDraft, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if err := s.findingDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
@@ -134,23 +137,29 @@ func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in
 			return findingDraftView(d, issues), nil
 		}
 	}
-	ok, err := s.Drafts.ReviewFindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision, biz.PublicationWarnings(issues))
+	evidence, err := evidenceReview(in.Evidence, in.Branding)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.Drafts.ReviewFindingPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision, biz.PublicationWarnings(issues), evidence)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, biz.DraftChanged
 	}
-	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id})
+	return s.GetFindingPublicationDraft(ctx, &v1.GetQaFindingRequest{ProjectId: in.ProjectId, Id: in.Id, ReplaceId: in.ReplaceId})
 }
 
 type findingShareRepo interface {
 	CreateFindingShareLink(context.Context, biz.StoredFindingShareLink, *biz.SecretCipher) error
-	RecipientFindingShareLink(context.Context, string, time.Time) (biz.PublishedFindingReport, error)
+	RecordShareDownload(context.Context, string, string, bool) error
+	RecipientFindingShareLink(context.Context, string, time.Time, bool) (biz.PublishedFindingReport, error)
 	ChangeFindingShareLinkExpiry(context.Context, string, string, string, string, *int32, *string, time.Time) (*time.Time, error)
 }
 
 func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.PublishFindingReportRequest) (*v1.PublishTestRunReportResponse, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if !s.PublicReportsEnabled {
 		return nil, biz.Forbidden
 	}
@@ -182,7 +191,7 @@ func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.Publ
 	_, access := CurrentProject(ctx)
 	now := time.Now().UTC()
 	expiry, ok := biz.ShareExpiry(projects[0].SharingSettings, in.ExpiryDays, access.Relationship == biz.ProjectOwner, now)
-	if !ok {
+	if !ok && in.ReplaceId == "" {
 		return nil, biz.Forbidden
 	}
 	report, ok := biz.NewPublishedFindingReport(finding, draft, in.Revision, now)
@@ -212,9 +221,26 @@ func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.Publ
 		return nil, err
 	}
 	id := base64.RawURLEncoding.EncodeToString(token[:])
-	link := biz.StoredFindingShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expiry}
-	if err := s.Shares.CreateFindingShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+	link := biz.StoredFindingShareLink{Replacement: &biz.ManagedShare{}, ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expiry}
+	link.Prepared, err = prepareGallery(ctx, s.Runs.Artifacts, finding.TestRun.ID, link.SnapshotID, in.Evidence, projects[0])
+	if err != nil {
+		discardGallery(ctx, s.Runs.Artifacts, link.Prepared)
 		return nil, err
+	}
+	if err := s.Shares.CreateFindingShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+		discardGallery(ctx, s.Runs.Artifacts, link.Prepared)
+		return nil, err
+	}
+	if link.Prepared.ScreenshotDownloads {
+		target := link.SnapshotID
+		if in.ReplaceId != "" {
+			target = in.ReplaceId
+		}
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.download_change", TargetType: "share_link", TargetID: target, Details: map[string]any{"project_id": in.ProjectId, "screenshots": true}}, nil)
+	}
+	if in.ReplaceId != "" {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.republish", TargetType: "share_link", TargetID: in.ReplaceId, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+		return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + link.Replacement.Token, Id: in.ReplaceId, ExpiresAt: optionalTime(link.Replacement.ExpiresAt)}, nil
 	}
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
@@ -232,14 +258,26 @@ func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.Ge
 		raw, _ := base64.StdEncoding.DecodeString(request.Header.Get("X-Share-Password"))
 		ctx = biz.WithSharePassword(ctx, string(raw))
 	}
-	r, err := s.Shares.RecipientFindingShareLink(ctx, in.Token, time.Now().UTC())
+	r, err := s.Shares.RecipientFindingShareLink(ctx, in.Token, time.Now().UTC(), in.Image == "")
 	if err == biz.Unauthenticated {
 		return nil, err
 	}
 	if err != nil {
 		return nil, biz.NotFound
 	}
-	out := &v1.SharedFindingReport{Branding: brandingView(r.Branding), Title: r.Title, Severity: r.Severity, Status: r.Status, Description: r.Description, Steps: r.Steps, Environment: r.Environment, Expected: r.Expected, Actual: r.Actual, PublishedAt: timestamppb.New(r.PublishedAt)}
+	if in.Image != "" {
+		content, err := readScreenshot(ctx, s.Runs.Artifacts, r.Gallery, in)
+		if err != nil {
+			return nil, err
+		}
+		if in.Download {
+			if err := s.Shares.RecordShareDownload(ctx, in.Token, in.Image, true); err != nil {
+				return nil, err
+			}
+		}
+		return &v1.SharedFindingReport{Content: content}, nil
+	}
+	out := &v1.SharedFindingReport{Screenshots: r.Screenshots, ScreenshotDownloads: r.ScreenshotDownloads, Branding: brandingView(r.Branding), Title: r.Title, Severity: r.Severity, Status: r.Status, Description: r.Description, Steps: r.Steps, Environment: r.Environment, Expected: r.Expected, Actual: r.Actual, PublishedAt: timestamppb.New(r.PublishedAt)}
 	if r.RelatedRun != nil {
 		c := r.RelatedRun.Counts
 		out.RelatedRun = &v1.SharedFindingRunSummary{Status: r.RelatedRun.Status, DurationMs: float64(r.RelatedRun.DurationMS), Counts: &v1.TestRunCounts{Total: int32(c.Total), Passed: int32(c.Passed), Failed: int32(c.Failed), Flaky: int32(c.Flaky), Skipped: int32(c.Skipped)}}

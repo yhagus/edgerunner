@@ -1,5 +1,5 @@
 import { expect, test } from './support/test'
-import { createTestRunStage, testEnded, testsFound } from './support/test-runs'
+import { createSampleTestRun, createTestRunStage, testEnded, testsFound } from './support/test-runs'
 import { changeDatabase } from './support/database'
 
 test('publishes a reviewed run for signed-in and signed-out recipients', async ({
@@ -110,6 +110,8 @@ test('publishes a reviewed run for signed-in and signed-out recipients', async (
   await expect(external.getByText('Release summary')).toBeVisible()
   await page.goto(`/projects/${stage.project.id}/shared-reports`)
   const clientLink = page.locator('article').filter({ hasText: 'Private client name' })
+  await clientLink.getByText('Management history').click()
+  await expect(clientLink.getByText(/· publish\s*$/)).toBeVisible()
   await clientLink.getByRole('button', { name: 'Update report' }).click()
   const update = page.getByRole('dialog', { name: 'Share Test Run' })
   await expect(update.getByLabel('Title', { exact: true })).toHaveValue('Release summary')
@@ -382,4 +384,64 @@ test('prompts a signed-out recipient before showing a protected report', async (
   await page.getByRole('button', { name: 'Open report' }).click()
   await expect(page.getByText('Protected title')).toBeVisible()
   await context.close()
+})
+
+test('reviews redacted screenshot pixels before sharing', async ({
+  adminApi,
+  stack,
+  signIn,
+  browser,
+}) => {
+  const stage = await createSampleTestRun(adminApi, stack.runnerDirectory)
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        allowEvidence: true,
+        allowDownloads: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  const page = await signIn('admin', stage.run.path)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
+  await dialog.getByLabel('Title', { exact: true }).fill('Reviewed screenshot')
+  await dialog.getByRole('button', { name: 'Evidence', exact: true }).click()
+  await dialog.getByRole('checkbox').first().check()
+  const img = dialog.getByAltText('Screenshot for redaction')
+  await expect(img).toBeVisible()
+  const confirm = dialog.getByLabel(/I reviewed all selected/)
+  await confirm.check()
+  await img.scrollIntoViewIfNeeded()
+  const box = await img.boundingBox()
+  if (!box) throw new Error('Missing image')
+  await page.mouse.move(box.x + 1, box.y + 1)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 35, box.y + 35)
+  await page.mouse.up()
+  await expect(confirm).not.toBeChecked()
+  await confirm.check()
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const url = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  const recipient = await browser.newPage()
+  if (!url) throw new Error('Missing Share Link')
+  await recipient.goto(url)
+  const image = recipient.getByAltText('Published screenshot')
+  await expect(image).toBeVisible()
+  expect(
+    await image.evaluate((el: HTMLImageElement) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Canvas unavailable')
+      ctx.drawImage(el, 0, 0)
+      return Array.from(ctx.getImageData(10, 10, 1, 1).data)
+    }),
+  ).toEqual([0, 0, 0, 255])
+  await expect(recipient.getByText('Download screenshot')).toHaveCount(0)
+  await recipient.close()
 })

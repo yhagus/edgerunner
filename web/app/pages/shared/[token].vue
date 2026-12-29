@@ -21,6 +21,32 @@ const password = ref('')
 const passwordRequired = ref(false)
 const attempted = ref(false)
 
+const gallery = ref<Record<string, string>>({})
+const galleryError = ref(false)
+async function screenshot(url: string, options: RequestInit, id: string, download = false) {
+  try {
+    const response = await fetch(
+      url + '?image=' + encodeURIComponent(id) + (download ? '&download=true' : ''),
+      options,
+    )
+    if (!response.ok) throw new Error()
+    const { content } = await response.json()
+    const src = 'data:image/png;base64,' + content
+    if (download) {
+      const a = document.createElement('a')
+      a.href = src
+      a.download = 'screenshot.png'
+      a.click()
+    } else gallery.value[id] = src
+  } catch {
+    galleryError.value = true
+  }
+}
+let downloadImage: (id: string) => void
+function loadGallery(url: string, options: RequestInit, ids: string[] = []) {
+  downloadImage = (id) => void screenshot(url, options, id, true)
+  for (const id of ids) void screenshot(url, options, id)
+}
 async function loadReport() {
   loading.value = true
   try {
@@ -43,6 +69,7 @@ async function loadReport() {
     )
     if (response.ok) {
       report.value = await response.json()
+      loadGallery(response.url, options, report.value?.screenshots)
       passwordRequired.value = false
       return
     }
@@ -52,6 +79,7 @@ async function loadReport() {
     )
     if (findingResponse.ok) {
       finding.value = await findingResponse.json()
+      loadGallery(findingResponse.url, options, finding.value?.screenshots)
       passwordRequired.value = false
       return
     }
@@ -128,6 +156,17 @@ onMounted(loadReport)
         <h1 class="text-xl font-semibold">This report is unavailable</h1>
         <p class="mt-3">Please contact the sender for an updated link.</p>
       </section>
+      <p v-if="galleryError" role="alert">A screenshot is unavailable. Contact the sender.</p>
+      <figure v-for="(src, id) in gallery" :key="id" class="mt-4">
+        <img :src="src" alt="Published screenshot" class="max-w-full" />
+        <button
+          v-if="(report || finding)?.screenshotDownloads"
+          class="print:hidden"
+          @click="downloadImage(String(id))"
+        >
+          Download screenshot
+        </button>
+      </figure>
     </div>
   </main>
 </template>

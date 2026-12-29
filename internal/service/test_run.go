@@ -26,6 +26,7 @@ type TestRunService struct {
 	Drafts   biz.PublicationDraftRepo
 	Shares   interface {
 		CreateShareLink(context.Context, biz.StoredShareLink, *biz.SecretCipher) error
+		RecordShareDownload(context.Context, string, string, bool) error
 		RecipientShareLink(context.Context, string, time.Time, bool) (biz.StoredShareLink, error)
 		ChangeShareLinkExpiry(context.Context, string, string, string, *int32, *string, time.Time) (*time.Time, error)
 	}
@@ -134,6 +135,7 @@ func (s *TestRunService) publicationDraftAllowed(ctx context.Context, projectID,
 }
 
 func (s *TestRunService) GetTestRunPublicationDraft(ctx context.Context, in *v1.GetTestRunRequest) (*v1.TestRunPublicationDraft, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
@@ -151,6 +153,7 @@ func (s *TestRunService) GetTestRunPublicationDraft(ctx context.Context, in *v1.
 }
 
 func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1.SaveTestRunPublicationDraftRequest) (*v1.TestRunPublicationDraft, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
@@ -178,10 +181,11 @@ func (s *TestRunService) SaveTestRunPublicationDraft(ctx context.Context, in *v1
 	if err := s.Drafts.SavePublicationDraft(ctx, draft); err != nil {
 		return nil, err
 	}
-	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id})
+	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id, ReplaceId: in.ReplaceId})
 }
 
 func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *v1.ReviewTestRunPublicationDraftRequest) (*v1.TestRunPublicationDraft, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if err := s.publicationDraftAllowed(ctx, in.ProjectId, in.Id); err != nil {
 		return nil, err
 	}
@@ -215,18 +219,23 @@ func (s *TestRunService) ReviewTestRunPublicationDraft(ctx context.Context, in *
 	for _, issue := range issues {
 		warnings = append(warnings, biz.PublicationTextIssue{Section: issue.Section, Blocked: issue.Blocked})
 	}
-	ok, err := s.Drafts.ReviewPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision, biz.PublicationWarnings(warnings))
+	evidence, err := evidenceReview(in.Evidence, in.Branding)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.Drafts.ReviewPublicationDraft(ctx, in.ProjectId, in.Id, Current(ctx).Profile.ID, in.Revision, biz.PublicationWarnings(warnings), evidence)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, biz.DraftChanged
 	}
-	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id})
+	return s.GetTestRunPublicationDraft(ctx, &v1.GetTestRunRequest{ProjectId: in.ProjectId, Id: in.Id, ReplaceId: in.ReplaceId})
 }
 
 // PublishTestRunReport freezes the reviewed draft after rechecking current policy.
 func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.PublishTestRunReportRequest) (*v1.PublishTestRunReportResponse, error) {
+	ctx = biz.WithAudience(ctx, in.ReplaceId)
 	if !s.PublicReportsEnabled {
 		return nil, biz.Forbidden
 	}
@@ -265,7 +274,7 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 	_, access := CurrentProject(ctx)
 	now := time.Now().UTC()
 	expires, ok := biz.ShareExpiry(projects[0].SharingSettings, in.ExpiryDays, access.Relationship == biz.ProjectOwner, now)
-	if !ok {
+	if !ok && in.ReplaceId == "" {
 		return nil, biz.Forbidden
 	}
 	report, ok := biz.NewPublishedTestRunReport(run, draft, in.Revision, now)
@@ -294,9 +303,26 @@ func (s *TestRunService) PublishTestRunReport(ctx context.Context, in *v1.Publis
 		return nil, err
 	}
 	id := base64.RawURLEncoding.EncodeToString(token[:])
-	link := biz.StoredShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
-	if err := s.Shares.CreateShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+	link := biz.StoredShareLink{Replacement: &biz.ManagedShare{}, ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, TestRunID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expires}
+	link.Prepared, err = prepareGallery(ctx, s.Runs.Artifacts, run.ID, link.SnapshotID, in.Evidence, projects[0])
+	if err != nil {
+		discardGallery(ctx, s.Runs.Artifacts, link.Prepared)
 		return nil, err
+	}
+	if err := s.Shares.CreateShareLink(ctx, link, s.Secrets.Cipher); err != nil {
+		discardGallery(ctx, s.Runs.Artifacts, link.Prepared)
+		return nil, err
+	}
+	if link.Prepared.ScreenshotDownloads {
+		target := link.SnapshotID
+		if in.ReplaceId != "" {
+			target = in.ReplaceId
+		}
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.download_change", TargetType: "share_link", TargetID: target, Details: map[string]any{"project_id": in.ProjectId, "screenshots": true}}, nil)
+	}
+	if in.ReplaceId != "" {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: "share_link.republish", TargetType: "share_link", TargetID: in.ReplaceId, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+		return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + link.Replacement.Token, Id: in.ReplaceId, ExpiresAt: optionalTime(link.Replacement.ExpiresAt)}, nil
 	}
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
@@ -339,7 +365,7 @@ func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetS
 		raw, _ := base64.StdEncoding.DecodeString(request.Header.Get("X-Share-Password"))
 		ctx = biz.WithSharePassword(ctx, string(raw))
 	}
-	link, err := s.Shares.RecipientShareLink(ctx, in.Token, time.Now().UTC(), true)
+	link, err := s.Shares.RecipientShareLink(ctx, in.Token, time.Now().UTC(), in.Image == "")
 	if err == biz.Unauthenticated {
 		return nil, err
 	}
@@ -351,7 +377,19 @@ func (s *TestRunService) GetSharedTestRunReport(ctx context.Context, in *v1.GetS
 	for _, result := range r.Results {
 		results = append(results, &v1.SharedTestResult{Title: result.Title, Status: result.Status, Failure: result.Failure})
 	}
-	return &v1.SharedTestRunReport{Branding: brandingView(r.Branding), Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
+	if in.Image != "" {
+		content, err := readScreenshot(ctx, s.Runs.Artifacts, r.Gallery, in)
+		if err != nil {
+			return nil, err
+		}
+		if in.Download {
+			if err := s.Shares.RecordShareDownload(ctx, in.Token, in.Image, false); err != nil {
+				return nil, err
+			}
+		}
+		return &v1.SharedTestRunReport{Content: content}, nil
+	}
+	return &v1.SharedTestRunReport{Screenshots: r.Screenshots, ScreenshotDownloads: r.ScreenshotDownloads, Branding: brandingView(r.Branding), Results: results, ResultsFiltered: r.ResultsFiltered, ShowResults: r.ShowResults, QaNotes: r.QANotes, HideSummary: r.HideSummary, HideDuration: r.HideDuration, HideQaNotes: r.HideQANotes, Title: r.Title, Summary: r.Summary, Limitations: r.Limitations, Recommendation: r.Recommendation, Status: r.Status, Counts: &v1.TestRunCounts{Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), Flaky: int32(r.Counts.Flaky), Skipped: int32(r.Counts.Skipped)}, DurationMs: float64(r.DurationMS), StartedAt: optionalTime(r.StartedAt), FinishedAt: optionalTime(r.FinishedAt), ResultsTruncated: r.ResultsTruncated, FailureCode: r.FailureCode, FailureMessage: r.FailureMessage, PublishedAt: timestamppb.New(r.PublishedAt)}, nil
 }
 
 // Do not echo blocked text in API responses, even to the publisher.

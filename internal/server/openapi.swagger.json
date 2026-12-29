@@ -2773,6 +2773,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -2922,6 +2928,12 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
             "type": "string"
           }
         ],
@@ -3138,6 +3150,12 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
             "type": "string"
           }
         ],
@@ -4533,6 +4551,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -4741,6 +4765,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -4908,6 +4938,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -5001,6 +5037,12 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "type": "string"
+          },
+          {
+            "name": "replaceId",
+            "in": "query",
+            "required": false,
             "type": "string"
           }
         ],
@@ -6204,6 +6246,18 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "image",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -6234,6 +6288,18 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "image",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -7104,6 +7170,12 @@
         },
         "password": {
           "type": "string"
+        },
+        "replaceId": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
         }
       }
     },
@@ -7118,6 +7190,12 @@
         },
         "branding": {
           "$ref": "#/definitions/v1ReportBranding"
+        },
+        "replaceId": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
         }
       }
     },
@@ -7149,6 +7227,9 @@
           "type": "string"
         },
         "relatedRunId": {
+          "type": "string"
+        },
+        "replaceId": {
           "type": "string"
         }
       }
@@ -7508,6 +7589,12 @@
         },
         "password": {
           "type": "string"
+        },
+        "replaceId": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
         }
       }
     },
@@ -7522,6 +7609,12 @@
         },
         "branding": {
           "$ref": "#/definitions/v1ReportBranding"
+        },
+        "replaceId": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/definitions/v1ScreenshotSelection"
         }
       }
     },
@@ -7567,6 +7660,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "replaceId": {
+          "type": "string"
         }
       }
     },
@@ -10779,6 +10875,60 @@
         }
       }
     },
+    "v1Screenshot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "masks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScreenshotMask"
+          }
+        }
+      }
+    },
+    "v1ScreenshotMask": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "width": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "height": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1ScreenshotSelection": {
+      "type": "object",
+      "properties": {
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Screenshot"
+          }
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "downloads": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1SessionView": {
       "type": "object",
       "properties": {
@@ -10808,6 +10958,24 @@
         }
       }
     },
+    "v1ShareEvent": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cause": {
+          "type": "string"
+        }
+      }
+    },
     "v1SharedAuthProfileServiceUpdateAuthProfileBody": {
       "type": "object",
       "properties": {
@@ -10833,6 +11001,19 @@
     "v1SharedFindingReport": {
       "type": "object",
       "properties": {
+        "screenshots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "screenshotDownloads": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "string",
+          "format": "byte"
+        },
         "title": {
           "type": "string"
         },
@@ -10932,6 +11113,17 @@
         },
         "owned": {
           "type": "boolean"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ShareEvent"
+          }
+        },
+        "downloadCount": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -10952,6 +11144,19 @@
     "v1SharedTestRunReport": {
       "type": "object",
       "properties": {
+        "screenshots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "screenshotDownloads": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "string",
+          "format": "byte"
+        },
         "title": {
           "type": "string"
         },

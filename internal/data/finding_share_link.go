@@ -34,6 +34,18 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", link.ProjectID).Take(&p).Error; err != nil {
 			return projectError(err)
 		}
+		target := biz.Audience(ctx)
+		if target != "" {
+			var old findingShareLink
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("snapshot_id=? AND project_id=? AND publisher_id=? AND finding_id=? AND NOT revoked", target, link.ProjectID, link.PublisherID, link.FindingID).Take(&old).Error; err != nil {
+				return projectError(err)
+			}
+			if link.Replacement == nil || old.InternalName != link.InternalName {
+				return biz.DraftChanged
+			}
+			link.PasswordDigest, link.ExpiresAt = old.PasswordDigest, old.ExpiresAt
+			link.Replacement.Token, link.Replacement.ExpiresAt = old.ID, old.ExpiresAt
+		}
 		owner := value(p.OwnerID) == link.PublisherID
 		if !p.SharingEnabled || (p.SharingRequirePasswords && link.PasswordDigest == "") {
 			return biz.Forbidden
@@ -76,7 +88,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			}
 		}
 		var row findingPublicationDraft
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND finding_id = ? AND publisher_id = ?", link.ProjectID, link.FindingID, link.PublisherID).Take(&row).Error
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND finding_id = ? AND publisher_id = ? AND audience = ?", link.ProjectID, link.FindingID, link.PublisherID, biz.Audience(ctx)).Take(&row).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return biz.DraftChanged
 		}
@@ -118,15 +130,45 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if !ok || !reflect.DeepEqual(expected, link.Report) {
 			return biz.DraftChanged
 		}
+		for _, id := range link.Prepared.Originals {
+			found := false
+			for _, a := range source.Artifacts {
+				if a.ID == id {
+					found = true
+				}
+			}
+			if !found {
+				return biz.DraftChanged
+			}
+		}
+		if len(link.Prepared.Originals) > 0 {
+			if err := lockFindingSharePublisher(tx, link.PublisherID, !owner, false, true); err != nil {
+				return err
+			}
+		}
+		if err := attachGallery(tx, p, row.EvidenceReview, source.TestRun.ID, link.SnapshotID, link.ExpiresAt, link.Prepared); err != nil {
+			return err
+		}
+		link.Report.Gallery = link.Prepared.Gallery
 		report, err := json.Marshal(link.Report)
 		if err != nil {
 			return err
 		}
-		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), OriginRunID: source.TestRun.ID, Report: report, ExpiresAt: link.ExpiresAt}).Error
+		if target != "" {
+			if err := tx.Table("finding_publication_drafts").Where("audience=? AND publisher_id=? AND finding_id=?", target, link.PublisherID, link.FindingID).Updates(map[string]any{"reviewed": false, "revision": link.SnapshotID}).Error; err != nil {
+				return err
+			}
+			return tx.Table("finding_share_links").Where("snapshot_id=?", target).Updates(map[string]any{"report": report, "revision": link.Revision, "related_run_id": optional(draft.RelatedRunID)}).Error
+		}
+		if err := tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), OriginRunID: source.TestRun.ID, Report: report, ExpiresAt: link.ExpiresAt}).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO finding_publication_drafts SELECT (jsonb_populate_record(NULL::finding_publication_drafts,to_jsonb(d) || jsonb_build_object('audience',?::text,'reviewed',false,'revision',gen_random_uuid()::text))).*
+           FROM finding_publication_drafts d WHERE d.project_id=? AND d.finding_id=? AND d.publisher_id=? AND d.audience=''`, link.SnapshotID, link.ProjectID, link.FindingID, link.PublisherID).Error
 	})
 }
 
-func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now time.Time) (biz.PublishedFindingReport, error) {
+func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now time.Time, recordView bool) (biz.PublishedFindingReport, error) {
 	var row findingShareLink
 	query := `SELECT l.id FROM finding_share_links l JOIN projects p ON p.id=l.project_id JOIN qa_findings f ON f.id=l.finding_id AND f.project_id=l.project_id JOIN users u ON u.id=l.publisher_id AND u.deactivated_at IS NULL
  WHERE l.id=? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at>?) AND p.sharing_enabled AND (NOT p.sharing_require_passwords OR l.password_digest <> '')
@@ -134,7 +176,7 @@ func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now ti
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='qa_findings:read')
  AND (coalesce(l.report->>'environment','') = '' OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='target_environments:read'))
  AND (l.origin_run_id = '' OR EXISTS (SELECT 1 FROM test_runs original WHERE original.id::text=l.origin_run_id AND original.project_id=l.project_id))
- AND (l.report->'relatedRun' IS NULL OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='test_runs:read'))`
+ AND ((l.report->'relatedRun' IS NULL AND l.report->'screenshots' IS NULL) OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='test_runs:read'))`
 	var decisionErr error
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Raw(`SELECT * FROM finding_share_links WHERE id IN (`+query+`) FOR UPDATE`, id, now, biz.RoleQAEngineer).Scan(&row).Error; err != nil {
@@ -150,6 +192,14 @@ func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now ti
 				return nil
 			}
 			return decisionErr
+		}
+		var err error
+		row.Report, err = applyGalleryPolicy(tx, row.ProjectID, row.Report)
+		if err != nil {
+			return err
+		}
+		if !recordView {
+			return nil
 		}
 		return tx.Model(&findingShareLink{}).Where("id = ?", id).Updates(map[string]any{"view_count": gorm.Expr("view_count + 1"), "first_viewed_at": gorm.Expr("coalesce(first_viewed_at, ?)", now), "last_viewed_at": now}).Error
 	})
@@ -213,6 +263,11 @@ func (s *Store) ChangeFindingShareLinkExpiry(ctx context.Context, projectID, fin
 			expiry, ok = biz.ShareExpiry(p.entity().SharingSettings, *days, owner, now)
 			if !ok {
 				return biz.Forbidden
+			}
+			if link.ExpiresAt != nil && !link.ExpiresAt.After(now) {
+				if err := auditRenewal(tx, projectID, actorID, snapshotID, link.Report, now); err != nil {
+					return err
+				}
 			}
 			changes["expires_at"] = expiry
 		}

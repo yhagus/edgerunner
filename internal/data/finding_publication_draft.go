@@ -12,6 +12,7 @@ import (
 )
 
 type findingPublicationDraft struct {
+	EvidenceReview                    string
 	ProjectID, FindingID, PublisherID string
 	Content                           []byte
 	Revision, ReviewedWarnings        string
@@ -25,7 +26,7 @@ type findingDraftContent struct {
 
 func (s *Store) FindingPublicationDraft(ctx context.Context, projectID, findingID, publisherID string) (biz.FindingPublicationDraft, error) {
 	var row findingPublicationDraft
-	err := s.db.WithContext(ctx).Where("project_id = ? AND finding_id = ? AND publisher_id = ?", projectID, findingID, publisherID).Take(&row).Error
+	err := s.db.WithContext(ctx).Where("project_id = ? AND finding_id = ? AND publisher_id = ? AND audience = ?", projectID, findingID, publisherID, biz.Audience(ctx)).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.FindingPublicationDraft{}, nil
 	}
@@ -44,17 +45,17 @@ func (s *Store) SaveFindingPublicationDraft(ctx context.Context, d biz.FindingPu
 	if err != nil {
 		return err
 	}
-	return s.db.WithContext(ctx).Exec(`INSERT INTO finding_publication_drafts (project_id, finding_id, publisher_id, content, revision)
- VALUES (?, ?, ?, ?::jsonb, ?) ON CONFLICT (project_id, finding_id, publisher_id) DO UPDATE SET
+	return s.db.WithContext(ctx).Exec(`INSERT INTO finding_publication_drafts (audience, project_id, finding_id, publisher_id, content, revision)
+ VALUES (?, ?, ?, ?, ?::jsonb, ?) ON CONFLICT (project_id, finding_id, publisher_id, audience) DO UPDATE SET
  revision = CASE WHEN finding_publication_drafts.content IS DISTINCT FROM EXCLUDED.content THEN EXCLUDED.revision ELSE finding_publication_drafts.revision END,
  reviewed = CASE WHEN finding_publication_drafts.content IS DISTINCT FROM EXCLUDED.content THEN false ELSE finding_publication_drafts.reviewed END,
- content = EXCLUDED.content`, d.ProjectID, d.FindingID, d.PublisherID, string(content), uuid.NewString()).Error
+ content = EXCLUDED.content`, biz.Audience(ctx), d.ProjectID, d.FindingID, d.PublisherID, string(content), uuid.NewString()).Error
 }
 
-func (s *Store) ReviewFindingPublicationDraft(ctx context.Context, projectID, findingID, publisherID, revision, warnings string) (bool, error) {
+func (s *Store) ReviewFindingPublicationDraft(ctx context.Context, projectID, findingID, publisherID, revision, warnings, evidence string) (bool, error) {
 	if revision == "" {
 		return false, nil
 	}
-	result := s.db.WithContext(ctx).Model(&findingPublicationDraft{}).Where("project_id = ? AND finding_id = ? AND publisher_id = ? AND revision = ?", projectID, findingID, publisherID, revision).Updates(map[string]any{"reviewed": true, "reviewed_warnings": warnings})
+	result := s.db.WithContext(ctx).Model(&findingPublicationDraft{}).Where("project_id = ? AND finding_id = ? AND publisher_id = ? AND revision = ? AND audience = ?", projectID, findingID, publisherID, revision, biz.Audience(ctx)).Updates(map[string]any{"evidence_review": evidence, "reviewed": true, "reviewed_warnings": warnings})
 	return result.RowsAffected == 1, result.Error
 }

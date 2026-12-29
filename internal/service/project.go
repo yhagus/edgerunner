@@ -131,6 +131,10 @@ func (s *ProjectService) ListSharedReports(ctx context.Context, in *v1.ListShare
 			status = "expired"
 		}
 		item := &v1.SharedReport{Id: share.ID, SourceType: share.SourceType, SourceId: share.SourceID, Title: share.Title, InternalName: share.InternalName, Publisher: share.Publisher, Status: status, ExpiresAt: optionalTime(share.ExpiresAt), ViewCount: share.ViewCount, FirstViewedAt: optionalTime(share.FirstViewedAt), LastViewedAt: optionalTime(share.LastViewedAt), Owned: share.PublisherID == actor}
+		item.DownloadCount = share.DownloadCount
+		for _, event := range share.History {
+			item.History = append(item.History, &v1.ShareEvent{Action: event.Action, Actor: event.Actor, OccurredAt: optionalTime(&event.OccurredAt), Cause: event.Cause})
+		}
 		if share.Token != "" {
 			item.Url = strings.TrimRight(s.WebAppURL, "/") + "/shared/" + share.Token
 		}

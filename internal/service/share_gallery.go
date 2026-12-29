@@ -1,0 +1,118 @@
+package service
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"image"
+	"image/draw"
+	_ "image/jpeg"
+	"image/png"
+	"io"
+	"slices"
+
+	v1 "edgerunner/api/project/v1"
+	"edgerunner/internal/biz"
+)
+
+func evidenceReview(e *v1.ScreenshotSelection, branding *v1.ReportBranding) (string, error) {
+	if len(e.GetImages()) == 0 {
+		if branding.GetOrganizationName() == "" && branding.GetAccentColor() == "" && branding.GetFooter() == "" && branding.GetConfidentialityNotice() == "" && branding.GetLogoDataUrl() == "" {
+			return "", nil
+		}
+		e = nil
+	} else if !e.Confirmed || len(e.Images) > 20 {
+		return "", biz.DraftChanged
+	}
+	data, err := json.Marshal(struct {
+		Evidence *v1.ScreenshotSelection
+		Branding *v1.ReportBranding
+	}{e, branding})
+	return string(data), err
+}
+
+func prepareGallery(ctx context.Context, store *biz.ArtifactStore, runID, owner string, selection *v1.ScreenshotSelection, project biz.Project) (biz.PreparedGallery, error) {
+	var out biz.PreparedGallery
+	policy := project.SharingSettings
+	review, err := evidenceReview(selection, brandingView(project.ReportBranding))
+	out.Review = review
+	if err != nil || len(selection.GetImages()) == 0 {
+		return out, err
+	}
+	if !policy.AllowEvidence || selection.Downloads && !policy.AllowDownloads {
+		return out, biz.Forbidden
+	}
+	out.ScreenshotDownloads = selection.Downloads
+	for _, item := range selection.Images {
+		a, err := store.Find(ctx, item.GetId())
+		if err != nil || a.Kind != biz.ArtifactScreenshot || a.Owner.Type != biz.TestRunArtifacts || a.Owner.ID != runID || a.Size > 32<<20 {
+			return out, biz.DraftChanged
+		}
+		data, err := redactScreenshot(ctx, store, a, item.Masks)
+		if err != nil {
+			return out, err
+		}
+		copy, err := store.Put(ctx, biz.NewArtifact{Kind: biz.ArtifactScreenshot, Name: "screenshot.png", Owner: biz.ArtifactOwner{Type: "shared_report", ID: owner}}, bytes.NewReader(data))
+		if err != nil {
+			return out, err
+		}
+		out.Screenshots = append(out.Screenshots, copy.ID)
+		out.Originals = append(out.Originals, a.ID)
+	}
+	return out, nil
+}
+
+func redactScreenshot(ctx context.Context, store *biz.ArtifactStore, a biz.Artifact, masks []*v1.ScreenshotMask) ([]byte, error) {
+	_, file, err := store.Open(ctx, a.ID, a.Name)
+	if err != nil {
+		return nil, biz.DraftChanged
+	}
+	defer file.Close()
+	config, _, err := image.DecodeConfig(file)
+	if err != nil || int64(config.Width)*int64(config.Height) > 24000000 || len(masks) > 100 {
+		return nil, biz.DraftChanged
+	}
+	if _, err = file.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	src, _, err := image.Decode(file)
+	if err != nil {
+		return nil, biz.DraftChanged
+	}
+	dst := image.NewRGBA(src.Bounds())
+	draw.Draw(dst, dst.Bounds(), src, image.Point{}, draw.Src)
+	for _, m := range masks {
+		if m == nil || m.Width <= 0 || m.Height <= 0 {
+			return nil, biz.DraftChanged
+		}
+		r := image.Rect(int(m.X), int(m.Y), int(m.X)+int(m.Width), int(m.Y)+int(m.Height))
+		if !r.In(dst.Bounds()) {
+			return nil, biz.DraftChanged
+		}
+		draw.Draw(dst, r, image.Black, image.Point{}, draw.Src)
+	}
+	var buf bytes.Buffer
+	err = png.Encode(&buf, dst)
+	return buf.Bytes(), err
+}
+
+func readScreenshot(ctx context.Context, store *biz.ArtifactStore, g biz.Gallery, in *v1.GetSharedTestRunReportRequest) ([]byte, error) {
+	if !slices.Contains(g.Screenshots, in.Image) || in.Download && !g.ScreenshotDownloads {
+		return nil, biz.NotFound
+	}
+	a, file, err := store.Open(ctx, in.Image, "screenshot.png")
+	if err != nil {
+		return nil, biz.NotFound
+	}
+	defer file.Close()
+	if a.Owner.Type != "shared_report" {
+		return nil, biz.NotFound
+	}
+	return io.ReadAll(file)
+}
+
+func discardGallery(ctx context.Context, store *biz.ArtifactStore, g biz.PreparedGallery) {
+	for _, id := range g.Screenshots {
+		_ = store.Delete(ctx, id)
+	}
+}

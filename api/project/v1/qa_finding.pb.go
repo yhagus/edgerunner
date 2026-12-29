@@ -950,6 +950,7 @@ type GetQaFindingRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	ReplaceId     string                 `protobuf:"bytes,30,opt,name=replace_id,json=replaceId,proto3" json:"replace_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -994,6 +995,13 @@ func (x *GetQaFindingRequest) GetProjectId() string {
 func (x *GetQaFindingRequest) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *GetQaFindingRequest) GetReplaceId() string {
+	if x != nil {
+		return x.ReplaceId
 	}
 	return ""
 }
@@ -1710,6 +1718,7 @@ type SaveFindingPublicationDraftRequest struct {
 	Expected      string                 `protobuf:"bytes,8,opt,name=expected,proto3" json:"expected,omitempty"`
 	Actual        string                 `protobuf:"bytes,9,opt,name=actual,proto3" json:"actual,omitempty"`
 	RelatedRunId  string                 `protobuf:"bytes,10,opt,name=related_run_id,json=relatedRunId,proto3" json:"related_run_id,omitempty"`
+	ReplaceId     string                 `protobuf:"bytes,30,opt,name=replace_id,json=replaceId,proto3" json:"replace_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1814,6 +1823,13 @@ func (x *SaveFindingPublicationDraftRequest) GetRelatedRunId() string {
 	return ""
 }
 
+func (x *SaveFindingPublicationDraftRequest) GetReplaceId() string {
+	if x != nil {
+		return x.ReplaceId
+	}
+	return ""
+}
+
 type ReviewFindingPublicationDraftRequest struct {
 	state                          protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId                      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -1821,6 +1837,8 @@ type ReviewFindingPublicationDraftRequest struct {
 	Revision                       string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	AcknowledgePersonalInformation bool                   `protobuf:"varint,4,opt,name=acknowledge_personal_information,json=acknowledgePersonalInformation,proto3" json:"acknowledge_personal_information,omitempty"`
 	Branding                       *ReportBranding        `protobuf:"bytes,5,opt,name=branding,proto3" json:"branding,omitempty"`
+	ReplaceId                      string                 `protobuf:"bytes,6,opt,name=replace_id,json=replaceId,proto3" json:"replace_id,omitempty"`
+	Evidence                       *ScreenshotSelection   `protobuf:"bytes,7,opt,name=evidence,proto3" json:"evidence,omitempty"`
 	unknownFields                  protoimpl.UnknownFields
 	sizeCache                      protoimpl.SizeCache
 }
@@ -1890,6 +1908,20 @@ func (x *ReviewFindingPublicationDraftRequest) GetBranding() *ReportBranding {
 	return nil
 }
 
+func (x *ReviewFindingPublicationDraftRequest) GetReplaceId() string {
+	if x != nil {
+		return x.ReplaceId
+	}
+	return ""
+}
+
+func (x *ReviewFindingPublicationDraftRequest) GetEvidence() *ScreenshotSelection {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
 type PublishFindingReportRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -1897,6 +1929,8 @@ type PublishFindingReportRequest struct {
 	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	ExpiryDays    int32                  `protobuf:"varint,4,opt,name=expiry_days,json=expiryDays,proto3" json:"expiry_days,omitempty"`
 	Password      string                 `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
+	ReplaceId     string                 `protobuf:"bytes,6,opt,name=replace_id,json=replaceId,proto3" json:"replace_id,omitempty"`
+	Evidence      *ScreenshotSelection   `protobuf:"bytes,7,opt,name=evidence,proto3" json:"evidence,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1966,6 +2000,20 @@ func (x *PublishFindingReportRequest) GetPassword() string {
 	return ""
 }
 
+func (x *PublishFindingReportRequest) GetReplaceId() string {
+	if x != nil {
+		return x.ReplaceId
+	}
+	return ""
+}
+
+func (x *PublishFindingReportRequest) GetEvidence() *ScreenshotSelection {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
 type SharedFindingRunSummary struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -2027,20 +2075,23 @@ func (x *SharedFindingRunSummary) GetDurationMs() float64 {
 }
 
 type SharedFindingReport struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Title         string                   `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Severity      string                   `protobuf:"bytes,2,opt,name=severity,proto3" json:"severity,omitempty"`
-	Status        string                   `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	Description   string                   `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	Steps         []string                 `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
-	Environment   string                   `protobuf:"bytes,6,opt,name=environment,proto3" json:"environment,omitempty"`
-	Expected      string                   `protobuf:"bytes,7,opt,name=expected,proto3" json:"expected,omitempty"`
-	Actual        string                   `protobuf:"bytes,8,opt,name=actual,proto3" json:"actual,omitempty"`
-	PublishedAt   *timestamppb.Timestamp   `protobuf:"bytes,9,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
-	RelatedRun    *SharedFindingRunSummary `protobuf:"bytes,10,opt,name=related_run,json=relatedRun,proto3" json:"related_run,omitempty"`
-	Branding      *ReportBranding          `protobuf:"bytes,11,opt,name=branding,proto3" json:"branding,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState   `protogen:"open.v1"`
+	Screenshots         []string                 `protobuf:"bytes,40,rep,name=screenshots,proto3" json:"screenshots,omitempty"`
+	ScreenshotDownloads bool                     `protobuf:"varint,41,opt,name=screenshot_downloads,json=screenshotDownloads,proto3" json:"screenshot_downloads,omitempty"`
+	Content             []byte                   `protobuf:"bytes,42,opt,name=content,proto3" json:"content,omitempty"`
+	Title               string                   `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Severity            string                   `protobuf:"bytes,2,opt,name=severity,proto3" json:"severity,omitempty"`
+	Status              string                   `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	Description         string                   `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Steps               []string                 `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
+	Environment         string                   `protobuf:"bytes,6,opt,name=environment,proto3" json:"environment,omitempty"`
+	Expected            string                   `protobuf:"bytes,7,opt,name=expected,proto3" json:"expected,omitempty"`
+	Actual              string                   `protobuf:"bytes,8,opt,name=actual,proto3" json:"actual,omitempty"`
+	PublishedAt         *timestamppb.Timestamp   `protobuf:"bytes,9,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	RelatedRun          *SharedFindingRunSummary `protobuf:"bytes,10,opt,name=related_run,json=relatedRun,proto3" json:"related_run,omitempty"`
+	Branding            *ReportBranding          `protobuf:"bytes,11,opt,name=branding,proto3" json:"branding,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *SharedFindingReport) Reset() {
@@ -2071,6 +2122,27 @@ func (x *SharedFindingReport) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SharedFindingReport.ProtoReflect.Descriptor instead.
 func (*SharedFindingReport) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_qa_finding_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SharedFindingReport) GetScreenshots() []string {
+	if x != nil {
+		return x.Screenshots
+	}
+	return nil
+}
+
+func (x *SharedFindingReport) GetScreenshotDownloads() bool {
+	if x != nil {
+		return x.ScreenshotDownloads
+	}
+	return false
+}
+
+func (x *SharedFindingReport) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
 }
 
 func (x *SharedFindingReport) GetTitle() string {
@@ -2329,11 +2401,13 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2 .api.project.v1.QaFindingSummaryR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"D\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"c\n" +
 	"\x13GetQaFindingRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\xc2\x04\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"replace_id\x18\x1e \x01(\tR\treplaceId\"\xc2\x04\n" +
 	"\x16CreateQaFindingRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12 \n" +
@@ -2400,7 +2474,7 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\breviewed\x18\n" +
 	" \x01(\bR\breviewed\x12E\n" +
 	"\vtext_issues\x18\v \x03(\v2$.api.project.v1.PublicationTextIssueR\n" +
-	"textIssues\"\xc2\x02\n" +
+	"textIssues\"\xe1\x02\n" +
 	"\"SaveFindingPublicationDraftRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
@@ -2413,14 +2487,19 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\bexpected\x18\b \x01(\tR\bexpected\x12\x16\n" +
 	"\x06actual\x18\t \x01(\tR\x06actual\x12$\n" +
 	"\x0erelated_run_id\x18\n" +
-	" \x01(\tR\frelatedRunId\"\xf7\x01\n" +
+	" \x01(\tR\frelatedRunId\x12\x1d\n" +
+	"\n" +
+	"replace_id\x18\x1e \x01(\tR\treplaceId\"\xd7\x02\n" +
 	"$ReviewFindingPublicationDraftRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12H\n" +
 	" acknowledge_personal_information\x18\x04 \x01(\bR\x1eacknowledgePersonalInformation\x12:\n" +
-	"\bbranding\x18\x05 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"\xa5\x01\n" +
+	"\bbranding\x18\x05 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\x12\x1d\n" +
+	"\n" +
+	"replace_id\x18\x06 \x01(\tR\treplaceId\x12?\n" +
+	"\bevidence\x18\a \x01(\v2#.api.project.v1.ScreenshotSelectionR\bevidence\"\x85\x02\n" +
 	"\x1bPublishFindingReportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
@@ -2428,13 +2507,19 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12\x1f\n" +
 	"\vexpiry_days\x18\x04 \x01(\x05R\n" +
 	"expiryDays\x12\x1a\n" +
-	"\bpassword\x18\x05 \x01(\tR\bpassword\"\x89\x01\n" +
+	"\bpassword\x18\x05 \x01(\tR\bpassword\x12\x1d\n" +
+	"\n" +
+	"replace_id\x18\x06 \x01(\tR\treplaceId\x12?\n" +
+	"\bevidence\x18\a \x01(\v2#.api.project.v1.ScreenshotSelectionR\bevidence\"\x89\x01\n" +
 	"\x17SharedFindingRunSummary\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x125\n" +
 	"\x06counts\x18\x02 \x01(\v2\x1d.api.project.v1.TestRunCountsR\x06counts\x12\x1f\n" +
 	"\vduration_ms\x18\x03 \x01(\x01R\n" +
-	"durationMs\"\xb2\x03\n" +
-	"\x13SharedFindingReport\x12\x14\n" +
+	"durationMs\"\xa1\x04\n" +
+	"\x13SharedFindingReport\x12 \n" +
+	"\vscreenshots\x18( \x03(\tR\vscreenshots\x121\n" +
+	"\x14screenshot_downloads\x18) \x01(\bR\x13screenshotDownloads\x12\x18\n" +
+	"\acontent\x18* \x01(\fR\acontent\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
 	"\bseverity\x18\x02 \x01(\tR\bseverity\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12 \n" +
@@ -2517,11 +2602,12 @@ var file_api_project_v1_qa_finding_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),                // 27: google.protobuf.Timestamp
 	(*PublicationTextIssue)(nil),                 // 28: api.project.v1.PublicationTextIssue
 	(*ReportBranding)(nil),                       // 29: api.project.v1.ReportBranding
-	(*TestRunCounts)(nil),                        // 30: api.project.v1.TestRunCounts
-	(*GetSharedTestRunReportRequest)(nil),        // 31: api.project.v1.GetSharedTestRunReportRequest
-	(*SharingEligibility)(nil),                   // 32: api.project.v1.SharingEligibility
-	(*PublishTestRunReportResponse)(nil),         // 33: api.project.v1.PublishTestRunReportResponse
-	(*ChangeShareLinkExpiryResponse)(nil),        // 34: api.project.v1.ChangeShareLinkExpiryResponse
+	(*ScreenshotSelection)(nil),                  // 30: api.project.v1.ScreenshotSelection
+	(*TestRunCounts)(nil),                        // 31: api.project.v1.TestRunCounts
+	(*GetSharedTestRunReportRequest)(nil),        // 32: api.project.v1.GetSharedTestRunReportRequest
+	(*SharingEligibility)(nil),                   // 33: api.project.v1.SharingEligibility
+	(*PublishTestRunReportResponse)(nil),         // 34: api.project.v1.PublishTestRunReportResponse
+	(*ChangeShareLinkExpiryResponse)(nil),        // 35: api.project.v1.ChangeShareLinkExpiryResponse
 }
 var file_api_project_v1_qa_finding_proto_depIdxs = []int32{
 	2,  // 0: api.project.v1.QaFindingView.environment:type_name -> api.project.v1.QaFindingEnvironment
@@ -2543,41 +2629,43 @@ var file_api_project_v1_qa_finding_proto_depIdxs = []int32{
 	6,  // 16: api.project.v1.QaFindingCodeReferences.values:type_name -> api.project.v1.QaFindingCodeReferenceInput
 	28, // 17: api.project.v1.FindingPublicationDraft.text_issues:type_name -> api.project.v1.PublicationTextIssue
 	29, // 18: api.project.v1.ReviewFindingPublicationDraftRequest.branding:type_name -> api.project.v1.ReportBranding
-	30, // 19: api.project.v1.SharedFindingRunSummary.counts:type_name -> api.project.v1.TestRunCounts
-	27, // 20: api.project.v1.SharedFindingReport.published_at:type_name -> google.protobuf.Timestamp
-	23, // 21: api.project.v1.SharedFindingReport.related_run:type_name -> api.project.v1.SharedFindingRunSummary
-	29, // 22: api.project.v1.SharedFindingReport.branding:type_name -> api.project.v1.ReportBranding
-	7,  // 23: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
-	9,  // 24: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
-	9,  // 25: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:input_type -> api.project.v1.GetQaFindingRequest
-	9,  // 26: api.project.v1.QaFindingService.GetFindingPublicationDraft:input_type -> api.project.v1.GetQaFindingRequest
-	20, // 27: api.project.v1.QaFindingService.SaveFindingPublicationDraft:input_type -> api.project.v1.SaveFindingPublicationDraftRequest
-	21, // 28: api.project.v1.QaFindingService.ReviewFindingPublicationDraft:input_type -> api.project.v1.ReviewFindingPublicationDraftRequest
-	22, // 29: api.project.v1.QaFindingService.PublishFindingReport:input_type -> api.project.v1.PublishFindingReportRequest
-	25, // 30: api.project.v1.QaFindingService.ChangeFindingShareLinkExpiry:input_type -> api.project.v1.ChangeFindingShareLinkExpiryRequest
-	31, // 31: api.project.v1.QaFindingService.GetSharedFindingReport:input_type -> api.project.v1.GetSharedTestRunReportRequest
-	10, // 32: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
-	11, // 33: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
-	15, // 34: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
-	17, // 35: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
-	8,  // 36: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
-	0,  // 37: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
-	32, // 38: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:output_type -> api.project.v1.SharingEligibility
-	19, // 39: api.project.v1.QaFindingService.GetFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
-	19, // 40: api.project.v1.QaFindingService.SaveFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
-	19, // 41: api.project.v1.QaFindingService.ReviewFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
-	33, // 42: api.project.v1.QaFindingService.PublishFindingReport:output_type -> api.project.v1.PublishTestRunReportResponse
-	34, // 43: api.project.v1.QaFindingService.ChangeFindingShareLinkExpiry:output_type -> api.project.v1.ChangeShareLinkExpiryResponse
-	24, // 44: api.project.v1.QaFindingService.GetSharedFindingReport:output_type -> api.project.v1.SharedFindingReport
-	0,  // 45: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
-	0,  // 46: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
-	16, // 47: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
-	18, // 48: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
-	36, // [36:49] is the sub-list for method output_type
-	23, // [23:36] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	30, // 19: api.project.v1.ReviewFindingPublicationDraftRequest.evidence:type_name -> api.project.v1.ScreenshotSelection
+	30, // 20: api.project.v1.PublishFindingReportRequest.evidence:type_name -> api.project.v1.ScreenshotSelection
+	31, // 21: api.project.v1.SharedFindingRunSummary.counts:type_name -> api.project.v1.TestRunCounts
+	27, // 22: api.project.v1.SharedFindingReport.published_at:type_name -> google.protobuf.Timestamp
+	23, // 23: api.project.v1.SharedFindingReport.related_run:type_name -> api.project.v1.SharedFindingRunSummary
+	29, // 24: api.project.v1.SharedFindingReport.branding:type_name -> api.project.v1.ReportBranding
+	7,  // 25: api.project.v1.QaFindingService.ListQaFindings:input_type -> api.project.v1.ListQaFindingsRequest
+	9,  // 26: api.project.v1.QaFindingService.GetQaFinding:input_type -> api.project.v1.GetQaFindingRequest
+	9,  // 27: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:input_type -> api.project.v1.GetQaFindingRequest
+	9,  // 28: api.project.v1.QaFindingService.GetFindingPublicationDraft:input_type -> api.project.v1.GetQaFindingRequest
+	20, // 29: api.project.v1.QaFindingService.SaveFindingPublicationDraft:input_type -> api.project.v1.SaveFindingPublicationDraftRequest
+	21, // 30: api.project.v1.QaFindingService.ReviewFindingPublicationDraft:input_type -> api.project.v1.ReviewFindingPublicationDraftRequest
+	22, // 31: api.project.v1.QaFindingService.PublishFindingReport:input_type -> api.project.v1.PublishFindingReportRequest
+	25, // 32: api.project.v1.QaFindingService.ChangeFindingShareLinkExpiry:input_type -> api.project.v1.ChangeFindingShareLinkExpiryRequest
+	32, // 33: api.project.v1.QaFindingService.GetSharedFindingReport:input_type -> api.project.v1.GetSharedTestRunReportRequest
+	10, // 34: api.project.v1.QaFindingService.CreateQaFinding:input_type -> api.project.v1.CreateQaFindingRequest
+	11, // 35: api.project.v1.QaFindingService.UpdateQaFinding:input_type -> api.project.v1.UpdateQaFindingRequest
+	15, // 36: api.project.v1.QaFindingService.DeleteQaFinding:input_type -> api.project.v1.DeleteQaFindingRequest
+	17, // 37: api.project.v1.QaFindingService.ExportQaFinding:input_type -> api.project.v1.ExportQaFindingRequest
+	8,  // 38: api.project.v1.QaFindingService.ListQaFindings:output_type -> api.project.v1.ListQaFindingsResponse
+	0,  // 39: api.project.v1.QaFindingService.GetQaFinding:output_type -> api.project.v1.QaFindingView
+	33, // 40: api.project.v1.QaFindingService.GetQaFindingSharingEligibility:output_type -> api.project.v1.SharingEligibility
+	19, // 41: api.project.v1.QaFindingService.GetFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
+	19, // 42: api.project.v1.QaFindingService.SaveFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
+	19, // 43: api.project.v1.QaFindingService.ReviewFindingPublicationDraft:output_type -> api.project.v1.FindingPublicationDraft
+	34, // 44: api.project.v1.QaFindingService.PublishFindingReport:output_type -> api.project.v1.PublishTestRunReportResponse
+	35, // 45: api.project.v1.QaFindingService.ChangeFindingShareLinkExpiry:output_type -> api.project.v1.ChangeShareLinkExpiryResponse
+	24, // 46: api.project.v1.QaFindingService.GetSharedFindingReport:output_type -> api.project.v1.SharedFindingReport
+	0,  // 47: api.project.v1.QaFindingService.CreateQaFinding:output_type -> api.project.v1.QaFindingView
+	0,  // 48: api.project.v1.QaFindingService.UpdateQaFinding:output_type -> api.project.v1.QaFindingView
+	16, // 49: api.project.v1.QaFindingService.DeleteQaFinding:output_type -> api.project.v1.DeleteQaFindingResponse
+	18, // 50: api.project.v1.QaFindingService.ExportQaFinding:output_type -> api.project.v1.ExportQaFindingResponse
+	38, // [38:51] is the sub-list for method output_type
+	25, // [25:38] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_qa_finding_proto_init() }

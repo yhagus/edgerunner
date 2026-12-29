@@ -1,8 +1,23 @@
 <script setup lang="ts">
 import { unwrap } from '~/api/api-client'
 import type { Schemas } from '~/api/api-client'
-const props = defineProps<{ projectId: string; sourceId: string; finding: QaFinding }>()
+const props = defineProps<{
+  replaceId?: string
+  projectId: string
+  sourceId: string
+  finding: QaFinding
+}>()
+const emit = defineEmits<{ published: [] }>()
 const api = useApi()
+const evidence = ref<import('~/api/api-client').Schemas['ScreenshotSelection']>({})
+const previews = ref<Record<string, string>>({})
+watch(
+  evidence,
+  () => {
+    reviewed.value = false
+  },
+  { deep: true },
+)
 const project = useProject()
 const refreshProject = useProjectRefresh()
 const previewBranding = ref({ ...project.value.reportBranding })
@@ -59,7 +74,7 @@ async function load() {
   try {
     const saved = await unwrap(
       api.GET('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft', {
-        params: { path },
+        params: { path, query: { replaceId: props.replaceId } },
       }),
     )
     Object.assign(draft, {
@@ -73,7 +88,7 @@ async function load() {
       relatedRunId: saved.relatedRunId,
     })
     revision.value = saved.revision
-    reviewed.value = saved.reviewed
+    reviewed.value = saved.reviewed && !props.replaceId
     issues.value = saved.textIssues ?? []
     if (props.finding.testRun?.available) {
       try {
@@ -103,7 +118,7 @@ function save() {
         const saved = await unwrap(
           api.PUT('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft', {
             params: { path },
-            body,
+            body: { ...body, replaceId: props.replaceId },
           }),
         )
         revision.value = saved.revision
@@ -155,6 +170,8 @@ async function review() {
           revision: rev,
           acknowledgePersonalInformation: acknowledge.value,
           branding: previewBranding.value,
+          evidence: evidence.value,
+          replaceId: props.replaceId,
         },
       }),
     )
@@ -172,11 +189,22 @@ async function publish() {
     const result = await unwrap(
       api.POST('/api/v1/projects/{projectId}/qa-findings/{id}/publication-draft/publish', {
         params: { path },
-        body: { revision: revision.value, expiryDays: expiryDays.value, password: password.value },
+        body: {
+          evidence: evidence.value,
+          replaceId: props.replaceId,
+          revision: revision.value,
+          expiryDays: expiryDays.value,
+          password: password.value,
+        },
       }),
     )
     publishedURL.value = result.url
     publishedID.value = result.id
+    if (props.replaceId) {
+      reviewed.value = false
+      emit('published')
+      await load()
+    }
     expiresAt.value = result.expiresAt ?? ''
     error.value = ''
   } catch {
@@ -205,7 +233,7 @@ async function copyLink() {
 </script>
 <template>
   <UModal v-model:open="open" title="Share QA Finding" description="Private publication draft">
-    <UButton label="Share" icon="i-lucide-share-2" />
+    <UButton :label="replaceId ? 'Update report' : 'Share'" icon="i-lucide-share-2" />
     <template #body>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="!loaded && !error">Loading draft…</p>
@@ -261,11 +289,14 @@ async function copyLink() {
             />
           </div>
         </div>
-        <div v-else-if="step === 'Evidence'">
-          <p>No evidence selected. Evidence selection is not available yet.</p>
-          <p v-if="finding.artifacts.some((a) => !a.available)">
-            Some Test Artifacts have expired and are unavailable.
-          </p>
+        <PublicationEvidence
+          v-else-if="step === 'Evidence'"
+          v-model="evidence"
+          v-model:previews="previews"
+          :finding="finding"
+        />
+        <div v-else-if="step === 'Access' && replaceId">
+          The private name, expiry, password and permissions stay unchanged.
         </div>
         <div v-else-if="step === 'Access'" class="space-y-3">
           <label class="block"
@@ -295,7 +326,16 @@ async function copyLink() {
             :branding="previewBranding"
             :report="preview"
             :related-run="draft.relatedRunId ? relatedRun : null"
+          /><img
+            v-for="(src, id) in previews"
+            :key="id"
+            :src="src"
+            alt="Reviewed screenshot"
+            class="w-full"
           />
+          <p v-if="evidence.images?.length && !evidence.confirmed">
+            Confirm the selected screenshots in Evidence before publishing.
+          </p>
           <ul v-if="issues.length">
             <li v-for="issue in issues" :key="issue.section">
               {{ issue.section }}:
@@ -313,9 +353,13 @@ async function copyLink() {
           <div class="flex gap-2">
             <UButton
               label="Confirm review"
-              :disabled="saving || reviewed"
+              :disabled="saving || reviewed || (!!evidence.images?.length && !evidence.confirmed)"
               @click="review"
-            /><UButton label="Publish" :disabled="saving || !reviewed" @click="publish" />
+            /><UButton
+              :label="replaceId ? 'Republish' : 'Publish'"
+              :disabled="saving || !reviewed"
+              @click="publish"
+            />
           </div>
           <div v-if="publishedURL">
             <UButton label="Copy link" @click="copyLink" /><a

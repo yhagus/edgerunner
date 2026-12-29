@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import { unwrap } from '~/api/api-client'
 
-const props = defineProps<{ projectId: string; sourceId: string }>()
+const props = defineProps<{ replaceId?: string; projectId: string; sourceId: string }>()
+const emit = defineEmits<{ published: [] }>()
 const api = useApi()
+const evidence = ref<import('~/api/api-client').Schemas['ScreenshotSelection']>({})
+const previews = ref<Record<string, string>>({})
+watch(
+  evidence,
+  () => {
+    reviewed.value = false
+  },
+  { deep: true },
+)
 const project = useProject()
 const refreshProject = useProjectRefresh()
 const previewBranding = ref({ ...project.value.reportBranding })
@@ -98,7 +108,7 @@ async function load() {
     const [saved, preview] = await Promise.all([
       unwrap(
         api.GET('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft', {
-          params: { path },
+          params: { path, query: { replaceId: props.replaceId } },
         }),
       ),
       unwrap(
@@ -131,7 +141,7 @@ async function load() {
       page++
     }
     revision.value = saved.revision
-    reviewed.value = saved.reviewed
+    reviewed.value = saved.reviewed && !props.replaceId
     textIssues.value = saved.textIssues ?? []
     acknowledgePersonalInformation.value = false
     report.value = preview
@@ -151,7 +161,7 @@ function save() {
         const saved = await unwrap(
           api.PUT('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft', {
             params: { path },
-            body,
+            body: { ...body, replaceId: props.replaceId },
           }),
         )
         revision.value = saved.revision
@@ -199,6 +209,8 @@ async function confirmReview() {
         body: {
           revision: reviewing,
           branding: previewBranding.value,
+          evidence: evidence.value,
+          replaceId: props.replaceId,
           acknowledgePersonalInformation: acknowledgePersonalInformation.value,
         },
       }),
@@ -222,11 +234,22 @@ async function publish() {
     const result = await unwrap(
       api.POST('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/publish', {
         params: { path },
-        body: { revision: revision.value, expiryDays: expiryDays.value, password: password.value },
+        body: {
+          evidence: evidence.value,
+          replaceId: props.replaceId,
+          revision: revision.value,
+          expiryDays: expiryDays.value,
+          password: password.value,
+        },
       }),
     )
     publishedURL.value = result.url
     publishedID.value = result.id
+    if (props.replaceId) {
+      reviewed.value = false
+      emit('published')
+      await load()
+    }
     expiresAt.value = result.expiresAt ?? ''
     error.value = ''
   } catch {
@@ -264,7 +287,7 @@ watch(open, (value) => {
 
 <template>
   <UModal v-model:open="open" title="Share Test Run" description="Private publication draft">
-    <UButton label="Share" icon="i-lucide-share-2" />
+    <UButton :label="replaceId ? 'Update report' : 'Share'" icon="i-lucide-share-2" />
     <template #body>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="!loaded && !error">Loading draft…</p>
@@ -376,9 +399,15 @@ watch(open, (value) => {
             />
           </label>
         </div>
-        <p v-else-if="step === 'Evidence'">
-          No evidence selected. Evidence selection is not available yet.
-        </p>
+        <PublicationEvidence
+          v-else-if="step === 'Evidence'"
+          v-model="evidence"
+          v-model:previews="previews"
+          :run-id="sourceId"
+        />
+        <div v-else-if="step === 'Access' && replaceId">
+          The private name, expiry, password and permissions stay unchanged.
+        </div>
         <div v-else-if="step === 'Access'" class="space-y-3">
           <label class="block"
             >Password <span v-if="project.sharingSettings.requirePasswords">(required)</span>
@@ -415,7 +444,16 @@ watch(open, (value) => {
             :hide-summary="draft.hiddenSections.includes('summary')"
             :hide-duration="draft.hiddenSections.includes('duration')"
             :hide-qa-notes="draft.hiddenSections.includes('qa_notes')"
+          /><img
+            v-for="(src, id) in previews"
+            :key="id"
+            :src="src"
+            alt="Reviewed screenshot"
+            class="w-full"
           />
+          <p v-if="evidence.images?.length && !evidence.confirmed">
+            Confirm the selected screenshots in Evidence before publishing.
+          </p>
           <p>
             {{
               reviewed
@@ -437,8 +475,16 @@ watch(open, (value) => {
             <input v-model="acknowledgePersonalInformation" type="checkbox" />
             I reviewed the possible personal information in this version.
           </label>
-          <UButton label="Confirm review" :disabled="saving || reviewed" @click="confirmReview" />
-          <UButton label="Publish" :disabled="saving || !reviewed || publishing" @click="publish" />
+          <UButton
+            label="Confirm review"
+            :disabled="saving || reviewed || (!!evidence.images?.length && !evidence.confirmed)"
+            @click="confirmReview"
+          />
+          <UButton
+            :label="replaceId ? 'Republish' : 'Publish'"
+            :disabled="saving || !reviewed || publishing"
+            @click="publish"
+          />
           <div v-if="publishedURL" class="space-y-2">
             <p>Report published.</p>
             <UButton label="Copy link" @click="copyLink" />
