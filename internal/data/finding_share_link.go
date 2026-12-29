@@ -21,6 +21,7 @@ type findingShareLink struct {
 	PasswordAttemptedAt                               *time.Time
 	Report                                            []byte
 	RelatedRunID                                      *string
+	OriginRunID                                       string
 	ExpiresAt, FirstViewedAt, LastViewedAt            *time.Time
 	ViewCount                                         int64
 	Revoked                                           bool
@@ -67,6 +68,12 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		var source qaFinding
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND id = ?", link.ProjectID, link.FindingID).Take(&source).Error; err != nil {
 			return projectError(err)
+		}
+		if source.TestRun.ID != "" {
+			var original testRun
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND project_id = ?", source.TestRun.ID, link.ProjectID).Take(&original).Error; err != nil {
+				return biz.DraftChanged
+			}
 		}
 		var row findingPublicationDraft
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("project_id = ? AND finding_id = ? AND publisher_id = ?", link.ProjectID, link.FindingID, link.PublisherID).Take(&row).Error
@@ -115,7 +122,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if err != nil {
 			return err
 		}
-		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), Report: report, ExpiresAt: link.ExpiresAt}).Error
+		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), OriginRunID: source.TestRun.ID, Report: report, ExpiresAt: link.ExpiresAt}).Error
 	})
 }
 
@@ -126,6 +133,7 @@ func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now ti
  AND (p.owner_id=u.id OR (p.sharing_qa_engineers AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=u.id) AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.is_system AND r.name=?)))
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='qa_findings:read')
  AND (coalesce(l.report->>'environment','') = '' OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='target_environments:read'))
+ AND (l.origin_run_id = '' OR EXISTS (SELECT 1 FROM test_runs original WHERE original.id::text=l.origin_run_id AND original.project_id=l.project_id))
  AND (l.report->'relatedRun' IS NULL OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='test_runs:read'))`
 	var decisionErr error
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

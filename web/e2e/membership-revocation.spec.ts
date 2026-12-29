@@ -198,3 +198,59 @@ test('a removal suspends schedules until somebody switches them on', async ({
   await expect(own).toContainText('None while it is switched off')
   await expect(own).not.toContainText('Suspended')
 })
+
+test('removing and reinviting a Publisher never restores their report link', async ({
+  adminApi,
+  engineerApi,
+  signIn,
+  browser,
+}) => {
+  const { createProject } = await import('./support/projects')
+  const { createQaFinding } = await import('./support/qa-findings')
+  const project = await createProject(adminApi)
+  const settings = await adminApi.patch(`/api/v1/projects/${project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  expect(settings.status()).toBe(200)
+  const finding = await createQaFinding(adminApi, project.id)
+  const path = `/api/v1/projects/${project.id}/qa-findings/${finding.id}/publication-draft`
+  const saved = await engineerApi.put(path, { data: { title: 'Member report' } })
+  expect(saved.status()).toBe(200)
+  const draft = await saved.json()
+  const reviewed = await engineerApi.post(`${path}/review`, { data: { revision: draft.revision } })
+  expect(reviewed.status()).toBe(200)
+  const published = await engineerApi.post(`${path}/publish`, {
+    data: { revision: draft.revision, expiryDays: 7 },
+  })
+  expect(published.status()).toBe(200)
+  const link = await published.json()
+  const recipient = await browser.newContext()
+  const external = await recipient.newPage()
+  await external.goto(link.url)
+  await expect(external.getByText('Member report')).toBeVisible()
+  const owner = await signIn('admin', `/projects/${project.id}/members`)
+  await owner.getByRole('button', { name: 'Actions for Quinn Engineer' }).click()
+  await owner.getByRole('menuitem', { name: 'Remove from Project' }).click()
+  await owner.getByRole('button', { name: 'Remove', exact: true }).click()
+  await external.reload()
+  await expect(external.getByText('This report is unavailable')).toBeVisible()
+  await owner.getByRole('button', { name: 'Invite member' }).click()
+  const dialog = owner.getByRole('dialog', { name: 'Invite a member' })
+  await dialog
+    .getByRole('searchbox', { name: 'Name or email address' })
+    .fill(roleAccounts.qa_engineer.email)
+  await dialog.getByRole('button', { name: 'Invite Quinn Engineer' }).click()
+  await expect(dialog.getByText('Nobody to invite')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await external.reload()
+  await expect(external.getByText('This report is unavailable')).toBeVisible()
+  await expect(external.getByText('Member report')).toHaveCount(0)
+  await recipient.close()
+})

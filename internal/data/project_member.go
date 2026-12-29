@@ -64,7 +64,7 @@ func (s *Store) AddProjectMember(ctx context.Context, projectID, ownerID, userID
 // RemoveProjectMember implements biz.ProjectMemberRepo.
 func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, userID string) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockOwnedProject(tx, "SHARE", projectID, ownerID); err != nil {
+		if err := lockOwnedProject(tx, "UPDATE", projectID, ownerID); err != nil {
 			return err
 		}
 		if userID == ownerID {
@@ -77,11 +77,10 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 		if result.RowsAffected == 0 {
 			return biz.NotFound
 		}
-		if err := tx.Model(&shareLink{}).Where("project_id = ? AND publisher_id = ?", projectID, userID).Update("revoked", true).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&findingShareLink{}).Where("project_id = ? AND publisher_id = ?", projectID, userID).Update("revoked", true).Error; err != nil {
-			return err
+		for _, table := range []string{"share_links", "finding_share_links"} {
+			if err := withdrawShares(tx, table, "project_id = ? AND publisher_id = ?", "publisher_removed", projectID, userID); err != nil {
+				return err
+			}
 		}
 		return suspendScheduledRuns(tx, projectID, userID)
 	})

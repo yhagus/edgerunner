@@ -216,11 +216,10 @@ func (s *Store) UpdateProject(ctx context.Context, id, ownerID string, patch biz
 			}
 		}
 		if patch.SharingSettings != nil && !patch.SharingSettings.Enabled {
-			if err := tx.Model(&shareLink{}).Where("project_id = ?", id).Update("revoked", true).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&findingShareLink{}).Where("project_id = ?", id).Update("revoked", true).Error; err != nil {
-				return err
+			for _, table := range []string{"share_links", "finding_share_links"} {
+				if err := withdrawShares(tx, table, "project_id = ?", "sharing_disabled", id); err != nil {
+					return err
+				}
 			}
 		}
 		return projectError(tx.Model(&project{}).Where("id = ?", id).Updates(changes).Error)
@@ -246,6 +245,11 @@ func (s *Store) DeleteProject(ctx context.Context, id, ownerID string) ([]string
 		}
 		if err := tx.Model(&trackedRepository{}).Where("project_id = ?", id).Pluck("id", &repositoryIDs).Error; err != nil {
 			return err
+		}
+		for _, table := range []string{"share_links", "finding_share_links"} {
+			if err := withdrawShares(tx, table, "project_id = ?", "project_deleted", id); err != nil {
+				return err
+			}
 		}
 		if err := expireTestRunArtifacts(tx, id); err != nil {
 			return err
