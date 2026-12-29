@@ -106,3 +106,26 @@ _Avoid_: Saved cookies, login state
 **QA Finding**:
 A structured defect or edge-case report scoped to a Project that links a Test Run and its Test Artifacts directly to the relevant Tracked Repository, branch, commit, and source code location.
 _Avoid_: Bug ticket, issue, alert
+
+### Sharing QA Results
+
+**Test Run Report**:
+A summary of what a single Test Run tested and how the tests turned out.
+
+**Pass Rate**:
+The share of tests that passed without a retry, expressed as a percentage of all passed, failed and flaky tests. Each test counts once, and skipped tests are excluded.
+
+**Sharing Template**:
+A starting selection of report sections that a Publisher can customize for an audience. The Publisher always selects individual screenshots and videos separately.
+
+**Publication Draft**:
+A private work in progress for sharing a Test Run Report or QA Finding. Recipients cannot see it until the Publisher publishes it as a Snapshot.
+
+**Share Link**:
+An unlisted link that grants read-only access to one published Snapshot without an Edgerunner account. Each Share Link can have its own password and expiry and can be revoked independently.
+
+**Snapshot**:
+A reviewed selection of content from one Test Run Report or QA Finding. Changes to the original appear through the Share Link only after explicit republication.
+
+**Publisher**:
+The Project Member who prepares a publication and creates its Share Link.
