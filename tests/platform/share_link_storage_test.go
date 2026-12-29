@@ -182,8 +182,21 @@ func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
 	var replacement struct{ URL string }
 	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &replacement)
 	replacementToken := replacement.URL[strings.LastIndex(replacement.URL, "/")+1:]
-	if _, err := stack.OpenDB(t).ExecContext(t.Context(), "DELETE FROM test_runs WHERE id = $1", run.ID); err != nil {
+	deletedAt := support.AuditClock()
+	if err := store.DeleteTestRun(t.Context(), run.ID); err != nil {
 		t.Fatal(err)
+	}
+	foundRemoval := false
+	for _, event := range stack.State.AuditEvents(t, deletedAt) {
+		if event.Action == "share_link.revoke" && strings.Contains(event.Details, "test_run_deleted") {
+			foundRemoval = true
+			if event.Actor != "" || strings.Contains(event.Details, replacementToken) {
+				t.Fatalf("unsafe system audit: %+v", event)
+			}
+		}
+	}
+	if !foundRemoval {
+		t.Fatal("missing Test Run withdrawal audit")
 	}
 	removed := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+replacementToken, "", nil)
 	removed.Want(t, 404, nil)
@@ -258,8 +271,22 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 	anotherToken := another.URL[strings.LastIndex(another.URL, "/")+1:]
 	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+anotherToken, "", nil).Want(t, 404, nil)
 	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil).Want(t, 200, nil)
+	since := support.AuditClock()
 	env.srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
+	foundWithdrawal := false
+	for _, event := range stack.State.AuditEvents(t, since) {
+		if event.Action == "share_link.revoke" && event.Target == result.Id && strings.Contains(event.Details, "publisher_removed") {
+			foundWithdrawal = true
+			if event.Actor != "" || strings.Contains(event.Details, token) {
+				t.Fatalf("unsafe system audit: %+v", event)
+			}
+		}
+	}
+	if !foundWithdrawal {
+		t.Fatal("missing automatic withdrawal audit")
+	}
 	tr.member(t, member)
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil).Want(t, 404, nil)
 	store, err := data.NewStore(stack.OpenDB(t))
 	if err != nil {
 		t.Fatal(err)
@@ -412,5 +439,48 @@ func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
 	limited.Body.Close()
 	if limited.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("rate limit status %d", limited.StatusCode)
+	}
+}
+
+func TestFindingShareWithdrawsWhenOriginalRunIsDeleted(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "finding-source-removal")
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	finding := tr.report(t, map[string]any{"testRunId": run.ID})
+	path := findingsPath(tr.project) + "/" + finding.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	env.srv.Do(t, "PUT", path, tr.account.AccessToken, map[string]any{"title": "Reviewed finding"}).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", tr.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	var link struct{ URL, ID string }
+	env.srv.Do(t, "POST", path+"/publish", tr.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &link)
+	token := link.URL[strings.LastIndex(link.URL, "/")+1:]
+	recipient := "/api/v1/shared-findings/" + token
+	env.srv.Do(t, "GET", recipient, "", nil).Want(t, 200, nil)
+	store, err := data.NewStore(stack.OpenDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	since := support.AuditClock()
+	if err := store.DeleteTestRun(t.Context(), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	removed := env.srv.Do(t, "GET", recipient, "", nil)
+	removed.Want(t, 404, nil)
+	invalid := env.srv.Do(t, "GET", "/api/v1/shared-findings/invalid", "", nil)
+	invalid.Want(t, 404, nil)
+	if !bytes.Equal(removed.Body, invalid.Body) {
+		t.Fatal("withdrawn and invalid finding responses differ")
+	}
+	found := false
+	for _, event := range stack.State.AuditEvents(t, since) {
+		if event.Action == "share_link.revoke" && event.Target == link.ID && strings.Contains(event.Details, "test_run_deleted") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing finding withdrawal audit")
 	}
 }

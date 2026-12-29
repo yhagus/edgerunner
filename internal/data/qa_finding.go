@@ -223,5 +223,14 @@ func (s *Store) UpdateQAFinding(ctx context.Context, f biz.QAFinding) (bool, err
 
 // DeleteQAFinding implements biz.QAFindingRepo.
 func (s *Store) DeleteQAFinding(ctx context.Context, projectID, id string) error {
-	return deleted(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id).Delete(&qaFinding{}))
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var p project
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", projectID).Take(&p).Error; err != nil {
+			return projectError(err)
+		}
+		if err := withdrawShares(tx, "finding_share_links", "project_id = ? AND finding_id = ?", "finding_deleted", projectID, id); err != nil {
+			return err
+		}
+		return deleted(tx.Where("project_id = ? AND id = ?", projectID, id).Delete(&qaFinding{}))
+	})
 }
