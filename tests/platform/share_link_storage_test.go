@@ -91,6 +91,12 @@ func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
 	if result.URL == "" {
 		t.Fatal("missing share URL")
 	}
+	var listed []struct{ Id, Title, InternalName, Status string }
+	management := "/api/v1/projects/" + tr.project.ID + "/shared-reports"
+	env.srv.Do(t, "GET", management, env.account.AccessToken, nil).Want(t, 200, &listed)
+	if len(listed) != 1 || listed[0].Id != result.Id || listed[0].Title != "Reviewed" || listed[0].InternalName != "client" || listed[0].Status != "active" {
+		t.Fatalf("listed reports = %+v", listed)
+	}
 	store, err := data.NewStore(stack.OpenDB(t))
 	if err != nil {
 		t.Fatal(err)
@@ -138,9 +144,16 @@ func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
 	}
 	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID+"/shared-reports/"+result.Id, tr.account.AccessToken, map[string]any{"expiryDays": 7}).Want(t, 200, nil)
 	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+id, "", nil).Want(t, 200, nil)
-	wantEvents := map[string]bool{"share_link.create": false, "share_link.publish": false, "share_link.expiry_change": false}
+	var second struct{ URL, Id string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &second)
+	env.srv.Do(t, "POST", management+"/"+result.Id+"/revoke", env.account.AccessToken, map[string]any{}).Want(t, 204, nil)
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+id, "", nil).Want(t, 404, nil)
+	secondToken := second.URL[strings.LastIndex(second.URL, "/")+1:]
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+secondToken, "", nil).Want(t, 200, nil)
+	env.srv.Do(t, "PATCH", management+"/"+result.Id, env.account.AccessToken, map[string]any{"expiryDays": 7}).Want(t, 404, nil)
+	wantEvents := map[string]bool{"share_link.create": false, "share_link.publish": false, "share_link.expiry_change": false, "share_link.revoke": false}
 	for _, event := range stack.State.AuditEvents(t, since) {
-		if _, ok := wantEvents[event.Action]; !ok {
+		if _, ok := wantEvents[event.Action]; !ok || event.Target != result.Id {
 			continue
 		}
 		if event.Actor != tr.account.ID || event.Target != result.Id || strings.Contains(event.Details, id) || strings.Contains(event.Target, id) {
@@ -189,12 +202,33 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 	env.awaitRun(t, run.ID, finished)
 	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
 	var draft struct{ Revision string }
-	var result struct{ URL string }
+	var result struct{ URL, Id string }
 	env.srv.Do(t, "PUT", path, member.AccessToken, map[string]any{"title": "Reviewed"}).Want(t, 200, &draft)
 	env.srv.Do(t, "POST", path+"/review", member.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
 	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 90}).Want(t, 403, nil)
 	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 0}).Want(t, 403, nil)
 	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &result)
+	management := "/api/v1/projects/" + tr.project.ID + "/shared-reports"
+	colleague := tr.member(t, env.srv.NewAccount(t, biz.RoleQAEngineer))
+	viewer := tr.member(t, env.srv.SignIn(t, biz.RoleViewer))
+	var own []struct{ Id string }
+	env.srv.Do(t, "GET", management, member.AccessToken, nil).Want(t, 200, &own)
+	if len(own) != 1 || own[0].Id != result.Id {
+		t.Fatalf("publisher list = %+v", own)
+	}
+	var others []struct{ Id string }
+	env.srv.Do(t, "GET", management, colleague.AccessToken, nil).Want(t, 200, &others)
+	if len(others) != 0 {
+		t.Fatalf("colleague list = %+v", others)
+	}
+	env.srv.Do(t, "POST", management+"/"+result.Id+"/revoke", colleague.AccessToken, map[string]any{}).Want(t, 403, nil)
+	env.srv.Do(t, "GET", management, viewer.AccessToken, nil).Want(t, 403, nil)
+	env.srv.Do(t, "GET", management, "", nil).Want(t, 401, nil)
+	var ownerList []struct{ Id string }
+	env.srv.Do(t, "GET", management, tr.account.AccessToken, nil).Want(t, 200, &ownerList)
+	if len(ownerList) != 1 || ownerList[0].Id != result.Id {
+		t.Fatalf("owner list = %+v", ownerList)
+	}
 	token := result.URL[strings.LastIndex(result.URL, "/")+1:]
 	response := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
 	response.Want(t, 200, nil)
@@ -203,6 +237,12 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 		t.Fatal("missing role")
 	}
 	stack.State.ReplaceGrants(t, biz.RoleQAEngineer, "projects:read")
+	env.srv.Do(t, "POST", management+"/"+result.Id+"/revoke", member.AccessToken, map[string]any{}).Want(t, 403, nil)
+	var noAccess []struct{ Id string }
+	env.srv.Do(t, "GET", management, member.AccessToken, nil).Want(t, 200, &noAccess)
+	if len(noAccess) != 0 {
+		t.Fatalf("links visible after grant removal: %+v", noAccess)
+	}
 	unavailable := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
 	unavailable.Want(t, 404, nil)
 	invalid := env.srv.Do(t, "GET", "/api/v1/shared-reports/invalid", "", nil)
@@ -211,6 +251,12 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 		t.Fatal("unavailable responses differ")
 	}
 	stack.State.ReplaceGrants(t, biz.RoleQAEngineer, role.Permissions...)
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil).Want(t, 200, nil)
+	var another struct{ URL, Id string }
+	env.srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 200, &another)
+	env.srv.Do(t, "POST", management+"/"+another.Id+"/revoke", tr.account.AccessToken, map[string]any{}).Want(t, 204, nil)
+	anotherToken := another.URL[strings.LastIndex(another.URL, "/")+1:]
+	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+anotherToken, "", nil).Want(t, 404, nil)
 	env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil).Want(t, 200, nil)
 	env.srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil).Want(t, 204, nil)
 	tr.member(t, member)

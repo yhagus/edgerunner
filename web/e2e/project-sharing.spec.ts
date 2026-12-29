@@ -50,3 +50,30 @@ test('members see why a finding can or cannot be shared', async ({ adminApi, sig
     'Your role or the Project policy',
   )
 })
+
+test('disabling sharing requires confirmation and cancelling preserves it', async ({
+  apiAs,
+  signIn,
+}) => {
+  const api = await apiAs(roleAccounts.qa_engineer)
+  const project = await createPrivateProject(api)
+  const enabled = await api.patch(`/api/v1/projects/${project.id}`, {
+    data: { sharingSettings: { ...project.sharingSettings, enabled: true } },
+  })
+  expect(enabled.ok()).toBe(true)
+  const page = await signIn('qa_engineer', `/projects/${project.id}/sharing-settings`)
+  await page.getByLabel('Enable public sharing').uncheck()
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('revoke')
+    await dialog.dismiss()
+  })
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await page.reload()
+  await expect(page.getByLabel('Enable public sharing')).toBeChecked()
+  await page.getByLabel('Enable public sharing').uncheck()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Sharing settings saved', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Enable public sharing')).not.toBeChecked()
+})

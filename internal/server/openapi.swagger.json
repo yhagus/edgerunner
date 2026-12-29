@@ -1647,6 +1647,80 @@
         ]
       }
     },
+    "/api/v1/projects/{id}/shared-reports": {
+      "get": {
+        "operationId": "ProjectService_ListSharedReports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSharedReportsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/shared-reports/{shareId}/revoke": {
+      "post": {
+        "operationId": "ProjectService_RevokeSharedReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeSharedReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProjectServiceRevokeSharedReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProjectService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/chat-threads": {
       "get": {
         "summary": "ListChatThreads returns the threads that the caller created, with the latest\nactivity first.",
@@ -6900,6 +6974,9 @@
         }
       }
     },
+    "ProjectServiceRevokeSharedReportBody": {
+      "type": "object"
+    },
     "ProjectServiceUpdateProjectBody": {
       "type": "object",
       "properties": {
@@ -9371,6 +9448,18 @@
         }
       }
     },
+    "v1ListSharedReportsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharedReport"
+          }
+        }
+      }
+    },
     "v1ListTagsResponse": {
       "type": "object",
       "properties": {
@@ -10381,6 +10470,9 @@
     "v1RevokeProjectMemberResponse": {
       "type": "object"
     },
+    "v1RevokeSharedReportResponse": {
+      "type": "object"
+    },
     "v1RevokeUserSessionResponse": {
       "type": "object"
     },
@@ -10792,6 +10884,54 @@
         "durationMs": {
           "type": "number",
           "format": "double"
+        }
+      }
+    },
+    "v1SharedReport": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sourceType": {
+          "type": "string"
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "internalName": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "viewCount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "firstViewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastViewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "url": {
+          "type": "string"
+        },
+        "owned": {
+          "type": "boolean"
         }
       }
     },

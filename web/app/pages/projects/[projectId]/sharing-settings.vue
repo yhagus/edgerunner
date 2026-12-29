@@ -44,6 +44,15 @@ function selectLogo(event: Event) {
 }
 
 async function save() {
+  if (project.value.sharingSettings.enabled && !settings.value.enabled) {
+    const confirmed = window.confirm(
+      'Disable public sharing? This permanently revokes every Shared Report link, including expired links. Re-enabling sharing will not restore them.',
+    )
+    if (!confirmed) {
+      settings.value.enabled = true
+      return
+    }
+  }
   saving.value = true
   error.value = undefined
   try {

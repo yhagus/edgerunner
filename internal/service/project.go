@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -12,7 +14,8 @@ import (
 // ProjectService serves Projects.
 type ProjectService struct {
 	v1.UnimplementedProjectServiceServer
-	Projects biz.ProjectUsecase
+	Projects  biz.ProjectUsecase
+	WebAppURL string
 }
 
 func (s *ProjectService) ListProjects(ctx context.Context, in *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
@@ -110,4 +113,37 @@ func reviewedBrandingMatches(ctx context.Context, projects biz.ProjectRepo, proj
 	}
 	b := biz.ReportBranding{OrganizationName: displayed.GetOrganizationName(), AccentColor: displayed.GetAccentColor(), Footer: displayed.GetFooter(), ConfidentialityNotice: displayed.GetConfidentialityNotice(), LogoDataURL: displayed.GetLogoDataUrl()}
 	return rows[0].ReportBranding == b, nil
+}
+
+func (s *ProjectService) ListSharedReports(ctx context.Context, in *v1.ListSharedReportsRequest) (*v1.ListSharedReportsResponse, error) {
+	actor := Current(ctx).Profile.ID
+	shares, err := s.Projects.Repo.ListManagedShares(ctx, in.Id, actor)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListSharedReportsResponse{}
+	now := time.Now()
+	for _, share := range shares {
+		status := "active"
+		if share.Revoked {
+			status = "revoked"
+		} else if share.ExpiresAt != nil && !share.ExpiresAt.After(now) {
+			status = "expired"
+		}
+		item := &v1.SharedReport{Id: share.ID, SourceType: share.SourceType, SourceId: share.SourceID, Title: share.Title, InternalName: share.InternalName, Publisher: share.Publisher, Status: status, ExpiresAt: optionalTime(share.ExpiresAt), ViewCount: share.ViewCount, FirstViewedAt: optionalTime(share.FirstViewedAt), LastViewedAt: optionalTime(share.LastViewedAt), Owned: share.PublisherID == actor}
+		if share.Token != "" {
+			item.Url = strings.TrimRight(s.WebAppURL, "/") + "/shared/" + share.Token
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out, nil
+}
+
+func (s *ProjectService) RevokeSharedReport(ctx context.Context, in *v1.RevokeSharedReportRequest) (*v1.RevokeSharedReportResponse, error) {
+	err := s.Projects.Repo.RevokeManagedShare(ctx, in.Id, in.ShareId, Current(ctx).Profile.ID)
+	s.Projects.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkRevoke, TargetType: "share_link", TargetID: in.ShareId, Details: map[string]any{"project_id": in.Id}}, err)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.RevokeSharedReportResponse{}, nil
 }

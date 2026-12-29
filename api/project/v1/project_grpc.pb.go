@@ -19,11 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProjectService_ListProjects_FullMethodName  = "/api.project.v1.ProjectService/ListProjects"
-	ProjectService_GetProject_FullMethodName    = "/api.project.v1.ProjectService/GetProject"
-	ProjectService_CreateProject_FullMethodName = "/api.project.v1.ProjectService/CreateProject"
-	ProjectService_UpdateProject_FullMethodName = "/api.project.v1.ProjectService/UpdateProject"
-	ProjectService_DeleteProject_FullMethodName = "/api.project.v1.ProjectService/DeleteProject"
+	ProjectService_ListProjects_FullMethodName       = "/api.project.v1.ProjectService/ListProjects"
+	ProjectService_GetProject_FullMethodName         = "/api.project.v1.ProjectService/GetProject"
+	ProjectService_CreateProject_FullMethodName      = "/api.project.v1.ProjectService/CreateProject"
+	ProjectService_UpdateProject_FullMethodName      = "/api.project.v1.ProjectService/UpdateProject"
+	ProjectService_ListSharedReports_FullMethodName  = "/api.project.v1.ProjectService/ListSharedReports"
+	ProjectService_RevokeSharedReport_FullMethodName = "/api.project.v1.ProjectService/RevokeSharedReport"
+	ProjectService_DeleteProject_FullMethodName      = "/api.project.v1.ProjectService/DeleteProject"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -39,6 +41,8 @@ type ProjectServiceClient interface {
 	// creates the Project's internal QA Asset repository.
 	CreateProject(ctx context.Context, in *CreateProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
 	UpdateProject(ctx context.Context, in *UpdateProjectRequest, opts ...grpc.CallOption) (*ProjectView, error)
+	ListSharedReports(ctx context.Context, in *ListSharedReportsRequest, opts ...grpc.CallOption) (*ListSharedReportsResponse, error)
+	RevokeSharedReport(ctx context.Context, in *RevokeSharedReportRequest, opts ...grpc.CallOption) (*RevokeSharedReportResponse, error)
 	// DeleteProject also deletes the Project's Tracked Repositories, their
 	// mirrors and its QA Assets.
 	DeleteProject(ctx context.Context, in *DeleteProjectRequest, opts ...grpc.CallOption) (*DeleteProjectResponse, error)
@@ -92,6 +96,26 @@ func (c *projectServiceClient) UpdateProject(ctx context.Context, in *UpdateProj
 	return out, nil
 }
 
+func (c *projectServiceClient) ListSharedReports(ctx context.Context, in *ListSharedReportsRequest, opts ...grpc.CallOption) (*ListSharedReportsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSharedReportsResponse)
+	err := c.cc.Invoke(ctx, ProjectService_ListSharedReports_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) RevokeSharedReport(ctx context.Context, in *RevokeSharedReportRequest, opts ...grpc.CallOption) (*RevokeSharedReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeSharedReportResponse)
+	err := c.cc.Invoke(ctx, ProjectService_RevokeSharedReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *projectServiceClient) DeleteProject(ctx context.Context, in *DeleteProjectRequest, opts ...grpc.CallOption) (*DeleteProjectResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteProjectResponse)
@@ -115,6 +139,8 @@ type ProjectServiceServer interface {
 	// creates the Project's internal QA Asset repository.
 	CreateProject(context.Context, *CreateProjectRequest) (*ProjectView, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
+	ListSharedReports(context.Context, *ListSharedReportsRequest) (*ListSharedReportsResponse, error)
+	RevokeSharedReport(context.Context, *RevokeSharedReportRequest) (*RevokeSharedReportResponse, error)
 	// DeleteProject also deletes the Project's Tracked Repositories, their
 	// mirrors and its QA Assets.
 	DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error)
@@ -139,6 +165,12 @@ func (UnimplementedProjectServiceServer) CreateProject(context.Context, *CreateP
 }
 func (UnimplementedProjectServiceServer) UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateProject not implemented")
+}
+func (UnimplementedProjectServiceServer) ListSharedReports(context.Context, *ListSharedReportsRequest) (*ListSharedReportsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSharedReports not implemented")
+}
+func (UnimplementedProjectServiceServer) RevokeSharedReport(context.Context, *RevokeSharedReportRequest) (*RevokeSharedReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeSharedReport not implemented")
 }
 func (UnimplementedProjectServiceServer) DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteProject not implemented")
@@ -236,6 +268,42 @@ func _ProjectService_UpdateProject_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_ListSharedReports_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSharedReportsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).ListSharedReports(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_ListSharedReports_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).ListSharedReports(ctx, req.(*ListSharedReportsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_RevokeSharedReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeSharedReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).RevokeSharedReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_RevokeSharedReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).RevokeSharedReport(ctx, req.(*RevokeSharedReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProjectService_DeleteProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteProjectRequest)
 	if err := dec(in); err != nil {
@@ -276,6 +344,14 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateProject",
 			Handler:    _ProjectService_UpdateProject_Handler,
+		},
+		{
+			MethodName: "ListSharedReports",
+			Handler:    _ProjectService_ListSharedReports_Handler,
+		},
+		{
+			MethodName: "RevokeSharedReport",
+			Handler:    _ProjectService_RevokeSharedReport_Handler,
 		},
 		{
 			MethodName: "DeleteProject",

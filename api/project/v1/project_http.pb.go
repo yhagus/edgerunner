@@ -21,6 +21,8 @@ const OperationProjectServiceCreateProject = "/api.project.v1.ProjectService/Cre
 const OperationProjectServiceDeleteProject = "/api.project.v1.ProjectService/DeleteProject"
 const OperationProjectServiceGetProject = "/api.project.v1.ProjectService/GetProject"
 const OperationProjectServiceListProjects = "/api.project.v1.ProjectService/ListProjects"
+const OperationProjectServiceListSharedReports = "/api.project.v1.ProjectService/ListSharedReports"
+const OperationProjectServiceRevokeSharedReport = "/api.project.v1.ProjectService/RevokeSharedReport"
 const OperationProjectServiceUpdateProject = "/api.project.v1.ProjectService/UpdateProject"
 
 type ProjectServiceHTTPServer interface {
@@ -35,6 +37,8 @@ type ProjectServiceHTTPServer interface {
 	// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
 	// ordered by name. Administrators get the same, unless they ask for all.
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
+	ListSharedReports(context.Context, *ListSharedReportsRequest) (*ListSharedReportsResponse, error)
+	RevokeSharedReport(context.Context, *RevokeSharedReportRequest) (*RevokeSharedReportResponse, error)
 	UpdateProject(context.Context, *UpdateProjectRequest) (*ProjectView, error)
 }
 
@@ -44,6 +48,8 @@ func RegisterProjectServiceHTTPServer(s *http.Server, srv ProjectServiceHTTPServ
 	r.Handle("GET", "/api/v1/projects/{id}", _ProjectService_GetProject0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects", _ProjectService_CreateProject0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{id}", _ProjectService_UpdateProject0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{id}/shared-reports", _ProjectService_ListSharedReports0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{id}/shared-reports/{share_id}/revoke", _ProjectService_RevokeSharedReport0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{id}", _ProjectService_DeleteProject0_HTTP_Handler(srv))
 }
 
@@ -129,6 +135,50 @@ func _ProjectService_UpdateProject0_HTTP_Handler(srv ProjectServiceHTTPServer) f
 	}
 }
 
+func _ProjectService_ListSharedReports0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListSharedReportsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectServiceListSharedReports)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListSharedReports(ctx, req.(*ListSharedReportsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListSharedReportsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProjectService_RevokeSharedReport0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RevokeSharedReportRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectServiceRevokeSharedReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RevokeSharedReport(ctx, req.(*RevokeSharedReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RevokeSharedReportResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _ProjectService_DeleteProject0_HTTP_Handler(srv ProjectServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in DeleteProjectRequest
@@ -163,6 +213,8 @@ type ProjectServiceHTTPClient interface {
 	// ListProjects ListProjects returns the Projects that the caller owns or is a member of,
 	// ordered by name. Administrators get the same, unless they ask for all.
 	ListProjects(ctx context.Context, req *ListProjectsRequest, opts ...http.CallOption) (rsp *ListProjectsResponse, err error)
+	ListSharedReports(ctx context.Context, req *ListSharedReportsRequest, opts ...http.CallOption) (rsp *ListSharedReportsResponse, err error)
+	RevokeSharedReport(ctx context.Context, req *RevokeSharedReportRequest, opts ...http.CallOption) (rsp *RevokeSharedReportResponse, err error)
 	UpdateProject(ctx context.Context, req *UpdateProjectRequest, opts ...http.CallOption) (rsp *ProjectView, err error)
 }
 
@@ -240,6 +292,39 @@ func (c *ProjectServiceHTTPClientImpl) ListProjects(ctx context.Context, in *Lis
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *ProjectServiceHTTPClientImpl) ListSharedReports(ctx context.Context, in *ListSharedReportsRequest, opts ...http.CallOption) (*ListSharedReportsResponse, error) {
+	var out ListSharedReportsResponse
+	pattern := "/api/v1/projects/{id}/shared-reports"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProjectServiceListSharedReports),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *ProjectServiceHTTPClientImpl) RevokeSharedReport(ctx context.Context, in *RevokeSharedReportRequest, opts ...http.CallOption) (*RevokeSharedReportResponse, error) {
+	var out RevokeSharedReportResponse
+	pattern := "/api/v1/projects/{id}/shared-reports/{share_id}/revoke"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProjectServiceRevokeSharedReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

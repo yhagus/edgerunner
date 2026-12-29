@@ -60,6 +60,25 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   await expect(external.getByText('Reviewed title')).toBeVisible()
   await expect(external.getByText('Finding brand')).toBeVisible()
   expect(await external.locator('article').innerText()).toBe(preview)
+  const currentDraft = await (await adminApi.get(draftPath)).json()
+  const secondResponse = await adminApi.post(`${draftPath}/publish`, {
+    data: { revision: currentDraft.revision, expiryDays: 7 },
+  })
+  expect(secondResponse.ok()).toBe(true)
+  const second = await secondResponse.json()
+  const managePage = await signIn('admin', `/projects/${project.id}/shared-reports`)
+  const secondCard = managePage
+    .locator('article')
+    .filter({ has: managePage.locator(`a[href="${second.url}"]`) })
+  await expect(secondCard).toBeVisible()
+  managePage.once('dialog', (confirmation) => confirmation.accept())
+  await secondCard.getByRole('button', { name: 'Revoke link' }).click()
+  await expect(secondCard).toHaveCount(0)
+  await expect(managePage.getByText(/Status: revoked/)).toBeVisible()
+  expect(
+    (await adminApi.get(`/api/v1/shared-findings/${second.url.split('/').pop()}`)).status(),
+  ).toBe(404)
+  expect((await adminApi.get(`/api/v1/shared-findings/${url.split('/').pop()}`)).status()).toBe(200)
   await adminApi.patch(`/api/v1/projects/${project.id}`, {
     data: { reportBranding: { organizationName: 'New brand' } },
   })
@@ -77,6 +96,13 @@ test('publishes a reviewed finding without exposing its source or later edits', 
   expect(edit.ok()).toBeTruthy()
   await external.reload()
   await expect(external.getByText('Reviewed title')).toBeVisible()
+  const management = await signIn('admin', `/projects/${project.id}/shared-reports`)
+  await expect(management.getByRole('heading', { name: 'Reviewed title' }).first()).toBeVisible()
+  await management.getByLabel('Search').fill('no such report')
+  await expect(management.getByText('No Shared Reports found.')).toBeVisible()
+  await management.getByLabel('Search').fill('Reviewed')
+  await management.getByLabel('State').selectOption('active')
+  await expect(management.getByRole('heading', { name: 'Reviewed title' })).toBeVisible()
   const disable = await adminApi.patch(`/api/v1/projects/${project.id}`, {
     data: {
       sharingSettings: {

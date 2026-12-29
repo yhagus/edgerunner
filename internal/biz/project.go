@@ -84,6 +84,8 @@ type RelatedProject struct {
 
 // ProjectRepo stores Projects.
 type ProjectRepo interface {
+	ListManagedShares(context.Context, string, string) ([]ManagedShare, error)
+	RevokeManagedShare(context.Context, string, string, string) error
 	// Projects returns the Project with the given ID, or every Project
 	// ordered by name when id is empty.
 	Projects(ctx context.Context, id string) ([]Project, error)
@@ -155,6 +157,9 @@ func (uc ProjectUsecase) Update(ctx context.Context, id, ownerID string, patch P
 	}
 	if patch.Description != nil {
 		event.Details["description_changed"] = true
+	}
+	if patch.SharingSettings != nil {
+		event.Details["sharing_enabled"] = patch.SharingSettings.Enabled
 	}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	return uc.Repo.UpdateProject(ctx, id, ownerID, patch)
