@@ -6,6 +6,7 @@ import "time"
 type StoredShareLink struct {
 	ID, SnapshotID, ProjectID, TestRunID, PublisherID string
 	InternalName, Revision, ReviewedWarnings          string
+	PasswordDigest                                    string
 	Report                                            PublishedTestRunReport
 	FirstViewedAt, LastViewedAt                       *time.Time
 	ViewCount                                         int64

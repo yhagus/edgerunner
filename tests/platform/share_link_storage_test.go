@@ -245,3 +245,24 @@ func TestPublicationRejectsMissingResultSelectionWithoutReplacingSnapshot(t *tes
 		t.Fatal("failed publication changed recipient snapshot")
 	}
 }
+
+func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
+	stack := support.NewStack(t, nil)
+	tr := newTracker(t, stack.Start(t))
+	env := tr.environment(t, "password-protection")
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID, tr.account.AccessToken, map[string]any{"sharingSettings": sharingSettings{Enabled: true, QAEngineersMayPublish: true, RequirePasswords: true, DefaultExpiryDays: 7, MaxExpiryDays: 90}}).Want(t, 200, nil)
+	run := env.launch(t, nil)
+	env.awaitRun(t, run.ID, finished)
+	path := testRunsPath(env.project) + "/" + run.ID + "/publication-draft"
+	var draft struct{ Revision string }
+	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Private title"}).Want(t, 200, &draft)
+	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 403, nil)
+	var result struct{ URL string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7, "password": "correct horse battery"}).Want(t, 200, &result)
+	token := result.URL[strings.LastIndex(result.URL, "/")+1:]
+	response := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
+	if bytes.Contains(response.Body, []byte("Private title")) {
+		t.Fatal("password prompt exposed report title")
+	}
+}

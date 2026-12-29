@@ -16,6 +16,7 @@ import (
 type shareLink struct {
 	ID, SnapshotID, ProjectID, TestRunID, PublisherID string
 	InternalName, Revision                            string
+	PasswordDigest                                    string
 	Report                                            []byte
 	ExpiresAt, FirstViewedAt, LastViewedAt            *time.Time
 	ViewCount                                         int64
@@ -31,7 +32,7 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 			return projectError(err)
 		}
 		owner := value(projectRow.OwnerID) == link.PublisherID
-		if !projectRow.SharingEnabled || projectRow.SharingRequirePasswords {
+		if !projectRow.SharingEnabled || (projectRow.SharingRequirePasswords && link.PasswordDigest == "") {
 			return biz.Forbidden
 		}
 		if !owner {
@@ -117,7 +118,7 @@ func (s *Store) CreateShareLink(ctx context.Context, link biz.StoredShareLink, c
 		if err != nil {
 			return err
 		}
-		return tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error
+		return tx.Create(&shareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, TestRunID: link.TestRunID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, Report: report, ExpiresAt: link.ExpiresAt, Revoked: link.Revoked}).Error
 	})
 }
 
@@ -143,7 +144,7 @@ func (s *Store) RecipientShareLink(ctx context.Context, id string, now time.Time
  JOIN test_runs r ON r.id = l.test_run_id AND r.project_id = l.project_id
  JOIN users u ON u.id = l.publisher_id AND u.deactivated_at IS NULL
  WHERE l.id = ? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at > ?)
- AND p.sharing_enabled AND NOT p.sharing_require_passwords
+ AND p.sharing_enabled AND NOT p.sharing_require_passwords AND l.password_digest = ''
  AND (p.owner_id = u.id OR (p.sharing_qa_engineers AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = u.id)
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id AND ro.is_system AND ro.name = ?)))
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = u.id AND rp.permission = 'test_runs:read')

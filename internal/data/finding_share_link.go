@@ -16,6 +16,7 @@ import (
 type findingShareLink struct {
 	ID, SnapshotID, ProjectID, FindingID, PublisherID string
 	InternalName, Revision                            string
+	PasswordDigest                                    string
 	Report                                            []byte
 	RelatedRunID                                      *string
 	ExpiresAt, FirstViewedAt, LastViewedAt            *time.Time
@@ -31,7 +32,7 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 			return projectError(err)
 		}
 		owner := value(p.OwnerID) == link.PublisherID
-		if !p.SharingEnabled || p.SharingRequirePasswords {
+		if !p.SharingEnabled || (p.SharingRequirePasswords && link.PasswordDigest == "") {
 			return biz.Forbidden
 		}
 		if !owner {
@@ -112,14 +113,14 @@ func (s *Store) CreateFindingShareLink(ctx context.Context, link biz.StoredFindi
 		if err != nil {
 			return err
 		}
-		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, RelatedRunID: optional(draft.RelatedRunID), Report: report, ExpiresAt: link.ExpiresAt}).Error
+		return tx.Create(&findingShareLink{ID: link.ID, SnapshotID: link.SnapshotID, ProjectID: link.ProjectID, FindingID: link.FindingID, PublisherID: link.PublisherID, InternalName: link.InternalName, Revision: link.Revision, PasswordDigest: link.PasswordDigest, RelatedRunID: optional(draft.RelatedRunID), Report: report, ExpiresAt: link.ExpiresAt}).Error
 	})
 }
 
 func (s *Store) RecipientFindingShareLink(ctx context.Context, id string, now time.Time) (biz.PublishedFindingReport, error) {
 	var row findingShareLink
 	query := `SELECT l.id FROM finding_share_links l JOIN projects p ON p.id=l.project_id JOIN qa_findings f ON f.id=l.finding_id AND f.project_id=l.project_id JOIN users u ON u.id=l.publisher_id AND u.deactivated_at IS NULL
- WHERE l.id=? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at>?) AND p.sharing_enabled AND NOT p.sharing_require_passwords
+ WHERE l.id=? AND NOT l.revoked AND (l.expires_at IS NULL OR l.expires_at>?) AND p.sharing_enabled AND NOT p.sharing_require_passwords AND l.password_digest = ''
  AND (p.owner_id=u.id OR (p.sharing_qa_engineers AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=u.id) AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.is_system AND r.name=?)))
  AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='qa_findings:read')
  AND (coalesce(l.report->>'environment','') = '' OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission='target_environments:read'))

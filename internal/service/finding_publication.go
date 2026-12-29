@@ -202,12 +202,16 @@ func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.Publ
 			return nil, biz.DraftChanged
 		}
 	}
+	digest, err := sharePasswordDigest(in.Password)
+	if err != nil {
+		return nil, err
+	}
 	var token [32]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return nil, err
 	}
 	id := base64.RawURLEncoding.EncodeToString(token[:])
-	link := biz.StoredFindingShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expiry}
+	link := biz.StoredFindingShareLink{ID: id, SnapshotID: uuid.NewString(), ProjectID: in.ProjectId, FindingID: in.Id, PublisherID: draft.PublisherID, InternalName: draft.InternalName, Revision: draft.Revision, PasswordDigest: digest, ReviewedWarnings: draft.ReviewedWarnings, Report: report, ExpiresAt: expiry}
 	if err := s.Shares.CreateFindingShareLink(ctx, link, s.Secrets.Cipher); err != nil {
 		return nil, err
 	}

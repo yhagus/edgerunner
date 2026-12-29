@@ -19,10 +19,9 @@ func (a ShareAccess) Allows(snapshotID string, now time.Time) bool {
 }
 
 // ShareExpiry validates a requested lifetime against current Project policy.
-// A zero lifetime requests a permanent link. Password requirements are denied
-// until publication and recipient password checks are implemented.
+// A zero lifetime requests a permanent link.
 func ShareExpiry(settings SharingSettings, days int32, owner bool, now time.Time) (*time.Time, bool) {
-	if !settings.Enabled || settings.RequirePasswords {
+	if !settings.Enabled {
 		return nil, false
 	}
 	if days == 0 {

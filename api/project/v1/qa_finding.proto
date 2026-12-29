@@ -339,6 +339,7 @@ message PublishFindingReportRequest {
   string id = 2;
   string revision = 3;
   int32 expiry_days = 4;
+  string password = 5;
 }
 message SharedFindingRunSummary {
   string status = 1;

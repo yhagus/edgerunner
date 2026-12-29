@@ -400,6 +400,7 @@ type PublishTestRunReportRequest struct {
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	ExpiryDays    int32                  `protobuf:"varint,4,opt,name=expiry_days,json=expiryDays,proto3" json:"expiry_days,omitempty"`
+	Password      string                 `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -460,6 +461,13 @@ func (x *PublishTestRunReportRequest) GetExpiryDays() int32 {
 		return x.ExpiryDays
 	}
 	return 0
+}
+
+func (x *PublishTestRunReportRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
 }
 
 type PublishTestRunReportResponse struct {
@@ -3098,14 +3106,15 @@ const file_api_project_v1_test_run_proto_rawDesc = "" +
 	"\x10SharedTestResult\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
-	"\afailure\x18\x03 \x01(\tR\afailure\"\x89\x01\n" +
+	"\afailure\x18\x03 \x01(\tR\afailure\"\xa5\x01\n" +
 	"\x1bPublishTestRunReportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12\x1f\n" +
 	"\vexpiry_days\x18\x04 \x01(\x05R\n" +
-	"expiryDays\"{\n" +
+	"expiryDays\x12\x1a\n" +
+	"\bpassword\x18\x05 \x01(\tR\bpassword\"{\n" +
 	"\x1cPublishTestRunReportResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x129\n" +

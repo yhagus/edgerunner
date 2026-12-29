@@ -81,6 +81,7 @@ func AddFindingRelatedRun(report *PublishedFindingReport, finding QAFinding, dra
 type StoredFindingShareLink struct {
 	ID, SnapshotID, ProjectID, FindingID, PublisherID string
 	InternalName, Revision, ReviewedWarnings          string
+	PasswordDigest                                    string
 	Report                                            PublishedFindingReport
 	ExpiresAt                                         *time.Time
 }

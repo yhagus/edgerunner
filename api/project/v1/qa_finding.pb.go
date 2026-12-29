@@ -1896,6 +1896,7 @@ type PublishFindingReportRequest struct {
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	ExpiryDays    int32                  `protobuf:"varint,4,opt,name=expiry_days,json=expiryDays,proto3" json:"expiry_days,omitempty"`
+	Password      string                 `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1956,6 +1957,13 @@ func (x *PublishFindingReportRequest) GetExpiryDays() int32 {
 		return x.ExpiryDays
 	}
 	return 0
+}
+
+func (x *PublishFindingReportRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
 }
 
 type SharedFindingRunSummary struct {
@@ -2404,14 +2412,15 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12H\n" +
 	" acknowledge_personal_information\x18\x04 \x01(\bR\x1eacknowledgePersonalInformation\x12:\n" +
-	"\bbranding\x18\x05 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"\x89\x01\n" +
+	"\bbranding\x18\x05 \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"\xa5\x01\n" +
 	"\x1bPublishFindingReportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12\x1f\n" +
 	"\vexpiry_days\x18\x04 \x01(\x05R\n" +
-	"expiryDays\"\x89\x01\n" +
+	"expiryDays\x12\x1a\n" +
+	"\bpassword\x18\x05 \x01(\tR\bpassword\"\x89\x01\n" +
 	"\x17SharedFindingRunSummary\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x125\n" +
 	"\x06counts\x18\x02 \x01(\v2\x1d.api.project.v1.TestRunCountsR\x06counts\x12\x1f\n" +
