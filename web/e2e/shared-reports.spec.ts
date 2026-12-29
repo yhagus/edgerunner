@@ -320,3 +320,53 @@ test('discloses genuinely truncated results in the recipient report', async ({
   await expect(recipient.getByText('5001 passed', { exact: false })).toBeVisible()
   await context.close()
 })
+
+test('prompts a signed-out recipient before showing a protected report', async ({
+  adminApi,
+  signIn,
+  stack,
+  browser,
+}) => {
+  const stage = await createTestRunStage(adminApi, stack.runnerDirectory)
+  await adminApi.patch(`/api/v1/projects/${stage.project.id}`, {
+    data: {
+      sharingSettings: {
+        enabled: true,
+        qaEngineersMayPublish: true,
+        requirePasswords: true,
+        defaultExpiryDays: 7,
+        maxExpiryDays: 90,
+      },
+    },
+  })
+  const run = await stage.launch()
+  await stage.waitUntilOver(run.id)
+  const page = await signIn('admin', run.path)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
+  await dialog.getByLabel('Title', { exact: true }).fill('Protected title')
+  await dialog.getByRole('button', { name: 'Access', exact: true }).click()
+  await dialog.getByLabel('Password').fill('recipient password')
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm review' }).click()
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click()
+  const url = await dialog.getByRole('link', { name: 'Open report' }).getAttribute('href')
+  if (!url) throw new Error('Missing protected report URL')
+  const context = await browser.newContext()
+  const recipient = await context.newPage()
+  await recipient.goto(url)
+  await expect(recipient.getByRole('heading', { name: 'Password required' })).toBeVisible()
+  await expect(recipient.getByText('Protected title')).toHaveCount(0)
+  await recipient.getByLabel('Password').fill('wrong')
+  await recipient.getByRole('button', { name: 'Open report' }).click()
+  await expect(recipient.getByRole('alert')).toBeVisible()
+  await recipient.getByLabel('Password').fill('recipient password')
+  await recipient.getByRole('button', { name: 'Open report' }).click()
+  await expect(recipient.getByText('Protected title')).toBeVisible()
+  await page.goto(url)
+  await expect(page.getByRole('heading', { name: 'Password required' })).toBeVisible()
+  await page.getByLabel('Password').fill('recipient password')
+  await page.getByRole('button', { name: 'Open report' }).click()
+  await expect(page.getByText('Protected title')).toBeVisible()
+  await context.close()
+})

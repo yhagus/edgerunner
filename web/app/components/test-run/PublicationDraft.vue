@@ -35,6 +35,8 @@ const revision = ref('')
 const textIssues = ref<{ section: string; blocked: boolean }[]>([])
 const acknowledgePersonalInformation = ref(false)
 const error = ref('')
+const password = ref('')
+const newPassword = ref('')
 const expiryDays = ref(project.value.sharingSettings.defaultExpiryDays)
 const expiryChoices = computed(() => {
   const choices = [1, 7, 30, 90].filter(
@@ -220,7 +222,7 @@ async function publish() {
     const result = await unwrap(
       api.POST('/api/v1/projects/{projectId}/test-runs/{id}/publication-draft/publish', {
         params: { path },
-        body: { revision: revision.value, expiryDays: expiryDays.value },
+        body: { revision: revision.value, expiryDays: expiryDays.value, password: password.value },
       }),
     )
     publishedURL.value = result.url
@@ -234,12 +236,14 @@ async function publish() {
     publishing.value = false
   }
 }
-async function changeExpiry() {
+async function changeExpiry(changePassword = false, removePassword = false) {
   try {
     const result = await unwrap(
       api.PATCH('/api/v1/projects/{projectId}/shared-reports/{id}', {
         params: { path: { projectId: props.projectId, id: publishedID.value } },
-        body: { expiryDays: expiryDays.value },
+        body: changePassword
+          ? { password: removePassword ? '' : newPassword.value }
+          : { expiryDays: expiryDays.value },
       }),
     )
     expiresAt.value = result.expiresAt ?? ''
@@ -377,6 +381,16 @@ watch(open, (value) => {
         </p>
         <div v-else-if="step === 'Access'" class="space-y-3">
           <label class="block"
+            >Password <span v-if="project.sharingSettings.requirePasswords">(required)</span>
+            <input
+              v-model="password"
+              type="password"
+              autocomplete="new-password"
+              maxlength="128"
+              class="w-full rounded border border-default p-2"
+            />
+          </label>
+          <label class="block"
             >Internal name
             <input v-model="draft.internalName" class="w-full rounded border border-default p-2"
           /></label>
@@ -440,7 +454,25 @@ watch(open, (value) => {
                   </option>
                 </select>
               </label>
-              <UButton label="Change expiry" @click="changeExpiry" />
+              <UButton label="Change expiry" @click="changeExpiry()" />
+              <label class="block"
+                >New password
+                <input
+                  v-model="newPassword"
+                  type="password"
+                  maxlength="128"
+                  autocomplete="new-password"
+              /></label>
+              <UButton
+                label="Change password"
+                :disabled="!newPassword"
+                @click="changeExpiry(true)"
+              />
+              <UButton
+                v-if="!project.sharingSettings.requirePasswords"
+                label="Remove password"
+                @click="changeExpiry(true, true)"
+              />
             </div>
           </div>
         </div>

@@ -2,6 +2,9 @@ package platform_test
 
 import (
 	"bytes"
+	"encoding/base64"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -258,11 +261,110 @@ func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
 	env.srv.Do(t, "PUT", path, env.account.AccessToken, map[string]any{"title": "Private title"}).Want(t, 200, &draft)
 	env.srv.Do(t, "POST", path+"/review", env.account.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
 	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7}).Want(t, 403, nil)
-	var result struct{ URL string }
-	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7, "password": "correct horse battery"}).Want(t, 200, &result)
+	var result struct{ URL, ID string }
+	since := support.AuditClock()
+	published := env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7, "password": "correct horse battery"})
+	published.Want(t, 200, &result)
+	if bytes.Contains(published.Body, []byte("correct horse battery")) {
+		t.Fatal("publication response exposed password")
+	}
+	for _, event := range stack.State.AuditEvents(t, since) {
+		if strings.Contains(event.Details, "correct horse battery") {
+			t.Fatal("audit event exposed password")
+		}
+	}
 	token := result.URL[strings.LastIndex(result.URL, "/")+1:]
 	response := env.srv.Do(t, "GET", "/api/v1/shared-reports/"+token, "", nil)
 	if bytes.Contains(response.Body, []byte("Private title")) {
 		t.Fatal("password prompt exposed report title")
+	}
+	request, err := http.NewRequestWithContext(t.Context(), "GET", env.srv.URL+"/api/v1/shared-reports/"+token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Share-Password", base64.StdEncoding.EncodeToString([]byte("correct horse battery")))
+	opened, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.Body.Close()
+	body, err := io.ReadAll(opened.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Private title")) {
+		t.Fatalf("correct password did not open report: status %d, body %s", opened.StatusCode, body)
+	}
+	var other struct{ URL string }
+	env.srv.Do(t, "POST", path+"/publish", env.account.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7, "password": "another password"}).Want(t, 200, &other)
+	otherToken := other.URL[strings.LastIndex(other.URL, "/")+1:]
+	request, err = http.NewRequestWithContext(t.Context(), "GET", env.srv.URL+"/api/v1/shared-reports/"+otherToken, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Share-Password", base64.StdEncoding.EncodeToString([]byte("correct horse battery")))
+	crossLink, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crossLink.Body.Close()
+	if crossLink.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("cross-link password status %d", crossLink.StatusCode)
+	}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID+"/shared-reports/"+result.ID, tr.account.AccessToken, map[string]any{"expiryDays": 7, "password": "new password"}).Want(t, 200, nil)
+	request, err = http.NewRequestWithContext(t.Context(), "GET", env.srv.URL+"/api/v1/shared-reports/"+token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Share-Password", base64.StdEncoding.EncodeToString([]byte("correct horse battery")))
+	old, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Body.Close()
+	if old.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("old password status %d", old.StatusCode)
+	}
+	env.srv.Do(t, "PATCH", "/api/v1/projects/"+tr.project.ID+"/shared-reports/"+result.ID, tr.account.AccessToken, map[string]any{"password": ""}).Want(t, 403, nil)
+	request, err = http.NewRequestWithContext(t.Context(), "GET", env.srv.URL+"/api/v1/shared-reports/"+token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Share-Password", base64.StdEncoding.EncodeToString([]byte("new password")))
+	changed, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed.Body.Close()
+	if changed.StatusCode != http.StatusOK {
+		t.Fatalf("new password status %d", changed.StatusCode)
+	}
+	for i := 0; i < 5; i++ {
+		request, err = http.NewRequestWithContext(t.Context(), "GET", env.srv.URL+"/api/v1/shared-reports/"+token, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("X-Share-Password", base64.StdEncoding.EncodeToString([]byte("wrong password")))
+		attempt, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		attempt.Body.Close()
+		if attempt.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("wrong password status %d", attempt.StatusCode)
+		}
+	}
+	request, err = http.NewRequestWithContext(t.Context(), "GET", env.srv.URL+"/api/v1/shared-reports/"+token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Share-Password", base64.StdEncoding.EncodeToString([]byte("new password")))
+	limited, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limited.Body.Close()
+	if limited.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("rate limit status %d", limited.StatusCode)
 	}
 }

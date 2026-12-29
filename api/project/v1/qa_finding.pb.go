@@ -2155,7 +2155,8 @@ type ChangeFindingShareLinkExpiryRequest struct {
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	ShareId       string                 `protobuf:"bytes,3,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
-	ExpiryDays    int32                  `protobuf:"varint,4,opt,name=expiry_days,json=expiryDays,proto3" json:"expiry_days,omitempty"`
+	ExpiryDays    *int32                 `protobuf:"varint,4,opt,name=expiry_days,json=expiryDays,proto3,oneof" json:"expiry_days,omitempty"`
+	Password      *string                `protobuf:"bytes,5,opt,name=password,proto3,oneof" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2212,10 +2213,17 @@ func (x *ChangeFindingShareLinkExpiryRequest) GetShareId() string {
 }
 
 func (x *ChangeFindingShareLinkExpiryRequest) GetExpiryDays() int32 {
-	if x != nil {
-		return x.ExpiryDays
+	if x != nil && x.ExpiryDays != nil {
+		return *x.ExpiryDays
 	}
 	return 0
+}
+
+func (x *ChangeFindingShareLinkExpiryRequest) GetPassword() string {
+	if x != nil && x.Password != nil {
+		return *x.Password
+	}
+	return ""
 }
 
 var File_api_project_v1_qa_finding_proto protoreflect.FileDescriptor
@@ -2439,14 +2447,17 @@ const file_api_project_v1_qa_finding_proto_rawDesc = "" +
 	"\vrelated_run\x18\n" +
 	" \x01(\v2'.api.project.v1.SharedFindingRunSummaryR\n" +
 	"relatedRun\x12:\n" +
-	"\bbranding\x18\v \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"\x90\x01\n" +
+	"\bbranding\x18\v \x01(\v2\x1e.api.project.v1.ReportBrandingR\bbranding\"\xd3\x01\n" +
 	"#ChangeFindingShareLinkExpiryRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x19\n" +
-	"\bshare_id\x18\x03 \x01(\tR\ashareId\x12\x1f\n" +
-	"\vexpiry_days\x18\x04 \x01(\x05R\n" +
-	"expiryDays2\xf9\x13\n" +
+	"\bshare_id\x18\x03 \x01(\tR\ashareId\x12$\n" +
+	"\vexpiry_days\x18\x04 \x01(\x05H\x00R\n" +
+	"expiryDays\x88\x01\x01\x12\x1f\n" +
+	"\bpassword\x18\x05 \x01(\tH\x01R\bpassword\x88\x01\x01B\x0e\n" +
+	"\f_expiry_daysB\v\n" +
+	"\t_password2\xf9\x13\n" +
 	"\x10QaFindingService\x12\xa8\x01\n" +
 	"\x0eListQaFindings\x12%.api.project.v1.ListQaFindingsRequest\x1a&.api.project.v1.ListQaFindingsResponse\"G\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x02+\x12)/api/v1/projects/{project_id}/qa-findings\x12\xa0\x01\n" +
 	"\fGetQaFinding\x12#.api.project.v1.GetQaFindingRequest\x1a\x1d.api.project.v1.QaFindingView\"L\xca\xf3\x18\x12\x1a\x10qa_findings:read\x82\xd3\xe4\x93\x020\x12./api/v1/projects/{project_id}/qa-findings/{id}\x12\xcb\x01\n" +
@@ -2578,6 +2589,7 @@ func file_api_project_v1_qa_finding_proto_init() {
 	file_api_project_v1_test_run_proto_init()
 	file_api_project_v1_qa_finding_proto_msgTypes[7].OneofWrappers = []any{}
 	file_api_project_v1_qa_finding_proto_msgTypes[11].OneofWrappers = []any{}
+	file_api_project_v1_qa_finding_proto_msgTypes[25].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

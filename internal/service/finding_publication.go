@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -146,7 +147,7 @@ func (s *QAFindingService) ReviewFindingPublicationDraft(ctx context.Context, in
 type findingShareRepo interface {
 	CreateFindingShareLink(context.Context, biz.StoredFindingShareLink, *biz.SecretCipher) error
 	RecipientFindingShareLink(context.Context, string, time.Time) (biz.PublishedFindingReport, error)
-	ChangeFindingShareLinkExpiry(context.Context, string, string, string, string, int32, time.Time) (*time.Time, error)
+	ChangeFindingShareLinkExpiry(context.Context, string, string, string, string, *int32, *string, time.Time) (*time.Time, error)
 }
 
 func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.PublishFindingReportRequest) (*v1.PublishTestRunReportResponse, error) {
@@ -217,6 +218,9 @@ func (s *QAFindingService) PublishFindingReport(ctx context.Context, in *v1.Publ
 	}
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkCreate, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
 	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPublish, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId}}, nil)
+	if digest != "" {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPasswordChange, TargetType: "share_link", TargetID: link.SnapshotID, Details: map[string]any{"project_id": in.ProjectId, "protected": true}}, nil)
+	}
 	return &v1.PublishTestRunReportResponse{Url: strings.TrimRight(s.WebAppURL, "/") + "/shared/" + id, Id: link.SnapshotID, ExpiresAt: optionalTime(expiry)}, nil
 }
 
@@ -224,7 +228,14 @@ func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.Ge
 	if !s.PublicReportsEnabled {
 		return nil, biz.NotFound
 	}
+	if request, ok := khttp.RequestFromServerContext(ctx); ok {
+		raw, _ := base64.StdEncoding.DecodeString(request.Header.Get("X-Share-Password"))
+		ctx = biz.WithSharePassword(ctx, string(raw))
+	}
 	r, err := s.Shares.RecipientFindingShareLink(ctx, in.Token, time.Now().UTC())
+	if err == biz.Unauthenticated {
+		return nil, err
+	}
 	if err != nil {
 		return nil, biz.NotFound
 	}
@@ -237,8 +248,22 @@ func (s *QAFindingService) GetSharedFindingReport(ctx context.Context, in *v1.Ge
 }
 
 func (s *QAFindingService) ChangeFindingShareLinkExpiry(ctx context.Context, in *v1.ChangeFindingShareLinkExpiryRequest) (*v1.ChangeShareLinkExpiryResponse, error) {
-	expiry, err := s.Shares.ChangeFindingShareLinkExpiry(ctx, in.ProjectId, in.Id, in.ShareId, Current(ctx).Profile.ID, in.ExpiryDays, time.Now().UTC())
-	s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.ShareId, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	var digest *string
+	if in.Password != nil {
+		value, err := sharePasswordDigest(*in.Password)
+		if err != nil {
+			return nil, err
+		}
+		digest = &value
+	}
+
+	expiry, err := s.Shares.ChangeFindingShareLinkExpiry(ctx, in.ProjectId, in.Id, in.ShareId, Current(ctx).Profile.ID, in.ExpiryDays, digest, time.Now().UTC())
+	if in.ExpiryDays != nil {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkExpiryChange, TargetType: "share_link", TargetID: in.ShareId, Details: map[string]any{"project_id": in.ProjectId}}, err)
+	}
+	if in.Password != nil {
+		s.Auth.Audit.Result(ctx, biz.AuditEvent{Action: biz.AuditShareLinkPasswordChange, TargetType: "share_link", TargetID: in.ShareId, Details: map[string]any{"project_id": in.ProjectId, "protected": *in.Password != ""}}, err)
+	}
 	if err != nil {
 		return nil, err
 	}

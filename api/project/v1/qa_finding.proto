@@ -364,5 +364,6 @@ message ChangeFindingShareLinkExpiryRequest {
   string project_id = 1;
   string id = 2;
   string share_id = 3;
-  int32 expiry_days = 4;
+  optional int32 expiry_days = 4;
+  optional string password = 5;
 }

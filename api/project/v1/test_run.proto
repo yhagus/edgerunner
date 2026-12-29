@@ -169,7 +169,8 @@ message PublishTestRunReportResponse {
 message ChangeShareLinkExpiryRequest {
   string project_id = 1;
   string id = 2;
-  int32 expiry_days = 3;
+  optional int32 expiry_days = 3;
+  optional string password = 4;
 }
 message ChangeShareLinkExpiryResponse {
   google.protobuf.Timestamp expires_at = 1;
