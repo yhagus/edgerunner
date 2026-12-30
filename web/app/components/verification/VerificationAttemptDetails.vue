@@ -12,6 +12,9 @@ defineSlots<{ default?(): unknown }>()
       <slot />
     </p>
     <p class="wrap-anywhere whitespace-pre-wrap">{{ attempt.observation }}</p>
+    <p v-if="attempt.businessImpact" class="wrap-anywhere whitespace-pre-wrap">
+      Business impact: {{ attempt.businessImpact }}
+    </p>
     <p class="wrap-anywhere text-muted">
       Checked by {{ attempt.observer }} on {{ attempt.observedOn }}, recorded by
       {{ attempt.recordedBy.name }}, while {{ deliveryStatusLabel(attempt.deliveryStatus) }}

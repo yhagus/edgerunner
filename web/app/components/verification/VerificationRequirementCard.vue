@@ -15,6 +15,14 @@ const { can } = useProjectPermissions()
 
 const isRecordingDelivery = ref(false)
 const headingId = useId()
+const failures = computed(() =>
+  props.verification.failures.filter(
+    ({ requirementId }) => requirementId === props.requirement.requirementId,
+  ),
+)
+const regression = computed(() =>
+  requirementRegression(failures.value, props.requirement.requirementId),
+)
 const deliveries = computed(() =>
   props.verification.deliveryUpdates.filter(
     ({ requirementId }) => requirementId === props.requirement.requirementId,
@@ -32,6 +40,11 @@ const deliveries = computed(() =>
       <div v-if="isConfirmed" class="flex flex-wrap items-center gap-2">
         <BusinessRequirementPriority :priority="requirement.priority" />
         <VerificationBadge :labels="requirementOutcomes" :value="requirement.outcome" />
+        <VerificationBadge
+          v-if="regression"
+          :labels="regressionStatuses"
+          :value="regression.status"
+        />
         <VerificationBadge :labels="deliveryStatuses" :value="requirement.deliveryStatus" />
         <UButton
           v-if="can('user_acceptance:create')"
@@ -43,6 +56,13 @@ const deliveries = computed(() =>
           @click="isRecordingDelivery = true"
         />
       </div>
+      <p
+        v-for="impact in regression?.businessImpacts"
+        :key="impact"
+        class="text-sm wrap-anywhere whitespace-pre-wrap"
+      >
+        Business impact: {{ impact }}
+      </p>
     </header>
 
     <ul
@@ -69,6 +89,7 @@ const deliveries = computed(() =>
       :requirement-id="requirement.requirementId"
       :criterion="criterion"
       :history="criterionHistory(verification, requirement.requirementId, criterion)"
+      :failure="failures.find(({ criterionId }) => criterionId === criterion.criterionId)"
       :confirm="confirm"
       @changed="emit('changed')"
     />
