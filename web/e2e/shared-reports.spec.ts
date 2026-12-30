@@ -120,7 +120,12 @@ test('publishes a reviewed run for signed-in and signed-out recipients', async (
   await expect(external.getByText('Release summary')).toBeVisible()
   await update.getByRole('button', { name: 'Preview', exact: true }).click()
   await update.getByRole('button', { name: 'Confirm review' }).click()
+  // The recipient uses a separate context and can reload before the write commits.
+  const republished = page.waitForResponse(
+    `**/api/v1/projects/${stage.project.id}/test-runs/${run.id}/publication-draft/publish`,
+  )
   await update.getByRole('button', { name: 'Republish', exact: true }).click()
+  expect((await republished).status()).toBe(200)
   await external.reload()
   await expect(external.getByText('Updated client summary')).toBeVisible()
   await other.reload()
