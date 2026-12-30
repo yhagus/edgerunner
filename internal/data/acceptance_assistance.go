@@ -132,19 +132,24 @@ func (s *Store) ProposeCoverage(ctx context.Context, entries []biz.CoverageEntry
 				return err
 			}
 		}
-		for _, r := range risks {
-			row := acceptanceRisk{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID, Description: r.Description, Reason: r.Reason,
-				ProposedBy: r.ProposedBy.ID, ProposedAt: r.ProposedAt}
-			err := tx.Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "review_id"}, {Name: "proposed_by"}, {Name: "description"}},
-				DoUpdates: clause.AssignmentColumns([]string{"reason"}),
-			}).Create(&row).Error
-			if err != nil {
-				return err
-			}
-		}
-		return nil
+		return saveRisks(tx, risks)
 	})
+}
+
+// saveRisks stores risks, each replacing the reason of the same one.
+func saveRisks(tx *gorm.DB, risks []biz.AcceptanceRisk) error {
+	for _, r := range risks {
+		row := acceptanceRisk{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID, Description: r.Description, Reason: r.Reason,
+			ProposedBy: r.ProposedBy.ID, ProposedAt: r.ProposedAt}
+		err := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "review_id"}, {Name: "proposed_by"}, {Name: "description"}},
+			DoUpdates: clause.AssignmentColumns([]string{"reason"}),
+		}).Create(&row).Error
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ConfirmCoverage implements biz.AssistanceRepo.

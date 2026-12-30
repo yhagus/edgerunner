@@ -44,6 +44,7 @@ type Services struct {
 	AcceptanceReviews    *service.AcceptanceReviewService
 	AcceptanceImports    *service.AcceptanceImportService
 	AcceptanceAssistance *service.AcceptanceAssistanceService
+	ChangeImpacts        *service.ChangeImpactService
 	Verification         *service.VerificationService
 	Progress             *service.ProgressService
 	Decisions            *service.DecisionService
