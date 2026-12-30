@@ -402,13 +402,14 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 	markStale(v.Attempts, r.Scope.Requirements, v.Reverifications)
 	v.Requirements = assessScope(r.Scope.Requirements,
 		verificationRecords{deliveryUpdates: v.DeliveryUpdates, attempts: v.Attempts, reverifications: v.Reverifications})
+	replaced := replacedByCorrection(confirmed)
 	for _, q := range r.Scope.Requirements {
 		for _, c := range q.Criteria {
 			for _, a := range confirmed {
 				counts := a.ReviewID == r.ID && a.WordingRevision == c.WordingRevision
 				if a.RequirementID == q.RequirementID && a.CriterionID == c.ID && !counts {
 					v.PriorEvidence = append(v.PriorEvidence, PriorEvidence{Attempt: a.VerificationAttempt, ReviewName: a.ReviewName,
-						Reusable: a.Result == ResultMet && a.CriterionText == c.Text})
+						Reusable: a.proves(c) && !replaced[a.ID]})
 				}
 			}
 		}
@@ -434,6 +435,23 @@ func (uc VerificationUsecase) failures(ctx context.Context, r AcceptanceReview, 
 	}
 	current := DeliveryRecord{ReviewID: r.ID, ReviewName: r.Name, Order: r.Order, Agreements: agreements, Attempts: v.Attempts}
 	return traceFailures(v.Requirements, append(earlier, current)), nil
+}
+
+// proves reports whether a is a success for the text of c.
+func (a ConfirmedAttempt) proves(c AcceptanceCriterion) bool {
+	return a.Result == ResultMet && a.CriterionText == c.Text
+}
+
+// replacedByCorrection has the IDs of the attempts that a confirmed correction
+// replaces.
+func replacedByCorrection(confirmed []ConfirmedAttempt) map[string]bool {
+	replaced := map[string]bool{}
+	for _, a := range confirmed {
+		if a.CorrectsID != "" {
+			replaced[a.CorrectsID] = true
+		}
+	}
+	return replaced
 }
 
 // deliveryStatus is that of the latest update of a requirement.
@@ -564,8 +582,9 @@ func (uc VerificationUsecase) Reconfirm(ctx context.Context, a VerificationAttem
 	if err != nil {
 		return VerificationAttempt{}, err
 	}
+	replaced := replacedByCorrection(confirmed)
 	reusable := slices.ContainsFunc(confirmed, func(o ConfirmedAttempt) bool {
-		return o.ID == a.SourceID && o.CriterionID == a.CriterionID && o.Result == ResultMet && o.CriterionText == criterion.Text &&
+		return o.ID == a.SourceID && o.CriterionID == a.CriterionID && o.proves(criterion) && !replaced[o.ID] &&
 			(o.ReviewID != a.ReviewID || o.WordingRevision != criterion.WordingRevision)
 	})
 	if !reusable {
