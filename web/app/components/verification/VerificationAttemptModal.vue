@@ -19,6 +19,7 @@ const input = reactive({
   observer: props.corrects?.observer ?? '',
   observedOn: props.corrects?.observedOn ?? today(),
   observation: '',
+  businessImpact: props.corrects?.businessImpact ?? '',
 })
 const files = ref<File[]>([])
 const fileProblem = computed(() => attachmentProblem(files.value))
@@ -45,6 +46,8 @@ async function handleSubmit() {
         correctsAttemptId: props.corrects?.id,
         files: await Promise.all(files.value.map(encodeAttachment)),
         ...input,
+        // Only a failure has one, whatever was typed before the result changed.
+        businessImpact: input.result === 'failed' ? input.businessImpact : '',
       })
     } catch (error) {
       // Shows the wording that a Scope Change brought, behind the reason.
@@ -89,6 +92,20 @@ async function handleSubmit() {
             autoresize
             :rows="3"
             :maxrows="10"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          v-if="input.result === 'failed'"
+          label="Business impact"
+          name="businessImpact"
+          help="Optional. What the failure costs the business, in plain language."
+        >
+          <UTextarea
+            v-model="input.businessImpact"
+            autoresize
+            :rows="2"
+            :maxrows="6"
             class="w-full"
           />
         </UFormField>

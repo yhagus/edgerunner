@@ -28,6 +28,10 @@ export const attemptSchema = v.object({
   observer: requiredText(verificationLimits.person, 'Name who checked'),
   observedOn: date,
   observation: requiredText(verificationLimits.observation, 'Say what was observed'),
+  businessImpact: v.pipe(
+    v.string(),
+    v.maxLength(verificationLimits.businessImpact, 'Shorten the business impact'),
+  ),
 })
 
 export const reconfirmSchema = v.object({
