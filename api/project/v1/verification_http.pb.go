@@ -23,6 +23,7 @@ const OperationVerificationServiceGetVerificationFile = "/api.project.v1.Verific
 const OperationVerificationServiceReconfirmEvidence = "/api.project.v1.VerificationService/ReconfirmEvidence"
 const OperationVerificationServiceRecordDeliveryUpdate = "/api.project.v1.VerificationService/RecordDeliveryUpdate"
 const OperationVerificationServiceRecordVerificationAttempt = "/api.project.v1.VerificationService/RecordVerificationAttempt"
+const OperationVerificationServiceRequireReverification = "/api.project.v1.VerificationService/RequireReverification"
 
 type VerificationServiceHTTPServer interface {
 	// ConfirmVerificationAttempts ConfirmVerificationAttempts confirms results as QA's, all or none.
@@ -44,6 +45,11 @@ type VerificationServiceHTTPServer interface {
 	// RecordVerificationAttempt RecordVerificationAttempt records one check of one criterion. It changes no
 	// outcome until ConfirmVerificationAttempts.
 	RecordVerificationAttempt(context.Context, *RecordVerificationAttemptRequest) (*VerificationAttempt, error)
+	// RequireReverification RequireReverification withdraws the evidence of a criterion with a
+	// confirmed success or failure: it is reverification_required until a check
+	// recorded afterwards is confirmed. Attempts are kept. Confirming one from
+	// before is VERIFICATION_OUTDATED.
+	RequireReverification(context.Context, *RequireReverificationRequest) (*Reverification, error)
 }
 
 func RegisterVerificationServiceHTTPServer(s *http.Server, srv VerificationServiceHTTPServer) {
@@ -53,6 +59,7 @@ func RegisterVerificationServiceHTTPServer(s *http.Server, srv VerificationServi
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts", _VerificationService_RecordVerificationAttempt0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/confirm", _VerificationService_ConfirmVerificationAttempts0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reconfirm", _VerificationService_ReconfirmEvidence0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/reverifications", _VerificationService_RequireReverification0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/{attempt_id}/files/{file_id}", _VerificationService_GetVerificationFile0_HTTP_Handler(srv))
 }
 
@@ -166,6 +173,28 @@ func _VerificationService_ReconfirmEvidence0_HTTP_Handler(srv VerificationServic
 	}
 }
 
+func _VerificationService_RequireReverification0_HTTP_Handler(srv VerificationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RequireReverificationRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationVerificationServiceRequireReverification)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RequireReverification(ctx, req.(*RequireReverificationRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*Reverification)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _VerificationService_GetVerificationFile0_HTTP_Handler(srv VerificationServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in GetVerificationFileRequest
@@ -208,6 +237,11 @@ type VerificationServiceHTTPClient interface {
 	// RecordVerificationAttempt RecordVerificationAttempt records one check of one criterion. It changes no
 	// outcome until ConfirmVerificationAttempts.
 	RecordVerificationAttempt(ctx context.Context, req *RecordVerificationAttemptRequest, opts ...http.CallOption) (rsp *VerificationAttempt, err error)
+	// RequireReverification RequireReverification withdraws the evidence of a criterion with a
+	// confirmed success or failure: it is reverification_required until a check
+	// recorded afterwards is confirmed. Attempts are kept. Confirming one from
+	// before is VERIFICATION_OUTDATED.
+	RequireReverification(ctx context.Context, req *RequireReverificationRequest, opts ...http.CallOption) (rsp *Reverification, err error)
 }
 
 type VerificationServiceHTTPClientImpl struct {
@@ -322,6 +356,27 @@ func (c *VerificationServiceHTTPClientImpl) RecordVerificationAttempt(ctx contex
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationVerificationServiceRecordVerificationAttempt),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RequireReverification RequireReverification withdraws the evidence of a criterion with a
+// confirmed success or failure: it is reverification_required until a check
+// recorded afterwards is confirmed. Attempts are kept. Confirming one from
+// before is VERIFICATION_OUTDATED.
+func (c *VerificationServiceHTTPClientImpl) RequireReverification(ctx context.Context, in *RequireReverificationRequest, opts ...http.CallOption) (*Reverification, error) {
+	var out Reverification
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/reverifications"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationVerificationServiceRequireReverification),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

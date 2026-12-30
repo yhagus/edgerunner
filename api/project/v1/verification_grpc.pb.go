@@ -24,6 +24,7 @@ const (
 	VerificationService_RecordVerificationAttempt_FullMethodName   = "/api.project.v1.VerificationService/RecordVerificationAttempt"
 	VerificationService_ConfirmVerificationAttempts_FullMethodName = "/api.project.v1.VerificationService/ConfirmVerificationAttempts"
 	VerificationService_ReconfirmEvidence_FullMethodName           = "/api.project.v1.VerificationService/ReconfirmEvidence"
+	VerificationService_RequireReverification_FullMethodName       = "/api.project.v1.VerificationService/RequireReverification"
 	VerificationService_GetVerificationFile_FullMethodName         = "/api.project.v1.VerificationService/GetVerificationFile"
 )
 
@@ -61,6 +62,11 @@ type VerificationServiceClient interface {
 	// as a new attempt that is confirmed at once. The source is one of the
 	// reusable prior_evidence of the criterion.
 	ReconfirmEvidence(ctx context.Context, in *ReconfirmEvidenceRequest, opts ...grpc.CallOption) (*VerificationAttempt, error)
+	// RequireReverification withdraws the evidence of a criterion with a
+	// confirmed success or failure: it is reverification_required until a check
+	// recorded afterwards is confirmed. Attempts are kept. Confirming one from
+	// before is VERIFICATION_OUTDATED.
+	RequireReverification(ctx context.Context, in *RequireReverificationRequest, opts ...grpc.CallOption) (*Reverification, error)
 	// GetVerificationFile returns a supporting document or screenshot.
 	GetVerificationFile(ctx context.Context, in *GetVerificationFileRequest, opts ...grpc.CallOption) (*VerificationFile, error)
 }
@@ -123,6 +129,16 @@ func (c *verificationServiceClient) ReconfirmEvidence(ctx context.Context, in *R
 	return out, nil
 }
 
+func (c *verificationServiceClient) RequireReverification(ctx context.Context, in *RequireReverificationRequest, opts ...grpc.CallOption) (*Reverification, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Reverification)
+	err := c.cc.Invoke(ctx, VerificationService_RequireReverification_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *verificationServiceClient) GetVerificationFile(ctx context.Context, in *GetVerificationFileRequest, opts ...grpc.CallOption) (*VerificationFile, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(VerificationFile)
@@ -167,6 +183,11 @@ type VerificationServiceServer interface {
 	// as a new attempt that is confirmed at once. The source is one of the
 	// reusable prior_evidence of the criterion.
 	ReconfirmEvidence(context.Context, *ReconfirmEvidenceRequest) (*VerificationAttempt, error)
+	// RequireReverification withdraws the evidence of a criterion with a
+	// confirmed success or failure: it is reverification_required until a check
+	// recorded afterwards is confirmed. Attempts are kept. Confirming one from
+	// before is VERIFICATION_OUTDATED.
+	RequireReverification(context.Context, *RequireReverificationRequest) (*Reverification, error)
 	// GetVerificationFile returns a supporting document or screenshot.
 	GetVerificationFile(context.Context, *GetVerificationFileRequest) (*VerificationFile, error)
 	mustEmbedUnimplementedVerificationServiceServer()
@@ -193,6 +214,9 @@ func (UnimplementedVerificationServiceServer) ConfirmVerificationAttempts(contex
 }
 func (UnimplementedVerificationServiceServer) ReconfirmEvidence(context.Context, *ReconfirmEvidenceRequest) (*VerificationAttempt, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReconfirmEvidence not implemented")
+}
+func (UnimplementedVerificationServiceServer) RequireReverification(context.Context, *RequireReverificationRequest) (*Reverification, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequireReverification not implemented")
 }
 func (UnimplementedVerificationServiceServer) GetVerificationFile(context.Context, *GetVerificationFileRequest) (*VerificationFile, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetVerificationFile not implemented")
@@ -308,6 +332,24 @@ func _VerificationService_ReconfirmEvidence_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _VerificationService_RequireReverification_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequireReverificationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(VerificationServiceServer).RequireReverification(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: VerificationService_RequireReverification_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(VerificationServiceServer).RequireReverification(ctx, req.(*RequireReverificationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _VerificationService_GetVerificationFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetVerificationFileRequest)
 	if err := dec(in); err != nil {
@@ -352,6 +394,10 @@ var VerificationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReconfirmEvidence",
 			Handler:    _VerificationService_ReconfirmEvidence_Handler,
+		},
+		{
+			MethodName: "RequireReverification",
+			Handler:    _VerificationService_RequireReverification_Handler,
 		},
 		{
 			MethodName: "GetVerificationFile",

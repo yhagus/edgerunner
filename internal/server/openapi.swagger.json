@@ -70,6 +70,10 @@
       "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count. Only\nthe Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and\ngoes on watching.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
     },
     {
+      "name": "ProgressService",
+      "description": "ProgressService shows how far an Acceptance Review is against its agreement\nand whether the business can use the delivery. Every figure counts each\nagreed requirement once and derives from records that never change, so an\nearlier date keeps its figures. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
       "name": "ProjectService"
     },
     {
@@ -2203,6 +2207,95 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/progress": {
+      "get": {
+        "summary": "GetProgress returns the position now, or at an earlier time.",
+        "operationId": "ProgressService_GetProgress",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Progress"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "at",
+            "description": "An RFC 3339 time; empty for now.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/readiness-recommendations": {
+      "post": {
+        "summary": "RecordReadinessRecommendation records QA's advice, which is not a\nstakeholder's decision. A status that the evidence cannot support is\nVALIDATION_FAILED: only not_ready while an Essential requirement fails, and\nnever ready while evidence is missing. VERIFICATION_OUTDATED answers an\nagreement_revision that is not the current one, and\nACCEPTANCE_REVIEW_NOT_CONFIRMED a draft.",
+        "operationId": "ProgressService_RecordReadinessRecommendation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadinessRecommendation"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProgressServiceRecordReadinessRecommendationBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/requirements": {
       "post": {
         "summary": "AddAcceptanceReviewRequirements copies requirements into a draft, from the\nlibrary or, with source_review_id, from what another review of the Project\nhas in scope. A requirement the draft has stays as it is. Only the scope is\ncopied, never a result.",
@@ -2245,6 +2338,51 @@
         ],
         "tags": [
           "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/reverifications": {
+      "post": {
+        "summary": "RequireReverification withdraws the evidence of a criterion with a\nconfirmed success or failure: it is reverification_required until a check\nrecorded afterwards is confirmed. Attempts are kept. Confirming one from\nbefore is VERIFICATION_OUTDATED.",
+        "operationId": "VerificationService_RequireReverification",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Reverification"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/VerificationServiceRequireReverificationBody"
+            }
+          }
+        ],
+        "tags": [
+          "VerificationService"
         ]
       }
     },
@@ -8470,6 +8608,27 @@
         }
       }
     },
+    "ProgressServiceRecordReadinessRecommendationBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "nextActions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "ProjectMemberServiceInviteProjectMemberBody": {
       "type": "object",
       "properties": {
@@ -9314,6 +9473,25 @@
         }
       }
     },
+    "VerificationServiceRequireReverificationBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the earlier evidence no longer applies."
+        }
+      }
+    },
     "protobufAny": {
       "type": "object",
       "properties": {
@@ -9725,6 +9903,20 @@
         }
       },
       "description": "AllowedModels are model names or aliases as the endpoint knows them. The\nfirst character keeps a name from reading as a command-line option."
+    },
+    "v1AreaProgress": {
+      "type": "object",
+      "properties": {
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        }
+      }
     },
     "v1AuthProfileView": {
       "type": "object",
@@ -10689,6 +10881,10 @@
         "currentAttemptId": {
           "type": "string",
           "description": "The confirmed attempt that gives the state; empty for none."
+        },
+        "reverificationId": {
+          "type": "string",
+          "description": "The Reverification that gives the state; empty for none."
         }
       }
     },
@@ -12031,6 +12227,75 @@
         }
       }
     },
+    "v1MeasureChange": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "measure": {
+          "type": "string",
+          "description": "scope, delivered, verified or met."
+        },
+        "added": {
+          "type": "boolean",
+          "description": "Whether the requirement entered the measure or left it."
+        }
+      }
+    },
+    "v1Measurement": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "causes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MeasurementCause"
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MeasureChange"
+          }
+        }
+      }
+    },
+    "v1MeasurementCause": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "agreement_confirmed, scope_change_approved, delivery_update,\nresult_confirmed or reverification_required."
+        },
+        "requirementId": {
+          "type": "string",
+          "description": "Empty for a change of the agreement."
+        },
+        "reference": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "description": "The Delivery Status, the Verification Result or the reason of a\nReverification."
+        }
+      }
+    },
     "v1OmittedArtifact": {
       "type": "object",
       "properties": {
@@ -12114,6 +12379,113 @@
         "reusable": {
           "type": "boolean",
           "description": "A success for the wording in scope, which ReconfirmEvidence accepts."
+        }
+      }
+    },
+    "v1PriorityProgress": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": "string"
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        }
+      }
+    },
+    "v1Progress": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the agreement in effect then; 0 before the Agreed Scope,\nwhen every total is 0."
+        },
+        "overall": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AreaProgress"
+          },
+          "description": "The Business Areas in scope."
+        },
+        "priorities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PriorityProgress"
+          },
+          "description": "essential, important and desirable."
+        },
+        "readiness": {
+          "$ref": "#/definitions/v1Readiness",
+          "description": "What the evidence supports."
+        },
+        "recommendation": {
+          "$ref": "#/definitions/v1ReadinessRecommendation",
+          "description": "QA's latest advice; null for none."
+        },
+        "recommendations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadinessRecommendation"
+          },
+          "description": "All of QA's advice until effective_at, oldest first."
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Measurement"
+          },
+          "description": "The dated measurements, oldest first: one per agreement and per change of\na measure."
+        }
+      }
+    },
+    "v1ProgressMeasure": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "percent": {
+          "type": "number",
+          "format": "double",
+          "description": "With one decimal; null when the total is 0."
+        }
+      }
+    },
+    "v1ProgressMeasures": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The requirements agreed: the denominator of the three measures."
+        },
+        "delivered": {
+          "$ref": "#/definitions/v1ProgressMeasure",
+          "description": "Delivery Status delivered."
+        },
+        "verified": {
+          "$ref": "#/definitions/v1ProgressMeasure",
+          "description": "Outcome meets_expectations or changes_required."
+        },
+        "met": {
+          "$ref": "#/definitions/v1ProgressMeasure",
+          "description": "Every mandatory criterion currently satisfied."
         }
       }
     },
@@ -12567,6 +12939,85 @@
         }
       }
     },
+    "v1Readiness": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "ready, ready_with_conditions, not_ready or insufficient_evidence."
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadinessReason"
+          },
+          "description": "What is not met, Essential requirements first."
+        }
+      }
+    },
+    "v1ReadinessReason": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "changes_required, reverification_required, unable_to_verify, in_review,\nawaiting_verification, no_mandatory_criterion or no_agreed_scope."
+        },
+        "requirementId": {
+          "type": "string",
+          "description": "The requirement fields are empty for no_agreed_scope."
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "nextAction": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ReadinessRecommendation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string",
+          "description": "ready, ready_with_conditions, not_ready or insufficient_evidence."
+        },
+        "summary": {
+          "type": "string",
+          "description": "The reasons and risks."
+        },
+        "nextActions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outdated": {
+          "type": "boolean",
+          "description": "A result or the scope changed after it was recorded."
+        }
+      }
+    },
     "v1RecoverProjectResponse": {
       "type": "object"
     },
@@ -12738,6 +13189,45 @@
     },
     "v1ResetPasswordResponse": {
       "type": "object"
+    },
+    "v1Reverification": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string",
+          "description": "The wording that needs fresh evidence."
+        },
+        "wordingRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1ReviewedTestResult": {
       "type": "object",
@@ -14761,6 +15251,14 @@
             "$ref": "#/definitions/v1PriorEvidence"
           },
           "description": "Confirmed attempts on the criteria in scope that do not count here: of\nother reviews, or of an earlier wording."
+        },
+        "reverifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Reverification"
+          },
+          "description": "Every Reverification of the review, oldest first."
         }
       }
     },

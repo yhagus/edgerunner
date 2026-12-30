@@ -199,6 +199,7 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		AcceptanceReviews:    &service.AcceptanceReviewService{},
 		AcceptanceImports:    &service.AcceptanceImportService{},
 		Verification:         &service.VerificationService{},
+		Progress:             &service.ProgressService{},
 
 		Scenarios:  &service.ScenarioService{},
 		RunPresets: &service.RunPresetService{},

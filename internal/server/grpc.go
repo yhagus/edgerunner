@@ -58,6 +58,7 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterAcceptanceReviewServiceServer(srv, services.AcceptanceReviews)
 	projectv1.RegisterAcceptanceImportServiceServer(srv, services.AcceptanceImports)
 	projectv1.RegisterVerificationServiceServer(srv, services.Verification)
+	projectv1.RegisterProgressServiceServer(srv, services.Progress)
 	projectv1.RegisterScenarioServiceServer(srv, services.Scenarios)
 	projectv1.RegisterRunPresetServiceServer(srv, services.RunPresets)
 	projectv1.RegisterScheduledRunServiceServer(srv, services.ScheduledRuns)

@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ProgressService shows how far an Acceptance Review is against its agreement
+// and whether the business can use the delivery. Every figure counts each
+// agreed requirement once and derives from records that never change, so an
+// earlier date keeps its figures. Everything below another Project is
+// NOT_FOUND.
+//
+// All texts come from users. They are plain text: escape them.
+service ProgressService {
+  // GetProgress returns the position now, or at an earlier time.
+  rpc GetProgress(GetProgressRequest) returns (Progress) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/progress"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // RecordReadinessRecommendation records QA's advice, which is not a
+  // stakeholder's decision. A status that the evidence cannot support is
+  // VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
+  // never ready while evidence is missing. VERIFICATION_OUTDATED answers an
+  // agreement_revision that is not the current one, and
+  // ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft.
+  rpc RecordReadinessRecommendation(RecordReadinessRecommendationRequest) returns (ReadinessRecommendation) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/readiness-recommendations" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
+}
+
+message GetProgressRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  // An RFC 3339 time; empty for now.
+  string at = 3 [(buf.validate.field).string.max_len = 40];
+}
+
+message Progress {
+  string review_id = 1;
+  google.protobuf.Timestamp effective_at = 2;
+  // The revision of the agreement in effect then; 0 before the Agreed Scope,
+  // when every total is 0.
+  int32 agreement_revision = 3;
+  ProgressMeasures overall = 4;
+  // The Business Areas in scope.
+  repeated AreaProgress areas = 5;
+  // essential, important and desirable.
+  repeated PriorityProgress priorities = 6;
+  // What the evidence supports.
+  Readiness readiness = 7;
+  // QA's latest advice; null for none.
+  ReadinessRecommendation recommendation = 8;
+  // All of QA's advice until effective_at, oldest first.
+  repeated ReadinessRecommendation recommendations = 9;
+  // The dated measurements, oldest first: one per agreement and per change of
+  // a measure.
+  repeated Measurement history = 10;
+}
+
+message ProgressMeasures {
+  // The requirements agreed: the denominator of the three measures.
+  int32 total = 1;
+  // Delivery Status delivered.
+  ProgressMeasure delivered = 2;
+  // Outcome meets_expectations or changes_required.
+  ProgressMeasure verified = 3;
+  // Every mandatory criterion currently satisfied.
+  ProgressMeasure met = 4;
+}
+
+message ProgressMeasure {
+  int32 count = 1;
+  // With one decimal; null when the total is 0.
+  google.protobuf.DoubleValue percent = 2;
+}
+
+message AreaProgress {
+  string business_area_id = 1;
+  string business_area_name = 2;
+  ProgressMeasures measures = 3;
+}
+
+message PriorityProgress {
+  string priority = 1;
+  ProgressMeasures measures = 2;
+}
+
+message Readiness {
+  // ready, ready_with_conditions, not_ready or insufficient_evidence.
+  string status = 1;
+  // What is not met, Essential requirements first.
+  repeated ReadinessReason reasons = 2;
+}
+
+message ReadinessReason {
+  // changes_required, reverification_required, unable_to_verify, in_review,
+  // awaiting_verification, no_mandatory_criterion or no_agreed_scope.
+  string code = 1;
+  // The requirement fields are empty for no_agreed_scope.
+  string requirement_id = 2;
+  string reference = 3;
+  string title = 4;
+  string priority = 5;
+  string next_action = 6;
+}
+
+message ReadinessRecommendation {
+  string id = 1;
+  int32 agreement_revision = 2;
+  // ready, ready_with_conditions, not_ready or insufficient_evidence.
+  string status = 3;
+  // The reasons and risks.
+  string summary = 4;
+  repeated string next_actions = 5;
+  api.common.v1.UserRef recorded_by = 6;
+  google.protobuf.Timestamp recorded_at = 7;
+  // A result or the scope changed after it was recorded.
+  bool outdated = 8;
+}
+
+message Measurement {
+  google.protobuf.Timestamp at = 1;
+  int32 agreement_revision = 2;
+  ProgressMeasures measures = 3;
+  repeated MeasurementCause causes = 4;
+  repeated MeasureChange changes = 5;
+}
+
+message MeasurementCause {
+  // agreement_confirmed, scope_change_approved, delivery_update,
+  // result_confirmed or reverification_required.
+  string kind = 1;
+  // Empty for a change of the agreement.
+  string requirement_id = 2;
+  string reference = 3;
+  // The Delivery Status, the Verification Result or the reason of a
+  // Reverification.
+  string detail = 4;
+}
+
+message MeasureChange {
+  string requirement_id = 1;
+  string reference = 2;
+  // scope, delivered, verified or met.
+  string measure = 3;
+  // Whether the requirement entered the measure or left it.
+  bool added = 4;
+}
+
+message RecordReadinessRecommendationRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string status = 4 [(buf.validate.field).string = {in: ["ready", "ready_with_conditions", "not_ready", "insufficient_evidence"]}];
+  string summary = 5 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+  repeated string next_actions = 6 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {min_len: 1 max_len: 500}
+    }
+  }];
+}

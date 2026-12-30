@@ -223,6 +223,45 @@ func (s *Store) ConfirmAttempts(ctx context.Context, projectID, reviewID string,
 	})
 }
 
+type acceptanceReverification struct {
+	ID, ProjectID, ReviewID, RequirementID, CriterionID, CriterionText string
+	WordingRevision, AgreementRevision                                 int
+	Reason                                                             string
+	RecordedBy                                                         *string
+	RecordedByName                                                     string
+	RecordedAt                                                         time.Time
+}
+
+// Reverifications implements biz.VerificationRepo.
+func (s *Store) Reverifications(ctx context.Context, projectID, reviewID string) ([]biz.Reverification, error) {
+	var rows []acceptanceReverification
+	err := s.db.WithContext(ctx).Where("project_id = ? AND review_id = ?", projectID, reviewID).Order("id").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	reverifications := make([]biz.Reverification, len(rows))
+	for i, row := range rows {
+		reverifications[i] = biz.Reverification{ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID,
+			RequirementID: row.RequirementID, CriterionID: row.CriterionID, CriterionText: row.CriterionText,
+			WordingRevision: row.WordingRevision, AgreementRevision: row.AgreementRevision, Reason: row.Reason,
+			RecordedBy: biz.UserRef{ID: value(row.RecordedBy), Name: row.RecordedByName}, RecordedAt: row.RecordedAt}
+	}
+	return reverifications, nil
+}
+
+// InsertReverification implements biz.VerificationRepo.
+func (s *Store) InsertReverification(ctx context.Context, r biz.Reverification) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdAgreement(tx, r.ProjectID, r.ReviewID, r.AgreementRevision); err != nil {
+			return err
+		}
+		return tx.Create(&acceptanceReverification{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID,
+			RequirementID: r.RequirementID, CriterionID: r.CriterionID, CriterionText: r.CriterionText,
+			WordingRevision: r.WordingRevision, AgreementRevision: r.AgreementRevision, Reason: r.Reason,
+			RecordedBy: optional(r.RecordedBy.ID), RecordedByName: r.RecordedBy.Name, RecordedAt: r.RecordedAt}).Error
+	})
+}
+
 // holdAgreement keeps the agreement of a review at revision until the
 // transaction ends. The lock on the review blocks a new revision, whose foreign
 // key needs a share of it.
