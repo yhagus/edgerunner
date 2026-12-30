@@ -32,7 +32,8 @@ type acceptanceDecision struct {
 	Outcome                                              biz.DecisionOutcome
 	DecidedOn                                            time.Time
 	Evidence                                             string
-	SupersedesID, RecordedBy                             *string
+	SupersedesID, SupersedesPriorID, RecordedBy          *string
+	Reason                                               string
 	RecordedByName                                       string
 	RecordedAt                                           time.Time
 }
@@ -66,27 +67,34 @@ func (s *Store) Assignments(ctx context.Context, projectID, reviewID string) ([]
 
 // InsertAssignment implements biz.DecisionRepo.
 func (s *Store) InsertAssignment(ctx context.Context, a biz.ResponsibilityAssignment) error {
-	err := s.db.WithContext(ctx).Create(&acceptanceAssignment{ID: a.ID, ProjectID: a.ProjectID, ReviewID: a.ReviewID,
-		Participant: a.Participant, Responsibility: a.Responsibility, AreaID: optional(a.AreaID), AreaName: a.AreaName,
-		AssignedBy: optional(a.AssignedBy.ID), AssignedByName: a.AssignedBy.Name, AssignedAt: a.AssignedAt}).Error
-	switch {
-	case errors.Is(err, gorm.ErrDuplicatedKey):
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, a.ProjectID, a.ReviewID); err != nil {
+			return err
+		}
+		return tx.Create(&acceptanceAssignment{ID: a.ID, ProjectID: a.ProjectID, ReviewID: a.ReviewID,
+			Participant: a.Participant, Responsibility: a.Responsibility, AreaID: optional(a.AreaID), AreaName: a.AreaName,
+			AssignedBy: optional(a.AssignedBy.ID), AssignedByName: a.AssignedBy.Name, AssignedAt: a.AssignedAt}).Error
+	})
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return biz.ResponsibilityAssigned
-	case errors.Is(err, gorm.ErrForeignKeyViolated):
-		return biz.NotFound // The review is gone.
 	}
 	return err
 }
 
 // RevokeAssignment implements biz.DecisionRepo.
 func (s *Store) RevokeAssignment(ctx context.Context, projectID, reviewID, id string, by biz.Revocation) error {
-	result := s.db.WithContext(ctx).Model(&acceptanceAssignment{}).
-		Where("project_id = ? AND review_id = ? AND id = ? AND revoked_at IS NULL", projectID, reviewID, id).
-		Updates(map[string]any{"revoked_by": optional(by.By.ID), "revoked_by_name": by.By.Name, "revoked_at": by.At})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, projectID, reviewID); err != nil {
+			return err
+		}
+		result := tx.Model(&acceptanceAssignment{}).
+			Where("project_id = ? AND review_id = ? AND id = ? AND revoked_at IS NULL", projectID, reviewID, id).
+			Updates(map[string]any{"revoked_by": optional(by.By.ID), "revoked_by_name": by.By.Name, "revoked_at": by.At})
+		if result.Error == nil && result.RowsAffected == 0 {
+			return biz.NotFound
+		}
+		return result.Error
+	})
 }
 
 // AcceptanceDecisions implements biz.DecisionRepo.
@@ -113,6 +121,7 @@ func (s *Store) AcceptanceDecisions(ctx context.Context, projectID, reviewID str
 			AssignmentID: row.AssignmentID, DecisionMaker: row.DecisionMaker, Responsibility: row.Responsibility,
 			AreaID: value(row.AreaID), AreaName: row.AreaName, AgreementRevision: row.AgreementRevision, Outcome: row.Outcome,
 			DecidedOn: row.DecidedOn, Evidence: row.Evidence, Conditions: conditions[row.ID], SupersedesID: value(row.SupersedesID),
+			SupersedesPriorID: value(row.SupersedesPriorID), Reason: row.Reason,
 			RecordedBy: biz.UserRef{ID: value(row.RecordedBy), Name: row.RecordedByName}, RecordedAt: row.RecordedAt}
 	}
 	return decisions, nil
@@ -152,7 +161,7 @@ func (s *Store) InsertAcceptanceDecision(ctx context.Context, d biz.AcceptanceDe
 		err = tx.Create(&acceptanceDecision{ID: d.ID, ProjectID: d.ProjectID, ReviewID: d.ReviewID, AssignmentID: d.AssignmentID,
 			DecisionMaker: d.DecisionMaker, Responsibility: d.Responsibility, AreaID: optional(d.AreaID), AreaName: d.AreaName,
 			AgreementRevision: d.AgreementRevision, Outcome: d.Outcome, DecidedOn: d.DecidedOn, Evidence: d.Evidence,
-			SupersedesID: optional(d.SupersedesID), RecordedBy: optional(d.RecordedBy.ID), RecordedByName: d.RecordedBy.Name,
+			SupersedesID: optional(d.SupersedesID), SupersedesPriorID: optional(d.SupersedesPriorID), Reason: d.Reason, RecordedBy: optional(d.RecordedBy.ID), RecordedByName: d.RecordedBy.Name,
 			RecordedAt: d.RecordedAt}).Error
 		if err != nil || len(d.Conditions) == 0 {
 			return err

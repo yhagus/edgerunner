@@ -87,7 +87,10 @@ type Decisions struct {
 	// All assignments, revoked ones included, oldest first.
 	Assignments []*ResponsibilityAssignment `protobuf:"bytes,4,rep,name=assignments,proto3" json:"assignments,omitempty"`
 	// All decisions, oldest first.
-	Decisions     []*AcceptanceDecision `protobuf:"bytes,5,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	Decisions []*AcceptanceDecision `protobuf:"bytes,5,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	// What the completed reviews behind a Follow-up Review accepted, the nearest
+	// first; empty otherwise. It is dated, and says nothing about this delivery.
+	Prior         []*PriorAcceptance `protobuf:"bytes,6,rep,name=prior,proto3" json:"prior,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,6 +160,92 @@ func (x *Decisions) GetDecisions() []*AcceptanceDecision {
 	return nil
 }
 
+func (x *Decisions) GetPrior() []*PriorAcceptance {
+	if x != nil {
+		return x.Prior
+	}
+	return nil
+}
+
+// PriorAcceptance is what was decided on a completed review.
+type PriorAcceptance struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ReviewId    string                 `protobuf:"bytes,1,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	ReviewName  string                 `protobuf:"bytes,2,opt,name=review_name,json=reviewName,proto3" json:"review_name,omitempty"`
+	CompletedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	Overall     *OverallDecision       `protobuf:"bytes,4,opt,name=overall,proto3" json:"overall,omitempty"`
+	// The decisions that counted at completion, which a decision of the follow-up
+	// can supersede.
+	Decisions     []*AcceptanceDecision `protobuf:"bytes,5,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PriorAcceptance) Reset() {
+	*x = PriorAcceptance{}
+	mi := &file_api_project_v1_decision_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PriorAcceptance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PriorAcceptance) ProtoMessage() {}
+
+func (x *PriorAcceptance) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_decision_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PriorAcceptance.ProtoReflect.Descriptor instead.
+func (*PriorAcceptance) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PriorAcceptance) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *PriorAcceptance) GetReviewName() string {
+	if x != nil {
+		return x.ReviewName
+	}
+	return ""
+}
+
+func (x *PriorAcceptance) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+func (x *PriorAcceptance) GetOverall() *OverallDecision {
+	if x != nil {
+		return x.Overall
+	}
+	return nil
+}
+
+func (x *PriorAcceptance) GetDecisions() []*AcceptanceDecision {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
 // OverallDecision combines the current decisions of the mandatory Decision
 // Makers. A decision is current when it is the latest of its assignment and was
 // given on the current agreement. Advisory reviewers do not count.
@@ -176,7 +265,7 @@ type OverallDecision struct {
 
 func (x *OverallDecision) Reset() {
 	*x = OverallDecision{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[2]
+	mi := &file_api_project_v1_decision_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -188,7 +277,7 @@ func (x *OverallDecision) String() string {
 func (*OverallDecision) ProtoMessage() {}
 
 func (x *OverallDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[2]
+	mi := &file_api_project_v1_decision_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -201,7 +290,7 @@ func (x *OverallDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OverallDecision.ProtoReflect.Descriptor instead.
 func (*OverallDecision) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *OverallDecision) GetStatus() string {
@@ -235,7 +324,7 @@ type UncoveredArea struct {
 
 func (x *UncoveredArea) Reset() {
 	*x = UncoveredArea{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[3]
+	mi := &file_api_project_v1_decision_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -247,7 +336,7 @@ func (x *UncoveredArea) String() string {
 func (*UncoveredArea) ProtoMessage() {}
 
 func (x *UncoveredArea) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[3]
+	mi := &file_api_project_v1_decision_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -260,7 +349,7 @@ func (x *UncoveredArea) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UncoveredArea.ProtoReflect.Descriptor instead.
 func (*UncoveredArea) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UncoveredArea) GetId() string {
@@ -302,7 +391,7 @@ type ResponsibilityAssignment struct {
 
 func (x *ResponsibilityAssignment) Reset() {
 	*x = ResponsibilityAssignment{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[4]
+	mi := &file_api_project_v1_decision_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -314,7 +403,7 @@ func (x *ResponsibilityAssignment) String() string {
 func (*ResponsibilityAssignment) ProtoMessage() {}
 
 func (x *ResponsibilityAssignment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[4]
+	mi := &file_api_project_v1_decision_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -327,7 +416,7 @@ func (x *ResponsibilityAssignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResponsibilityAssignment.ProtoReflect.Descriptor instead.
 func (*ResponsibilityAssignment) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ResponsibilityAssignment) GetId() string {
@@ -424,16 +513,20 @@ type AcceptanceDecision struct {
 	Evidence   string                 `protobuf:"bytes,10,opt,name=evidence,proto3" json:"evidence,omitempty"`
 	Conditions []*AcceptanceCondition `protobuf:"bytes,11,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	// The decision of this assignment before this one; empty for the first.
-	SupersedesId  string                 `protobuf:"bytes,12,opt,name=supersedes_id,json=supersedesId,proto3" json:"supersedes_id,omitempty"`
-	RecordedBy    *v1.UserRef            `protobuf:"bytes,13,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
-	RecordedAt    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SupersedesId string                 `protobuf:"bytes,12,opt,name=supersedes_id,json=supersedesId,proto3" json:"supersedes_id,omitempty"`
+	RecordedBy   *v1.UserRef            `protobuf:"bytes,13,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	RecordedAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	// The decision of an earlier, completed review that this one supersedes, and
+	// why; both empty otherwise. That decision stays as it was.
+	SupersedesPriorId string `protobuf:"bytes,15,opt,name=supersedes_prior_id,json=supersedesPriorId,proto3" json:"supersedes_prior_id,omitempty"`
+	Reason            string `protobuf:"bytes,16,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AcceptanceDecision) Reset() {
 	*x = AcceptanceDecision{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[5]
+	mi := &file_api_project_v1_decision_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -445,7 +538,7 @@ func (x *AcceptanceDecision) String() string {
 func (*AcceptanceDecision) ProtoMessage() {}
 
 func (x *AcceptanceDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[5]
+	mi := &file_api_project_v1_decision_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +551,7 @@ func (x *AcceptanceDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceDecision.ProtoReflect.Descriptor instead.
 func (*AcceptanceDecision) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AcceptanceDecision) GetId() string {
@@ -559,6 +652,20 @@ func (x *AcceptanceDecision) GetRecordedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AcceptanceDecision) GetSupersedesPriorId() string {
+	if x != nil {
+		return x.SupersedesPriorId
+	}
+	return ""
+}
+
+func (x *AcceptanceDecision) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type AcceptanceCondition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty in requests.
@@ -573,7 +680,7 @@ type AcceptanceCondition struct {
 
 func (x *AcceptanceCondition) Reset() {
 	*x = AcceptanceCondition{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[6]
+	mi := &file_api_project_v1_decision_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +692,7 @@ func (x *AcceptanceCondition) String() string {
 func (*AcceptanceCondition) ProtoMessage() {}
 
 func (x *AcceptanceCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[6]
+	mi := &file_api_project_v1_decision_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +705,7 @@ func (x *AcceptanceCondition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceCondition.ProtoReflect.Descriptor instead.
 func (*AcceptanceCondition) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AcceptanceCondition) GetId() string {
@@ -643,7 +750,7 @@ type AssignResponsibilityRequest struct {
 
 func (x *AssignResponsibilityRequest) Reset() {
 	*x = AssignResponsibilityRequest{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[7]
+	mi := &file_api_project_v1_decision_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +762,7 @@ func (x *AssignResponsibilityRequest) String() string {
 func (*AssignResponsibilityRequest) ProtoMessage() {}
 
 func (x *AssignResponsibilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[7]
+	mi := &file_api_project_v1_decision_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +775,7 @@ func (x *AssignResponsibilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignResponsibilityRequest.ProtoReflect.Descriptor instead.
 func (*AssignResponsibilityRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AssignResponsibilityRequest) GetProjectId() string {
@@ -717,7 +824,7 @@ type RevokeResponsibilityRequest struct {
 
 func (x *RevokeResponsibilityRequest) Reset() {
 	*x = RevokeResponsibilityRequest{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[8]
+	mi := &file_api_project_v1_decision_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -729,7 +836,7 @@ func (x *RevokeResponsibilityRequest) String() string {
 func (*RevokeResponsibilityRequest) ProtoMessage() {}
 
 func (x *RevokeResponsibilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[8]
+	mi := &file_api_project_v1_decision_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -742,7 +849,7 @@ func (x *RevokeResponsibilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeResponsibilityRequest.ProtoReflect.Descriptor instead.
 func (*RevokeResponsibilityRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RevokeResponsibilityRequest) GetProjectId() string {
@@ -776,14 +883,19 @@ type RecordDecisionRequest struct {
 	DecidedOn         string                 `protobuf:"bytes,6,opt,name=decided_on,json=decidedOn,proto3" json:"decided_on,omitempty"`
 	Evidence          string                 `protobuf:"bytes,7,opt,name=evidence,proto3" json:"evidence,omitempty"`
 	// At least one with accepted_with_conditions, none otherwise.
-	Conditions    []*AcceptanceCondition `protobuf:"bytes,8,rep,name=conditions,proto3" json:"conditions,omitempty"`
+	Conditions []*AcceptanceCondition `protobuf:"bytes,8,rep,name=conditions,proto3" json:"conditions,omitempty"`
+	// In a Follow-up Review only: a decision of its prior acceptances. The
+	// assignment must have the same responsibility and cover the same area.
+	SupersedesDecisionId string `protobuf:"bytes,9,opt,name=supersedes_decision_id,json=supersedesDecisionId,proto3" json:"supersedes_decision_id,omitempty"`
+	// Why; required with supersedes_decision_id and empty without it.
+	Reason        string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecordDecisionRequest) Reset() {
 	*x = RecordDecisionRequest{}
-	mi := &file_api_project_v1_decision_proto_msgTypes[9]
+	mi := &file_api_project_v1_decision_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +907,7 @@ func (x *RecordDecisionRequest) String() string {
 func (*RecordDecisionRequest) ProtoMessage() {}
 
 func (x *RecordDecisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_decision_proto_msgTypes[9]
+	mi := &file_api_project_v1_decision_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +920,7 @@ func (x *RecordDecisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordDecisionRequest.ProtoReflect.Descriptor instead.
 func (*RecordDecisionRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_decision_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RecordDecisionRequest) GetProjectId() string {
@@ -867,6 +979,20 @@ func (x *RecordDecisionRequest) GetConditions() []*AcceptanceCondition {
 	return nil
 }
 
+func (x *RecordDecisionRequest) GetSupersedesDecisionId() string {
+	if x != nil {
+		return x.SupersedesDecisionId
+	}
+	return ""
+}
+
+func (x *RecordDecisionRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 var File_api_project_v1_decision_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_decision_proto_rawDesc = "" +
@@ -875,12 +1001,20 @@ const file_api_project_v1_decision_proto_rawDesc = "" +
 	"\x13GetDecisionsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
-	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\xa0\x02\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\xd7\x02\n" +
 	"\tDecisions\x12\x1b\n" +
 	"\treview_id\x18\x01 \x01(\tR\breviewId\x12-\n" +
 	"\x12agreement_revision\x18\x02 \x01(\x05R\x11agreementRevision\x129\n" +
 	"\aoverall\x18\x03 \x01(\v2\x1f.api.project.v1.OverallDecisionR\aoverall\x12J\n" +
 	"\vassignments\x18\x04 \x03(\v2(.api.project.v1.ResponsibilityAssignmentR\vassignments\x12@\n" +
+	"\tdecisions\x18\x05 \x03(\v2\".api.project.v1.AcceptanceDecisionR\tdecisions\x125\n" +
+	"\x05prior\x18\x06 \x03(\v2\x1f.api.project.v1.PriorAcceptanceR\x05prior\"\x8b\x02\n" +
+	"\x0fPriorAcceptance\x12\x1b\n" +
+	"\treview_id\x18\x01 \x01(\tR\breviewId\x12\x1f\n" +
+	"\vreview_name\x18\x02 \x01(\tR\n" +
+	"reviewName\x12=\n" +
+	"\fcompleted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x129\n" +
+	"\aoverall\x18\x04 \x01(\v2\x1f.api.project.v1.OverallDecisionR\aoverall\x12@\n" +
 	"\tdecisions\x18\x05 \x03(\v2\".api.project.v1.AcceptanceDecisionR\tdecisions\"\xa9\x01\n" +
 	"\x0fOverallDecision\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x126\n" +
@@ -905,7 +1039,7 @@ const file_api_project_v1_decision_proto_rawDesc = "" +
 	"revoked_by\x18\n" +
 	" \x01(\v2\x16.api.common.v1.UserRefR\trevokedBy\x129\n" +
 	"\n" +
-	"revoked_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\"\xd4\x04\n" +
+	"revoked_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\"\x9c\x05\n" +
 	"\x12AcceptanceDecision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rassignment_id\x18\x02 \x01(\tR\fassignmentId\x12%\n" +
@@ -926,7 +1060,9 @@ const file_api_project_v1_decision_proto_rawDesc = "" +
 	"\vrecorded_by\x18\r \x01(\v2\x16.api.common.v1.UserRefR\n" +
 	"recordedBy\x12;\n" +
 	"\vrecorded_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"recordedAt\"r\n" +
+	"recordedAt\x12.\n" +
+	"\x13supersedes_prior_id\x18\x0f \x01(\tR\x11supersedesPriorId\x12\x16\n" +
+	"\x06reason\x18\x10 \x01(\tR\x06reason\"r\n" +
 	"\x13AcceptanceCondition\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\n" +
@@ -945,7 +1081,7 @@ const file_api_project_v1_decision_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
 	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12-\n" +
-	"\rassignment_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\fassignmentId\"\xef\x02\n" +
+	"\rassignment_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\fassignmentId\"\xd0\x03\n" +
 	"\x15RecordDecisionRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
@@ -959,7 +1095,10 @@ const file_api_project_v1_decision_proto_rawDesc = "" +
 	"\bevidence\x18\a \x01(\tB\t\xbaH\x06r\x04\x18\xc0\xb8\x02R\bevidence\x12M\n" +
 	"\n" +
 	"conditions\x18\b \x03(\v2#.api.project.v1.AcceptanceConditionB\b\xbaH\x05\x92\x01\x02\x102R\n" +
-	"conditions2\xeb\x06\n" +
+	"conditions\x12=\n" +
+	"\x16supersedes_decision_id\x18\t \x01(\tB\a\xbaH\x04r\x02\x18(R\x14supersedesDecisionId\x12 \n" +
+	"\x06reason\x18\n" +
+	" \x01(\tB\b\xbaH\x05r\x03\x18\xc0>R\x06reason2\xeb\x06\n" +
 	"\x0fDecisionService\x12\xb1\x01\n" +
 	"\fGetDecisions\x12#.api.project.v1.GetDecisionsRequest\x1a\x19.api.project.v1.Decisions\"a\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02A\x12?/api/v1/projects/{project_id}/acceptance-reviews/{id}/decisions\x12\xe1\x01\n" +
 	"\x14AssignResponsibility\x12+.api.project.v1.AssignResponsibilityRequest\x1a(.api.project.v1.ResponsibilityAssignment\"r\xca\xf3\x18\x18\x1a\x16user_acceptance:assign\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02K:\x01*\"F/api/v1/projects/{project_id}/acceptance-reviews/{id}/responsibilities\x12\xf4\x01\n" +
@@ -978,47 +1117,52 @@ func file_api_project_v1_decision_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_decision_proto_rawDescData
 }
 
-var file_api_project_v1_decision_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_api_project_v1_decision_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_api_project_v1_decision_proto_goTypes = []any{
 	(*GetDecisionsRequest)(nil),         // 0: api.project.v1.GetDecisionsRequest
 	(*Decisions)(nil),                   // 1: api.project.v1.Decisions
-	(*OverallDecision)(nil),             // 2: api.project.v1.OverallDecision
-	(*UncoveredArea)(nil),               // 3: api.project.v1.UncoveredArea
-	(*ResponsibilityAssignment)(nil),    // 4: api.project.v1.ResponsibilityAssignment
-	(*AcceptanceDecision)(nil),          // 5: api.project.v1.AcceptanceDecision
-	(*AcceptanceCondition)(nil),         // 6: api.project.v1.AcceptanceCondition
-	(*AssignResponsibilityRequest)(nil), // 7: api.project.v1.AssignResponsibilityRequest
-	(*RevokeResponsibilityRequest)(nil), // 8: api.project.v1.RevokeResponsibilityRequest
-	(*RecordDecisionRequest)(nil),       // 9: api.project.v1.RecordDecisionRequest
-	(*v1.UserRef)(nil),                  // 10: api.common.v1.UserRef
+	(*PriorAcceptance)(nil),             // 2: api.project.v1.PriorAcceptance
+	(*OverallDecision)(nil),             // 3: api.project.v1.OverallDecision
+	(*UncoveredArea)(nil),               // 4: api.project.v1.UncoveredArea
+	(*ResponsibilityAssignment)(nil),    // 5: api.project.v1.ResponsibilityAssignment
+	(*AcceptanceDecision)(nil),          // 6: api.project.v1.AcceptanceDecision
+	(*AcceptanceCondition)(nil),         // 7: api.project.v1.AcceptanceCondition
+	(*AssignResponsibilityRequest)(nil), // 8: api.project.v1.AssignResponsibilityRequest
+	(*RevokeResponsibilityRequest)(nil), // 9: api.project.v1.RevokeResponsibilityRequest
+	(*RecordDecisionRequest)(nil),       // 10: api.project.v1.RecordDecisionRequest
 	(*timestamppb.Timestamp)(nil),       // 11: google.protobuf.Timestamp
+	(*v1.UserRef)(nil),                  // 12: api.common.v1.UserRef
 }
 var file_api_project_v1_decision_proto_depIdxs = []int32{
-	2,  // 0: api.project.v1.Decisions.overall:type_name -> api.project.v1.OverallDecision
-	4,  // 1: api.project.v1.Decisions.assignments:type_name -> api.project.v1.ResponsibilityAssignment
-	5,  // 2: api.project.v1.Decisions.decisions:type_name -> api.project.v1.AcceptanceDecision
-	3,  // 3: api.project.v1.OverallDecision.uncovered_areas:type_name -> api.project.v1.UncoveredArea
-	10, // 4: api.project.v1.ResponsibilityAssignment.assigned_by:type_name -> api.common.v1.UserRef
-	11, // 5: api.project.v1.ResponsibilityAssignment.assigned_at:type_name -> google.protobuf.Timestamp
-	10, // 6: api.project.v1.ResponsibilityAssignment.revoked_by:type_name -> api.common.v1.UserRef
-	11, // 7: api.project.v1.ResponsibilityAssignment.revoked_at:type_name -> google.protobuf.Timestamp
-	6,  // 8: api.project.v1.AcceptanceDecision.conditions:type_name -> api.project.v1.AcceptanceCondition
-	10, // 9: api.project.v1.AcceptanceDecision.recorded_by:type_name -> api.common.v1.UserRef
-	11, // 10: api.project.v1.AcceptanceDecision.recorded_at:type_name -> google.protobuf.Timestamp
-	6,  // 11: api.project.v1.RecordDecisionRequest.conditions:type_name -> api.project.v1.AcceptanceCondition
-	0,  // 12: api.project.v1.DecisionService.GetDecisions:input_type -> api.project.v1.GetDecisionsRequest
-	7,  // 13: api.project.v1.DecisionService.AssignResponsibility:input_type -> api.project.v1.AssignResponsibilityRequest
-	8,  // 14: api.project.v1.DecisionService.RevokeResponsibility:input_type -> api.project.v1.RevokeResponsibilityRequest
-	9,  // 15: api.project.v1.DecisionService.RecordDecision:input_type -> api.project.v1.RecordDecisionRequest
-	1,  // 16: api.project.v1.DecisionService.GetDecisions:output_type -> api.project.v1.Decisions
-	4,  // 17: api.project.v1.DecisionService.AssignResponsibility:output_type -> api.project.v1.ResponsibilityAssignment
-	4,  // 18: api.project.v1.DecisionService.RevokeResponsibility:output_type -> api.project.v1.ResponsibilityAssignment
-	5,  // 19: api.project.v1.DecisionService.RecordDecision:output_type -> api.project.v1.AcceptanceDecision
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	3,  // 0: api.project.v1.Decisions.overall:type_name -> api.project.v1.OverallDecision
+	5,  // 1: api.project.v1.Decisions.assignments:type_name -> api.project.v1.ResponsibilityAssignment
+	6,  // 2: api.project.v1.Decisions.decisions:type_name -> api.project.v1.AcceptanceDecision
+	2,  // 3: api.project.v1.Decisions.prior:type_name -> api.project.v1.PriorAcceptance
+	11, // 4: api.project.v1.PriorAcceptance.completed_at:type_name -> google.protobuf.Timestamp
+	3,  // 5: api.project.v1.PriorAcceptance.overall:type_name -> api.project.v1.OverallDecision
+	6,  // 6: api.project.v1.PriorAcceptance.decisions:type_name -> api.project.v1.AcceptanceDecision
+	4,  // 7: api.project.v1.OverallDecision.uncovered_areas:type_name -> api.project.v1.UncoveredArea
+	12, // 8: api.project.v1.ResponsibilityAssignment.assigned_by:type_name -> api.common.v1.UserRef
+	11, // 9: api.project.v1.ResponsibilityAssignment.assigned_at:type_name -> google.protobuf.Timestamp
+	12, // 10: api.project.v1.ResponsibilityAssignment.revoked_by:type_name -> api.common.v1.UserRef
+	11, // 11: api.project.v1.ResponsibilityAssignment.revoked_at:type_name -> google.protobuf.Timestamp
+	7,  // 12: api.project.v1.AcceptanceDecision.conditions:type_name -> api.project.v1.AcceptanceCondition
+	12, // 13: api.project.v1.AcceptanceDecision.recorded_by:type_name -> api.common.v1.UserRef
+	11, // 14: api.project.v1.AcceptanceDecision.recorded_at:type_name -> google.protobuf.Timestamp
+	7,  // 15: api.project.v1.RecordDecisionRequest.conditions:type_name -> api.project.v1.AcceptanceCondition
+	0,  // 16: api.project.v1.DecisionService.GetDecisions:input_type -> api.project.v1.GetDecisionsRequest
+	8,  // 17: api.project.v1.DecisionService.AssignResponsibility:input_type -> api.project.v1.AssignResponsibilityRequest
+	9,  // 18: api.project.v1.DecisionService.RevokeResponsibility:input_type -> api.project.v1.RevokeResponsibilityRequest
+	10, // 19: api.project.v1.DecisionService.RecordDecision:input_type -> api.project.v1.RecordDecisionRequest
+	1,  // 20: api.project.v1.DecisionService.GetDecisions:output_type -> api.project.v1.Decisions
+	5,  // 21: api.project.v1.DecisionService.AssignResponsibility:output_type -> api.project.v1.ResponsibilityAssignment
+	5,  // 22: api.project.v1.DecisionService.RevokeResponsibility:output_type -> api.project.v1.ResponsibilityAssignment
+	6,  // 23: api.project.v1.DecisionService.RecordDecision:output_type -> api.project.v1.AcceptanceDecision
+	20, // [20:24] is the sub-list for method output_type
+	16, // [16:20] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_decision_proto_init() }
@@ -1032,7 +1176,7 @@ func file_api_project_v1_decision_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_decision_proto_rawDesc), len(file_api_project_v1_decision_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -50,20 +50,32 @@
       "description": "BusinessRequirementService manages the library of Business Requirements of a\nProject, grouped by Business Area, for User Acceptance. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
-      "name": "AcceptanceImportService",
-      "description": "AcceptanceImportService reviews the suggestions that the agent extracted from\ndocuments and spreadsheets for User Acceptance. The agent records them with\nthe tool propose_acceptance_requirements in a Chat Thread, to which the\nsource material is attached. An import holds what one turn proposed. Only the\nuser who sent that prompt can see or decide it; for everybody else it is\nNOT_FOUND. Nothing in an import is part of the library or of a review until\nit is applied.\n\nAll texts come from users or the agent. They are plain text: escape them."
-    },
-    {
       "name": "AcceptanceReviewService",
       "description": "AcceptanceReviewService prepares the Acceptance Reviews of a Project and\nfreezes what each one agreed to check. Everything below another Project is\nNOT_FOUND.\n\nA review is a draft until its Agreed Scope is confirmed. Every change to a\ndraft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED\nanswers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.\n\nA confirmed Agreed Scope changes only by an approved Scope Change. Each\napproval adds an agreement revision; pending, rejected and superseded changes\nleave the scope as it is.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
-      "name": "BrowserAuthStateService",
-      "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
-    },
-    {
       "name": "DecisionService",
       "description": "DecisionService records who is responsible for an Acceptance Review and what\nthe Decision Makers said outside Edgerunner, and derives the Overall\nDecision. The people it names need no account, and naming them gives no\naccess to the Project. No decision is ever changed or removed: a later one of\nthe same assignment supersedes it. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "VerificationService",
+      "description": "VerificationService records delivery and criterion evidence of an\nAcceptance Review, without any Test Run, and derives each requirement's\noutcome. Nothing it records is ever changed or removed: a mistake is\ncorrected by a further record. Everything below another Project is\nNOT_FOUND.\n\nRecording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).\nVERIFICATION_OUTDATED answers an agreement_revision that is not the current\none, and the confirmation of a check of wording that a Scope Change has since\nrevised or removed.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "ProgressService",
+      "description": "ProgressService shows how far an Acceptance Review is against its agreement\nand whether the business can use the delivery. Every figure counts each\nagreed requirement once and derives from records that never change, so an\nearlier date keeps its figures. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "AcceptanceCompletionService",
+      "description": "AcceptanceCompletionService closes Acceptance Reviews, keeps their summaries\nand follows up on what is left. Completion cannot be undone: a later issue\ngets a Follow-up Review. Summaries are private to the Project. Everything\nbelow another Project is NOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "AcceptanceImportService",
+      "description": "AcceptanceImportService reviews the suggestions that the agent extracted from\ndocuments and spreadsheets for User Acceptance. The agent records them with\nthe tool propose_acceptance_requirements in a Chat Thread, to which the\nsource material is attached. An import holds what one turn proposed. Only the\nuser who sent that prompt can see or decide it; for everybody else it is\nNOT_FOUND. Nothing in an import is part of the library or of a review until\nit is applied.\n\nAll texts come from users or the agent. They are plain text: escape them."
+    },
+    {
+      "name": "BrowserAuthStateService",
+      "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
     },
     {
       "name": "EnvironmentSecretService",
@@ -76,14 +88,6 @@
     {
       "name": "InteractiveTakeoverService",
       "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count. Only\nthe Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and\ngoes on watching.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
-    },
-    {
-      "name": "VerificationService",
-      "description": "VerificationService records delivery and criterion evidence of an\nAcceptance Review, without any Test Run, and derives each requirement's\noutcome. Nothing it records is ever changed or removed: a mistake is\ncorrected by a further record. Everything below another Project is\nNOT_FOUND.\n\nRecording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).\nVERIFICATION_OUTDATED answers an agreement_revision that is not the current\none, and the confirmation of a check of wording that a Scope Change has since\nrevised or removed.\n\nAll texts come from users. They are plain text: escape them."
-    },
-    {
-      "name": "ProgressService",
-      "description": "ProgressService shows how far an Acceptance Review is against its agreement\nand whether the business can use the delivery. Every figure counts each\nagreed requirement once and derives from records that never change, so an\nearlier date keeps its figures. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
       "name": "ProjectService"
@@ -1749,6 +1753,51 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-commitments": {
+      "get": {
+        "summary": "ListCommitments returns the Acceptance Conditions of all completed reviews\nof the Project, the earliest due first.",
+        "operationId": "AcceptanceCompletionService_ListCommitments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListCommitmentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AcceptanceCompletionService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-imports": {
       "get": {
         "summary": "ListAcceptanceImports returns the caller's imports, newest first.",
@@ -2174,6 +2223,51 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/complete": {
+      "post": {
+        "summary": "CompleteReview freezes a confirmed review (ACCEPTANCE_REVIEW_NOT_CONFIRMED)\nwhatever its outcomes and Overall Decision are, and returns its summary.\nACCEPTANCE_REVIEW_CHANGED answers an agreement_revision that is not the\ncurrent one, ACCEPTANCE_REVIEW_COMPLETED one that is completed already.",
+        "operationId": "AcceptanceCompletionService_CompleteReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceSummary"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceCompletionServiceCompleteReviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceCompletionService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/confirm": {
       "post": {
         "summary": "ConfirmAcceptanceReview freezes the draft as the Agreed Scope. It needs at\nleast one requirement.",
@@ -2341,6 +2435,51 @@
         ],
         "tags": [
           "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/follow-ups": {
+      "post": {
+        "summary": "CreateFollowUpReview starts a draft linked to a completed review\n(ACCEPTANCE_REVIEW_NOT_COMPLETED), with all of its scope or the named\nrequirements of it. The completed review stays as it is.",
+        "operationId": "AcceptanceCompletionService_CreateFollowUpReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceCompletionServiceCreateFollowUpReviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceCompletionService"
         ]
       }
     },
@@ -2827,6 +2966,43 @@
         ],
         "tags": [
           "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/summary": {
+      "get": {
+        "summary": "GetSummary returns the summary of a review: as frozen for a completed one,\nand as it stands now before that.",
+        "operationId": "AcceptanceCompletionService_GetSummary",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceSummary"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceCompletionService"
         ]
       }
     },
@@ -8845,6 +9021,44 @@
         }
       }
     },
+    "AcceptanceCompletionServiceCompleteReviewBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the agreement that was reviewed."
+        }
+      }
+    },
+    "AcceptanceCompletionServiceCreateFollowUpReviewBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Empty for the whole scope."
+        }
+      }
+    },
     "AcceptanceImportServiceApplyAcceptanceImportBody": {
       "type": "object",
       "properties": {
@@ -9300,6 +9514,14 @@
             "$ref": "#/definitions/v1AcceptanceCondition"
           },
           "description": "At least one with accepted_with_conditions, none otherwise."
+        },
+        "supersedesDecisionId": {
+          "type": "string",
+          "description": "In a Follow-up Review only: a decision of its prior acceptances. The\nassignment must have the same responsibility and cover the same area."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why; required with supersedes_decision_id and empty without it."
         }
       }
     },
@@ -10379,6 +10601,56 @@
       },
       "description": "AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as\nan approved Scope Change left it. It never changes."
     },
+    "v1AcceptanceCommitment": {
+      "type": "object",
+      "properties": {
+        "conditionId": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "decisionId": {
+          "type": "string"
+        },
+        "decisionMaker": {
+          "type": "string"
+        },
+        "responsibility": {
+          "type": "string",
+          "description": "decision_maker or advisory_reviewer."
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty for the whole review."
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "commitment": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "dueOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "overdue": {
+          "type": "boolean",
+          "description": "Whether due_on has passed; in a frozen summary, at completion."
+        },
+        "supersededByDecisionId": {
+          "type": "string",
+          "description": "A decision of a Follow-up Review that supersedes this one; empty for none."
+        }
+      },
+      "description": "AcceptanceCommitment is an Acceptance Condition of a decision that counts."
+    },
     "v1AcceptanceCondition": {
       "type": "object",
       "properties": {
@@ -10511,6 +10783,13 @@
         "recordedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "supersedesPriorId": {
+          "type": "string",
+          "description": "The decision of an earlier, completed review that this one supersedes, and\nwhy; both empty otherwise. That decision stays as it was."
+        },
+        "reason": {
+          "type": "string"
         }
       }
     },
@@ -10699,6 +10978,18 @@
           "type": "integer",
           "format": "int32",
           "description": "The revision of the current agreement, which scope holds; 0 for a draft."
+        },
+        "followUpOfReviewId": {
+          "type": "string",
+          "description": "The completed review that a Follow-up Review is linked to; empty otherwise."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Both null until the review is completed. A completed review stays\nconfirmed, and every change to its records is ACCEPTANCE_REVIEW_COMPLETED."
+        },
+        "completedBy": {
+          "$ref": "#/definitions/v1UserRef"
         }
       }
     },
@@ -10748,6 +11039,15 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "followUpOfReviewId": {
+          "type": "string",
+          "description": "Empty unless it is a Follow-up Review."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Null until the review is completed."
         }
       },
       "description": "AcceptanceReviewSummary is an AcceptanceReview without its scope."
@@ -10855,6 +11155,51 @@
         }
       },
       "description": "AcceptanceSuggestion is a proposed requirement or exclusion. Everything but\nkind, basis and status may be empty."
+    },
+    "v1AcceptanceSummary": {
+      "type": "object",
+      "properties": {
+        "review": {
+          "$ref": "#/definitions/v1AcceptanceReview",
+          "description": "Delivery, current scope, original agreement and completion."
+        },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceAgreement"
+          },
+          "description": "Every revision of the Agreed Scope with its exclusions, the original first."
+        },
+        "scopeChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeChange"
+          }
+        },
+        "verification": {
+          "$ref": "#/definitions/v1Verification",
+          "description": "Outcomes and the verification history with its evidence. prior_evidence is\nleft out."
+        },
+        "progress": {
+          "$ref": "#/definitions/v1Progress",
+          "description": "Figures, unmet needs (readiness.reasons) and QA's recommendation."
+        },
+        "decisions": {
+          "$ref": "#/definitions/v1Decisions",
+          "description": "Stakeholder decisions."
+        },
+        "outstandingCommitments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCommitment"
+          },
+          "description": "The conditions of the decisions that count, as at completion."
+        }
+      },
+      "description": "AcceptanceSummary tells a review as a whole. Once the review is completed it\nnever changes."
     },
     "v1ActiveChatTurn": {
       "type": "object",
@@ -12124,6 +12469,14 @@
             "$ref": "#/definitions/v1AcceptanceDecision"
           },
           "description": "All decisions, oldest first."
+        },
+        "prior": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PriorAcceptance"
+          },
+          "description": "What the completed reviews behind a Follow-up Review accepted, the nearest\nfirst; empty otherwise. It is dated, and says nothing about this delivery."
         }
       }
     },
@@ -13054,6 +13407,30 @@
         "nextPageToken": {
           "type": "string",
           "description": "Empty on the last page."
+        }
+      }
+    },
+    "v1ListCommitmentsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCommitment"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -14095,6 +14472,33 @@
           }
         }
       }
+    },
+    "v1PriorAcceptance": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "overall": {
+          "$ref": "#/definitions/v1OverallDecision"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceDecision"
+          },
+          "description": "The decisions that counted at completion, which a decision of the follow-up\ncan supersede."
+        }
+      },
+      "description": "PriorAcceptance is what was decided on a completed review."
     },
     "v1PriorEvidence": {
       "type": "object",

@@ -66,6 +66,20 @@ message Decisions {
   repeated ResponsibilityAssignment assignments = 4;
   // All decisions, oldest first.
   repeated AcceptanceDecision decisions = 5;
+  // What the completed reviews behind a Follow-up Review accepted, the nearest
+  // first; empty otherwise. It is dated, and says nothing about this delivery.
+  repeated PriorAcceptance prior = 6;
+}
+
+// PriorAcceptance is what was decided on a completed review.
+message PriorAcceptance {
+  string review_id = 1;
+  string review_name = 2;
+  google.protobuf.Timestamp completed_at = 3;
+  OverallDecision overall = 4;
+  // The decisions that counted at completion, which a decision of the follow-up
+  // can supersede.
+  repeated AcceptanceDecision decisions = 5;
 }
 
 // OverallDecision combines the current decisions of the mandatory Decision
@@ -126,6 +140,10 @@ message AcceptanceDecision {
   string supersedes_id = 12;
   api.common.v1.UserRef recorded_by = 13;
   google.protobuf.Timestamp recorded_at = 14;
+  // The decision of an earlier, completed review that this one supersedes, and
+  // why; both empty otherwise. That decision stays as it was.
+  string supersedes_prior_id = 15;
+  string reason = 16;
 }
 
 message AcceptanceCondition {
@@ -162,4 +180,9 @@ message RecordDecisionRequest {
   string evidence = 7 [(buf.validate.field).string.max_len = 40000];
   // At least one with accepted_with_conditions, none otherwise.
   repeated AcceptanceCondition conditions = 8 [(buf.validate.field).repeated.max_items = 50];
+  // In a Follow-up Review only: a decision of its prior acceptances. The
+  // assignment must have the same responsibility and cover the same area.
+  string supersedes_decision_id = 9 [(buf.validate.field).string.max_len = 40];
+  // Why; required with supersedes_decision_id and empty without it.
+  string reason = 10 [(buf.validate.field).string.max_len = 8000];
 }

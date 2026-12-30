@@ -285,6 +285,11 @@ const (
 	// AcceptanceReviewNotConfirmed stops changing a scope that is not agreed
 	// yet.
 	AcceptanceReviewNotConfirmed Failure = "ACCEPTANCE_REVIEW_NOT_CONFIRMED"
+	// AcceptanceReviewCompleted stops any change to a completed review.
+	AcceptanceReviewCompleted Failure = "ACCEPTANCE_REVIEW_COMPLETED"
+	// AcceptanceReviewNotCompleted stops following up on a review that is not
+	// completed.
+	AcceptanceReviewNotCompleted Failure = "ACCEPTANCE_REVIEW_NOT_COMPLETED"
 	// InvalidAcceptanceImport rejects a value of a proposed or selected
 	// suggestion.
 	InvalidAcceptanceImport Failure = "INVALID_ACCEPTANCE_IMPORT"

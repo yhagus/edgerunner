@@ -46,7 +46,12 @@ func (s *Store) InsertDeliveryPlan(ctx context.Context, p biz.DeliveryPlan) erro
 	if !p.TargetDate.IsZero() {
 		row.TargetDate = &p.TargetDate
 	}
-	err := s.db.WithContext(ctx).Create(&row).Error
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, p.ProjectID, p.ReviewID); err != nil {
+			return err
+		}
+		return tx.Create(&row).Error
+	})
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return biz.DeliveryPlanChanged
 	}

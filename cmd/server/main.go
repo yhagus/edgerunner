@@ -143,6 +143,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
+	acceptance := newAcceptanceFeature(store, audit)
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
@@ -159,14 +160,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
 		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
 		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
-		AcceptanceReviews:    &service.AcceptanceReviewService{Reviews: biz.AcceptanceReviewUsecase{Repo: store, Library: store, Audit: audit}},
-		Verification:         &service.VerificationService{Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit}},
-		Progress: &service.ProgressService{
-			Progress: biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit},
-			Overview: biz.OverviewUsecase{Progress: biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit},
-				Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
-		},
-		Decisions:  &service.DecisionService{Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
+		AcceptanceReviews:    acceptance.reviews, Verification: acceptance.verification, Progress: acceptance.progress,
+		Decisions: acceptance.decisions, Completions: acceptance.completions,
 		Scenarios:  &service.ScenarioService{Index: assets},
 		RunPresets: schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
