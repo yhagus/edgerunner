@@ -118,6 +118,7 @@ const (
 	AuditAcceptanceReportPrepare  AuditAction = "acceptance_report.prepare"
 	AuditAcceptanceReportUpdate   AuditAction = "acceptance_report.update"
 	AuditAcceptanceReportSuggest  AuditAction = "acceptance_report.suggest"
+	AuditAcceptanceReportIssue    AuditAction = "acceptance_report.issue"
 	AuditAcceptanceImportPropose  AuditAction = "acceptance_import.propose"
 	AuditAcceptanceImportApply    AuditAction = "acceptance_import.apply"
 	AuditAcceptanceImportReject   AuditAction = "acceptance_import.reject"

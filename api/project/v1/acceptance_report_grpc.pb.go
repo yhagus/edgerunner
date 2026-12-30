@@ -19,10 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AcceptanceReportService_PrepareReport_FullMethodName = "/api.project.v1.AcceptanceReportService/PrepareReport"
-	AcceptanceReportService_ListReports_FullMethodName   = "/api.project.v1.AcceptanceReportService/ListReports"
-	AcceptanceReportService_GetReport_FullMethodName     = "/api.project.v1.AcceptanceReportService/GetReport"
-	AcceptanceReportService_UpdateReport_FullMethodName  = "/api.project.v1.AcceptanceReportService/UpdateReport"
+	AcceptanceReportService_PrepareReport_FullMethodName         = "/api.project.v1.AcceptanceReportService/PrepareReport"
+	AcceptanceReportService_ListReports_FullMethodName           = "/api.project.v1.AcceptanceReportService/ListReports"
+	AcceptanceReportService_GetReport_FullMethodName             = "/api.project.v1.AcceptanceReportService/GetReport"
+	AcceptanceReportService_UpdateReport_FullMethodName          = "/api.project.v1.AcceptanceReportService/UpdateReport"
+	AcceptanceReportService_PreviewReport_FullMethodName         = "/api.project.v1.AcceptanceReportService/PreviewReport"
+	AcceptanceReportService_GetReportMedia_FullMethodName        = "/api.project.v1.AcceptanceReportService/GetReportMedia"
+	AcceptanceReportService_IssueReportEdition_FullMethodName    = "/api.project.v1.AcceptanceReportService/IssueReportEdition"
+	AcceptanceReportService_ListReportEditions_FullMethodName    = "/api.project.v1.AcceptanceReportService/ListReportEditions"
+	AcceptanceReportService_GetReportEdition_FullMethodName      = "/api.project.v1.AcceptanceReportService/GetReportEdition"
+	AcceptanceReportService_GetReportEditionMedia_FullMethodName = "/api.project.v1.AcceptanceReportService/GetReportEditionMedia"
 )
 
 // AcceptanceReportServiceClient is the client API for AcceptanceReportService service.
@@ -30,8 +36,9 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // AcceptanceReportService prepares Progress Reports and Acceptance Reports of
-// an Acceptance Review as private drafts of the Project: nothing here publishes
-// or shares them. A draft keeps the official figures it was prepared with;
+// an Acceptance Review as private drafts of the Project, and issues reviewed
+// numbered editions of them. Nothing here publishes or shares either: every
+// route needs a signed-in user of the Project. A draft keeps the official figures it was prepared with;
 // they cannot be edited, and no template changes them. Everything below
 // another Project is NOT_FOUND.
 //
@@ -48,10 +55,30 @@ type AcceptanceReportServiceClient interface {
 	// GetReport returns a draft, with the given template or language instead of
 	// its own when one is named.
 	GetReport(ctx context.Context, in *GetReportRequest, opts ...grpc.CallOption) (*AcceptanceReport, error)
-	// UpdateReport changes the texts, template, language, translations and
-	// selected evidence of a draft.
+	// UpdateReport changes the texts, template, language, translations, selected
+	// evidence and media of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(ctx context.Context, in *UpdateReportRequest, opts ...grpc.CallOption) (*AcceptanceReport, error)
+	// PreviewReport returns the edition that issuing the draft now would make,
+	// and what still keeps it from being issued. Issuing needs its digest.
+	PreviewReport(ctx context.Context, in *PreviewReportRequest, opts ...grpc.CallOption) (*ReportPreview, error)
+	// GetReportMedia returns a selected screenshot with its masks burnt in, or a
+	// selected recording. NOT_FOUND also answers media that is no longer
+	// available. A screenshot or recording of a Test Run also needs
+	// test_runs:read.
+	GetReportMedia(ctx context.Context, in *GetReportMediaRequest, opts ...grpc.CallOption) (*ReportMediaContent, error)
+	// IssueReportEdition keeps the previewed content of a draft as an edition
+	// that never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest
+	// that is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content
+	// that the latest edition already has; VALIDATION_FAILED, naming media,
+	// translations, text or acknowledged_warnings, content that is not ready.
+	IssueReportEdition(ctx context.Context, in *IssueReportEditionRequest, opts ...grpc.CallOption) (*ReportEdition, error)
+	// ListReportEditions returns the editions of a Project or of one review,
+	// without content, the latest issued first.
+	ListReportEditions(ctx context.Context, in *ListReportEditionsRequest, opts ...grpc.CallOption) (*ListReportEditionsResponse, error)
+	GetReportEdition(ctx context.Context, in *GetReportEditionRequest, opts ...grpc.CallOption) (*ReportEdition, error)
+	// GetReportEditionMedia returns the copy that the edition keeps.
+	GetReportEditionMedia(ctx context.Context, in *GetReportMediaRequest, opts ...grpc.CallOption) (*ReportMediaContent, error)
 }
 
 type acceptanceReportServiceClient struct {
@@ -102,13 +129,74 @@ func (c *acceptanceReportServiceClient) UpdateReport(ctx context.Context, in *Up
 	return out, nil
 }
 
+func (c *acceptanceReportServiceClient) PreviewReport(ctx context.Context, in *PreviewReportRequest, opts ...grpc.CallOption) (*ReportPreview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportPreview)
+	err := c.cc.Invoke(ctx, AcceptanceReportService_PreviewReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReportServiceClient) GetReportMedia(ctx context.Context, in *GetReportMediaRequest, opts ...grpc.CallOption) (*ReportMediaContent, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportMediaContent)
+	err := c.cc.Invoke(ctx, AcceptanceReportService_GetReportMedia_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReportServiceClient) IssueReportEdition(ctx context.Context, in *IssueReportEditionRequest, opts ...grpc.CallOption) (*ReportEdition, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportEdition)
+	err := c.cc.Invoke(ctx, AcceptanceReportService_IssueReportEdition_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReportServiceClient) ListReportEditions(ctx context.Context, in *ListReportEditionsRequest, opts ...grpc.CallOption) (*ListReportEditionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReportEditionsResponse)
+	err := c.cc.Invoke(ctx, AcceptanceReportService_ListReportEditions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReportServiceClient) GetReportEdition(ctx context.Context, in *GetReportEditionRequest, opts ...grpc.CallOption) (*ReportEdition, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportEdition)
+	err := c.cc.Invoke(ctx, AcceptanceReportService_GetReportEdition_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReportServiceClient) GetReportEditionMedia(ctx context.Context, in *GetReportMediaRequest, opts ...grpc.CallOption) (*ReportMediaContent, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportMediaContent)
+	err := c.cc.Invoke(ctx, AcceptanceReportService_GetReportEditionMedia_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AcceptanceReportServiceServer is the server API for AcceptanceReportService service.
 // All implementations must embed UnimplementedAcceptanceReportServiceServer
 // for forward compatibility.
 //
 // AcceptanceReportService prepares Progress Reports and Acceptance Reports of
-// an Acceptance Review as private drafts of the Project: nothing here publishes
-// or shares them. A draft keeps the official figures it was prepared with;
+// an Acceptance Review as private drafts of the Project, and issues reviewed
+// numbered editions of them. Nothing here publishes or shares either: every
+// route needs a signed-in user of the Project. A draft keeps the official figures it was prepared with;
 // they cannot be edited, and no template changes them. Everything below
 // another Project is NOT_FOUND.
 //
@@ -125,10 +213,30 @@ type AcceptanceReportServiceServer interface {
 	// GetReport returns a draft, with the given template or language instead of
 	// its own when one is named.
 	GetReport(context.Context, *GetReportRequest) (*AcceptanceReport, error)
-	// UpdateReport changes the texts, template, language, translations and
-	// selected evidence of a draft.
+	// UpdateReport changes the texts, template, language, translations, selected
+	// evidence and media of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(context.Context, *UpdateReportRequest) (*AcceptanceReport, error)
+	// PreviewReport returns the edition that issuing the draft now would make,
+	// and what still keeps it from being issued. Issuing needs its digest.
+	PreviewReport(context.Context, *PreviewReportRequest) (*ReportPreview, error)
+	// GetReportMedia returns a selected screenshot with its masks burnt in, or a
+	// selected recording. NOT_FOUND also answers media that is no longer
+	// available. A screenshot or recording of a Test Run also needs
+	// test_runs:read.
+	GetReportMedia(context.Context, *GetReportMediaRequest) (*ReportMediaContent, error)
+	// IssueReportEdition keeps the previewed content of a draft as an edition
+	// that never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest
+	// that is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content
+	// that the latest edition already has; VALIDATION_FAILED, naming media,
+	// translations, text or acknowledged_warnings, content that is not ready.
+	IssueReportEdition(context.Context, *IssueReportEditionRequest) (*ReportEdition, error)
+	// ListReportEditions returns the editions of a Project or of one review,
+	// without content, the latest issued first.
+	ListReportEditions(context.Context, *ListReportEditionsRequest) (*ListReportEditionsResponse, error)
+	GetReportEdition(context.Context, *GetReportEditionRequest) (*ReportEdition, error)
+	// GetReportEditionMedia returns the copy that the edition keeps.
+	GetReportEditionMedia(context.Context, *GetReportMediaRequest) (*ReportMediaContent, error)
 	mustEmbedUnimplementedAcceptanceReportServiceServer()
 }
 
@@ -150,6 +258,24 @@ func (UnimplementedAcceptanceReportServiceServer) GetReport(context.Context, *Ge
 }
 func (UnimplementedAcceptanceReportServiceServer) UpdateReport(context.Context, *UpdateReportRequest) (*AcceptanceReport, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateReport not implemented")
+}
+func (UnimplementedAcceptanceReportServiceServer) PreviewReport(context.Context, *PreviewReportRequest) (*ReportPreview, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewReport not implemented")
+}
+func (UnimplementedAcceptanceReportServiceServer) GetReportMedia(context.Context, *GetReportMediaRequest) (*ReportMediaContent, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReportMedia not implemented")
+}
+func (UnimplementedAcceptanceReportServiceServer) IssueReportEdition(context.Context, *IssueReportEditionRequest) (*ReportEdition, error) {
+	return nil, status.Error(codes.Unimplemented, "method IssueReportEdition not implemented")
+}
+func (UnimplementedAcceptanceReportServiceServer) ListReportEditions(context.Context, *ListReportEditionsRequest) (*ListReportEditionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReportEditions not implemented")
+}
+func (UnimplementedAcceptanceReportServiceServer) GetReportEdition(context.Context, *GetReportEditionRequest) (*ReportEdition, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReportEdition not implemented")
+}
+func (UnimplementedAcceptanceReportServiceServer) GetReportEditionMedia(context.Context, *GetReportMediaRequest) (*ReportMediaContent, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReportEditionMedia not implemented")
 }
 func (UnimplementedAcceptanceReportServiceServer) mustEmbedUnimplementedAcceptanceReportServiceServer() {
 }
@@ -245,6 +371,114 @@ func _AcceptanceReportService_UpdateReport_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AcceptanceReportService_PreviewReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReportServiceServer).PreviewReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReportService_PreviewReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReportServiceServer).PreviewReport(ctx, req.(*PreviewReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReportService_GetReportMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReportMediaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReportServiceServer).GetReportMedia(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReportService_GetReportMedia_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReportServiceServer).GetReportMedia(ctx, req.(*GetReportMediaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReportService_IssueReportEdition_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IssueReportEditionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReportServiceServer).IssueReportEdition(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReportService_IssueReportEdition_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReportServiceServer).IssueReportEdition(ctx, req.(*IssueReportEditionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReportService_ListReportEditions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReportEditionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReportServiceServer).ListReportEditions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReportService_ListReportEditions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReportServiceServer).ListReportEditions(ctx, req.(*ListReportEditionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReportService_GetReportEdition_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReportEditionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReportServiceServer).GetReportEdition(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReportService_GetReportEdition_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReportServiceServer).GetReportEdition(ctx, req.(*GetReportEditionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReportService_GetReportEditionMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReportMediaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReportServiceServer).GetReportEditionMedia(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReportService_GetReportEditionMedia_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReportServiceServer).GetReportEditionMedia(ctx, req.(*GetReportMediaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AcceptanceReportService_ServiceDesc is the grpc.ServiceDesc for AcceptanceReportService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -267,6 +501,30 @@ var AcceptanceReportService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateReport",
 			Handler:    _AcceptanceReportService_UpdateReport_Handler,
+		},
+		{
+			MethodName: "PreviewReport",
+			Handler:    _AcceptanceReportService_PreviewReport_Handler,
+		},
+		{
+			MethodName: "GetReportMedia",
+			Handler:    _AcceptanceReportService_GetReportMedia_Handler,
+		},
+		{
+			MethodName: "IssueReportEdition",
+			Handler:    _AcceptanceReportService_IssueReportEdition_Handler,
+		},
+		{
+			MethodName: "ListReportEditions",
+			Handler:    _AcceptanceReportService_ListReportEditions_Handler,
+		},
+		{
+			MethodName: "GetReportEdition",
+			Handler:    _AcceptanceReportService_GetReportEdition_Handler,
+		},
+		{
+			MethodName: "GetReportEditionMedia",
+			Handler:    _AcceptanceReportService_GetReportEditionMedia_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -6,6 +6,7 @@ import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
 import "api/project/v1/acceptance_completion.proto";
 import "api/project/v1/progress.proto";
+import "api/project/v1/test_run.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -13,8 +14,9 @@ import "google/protobuf/timestamp.proto";
 option go_package = "api/project/v1;projectv1";
 
 // AcceptanceReportService prepares Progress Reports and Acceptance Reports of
-// an Acceptance Review as private drafts of the Project: nothing here publishes
-// or shares them. A draft keeps the official figures it was prepared with;
+// an Acceptance Review as private drafts of the Project, and issues reviewed
+// numbered editions of them. Nothing here publishes or shares either: every
+// route needs a signed-in user of the Project. A draft keeps the official figures it was prepared with;
 // they cannot be edited, and no template changes them. Everything below
 // another Project is NOT_FOUND.
 //
@@ -41,12 +43,51 @@ service AcceptanceReportService {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports/{id}"};
     option (api.policy.v1.access) = {permission: "user_acceptance:read"};
   }
-  // UpdateReport changes the texts, template, language, translations and
-  // selected evidence of a draft.
+  // UpdateReport changes the texts, template, language, translations, selected
+  // evidence and media of a draft.
   // ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
   rpc UpdateReport(UpdateReportRequest) returns (AcceptanceReport) {
     option (google.api.http) = {patch: "/api/v1/projects/{project_id}/acceptance-reports/{id}" body: "*"};
     option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // PreviewReport returns the edition that issuing the draft now would make,
+  // and what still keeps it from being issued. Issuing needs its digest.
+  rpc PreviewReport(PreviewReportRequest) returns (ReportPreview) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports/{id}/preview"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // GetReportMedia returns a selected screenshot with its masks burnt in, or a
+  // selected recording. NOT_FOUND also answers media that is no longer
+  // available. A screenshot or recording of a Test Run also needs
+  // test_runs:read.
+  rpc GetReportMedia(GetReportMediaRequest) returns (ReportMediaContent) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports/{id}/media/{media_id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // IssueReportEdition keeps the previewed content of a draft as an edition
+  // that never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest
+  // that is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content
+  // that the latest edition already has; VALIDATION_FAILED, naming media,
+  // translations, text or acknowledged_warnings, content that is not ready.
+  rpc IssueReportEdition(IssueReportEditionRequest) returns (ReportEdition) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reports/{id}/editions" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // ListReportEditions returns the editions of a Project or of one review,
+  // without content, the latest issued first.
+  rpc ListReportEditions(ListReportEditionsRequest) returns (ListReportEditionsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-report-editions"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  rpc GetReportEdition(GetReportEditionRequest) returns (ReportEdition) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-report-editions/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // GetReportEditionMedia returns the copy that the edition keeps.
+  rpc GetReportEditionMedia(GetReportMediaRequest) returns (ReportMediaContent) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-report-editions/{id}/media/{media_id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
   }
 }
 
@@ -92,6 +133,26 @@ message AcceptanceReport {
   ReportCommentary localized_commentary = 21;
   // Whether this view can be published. Absent in lists.
   ReportPublication publication = 22;
+  // The screenshots and recordings selected from the shown evidence.
+  repeated ReportMedia media = 23;
+}
+
+// ReportMedia is a screenshot or recording of the evidence selected for a draft.
+message ReportMedia {
+  // The supporting file of a Verification Attempt, or the Test Artifact it
+  // cites.
+  string id = 1;
+  // The Verification Attempt, one of evidence_ids.
+  string evidence_id = 2;
+  // screenshot or video.
+  string kind = 3;
+  // Black rectangles of a screenshot, in its pixels.
+  repeated ScreenshotMask masks = 4;
+  // null until a user confirms that the whole of it, as masked, holds no
+  // credentials, confidential information or unintended personal data. A
+  // change of the masks or of the selection clears it.
+  api.common.v1.UserRef reviewed_by = 5;
+  google.protobuf.Timestamp reviewed_at = 6;
 }
 
 // ReportTranslation is one business text of a report in its language.
@@ -294,6 +355,24 @@ message UpdateReportRequest {
   ReportEvidenceSelection evidence = 7;
   optional string language = 8 [(buf.validate.field).string = {in: ["en", "id"]}];
   ReportTranslationPatch translations = 9;
+  // Replaces the selected media. An item that stays as it was keeps its review.
+  ReportMediaSelection media = 10;
+  // Media of the selection, as the other fields leave it, that the user has
+  // reviewed.
+  repeated string reviewed_media_ids = 11 [(buf.validate.field).repeated = {
+    max_items: 25
+    unique: true
+  }];
+}
+
+message ReportMediaSelection {
+  repeated ReportMediaItem items = 1 [(buf.validate.field).repeated.max_items = 25];
+}
+
+message ReportMediaItem {
+  string evidence_id = 1 [(buf.validate.field).string.uuid = true];
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  repeated ScreenshotMask masks = 3 [(buf.validate.field).repeated.max_items = 100];
 }
 
 // ReportTranslationPatch corrects and reviews the translations of one
@@ -320,4 +399,133 @@ message ReportEvidenceSelection {
     unique: true
     items: {string: {uuid: true}}
   }];
+}
+
+message PreviewReportRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+// ReportEditionContent is what a recipient of an edition reads, in its
+// language and template.
+message ReportEditionContent {
+  string type = 1;
+  string template = 2;
+  string language = 3;
+  string title = 4;
+  ReportCommentary commentary = 5;
+  ReportContent content = 6;
+  repeated string omitted_sections = 7;
+}
+
+message ReportEditionMedia {
+  string id = 1;
+  // The entry of content.evidence.
+  string evidence_id = 2;
+  // screenshot or video.
+  string kind = 3;
+}
+
+message ReportPreview {
+  ReportEditionContent content = 1;
+  repeated ReportEditionMedia media = 2;
+  // What IssueReportEdition takes.
+  int32 version = 3;
+  string digest = 4;
+  // What the evidence in the draft can show, for the editor only.
+  repeated ReportMediaCandidate media_candidates = 5;
+  // Texts that must be corrected (blocked) or acknowledged before issuing.
+  repeated ReportTextIssue text_issues = 6;
+  // Selected media that is no longer available: replace or omit it.
+  repeated ReportEditionMedia unavailable_media = 7;
+  // Selected media that no one has reviewed as it is now.
+  repeated string unreviewed_media_ids = 8;
+  // Machine translations that no one has reviewed, as ReportTranslation.id.
+  repeated string pending_translation_ids = 9;
+  // Nothing but unacknowledged warnings keeps it from being issued.
+  bool ready = 10;
+}
+
+message ReportMediaCandidate {
+  string id = 1;
+  string evidence_id = 2;
+  string kind = 3;
+  // The file name, which no edition shows.
+  string name = 4;
+  // false for what has expired or was deleted.
+  bool available = 5;
+}
+
+message ReportTextIssue {
+  // Where the text is, such as title or content.evidence[0].observation.
+  string section = 1;
+  // A known secret, credential or URL. Others are possible personal data.
+  bool blocked = 2;
+}
+
+message GetReportMediaRequest {
+  string project_id = 1;
+  // The draft or the edition.
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string media_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message ReportMediaContent {
+  string content_type = 1;
+  bytes data = 2;
+}
+
+message IssueReportEditionRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 version = 3 [(buf.validate.field).int32.gte = 1];
+  string digest = 4 [(buf.validate.field).string.len = 64];
+  string reason = 5 [(buf.validate.field).string = {min_len: 1 max_len: 1000}];
+  // The user has read the previewed content and evidence.
+  bool confirmed = 6 [(buf.validate.field).bool.const = true];
+  // The sections of the warnings that the user has reviewed.
+  repeated string acknowledged_warnings = 7 [(buf.validate.field).repeated.max_items = 2000];
+}
+
+message ReportEdition {
+  string id = 1;
+  string review_id = 2;
+  // The draft it was issued from.
+  string report_id = 3;
+  // progress or acceptance.
+  string type = 4;
+  // The permanent reference of the Acceptance Report of the review, such as
+  // AR-0001; empty for a progress report.
+  string reference = 5;
+  // Counts the editions under the reference, or of a progress report draft.
+  int32 number = 6;
+  string title = 7;
+  string language = 8;
+  string template = 9;
+  string reason = 10;
+  api.common.v1.UserRef issued_by = 11;
+  google.protobuf.Timestamp issued_at = 12;
+  // Absent in lists.
+  ReportEditionContent content = 13;
+  repeated ReportEditionMedia media = 14;
+}
+
+message ListReportEditionsRequest {
+  string project_id = 1;
+  // Empty for all reviews.
+  string review_id = 2 [(buf.validate.field).string.max_len = 40];
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+
+message ListReportEditionsResponse {
+  repeated ReportEdition items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message GetReportEditionRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
 }

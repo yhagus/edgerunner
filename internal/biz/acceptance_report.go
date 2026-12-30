@@ -54,6 +54,9 @@ type AcceptanceReport struct {
 	// business texts in other words, for any language.
 	Language     ReportLanguage
 	Translations []ReportTranslation
+	// Media is what is selected of the screenshots and recordings of
+	// EvidenceIDs.
+	Media []ReportMedia
 	// PreviousID is the report that changes are counted from, or empty.
 	PreviousID  string
 	EffectiveAt time.Time
@@ -137,13 +140,15 @@ type AcceptanceReportRepo interface {
 	// EffectiveAt before before, or NotFound.
 	PrecedingReport(ctx context.Context, projectID, reviewID string, before time.Time) (AcceptanceReport, error)
 	// UpdateAcceptanceReport stores the title, template, commentary, evidence
-	// selection, language and translations of r as the version after r.Version. ok is false, and nothing
+	// selection, media, language and translations of r as the version after r.Version. ok is false, and nothing
 	// stored, when that is not the current one.
 	UpdateAcceptanceReport(ctx context.Context, r AcceptanceReport) (ok bool, err error)
 	SuggestReportCommentary(ctx context.Context, projectID, id string, s ReportCommentary) error
+	ReportEditionRepo
 }
 
-// ReportUsecase prepares and edits report drafts. It publishes nothing.
+// ReportUsecase prepares and edits report drafts and issues their editions. It
+// publishes nothing.
 type ReportUsecase struct {
 	Repo      AcceptanceReportRepo
 	Progress  ProgressUsecase
@@ -155,6 +160,13 @@ type ReportUsecase struct {
 	// Texts lists the business texts of a report that can be translated: its
 	// title, commentary and the Snapshot with all its evidence.
 	Texts func(AcceptanceReport) ([]string, error)
+	// Recipient renders a draft as a recipient would read it.
+	Recipient func(AcceptanceReport) (RecipientView, error)
+	// Records and Artifacts hold the media of the evidence.
+	Records   ReportRecords
+	Artifacts *ArtifactStore
+	// Text finds secrets and personal data before an edition is issued.
+	Text PublicationTextChecker
 	// Assistance gives the agent tools the review selected for a chat.
 	Assistance AcceptanceAssistanceUsecase
 	Audit      *Auditor
@@ -214,7 +226,7 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 	}
 
 	r := AcceptanceReport{ID: id.String(), ProjectID: in.ProjectID, ReviewID: review.ID, Type: in.Type, Template: in.Template,
-		Title: singleLine(in.Title), EvidenceIDs: []string{}, CandidateIDs: []string{}, EffectiveAt: at, Version: 1,
+		Title: singleLine(in.Title), EvidenceIDs: []string{}, CandidateIDs: []string{}, Media: []ReportMedia{}, EffectiveAt: at, Version: 1,
 		Language: in.Language, Translations: []ReportTranslation{},
 		CreatedBy: in.By, CreatedAt: now, UpdatedAt: now}
 	if previous != nil {
@@ -443,9 +455,13 @@ type ReportPatch struct {
 	Commentary  *ReportCommentary
 	EvidenceIDs *[]string
 	Language    *ReportLanguage
+	// Media replaces the selected media, and ReviewedMediaIDs confirms what is
+	// then selected.
+	Media            *[]ReportMedia
+	ReviewedMediaIDs []string
 	// Translations applies to the texts as the other edits leave them.
 	Translations *TranslationPatch
-	// By approves the translations.
+	// By approves the translations and media.
 	By UserRef
 }
 
@@ -484,6 +500,9 @@ func (uc ReportUsecase) Update(ctx context.Context, projectID, id string, patch 
 		r.Language = *patch.Language
 	}
 	r.UpdatedAt = databaseNow()
+	if err := uc.patchMedia(ctx, &r, patch, r.UpdatedAt); err != nil {
+		return AcceptanceReport{}, err
+	}
 	if patch.Translations != nil {
 		sources, _, err := uc.sources(r)
 		if err != nil {

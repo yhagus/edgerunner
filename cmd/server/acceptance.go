@@ -31,10 +31,14 @@ func newAcceptanceFeature(store *data.Store, audit *biz.Auditor) acceptanceFeatu
 
 // newReportService is apart from acceptanceFeature because the chat needs its
 // agent tools.
-func newReportService(store *data.Store, audit *biz.Auditor, assistance biz.AcceptanceAssistanceUsecase) *service.ReportService {
+func newReportService(store *data.Store, audit *biz.Auditor, assistance biz.AcceptanceAssistanceUsecase,
+	artifacts *biz.ArtifactStore, cipher *biz.SecretCipher) *service.ReportService {
 	return &service.ReportService{Reports: biz.ReportUsecase{Repo: store,
 		Progress:  biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit},
 		Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit},
 		Encode:    service.EncodeReportSnapshot, Digest: service.DigestReportSnapshot,
-		Texts: service.ReportTexts, Assistance: assistance, Audit: audit}}
+		Texts: service.ReportTexts, Recipient: service.ReportRecipient, Records: store, Artifacts: artifacts,
+		Text: biz.PublicationTextChecker{Environments: store,
+			Secrets: biz.EnvironmentSecretUsecase{Repo: store, Cipher: cipher}},
+		Assistance: assistance, Audit: audit}}
 }

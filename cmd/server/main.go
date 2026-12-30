@@ -140,7 +140,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	assets := &biz.AssetIndex{Assets: git.assetStore}
 	assistance := biz.AcceptanceAssistanceUsecase{Repo: store, Reviews: store, Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit},
 		Decisions: store, Index: assets, Audit: audit}
-	reports := newReportService(store, audit, assistance)
+	reports := newReportService(store, audit, assistance, artifacts, secrets)
 	impacts := biz.ChangeImpactUsecase{Repo: store, Assistance: assistance, Code: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
 		Runs: testRuns.service.Runs, Evidence: store, Audit: audit}
 	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn, impacts.ForTurn, reports.Reports.ForTurn)
