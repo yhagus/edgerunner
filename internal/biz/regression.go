@@ -23,7 +23,8 @@ type DeliveryRecord struct {
 type DeliveryHistory interface {
 	// EarlierDeliveries returns the other reviews of the same delivery sequence
 	// whose order is not higher than that of reviewID, by order. Parallel
-	// sequences are independent.
+	// sequences are independent. For a completed review only what was confirmed
+	// by its completion is there.
 	EarlierDeliveries(ctx context.Context, projectID, reviewID string) ([]DeliveryRecord, error)
 }
 
@@ -106,9 +107,28 @@ func (h FailureHistory) status(state CriterionState) RegressionStatus {
 	return ""
 }
 
-// wording is one agreed text of a criterion, which is the same expectation in
-// every delivery that has it.
-type wording struct{ requirementID, criterionID, text string }
+// wording is one agreed text of a criterion with the title and description of
+// its requirement, which is the same expectation in every delivery that has it.
+// WordingRevision numbers the changes of one review only.
+type wording struct{ requirementID, criterionID, title, description, text string }
+
+func expectationOf(q ScopeRequirement, c AcceptanceCriterion) wording {
+	return wording{q.RequirementID, c.ID, q.Title, q.Description, c.Text}
+}
+
+// checkedWordings are the wordings that the attempts of d name by their
+// WordingRevision.
+func checkedWordings(d DeliveryRecord) map[checkKey]wording {
+	wordings := map[checkKey]wording{}
+	for _, a := range d.Agreements {
+		for _, q := range a.Scope.Requirements {
+			for _, c := range q.Criteria {
+				wordings[checkKey{q.RequirementID, c.ID, c.WordingRevision}] = expectationOf(q, c)
+			}
+		}
+	}
+	return wordings
+}
 
 // asOf returns the deliveries with what was agreed and confirmed until at.
 func asOf(deliveries []DeliveryRecord, at time.Time) []DeliveryRecord {
@@ -140,9 +160,10 @@ func traceFailures(requirements []RequirementAssessment, deliveries []DeliveryRe
 				corrected[a.CorrectsID] = true
 			}
 		}
+		wordings := checkedWordings(d)
 		for _, a := range d.Attempts {
 			if a.Confirmation != nil && !corrected[a.ID] && a.Result != ResultBlocked {
-				key := wording{a.RequirementID, a.CriterionID, a.CriterionText}
+				key := wordings[checkKey{a.RequirementID, a.CriterionID, a.WordingRevision}]
 				verdicts[key] = append(verdicts[key], verdict{d.Order, ConfirmedAttempt{VerificationAttempt: a, ReviewName: d.ReviewName}})
 			}
 		}
@@ -152,7 +173,7 @@ func traceFailures(requirements []RequirementAssessment, deliveries []DeliveryRe
 	var histories []FailureHistory
 	for _, q := range requirements {
 		for _, c := range q.Criteria {
-			key := wording{q.RequirementID, c.ID, c.Text}
+			key := expectationOf(q.ScopeRequirement, c.AcceptanceCriterion)
 			ordered := slices.SortedFunc(slices.Values(verdicts[key]), func(a, b verdict) int {
 				return cmp.Or(cmp.Compare(a.order, b.order), a.ObservedOn.Compare(b.ObservedOn), strings.Compare(a.ID, b.ID))
 			})
@@ -203,7 +224,7 @@ func newExpectations(deliveries []DeliveryRecord) map[wording]bool {
 			for _, q := range a.Scope.Requirements {
 				known := agreed[q.RequirementID]
 				for _, c := range q.Criteria {
-					key := wording{q.RequirementID, c.ID, c.Text}
+					key := expectationOf(q, c)
 					if _, seen := introduced[key]; !seen {
 						introduced[key] = known || a.Revision > 1
 					}

@@ -80,3 +80,42 @@ func TestProgressAgreesThatVerificationHasStarted(t *testing.T) {
 		t.Errorf("rejected: progress %q, verification %q, want awaiting_verification", got, want)
 	}
 }
+
+func TestReworkedRequirementFailsWithoutARegression(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	const refund = "The customer is refunded in full"
+	kinds := func(c checkout) []string {
+		t.Helper()
+		label := readFailures(t, c, nil).labels()[refund]
+		if len(label) == 0 {
+			return nil
+		}
+		return label[1:]
+	}
+
+	// Across reviews: the library requirement was retitled between them.
+	first := newCheckout(t, srv, qa, "reworked", true)
+	first.check(0, "met", nil)
+	srv.Do(t, "PATCH", "/api/v1/projects/"+url.PathEscape(first.p.ID)+"/business-requirements/"+first.requirement().RequirementID,
+		qa.AccessToken, map[string]any{"title": "Customers are refunded within a day"}).Want(t, 200, nil)
+	second := first.nextDelivery("1.1", 2, "")
+	second.check(0, "failed", nil)
+	if got := kinds(second); !reflect.DeepEqual(got, []string{"new_expectation"}) {
+		t.Errorf("retitled in the library = %v", got)
+	}
+
+	// Within a review: a Scope Change rewrites the description.
+	c := newCheckout(t, srv, qa, "rewritten", true)
+	c.check(0, "met", nil)
+	rewritten := c.requirement()
+	rewritten.Description = "Refunds reach the original card"
+	change := propose(t, srv, qa, c.p, c.review, map[string]any{"revisions": []any{edit(rewritten)}})
+	decide(t, srv, qa, c.p, c.review, change, "approved").Want(t, 200, nil)
+	c.review = readReview(t, srv, qa, c.p, c.review)
+	c.check(0, "failed", nil)
+	if got := kinds(c); !reflect.DeepEqual(got, []string{"new_expectation"}) {
+		t.Errorf("rewritten by a Scope Change = %v", got)
+	}
+}
