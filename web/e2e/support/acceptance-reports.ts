@@ -9,7 +9,10 @@ async function postJson(api: APIRequestContext, url: string, data: unknown) {
 }
 
 /** A confirmed review whose only requirement was delivered and confirmed as met. */
-export async function createVerifiedReview(api: APIRequestContext) {
+export async function createVerifiedReview(
+  api: APIRequestContext,
+  { files = [] }: { files?: { name: string; data: string }[] } = {},
+) {
   const project = await createProject(api)
   const base = `/api/v1/projects/${project.id}`
   const area = await postJson(api, `${base}/business-areas`, { name: 'Finance' })
@@ -43,10 +46,11 @@ export async function createVerifiedReview(api: APIRequestContext) {
     observer: 'Sam Lee',
     observedOn: '2026-01-06',
     observation: 'The invoice arrived',
+    files,
   })
   await postJson(api, `${review}/verification-attempts/confirm`, {
     agreementRevision: 1,
     attemptIds: [attempt.id],
   })
-  return { project, reviewId: id as string }
+  return { project, reviewId: id as string, attemptId: attempt.id as string }
 }

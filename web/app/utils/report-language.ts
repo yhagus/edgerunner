@@ -66,6 +66,7 @@ export interface ReportWords {
     mainSequence: string
     agreedScopeRevision: string
     asRecordedOn: string
+    files: string
     scopeAndProgress: string
     comparedWithFirst: string
     changesTitle: string
@@ -150,6 +151,7 @@ const englishReportWords: ReportWords = {
     mainSequence: 'Main',
     agreedScopeRevision: 'Agreed Scope revision',
     asRecordedOn: 'as recorded on',
+    files: 'Screenshots and recordings',
     scopeAndProgress: 'Scope and progress',
     comparedWithFirst: 'Compared with what was first agreed.',
     changesTitle: 'Changes since the previous report',

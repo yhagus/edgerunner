@@ -65,6 +65,7 @@ const tabs = computed(() => [
       ]
     : []),
   { value: 'preview', slot: 'preview' as const, label: 'Preview' },
+  ...(canEdit.value ? [{ value: 'issue', slot: 'issue' as const, label: 'Review and issue' }] : []),
 ])
 const hasTextChanges = ref(false)
 const hasTranslationChanges = ref(false)
@@ -111,6 +112,9 @@ async function handleUse(view: { template?: string; language?: ReportLanguage },
           Private to the Project, for the {{ reportTemplateLabel(draft.template) }} audience.
           Nothing is published.
         </p>
+        <ULink :to="editionsLink(projectId, draft.reviewId)" class="text-sm underline">
+          Issued editions of this review
+        </ULink>
         <p v-if="draft.scheduledFor" class="text-sm text-muted">
           Prepared on schedule, due
           <NuxtTime :datetime="draft.scheduledFor" date-style="medium" time-style="short" />.
@@ -192,6 +196,15 @@ async function handleUse(view: { template?: string; language?: ReportLanguage },
               </div>
             </template>
           </div>
+        </template>
+        <template #issue>
+          <!-- Mounted only while shown: an approval is given to what is on screen. -->
+          <AcceptanceReportIssue
+            v-if="tab === 'issue'"
+            :report="draft"
+            :has-unsaved-changes="hasChanges"
+            @saved="(saved) => (draft = saved)"
+          />
         </template>
       </UTabs>
       <UnsavedChangesGuard :has-changes="hasChanges" />

@@ -496,20 +496,10 @@ watch(open, (value) => {
                 : 'Review this version before publication.'
             }}
           </p>
-          <ul v-if="textIssues.length" aria-label="Sensitive text checks">
-            <li v-for="issue in textIssues" :key="issue.section">
-              {{ issue.section }}:
-              {{
-                issue.blocked
-                  ? 'Remove sensitive text before review.'
-                  : 'Review possible personal information.'
-              }}
-            </li>
-          </ul>
-          <label v-if="textIssues.some((issue) => !issue.blocked)" class="block">
-            <input v-model="acknowledgePersonalInformation" type="checkbox" />
-            I reviewed the possible personal information in this version.
-          </label>
+          <SensitiveTextChecks
+            v-model:acknowledged="acknowledgePersonalInformation"
+            :issues="textIssues"
+          />
           <UButton
             label="Confirm review"
             :disabled="

@@ -3,7 +3,8 @@
 // exactly what travels over HTTP, so this script first applies the conventions
 // of README.md, "Request and response conventions":
 //
-// - A message whose only field is a repeated `items` is a bare array.
+// - A response whose only field is a repeated `items` is a bare array. Inside a
+//   request or another message it stays an object.
 // - A message whose only field is a repeated `values` is a plain array.
 // - An empty response message has no body.
 // - Responses contain every field, apart from unset `optional` ones.
@@ -14,7 +15,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import openapiTS, { astToString } from 'openapi-typescript'
-import type { OpenAPI3, ReferenceObject, SchemaObject } from 'openapi-typescript'
+import type { OpenAPI3, ReferenceObject, ResponseObject, SchemaObject } from 'openapi-typescript'
 import { convertFile } from 'swagger2openapi'
 
 const repositoryRoot = join(import.meta.dirname, '../..')
@@ -126,40 +127,57 @@ function addField(fields: MessageFields, message: string, protoName: string) {
 
 /** Replaces the messages that HTTP carries as plain arrays by those arrays. */
 function applyListConventions() {
+  const responses = responseBodyNames()
   for (const [name, schema] of Object.entries(schemas)) {
     const [field, ...otherFields] = Object.entries(propertiesOf(schema))
     if (!field || otherFields.length > 0) continue
     const [fieldName, fieldSchema] = field
-    if ((fieldName === 'items' || fieldName === 'values') && isArray(fieldSchema)) {
+    const isBareArray = fieldName === 'values' || (fieldName === 'items' && responses.has(name))
+    if (isBareArray && isArray(fieldSchema)) {
       schemas[name] = fieldSchema
     }
   }
 }
 
 function describeResponses() {
-  for (const pathItem of Object.values(document.paths ?? {})) {
-    if ('$ref' in pathItem) continue
-    for (const operation of [
-      pathItem.get,
-      pathItem.post,
-      pathItem.put,
-      pathItem.patch,
-      pathItem.delete,
-    ]) {
-      if (!operation || '$ref' in operation || !operation.responses) continue
-      const success = operation.responses['200']
-      if (success && !('$ref' in success)) {
-        const content = success.content?.['application/json']
-        const body = content && 'schema' in content ? content.schema : undefined
-        if (body && isEmptyMessage(body)) delete success.content
-        else if (body) requireFields(body)
-      }
-      operation.responses.default = {
-        description: 'The request failed.',
-        content: { 'application/json': { schema: referenceTo(failureSchemaName) } },
-      }
+  for (const operation of operations()) {
+    if (!operation.responses) continue
+    const success = operation.responses['200']
+    if (success && !('$ref' in success)) {
+      const body = jsonBodyOf(success)
+      if (body && isEmptyMessage(body)) delete success.content
+      else if (body) requireFields(body)
+    }
+    operation.responses.default = {
+      description: 'The request failed.',
+      content: { 'application/json': { schema: referenceTo(failureSchemaName) } },
     }
   }
+}
+
+function operations() {
+  return Object.values(document.paths ?? {}).flatMap((pathItem) => {
+    if ('$ref' in pathItem) return []
+    const { get, post, put, patch, delete: remove } = pathItem
+    return [get, post, put, patch, remove].flatMap((operation) =>
+      operation && !('$ref' in operation) ? [operation] : [],
+    )
+  })
+}
+
+function jsonBodyOf(response: ResponseObject) {
+  const content = response.content?.['application/json']
+  return content && 'schema' in content ? content.schema : undefined
+}
+
+function responseBodyNames() {
+  return new Set(
+    operations().flatMap((operation) => {
+      const success = operation.responses?.['200']
+      const body = success && !('$ref' in success) ? jsonBodyOf(success) : undefined
+      return body && '$ref' in body ? [body.$ref.replace(schemaReferencePrefix, '')] : []
+    }),
+  )
 }
 
 /** Marks what a response always contains, through every nested message. */

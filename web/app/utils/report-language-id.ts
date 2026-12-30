@@ -198,6 +198,7 @@ export const indonesianReportWords: ReportWords = {
     mainSequence: 'Utama',
     agreedScopeRevision: 'Cakupan yang Disepakati revisi',
     asRecordedOn: 'sesuai catatan pada',
+    files: 'Tangkapan layar dan rekaman',
     scopeAndProgress: 'Cakupan dan kemajuan',
     comparedWithFirst: 'Dibandingkan dengan yang pertama kali disepakati.',
     changesTitle: 'Perubahan sejak laporan sebelumnya',
