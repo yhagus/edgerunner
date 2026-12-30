@@ -136,7 +136,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	schedules := newScheduledRunFeature(cfg, logger, store, secrets, testRuns.service.Runs, audit)
 	defer schedules.close()
 	findings := newQAFindingService(cfg, store, artifacts, git, audit, secrets, testRuns.service.Runs, auth.Auth)
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
+	imports := biz.AcceptanceImportUsecase{Repo: store, Reviews: store, Library: store, Audit: audit}
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
@@ -153,6 +154,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
 		QAFindings:           findings,
 		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
+		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
 		AcceptanceReviews:    &service.AcceptanceReviewService{Reviews: biz.AcceptanceReviewUsecase{Repo: store, Library: store, Audit: audit}},
 		Verification:         &service.VerificationService{Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit}},
 		Scenarios:            &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},

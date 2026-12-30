@@ -180,23 +180,30 @@ func (s *Store) BusinessRequirementsByID(ctx context.Context, projectID string, 
 // InsertBusinessRequirement implements biz.BusinessRequirementRepo.
 func (s *Store) InsertBusinessRequirement(ctx context.Context, r biz.BusinessRequirement) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		row := newBusinessRequirement(r)
-		if row.Reference == "" {
-			reference, err := nextRequirementReference(tx, r.ProjectID)
-			if err != nil {
-				return err
-			}
-			row.Reference = reference
-		}
-		err := tx.Create(&row).Error
-		switch {
-		case errors.Is(err, gorm.ErrDuplicatedKey):
-			return biz.RequirementReferenceTaken
-		case errors.Is(err, gorm.ErrForeignKeyViolated):
-			return biz.NotFound // The Project is gone.
-		}
+		_, err := insertRequirement(tx, r)
 		return err
 	})
+}
+
+// insertRequirement stores r in the transaction tx and returns its reference,
+// which it generates when r has none.
+func insertRequirement(tx *gorm.DB, r biz.BusinessRequirement) (string, error) {
+	row := newBusinessRequirement(r)
+	if row.Reference == "" {
+		reference, err := nextRequirementReference(tx, r.ProjectID)
+		if err != nil {
+			return "", err
+		}
+		row.Reference = reference
+	}
+	err := tx.Create(&row).Error
+	switch {
+	case errors.Is(err, gorm.ErrDuplicatedKey):
+		return "", biz.RequirementReferenceTaken
+	case errors.Is(err, gorm.ErrForeignKeyViolated):
+		return "", biz.NotFound // The Project is gone.
+	}
+	return row.Reference, err
 }
 
 // nextRequirementReference returns the next generated reference that the
