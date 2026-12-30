@@ -111,6 +111,10 @@ async function handleUse(view: { template?: string; language?: ReportLanguage },
           Private to the Project, for the {{ reportTemplateLabel(draft.template) }} audience.
           Nothing is published.
         </p>
+        <p v-if="draft.scheduledFor" class="text-sm text-muted">
+          Prepared on schedule, due
+          <NuxtTime :datetime="draft.scheduledFor" date-style="medium" time-style="short" />.
+        </p>
       </header>
 
       <UTabs
