@@ -8,7 +8,14 @@ defineSlots<{ default?(): unknown }>()
   <div class="space-y-1 text-sm">
     <p class="flex flex-wrap items-center gap-2">
       <VerificationBadge :labels="attemptResults" :value="attempt.result" />
-      <span>{{ attempt.confirmation ? 'Confirmed' : 'Not confirmed' }}</span>
+      <span>{{ attemptStateLabel(attempt) }}</span>
+      <UBadge
+        v-if="attempt.origin === 'agent'"
+        label="Proposed by the agent"
+        icon="i-lucide-bot"
+        color="neutral"
+        variant="outline"
+      />
       <slot />
     </p>
     <p class="wrap-anywhere whitespace-pre-wrap">{{ attempt.observation }}</p>
@@ -22,8 +29,15 @@ defineSlots<{ default?(): unknown }>()
         , confirmed by {{ attempt.confirmation.confirmedBy.name }}
       </template>
     </p>
+    <p v-if="attempt.rejection" class="wrap-anywhere whitespace-pre-wrap">
+      Rejected by {{ attempt.rejection.rejectedBy.name }}: {{ attempt.rejection.reason }}
+    </p>
+    <p v-if="attempt.state === 'stale'" class="text-muted">
+      The criterion changed or needs Reverification since. This result cannot be confirmed.
+    </p>
     <p v-if="attempt.correctsAttemptId" class="text-muted">Corrects an earlier check</p>
     <p v-if="attempt.sourceAttemptId" class="text-muted">Reconfirms earlier evidence</p>
+    <VerificationReferences v-if="attempt.references.length > 0" :references="attempt.references" />
     <VerificationFiles
       v-if="attempt.files.length > 0"
       :review-id="reviewId"

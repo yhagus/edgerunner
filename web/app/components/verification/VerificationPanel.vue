@@ -20,6 +20,7 @@ const {
 const canConfirm = computed(() => can('user_acceptance:update'))
 const selected = ref<string[]>([])
 const isConfirmingSelected = ref(false)
+const isRejectingSelected = ref(false)
 const confirmableIds = computed(() => {
   const current = verification.value
   if (!current) return []
@@ -35,6 +36,12 @@ const outsideScope = computed(() =>
   verification.value ? attemptsOutsideScope(verification.value) : [],
 )
 
+/** Reads again, and keeps only what can still be decided selected. */
+async function reload() {
+  await refresh()
+  selected.value = selected.value.filter((id) => confirmableIds.value.includes(id))
+}
+
 async function confirm(attemptIds: string[]) {
   if (!verification.value) return
   const { agreementRevision } = verification.value
@@ -42,8 +49,7 @@ async function confirm(attemptIds: string[]) {
     await confirmAttempts(props.reviewId, { agreementRevision, attemptIds })
   } finally {
     // After a refusal too, to show what somebody else changed or confirmed.
-    await refresh()
-    selected.value = selected.value.filter((id) => confirmableIds.value.includes(id))
+    await reload()
   }
   toast.add({ title: 'Confirmed the results', color: 'success' })
 }
@@ -62,7 +68,14 @@ async function confirm(attemptIds: string[]) {
       Confirm the Agreed Scope to record delivery and checks. Earlier evidence does not count until
       QA reconfirms it.
     </p>
-    <div v-if="selected.length > 0" class="flex justify-end">
+    <div v-if="selected.length > 0" class="flex flex-wrap justify-end gap-2">
+      <UButton
+        :label="`Reject selected (${selected.length})`"
+        icon="i-lucide-ban"
+        color="neutral"
+        variant="outline"
+        @click="isRejectingSelected = true"
+      />
       <UButton
         :label="`Confirm selected (${selected.length})`"
         icon="i-lucide-check-check"
@@ -81,7 +94,7 @@ async function confirm(attemptIds: string[]) {
       :requirement="requirement"
       :verification="verification"
       :confirm="confirm"
-      @changed="refresh()"
+      @changed="reload()"
     />
     <section v-if="outsideScope.length > 0" class="space-y-2">
       <h3 class="font-medium text-highlighted">Earlier checks outside the current scope</h3>
@@ -92,6 +105,13 @@ async function confirm(attemptIds: string[]) {
         </li>
       </ul>
     </section>
+    <VerificationRejectModal
+      v-if="isRejectingSelected"
+      v-model:open="isRejectingSelected"
+      :review-id="reviewId"
+      :attempt-ids="selected"
+      @changed="reload()"
+    />
     <ConfirmModal
       v-if="canConfirm"
       v-model:open="isConfirmingSelected"

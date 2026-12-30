@@ -45,6 +45,11 @@ function selectReview(id: string) {
   areaId.value = allAreas
 }
 
+/** What the focus authorizes to check is kept only once the scope is known. */
+const isScopeLoading = computed(
+  () => reviewId.value !== undefined && review.value?.id !== reviewId.value,
+)
+
 const problem = ref<string>()
 const isSaving = ref(false)
 
@@ -68,11 +73,19 @@ function handleSubmit() {
     problem.value = 'Select an Acceptance Review.'
     return
   }
+  const selection = {
+    reviewId: id,
+    businessAreaId: areaId.value === allAreas ? '' : areaId.value,
+  }
   void save(() =>
     saveFocus(props.threadId, {
-      reviewId: id,
-      businessAreaId: areaId.value === allAreas ? '' : areaId.value,
+      ...selection,
       testingFocus: testingFocus.value,
+      checkCriterionIds: keptCheckIds(
+        props.focus,
+        selection,
+        review.value?.scope.requirements ?? [],
+      ),
     }),
   )
 }
@@ -125,7 +138,12 @@ function handleSubmit() {
             :disabled="isSaving"
             @click="save(() => clearFocus(threadId))"
           />
-          <UButton type="submit" label="Save focus" :loading="isSaving" />
+          <UButton
+            type="submit"
+            label="Save focus"
+            :loading="isSaving"
+            :disabled="isScopeLoading"
+          />
         </div>
       </form>
     </template>

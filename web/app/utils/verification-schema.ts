@@ -44,3 +44,7 @@ export const reconfirmSchema = v.object({
 export const reverificationSchema = v.object({
   reason: requiredText(verificationLimits.reason, 'Say why the evidence no longer applies'),
 })
+
+export const rejectionSchema = v.object({
+  reason: requiredText(verificationLimits.rejectionReason, 'Say why the result is rejected'),
+})

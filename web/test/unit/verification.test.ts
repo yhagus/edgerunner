@@ -25,6 +25,10 @@ function attempt(over: Partial<VerificationAttempt> & { id: string }): Verificat
     recordedAt: '2026-01-05T10:00:00Z',
     confirmation: null,
     businessImpact: '',
+    origin: 'manual',
+    state: over.confirmation ? 'confirmed' : 'proposed',
+    rejection: null,
+    references: [],
     ...over,
   }
 }
@@ -74,7 +78,8 @@ describe('criterionHistory', () => {
           attempt({ id: 'proposed' }),
           attempt({ id: 'confirmed', confirmation }),
           attempt({ id: 'incomplete', result: 'incomplete' }),
-          attempt({ id: 'earlier', wordingRevision: 1 }),
+          attempt({ id: 'earlier', wordingRevision: 1, state: 'stale' }),
+          attempt({ id: 'rejected', state: 'rejected' }),
           attempt({ id: 'elsewhere', criterionId: 'c2' }),
         ],
       }),
@@ -85,6 +90,27 @@ describe('criterionHistory', () => {
       ['confirmed', false],
       ['incomplete', false],
       ['earlier', false],
+      ['rejected', false],
+    ])
+  })
+
+  it('offers to reject what is neither confirmed nor rejected yet', () => {
+    const { attempts } = historyOf(
+      verification({
+        attempts: [
+          attempt({ id: 'proposed' }),
+          attempt({ id: 'incomplete', result: 'incomplete' }),
+          attempt({ id: 'stale', wordingRevision: 1, state: 'stale' }),
+          attempt({ id: 'confirmed', confirmation }),
+          attempt({ id: 'rejected', state: 'rejected' }),
+        ],
+      }),
+    )
+
+    expect(attempts.filter(({ canReject }) => canReject).map(({ id }) => id)).toEqual([
+      'proposed',
+      'incomplete',
+      'stale',
     ])
   })
 
@@ -137,7 +163,7 @@ describe('criterionHistory after a Reverification', () => {
 
   it('offers to confirm only the checks recorded afterwards', () => {
     const attempts = [
-      attempt({ id: 'before' }),
+      attempt({ id: 'before', state: 'stale' }),
       attempt({ id: 'after', recordedAt: '2026-01-08T10:00:00Z' }),
     ]
 

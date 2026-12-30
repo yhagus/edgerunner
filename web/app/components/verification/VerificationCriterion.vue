@@ -26,6 +26,7 @@ const reconfirming = ref<PriorEvidence>()
 const isRequiringReverification = ref(false)
 const hasVerdict = computed(() => ['met', 'failed'].includes(props.criterion.state))
 const confirmingId = ref<string>()
+const rejectingId = ref<string>()
 
 function toggle(attemptId: string, isSelected: boolean) {
   selected.value = isSelected
@@ -139,6 +140,15 @@ async function handleConfirm(attemptId: string) {
             />
           </template>
           <UButton
+            v-if="attempt.canReject && can('user_acceptance:update')"
+            label="Reject"
+            icon="i-lucide-ban"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            @click="rejectingId = attempt.id"
+          />
+          <UButton
             v-if="can('user_acceptance:create')"
             label="Correct"
             icon="i-lucide-pencil"
@@ -184,6 +194,14 @@ async function handleConfirm(attemptId: string) {
       :criterion="criterion"
       :corrects="recording === true ? undefined : recording"
       @update:open="recording = undefined"
+      @changed="emit('changed')"
+    />
+    <VerificationRejectModal
+      v-if="rejectingId"
+      :open="true"
+      :review-id="reviewId"
+      :attempt-ids="[rejectingId]"
+      @update:open="rejectingId = undefined"
       @changed="emit('changed')"
     />
     <VerificationReverificationModal
