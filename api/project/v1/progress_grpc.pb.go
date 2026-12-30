@@ -48,7 +48,7 @@ type ProgressServiceClient interface {
 	// the highest Delivery Order that has it in scope. An unknown review_ids is
 	// VALIDATION_FAILED. None of the figures is the completion of the Project.
 	// With at, the reviews, results, advice and decisions are those of that
-	// time.
+	// time, and a review created later is left out.
 	GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...grpc.CallOption) (*ProgressOverview, error)
 	// ListDeliveryPlans returns the target date and Planned Checkpoints of a
 	// review, with every earlier version of them.
@@ -162,7 +162,7 @@ type ProgressServiceServer interface {
 	// the highest Delivery Order that has it in scope. An unknown review_ids is
 	// VALIDATION_FAILED. None of the figures is the completion of the Project.
 	// With at, the reviews, results, advice and decisions are those of that
-	// time.
+	// time, and a review created later is left out.
 	GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error)
 	// ListDeliveryPlans returns the target date and Planned Checkpoints of a
 	// review, with every earlier version of them.

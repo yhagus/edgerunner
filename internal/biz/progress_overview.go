@@ -17,8 +17,10 @@ type OverviewReview struct {
 	// requirements.
 	Revision     int
 	Requirements []RequirementAssessment
-	Measures     Measures
-	Readiness    Readiness
+	// CompletedAt is zero when the review was not completed by then.
+	CompletedAt time.Time
+	Measures    Measures
+	Readiness   Readiness
 	// Recommendation is QA's latest advice; nil for none.
 	Recommendation *ReadinessRecommendation
 	// DecisionStatus is the Overall Decision; empty while no decision is
@@ -44,7 +46,8 @@ type ScopeFigures struct {
 	Areas      []AreaProgress
 	Priorities []PriorityProgress
 	// Requirements have one applicable delivery and Conflicts several, both by
-	// reference.
+	// reference. In combined figures with Conflicts, Requirements are those of
+	// the lines, so one can be there once for each.
 	Requirements []OverviewRequirement
 	Conflicts    []DeliveryConflict
 }
@@ -65,7 +68,7 @@ type DeliveryConflict struct {
 // Overview compares the deliveries of a Project.
 type Overview struct {
 	EffectiveAt time.Time
-	// Reviews are all of the Project's, by sequence and order.
+	// Reviews are all of the Project's that existed, by sequence and order.
 	Reviews []OverviewReview
 	// Lines are the selected ones that have a confirmed review.
 	Lines []DeliveryLine
@@ -97,11 +100,16 @@ func (uc OverviewUsecase) Overview(ctx context.Context, projectID string, select
 			return Overview{}, invalidReview("reviewIds", "Must be Acceptance Reviews of the Project")
 		}
 	}
-	o := Overview{EffectiveAt: effective, Reviews: make([]OverviewReview, len(summaries))}
-	for i, s := range summaries {
-		if o.Reviews[i], err = uc.review(ctx, s, effective); err != nil {
+	o := Overview{EffectiveAt: effective, Reviews: []OverviewReview{}}
+	for _, s := range summaries {
+		if s.CreatedAt.After(effective) {
+			continue
+		}
+		r, err := uc.review(ctx, s, effective)
+		if err != nil {
 			return Overview{}, err
 		}
+		o.Reviews = append(o.Reviews, r)
 	}
 	o.Lines, o.Combined = compareDeliveries(o.Reviews, selected)
 	return o, nil
@@ -116,6 +124,9 @@ func (uc OverviewUsecase) review(ctx context.Context, s AcceptanceReviewSummary,
 	_, last := replay(agreements, records, at)
 	r := OverviewReview{ID: s.ID, Delivery: s.Delivery, Revision: last.agreement.Revision, Requirements: last.requirements,
 		Measures: MeasureProgress(last.requirements), Readiness: assessReadiness(last.requirements)}
+	if !s.CompletedAt.After(at) {
+		r.CompletedAt = s.CompletedAt
+	}
 	recommendations, err := uc.Progress.recommendations(ctx, s.ProjectID, s.ID, at, last.verdictsChangedAt)
 	if err != nil {
 		return OverviewReview{}, err
@@ -167,7 +178,33 @@ func compareDeliveries(reviews []OverviewReview, selected []string) ([]DeliveryL
 		lines = append(lines, DeliveryLine{Sequence: latest.Sequence, Through: through[key],
 			Figures: scopeFigures(reviews, applicable)})
 	}
-	return lines, scopeFigures(reviews, together)
+	combined := scopeFigures(reviews, together)
+	if len(combined.Conflicts) > 0 {
+		listLineRequirements(&combined, lines, reviews)
+	}
+	return lines, combined
+}
+
+// listLineRequirements makes combined, which has conflicts and so no figures,
+// list what the lines count: a requirement that several lines have, once for
+// each.
+func listLineRequirements(combined *ScopeFigures, lines []DeliveryLine, reviews []OverviewReview) {
+	combined.Requirements, combined.ReviewIDs = nil, nil
+	contributing := map[string]bool{}
+	for _, l := range lines {
+		combined.Requirements = append(combined.Requirements, l.Figures.Requirements...)
+		for _, id := range l.Figures.ReviewIDs {
+			contributing[id] = true
+		}
+	}
+	slices.SortStableFunc(combined.Requirements, func(a, b OverviewRequirement) int {
+		return cmp.Or(strings.Compare(a.Reference, b.Reference), strings.Compare(a.RequirementID, b.RequirementID))
+	})
+	for _, r := range reviews {
+		if contributing[r.ID] {
+			combined.ReviewIDs = append(combined.ReviewIDs, r.ID)
+		}
+	}
 }
 
 // applicableDeliveries gives each requirement of a line, by ID, as its highest

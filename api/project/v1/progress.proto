@@ -32,7 +32,7 @@ service ProgressService {
   // the highest Delivery Order that has it in scope. An unknown review_ids is
   // VALIDATION_FAILED. None of the figures is the completion of the Project.
   // With at, the reviews, results, advice and decisions are those of that
-  // time.
+  // time, and a review created later is left out.
   rpc GetOverview(GetOverviewRequest) returns (ProgressOverview) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-overview"};
     option (api.policy.v1.access) = {permission: "user_acceptance:read"};
@@ -124,6 +124,8 @@ message OverviewReview {
   // The Overall Decision, as in DecisionService; empty while no decision is
   // recorded.
   string decision_status = 12;
+  // When the review was completed; null if it was not by effective_at.
+  google.protobuf.Timestamp completed_at = 13;
 }
 
 message DeliveryLine {
@@ -144,7 +146,10 @@ message ScopeFigures {
   repeated AreaProgress areas = 3;
   // essential, important and desirable.
   repeated PriorityProgress priorities = 4;
-  // The requirements with one applicable delivery, by reference.
+  // The requirements with one applicable delivery, by reference. In combined
+  // figures with conflicts these are the ones the lines count, so a
+  // requirement can be listed once for each line: identify a row by
+  // requirement_id and review_id.
   repeated OverviewRequirement requirements = 5;
   // The requirements with several, by reference: reviews of one line with the
   // same order, or parallel lines.

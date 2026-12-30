@@ -1990,7 +1990,7 @@
     },
     "/api/v1/projects/{projectId}/acceptance-overview": {
       "get": {
-        "summary": "GetOverview compares the Acceptance Reviews of a Project and measures the\nselected deliveries, each requirement once. A delivery line is the reviews\nof one delivery sequence (ignoring case; empty is the main one). Within a\nline the applicable delivery of a requirement is the confirmed review with\nthe highest Delivery Order that has it in scope. An unknown review_ids is\nVALIDATION_FAILED. None of the figures is the completion of the Project.\nWith at, the reviews, results, advice and decisions are those of that\ntime.",
+        "summary": "GetOverview compares the Acceptance Reviews of a Project and measures the\nselected deliveries, each requirement once. A delivery line is the reviews\nof one delivery sequence (ignoring case; empty is the main one). Within a\nline the applicable delivery of a requirement is the confirmed review with\nthe highest Delivery Order that has it in scope. An unknown review_ids is\nVALIDATION_FAILED. None of the figures is the completion of the Project.\nWith at, the reviews, results, advice and decisions are those of that\ntime, and a review created later is left out.",
         "operationId": "ProgressService_GetOverview",
         "responses": {
           "200": {
@@ -15825,6 +15825,11 @@
         "decisionStatus": {
           "type": "string",
           "description": "The Overall Decision, as in DecisionService; empty while no decision is\nrecorded."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the review was completed; null if it was not by effective_at."
         }
       }
     },
@@ -17481,7 +17486,7 @@
         "untranslated": {
           "type": "integer",
           "format": "int32",
-          "description": "Texts shown as originally written. They do not block publication: they may\nalready be in the language of the report."
+          "description": "Texts shown as originally written. They do not block publication: they may\nalready be in the language of the report. 0 in English, the language the\nrecords are kept in."
         }
       }
     },
@@ -18444,7 +18449,7 @@
             "type": "object",
             "$ref": "#/definitions/v1OverviewRequirement"
           },
-          "description": "The requirements with one applicable delivery, by reference."
+          "description": "The requirements with one applicable delivery, by reference. In combined\nfigures with conflicts these are the ones the lines count, so a\nrequirement can be listed once for each line: identify a row by\nrequirement_id and review_id."
         },
         "conflicts": {
           "type": "array",
