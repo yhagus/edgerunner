@@ -144,9 +144,10 @@ type AcceptanceReportRepo interface {
 	// review, without their Snapshot, the latest EffectiveAt first, with the
 	// number of all.
 	AcceptanceReports(ctx context.Context, projectID, reviewID string, offset, limit int) ([]AcceptanceReport, int, error)
-	// PrecedingReport returns the report of a review with the latest
-	// EffectiveAt before before, or NotFound.
-	PrecedingReport(ctx context.Context, projectID, reviewID string, before time.Time) (AcceptanceReport, error)
+	// PrecedingReport returns the report behind the latest issued edition of a
+	// review, or else its draft of kind with the latest EffectiveAt, both with
+	// an EffectiveAt before before; or NotFound.
+	PrecedingReport(ctx context.Context, projectID, reviewID string, kind ReportType, before time.Time) (AcceptanceReport, error)
 	// UpdateAcceptanceReport stores the title, template, commentary, evidence
 	// selection, media, language and translations of r as the version after r.Version. ok is false, and nothing
 	// stored, when that is not the current one.
@@ -188,8 +189,8 @@ type PrepareReport struct {
 	Template ReportTemplate
 	// At is an RFC 3339 time; empty for now.
 	At string
-	// SinceID names the report to count changes from; empty for the latest
-	// with an earlier effective date.
+	// SinceID names the report to count changes from; empty for the preceding
+	// one.
 	SinceID string
 	// Title is empty for one made from the review's name.
 	Title string
@@ -292,7 +293,7 @@ var reportKinds = map[ReportLanguage]map[ReportType]string{
 // nil.
 func (uc ReportUsecase) previous(ctx context.Context, in PrepareReport, at time.Time) (*AcceptanceReport, error) {
 	if in.SinceID == "" {
-		r, err := uc.Repo.PrecedingReport(ctx, in.ProjectID, in.ReviewID, at)
+		r, err := uc.Repo.PrecedingReport(ctx, in.ProjectID, in.ReviewID, in.Type, at)
 		if errors.Is(err, NotFound) {
 			return nil, nil
 		}
