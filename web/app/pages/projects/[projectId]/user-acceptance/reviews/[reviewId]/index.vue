@@ -39,6 +39,7 @@ const tabs = computed(() => [
     slot: 'scope' as const,
     label: review.value?.originalAgreement ? 'Agreed Scope' : 'Draft scope',
   },
+  { value: 'verification', slot: 'verification' as const, label: 'Verification' },
   ...(isConfirmed.value
     ? [
         { value: 'original', slot: 'original' as const, label: 'Original agreement' },
@@ -163,6 +164,9 @@ async function handleConfirm() {
             />
             <AcceptanceReviewScope :scope="review.scope" />
           </div>
+        </template>
+        <template #verification>
+          <VerificationPanel :review-id="review.id" :is-confirmed="isConfirmed" />
         </template>
         <template #original>
           <div v-if="review.originalAgreement" class="space-y-4">
