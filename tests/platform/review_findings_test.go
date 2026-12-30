@@ -5,6 +5,10 @@ import (
 	"reflect"
 	"testing"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	projectv1 "edgerunner/api/project/v1"
 	"edgerunner/internal/biz"
 	"edgerunner/tests/support"
 )
@@ -117,5 +121,26 @@ func TestReworkedRequirementFailsWithoutARegression(t *testing.T) {
 	c.check(0, "failed", nil)
 	if got := kinds(c); !reflect.DeepEqual(got, []string{"new_expectation"}) {
 		t.Errorf("rewritten by a Scope Change = %v", got)
+	}
+}
+
+func TestDuplicatesAreAlreadyExistsOverGRPC(t *testing.T) {
+	t.Parallel()
+	r := newReporting(t, support.NewStack(t, nil), "grpc-duplicates")
+	r.create(r.by, nil)
+	ctx := support.Bearer(t.Context(), r.by.AccessToken)
+	_, err := projectv1.NewReportScheduleServiceClient(r.srv.GRPC).CreateReportSchedule(ctx, &projectv1.CreateReportScheduleRequest{
+		ProjectId: r.p.ID, ReviewId: r.review.ID, Cron: "0 8 * * 1", TimeZone: "Asia/Jakarta"})
+	if status.Code(err) != codes.AlreadyExists {
+		t.Errorf("second schedule: %v", err)
+	}
+
+	decisions := projectv1.NewDecisionServiceClient(r.srv.GRPC)
+	assign := &projectv1.AssignResponsibilityRequest{ProjectId: r.p.ID, Id: r.review.ID, Participant: "Dana", Responsibility: "decision_maker"}
+	if _, err := decisions.AssignResponsibility(ctx, assign); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decisions.AssignResponsibility(ctx, assign); status.Code(err) != codes.AlreadyExists {
+		t.Errorf("second assignment: %v", err)
 	}
 }

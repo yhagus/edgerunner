@@ -91,7 +91,7 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 			biz.ProjectSlugTaken, biz.ProjectMemberExists, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken,
 			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken, biz.RunPresetNameTaken,
 			biz.ScheduledRunNameTaken, biz.BrowserAuthStateLabelTaken,
-			biz.BusinessAreaNameTaken, biz.RequirementReferenceTaken:
+			biz.BusinessAreaNameTaken, biz.RequirementReferenceTaken, biz.ReportScheduleExists, biz.ResponsibilityAssigned:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)
