@@ -9,3 +9,7 @@ export function reviewLink(projectId: string, reviewId: string): string {
 export function overviewLink(projectId: string): string {
   return `/projects/${projectId}/user-acceptance/overview`
 }
+
+export function coverageLink(projectId: string, reviewId: string): string {
+  return `${reviewLink(projectId, reviewId)}?tab=coverage`
+}

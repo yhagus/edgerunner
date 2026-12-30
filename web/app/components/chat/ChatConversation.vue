@@ -158,6 +158,7 @@ async function deleteOpenThread() {
         class="mx-auto w-full max-w-3xl shrink-0"
       />
       <ChatActiveTurn v-if="activeTurn" :key="activeTurn.id" :turn="activeTurn" :cancel="cancel" />
+      <ChatAcceptanceFocus :thread-id="threadId" :is-busy="activeTurn !== undefined" />
       <ChatComposer
         v-if="mayPrompt"
         :thread="thread"
