@@ -119,6 +119,11 @@ const (
 	AuditScopeChangePropose AuditAction = "scope_change.propose"
 	AuditScopeChangeDecide  AuditAction = "scope_change.decide"
 
+	AuditDeliveryRecord        AuditAction = "delivery.record"
+	AuditVerificationRecord    AuditAction = "verification.record"
+	AuditVerificationConfirm   AuditAction = "verification.confirm"
+	AuditVerificationReconfirm AuditAction = "verification.reconfirm"
+
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
 	AuditChatThreadDelete AuditAction = "chat_thread.delete"
@@ -168,6 +173,8 @@ const (
 	TargetBusinessRequirement = "business_requirement"
 	TargetAcceptanceReview    = "acceptance_review"
 	TargetScopeChange         = "scope_change"
+	TargetDeliveryUpdate      = "delivery_update"
+	TargetVerificationAttempt = "verification_attempt"
 
 	// TargetRunnerSettings has no ID: there is one set of them.
 	TargetRunnerSettings = "runner_settings"

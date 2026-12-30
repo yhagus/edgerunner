@@ -42,6 +42,7 @@ type Services struct {
 	QAFindings           *service.QAFindingService
 	BusinessRequirements *service.BusinessRequirementService
 	AcceptanceReviews    *service.AcceptanceReviewService
+	Verification         *service.VerificationService
 
 	Scenarios  *service.ScenarioService
 	RunPresets *service.RunPresetService

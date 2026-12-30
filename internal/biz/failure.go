@@ -293,6 +293,14 @@ const (
 	// ScopeChangeOutdated rejects a change that starts from an agreement that
 	// is no longer current.
 	ScopeChangeOutdated Failure = "SCOPE_CHANGE_OUTDATED"
+	// InvalidVerification rejects a value of a delivery update or Verification
+	// Attempt.
+	InvalidVerification Failure = "INVALID_VERIFICATION"
+	// VerificationOutdated rejects a record or confirmation made against a
+	// superseded agreement.
+	VerificationOutdated Failure = "VERIFICATION_OUTDATED"
+	// VerificationConfirmed rejects a second confirmation of an attempt.
+	VerificationConfirmed Failure = "VERIFICATION_CONFIRMED"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

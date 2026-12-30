@@ -108,6 +108,10 @@
       "name": "TrackedRepositoryService"
     },
     {
+      "name": "VerificationService",
+      "description": "VerificationService records delivery and criterion evidence of an\nAcceptance Review, without any Test Run, and derives each requirement's\noutcome. Nothing it records is ever changed or removed: a mistake is\ncorrected by a further record. Everything below another Project is\nNOT_FOUND.\n\nRecording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).\nVERIFICATION_OUTDATED answers an agreement_revision that is not the current\none, and the confirmation of a check of wording that a Scope Change has since\nrevised or removed.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -1972,6 +1976,51 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/delivery-updates": {
+      "post": {
+        "summary": "RecordDeliveryUpdate records how much of a requirement is available. It is\nindependent of verification.",
+        "operationId": "VerificationService_RecordDeliveryUpdate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeliveryUpdate"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/VerificationServiceRecordDeliveryUpdateBody"
+            }
+          }
+        ],
+        "tags": [
+          "VerificationService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/requirements": {
       "post": {
         "summary": "AddAcceptanceReviewRequirements copies requirements into a draft, from the\nlibrary or, with source_review_id, from what another review of the Project\nhas in scope. A requirement the draft has stays as it is. Only the scope is\ncopied, never a result.",
@@ -2145,6 +2194,227 @@
         ],
         "tags": [
           "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification": {
+      "get": {
+        "summary": "GetVerification returns the current position of a review with its whole\nhistory. For a draft it shows the scope and the prior evidence for it.",
+        "operationId": "VerificationService_GetVerification",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Verification"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts": {
+      "post": {
+        "summary": "RecordVerificationAttempt records one check of one criterion. It changes no\noutcome until ConfirmVerificationAttempts.",
+        "operationId": "VerificationService_RecordVerificationAttempt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1VerificationAttempt"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/VerificationServiceRecordVerificationAttemptBody"
+            }
+          }
+        ],
+        "tags": [
+          "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts/confirm": {
+      "post": {
+        "summary": "ConfirmVerificationAttempts confirms results as QA's, all or none.\nVERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete\ncheck has no result to confirm.",
+        "operationId": "VerificationService_ConfirmVerificationAttempts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmVerificationAttemptsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/VerificationServiceConfirmVerificationAttemptsBody"
+            }
+          }
+        ],
+        "tags": [
+          "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts/reconfirm": {
+      "post": {
+        "summary": "ReconfirmEvidence records that an earlier confirmed success still applies,\nas a new attempt that is confirmed at once. The source is one of the\nreusable prior_evidence of the criterion.",
+        "operationId": "VerificationService_ReconfirmEvidence",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1VerificationAttempt"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/VerificationServiceReconfirmEvidenceBody"
+            }
+          }
+        ],
+        "tags": [
+          "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts/{attemptId}/files/{fileId}": {
+      "get": {
+        "summary": "GetVerificationFile returns a supporting document or screenshot.",
+        "operationId": "VerificationService_GetVerificationFile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1VerificationFile"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "VerificationService"
         ]
       }
     },
@@ -8727,6 +8997,103 @@
         }
       }
     },
+    "VerificationServiceConfirmVerificationAttemptsBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "attemptIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "VerificationServiceReconfirmEvidenceBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "sourceAttemptId": {
+          "type": "string"
+        },
+        "observation": {
+          "type": "string",
+          "description": "Why the earlier evidence still applies."
+        }
+      }
+    },
+    "VerificationServiceRecordDeliveryUpdateBody": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "representative": {
+          "type": "string"
+        },
+        "reportedOn": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "VerificationServiceRecordVerificationAttemptBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "observer": {
+          "type": "string"
+        },
+        "observedOn": {
+          "type": "string"
+        },
+        "observation": {
+          "type": "string",
+          "description": "What was observed, the supporting evidence of the result."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1VerificationFileUpload"
+          },
+          "description": "Up to 5 images, PDFs or text files of 2 MiB together."
+        },
+        "correctsAttemptId": {
+          "type": "string",
+          "description": "An earlier attempt on the same criterion that was recorded wrongly. It\nstops counting once this one is confirmed."
+        }
+      }
+    },
     "protobufAny": {
       "type": "object",
       "properties": {
@@ -9717,6 +10084,18 @@
         }
       }
     },
+    "v1ConfirmVerificationAttemptsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1VerificationAttempt"
+          }
+        }
+      }
+    },
     "v1CreateArtifactLinkResponse": {
       "type": "object",
       "properties": {
@@ -9931,6 +10310,32 @@
         }
       }
     },
+    "v1CriterionVerification": {
+      "type": "object",
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "wordingRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "state": {
+          "type": "string",
+          "description": "met, failed, reverification_required, blocked, in_review or\nawaiting_verification."
+        },
+        "currentAttemptId": {
+          "type": "string",
+          "description": "The confirmed attempt that gives the state; empty for none."
+        }
+      }
+    },
     "v1DeleteAuthProfileResponse": {
       "type": "object"
     },
@@ -9984,6 +10389,42 @@
     },
     "v1DeleteUserResponse": {
       "type": "object"
+    },
+    "v1DeliveryUpdate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "awaiting_delivery, partially_delivered or delivered."
+        },
+        "representative": {
+          "type": "string",
+          "description": "The Delivery Representative who reported it."
+        },
+        "reportedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "note": {
+          "type": "string"
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1DueTimeResult": {
       "type": "object",
@@ -11281,6 +11722,21 @@
         }
       }
     },
+    "v1PriorEvidence": {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "$ref": "#/definitions/v1VerificationAttempt"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "reusable": {
+          "type": "boolean",
+          "description": "A success for the wording in scope, which ReconfirmEvidence accepts."
+        }
+      }
+    },
     "v1ProjectAccess": {
       "type": "object",
       "properties": {
@@ -11836,6 +12292,45 @@
         },
         "logoDataUrl": {
           "type": "string"
+        }
+      }
+    },
+    "v1RequirementVerification": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "description": "awaiting_delivery, partially_delivered or delivered."
+        },
+        "outcome": {
+          "type": "string",
+          "description": "changes_required, reverification_required, meets_expectations,\nunable_to_verify, in_review or awaiting_verification."
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CriterionVerification"
+          }
         }
       }
     },
@@ -13799,6 +14294,179 @@
         "active": {
           "type": "boolean",
           "description": "False after an administrator deactivated the account."
+        }
+      }
+    },
+    "v1Verification": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the agreement assessed; 0 for a draft."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementVerification"
+          },
+          "description": "The requirements in scope now, in its order."
+        },
+        "deliveryUpdates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeliveryUpdate"
+          },
+          "description": "Oldest first, including those of requirements no longer in scope."
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1VerificationAttempt"
+          },
+          "description": "Every attempt of the review, oldest first."
+        },
+        "priorEvidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PriorEvidence"
+          },
+          "description": "Confirmed attempts on the criteria in scope that do not count here: of\nother reviews, or of an earlier wording."
+        }
+      }
+    },
+    "v1VerificationAttempt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string",
+          "description": "The wording checked."
+        },
+        "wordingRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "description": "The Delivery Status of the requirement when the attempt was recorded."
+        },
+        "result": {
+          "type": "string",
+          "description": "met, failed, blocked or incomplete."
+        },
+        "observer": {
+          "type": "string",
+          "description": "Who checked."
+        },
+        "observedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "observation": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1VerificationFileInfo"
+          }
+        },
+        "correctsAttemptId": {
+          "type": "string",
+          "description": "The attempt that this one corrects; empty for none."
+        },
+        "sourceAttemptId": {
+          "type": "string",
+          "description": "The earlier attempt that this one reconfirms; empty for none."
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmation": {
+          "$ref": "#/definitions/v1VerificationConfirmation",
+          "description": "Null while the result is only proposed."
+        }
+      }
+    },
+    "v1VerificationConfirmation": {
+      "type": "object",
+      "properties": {
+        "confirmedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1VerificationFile": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mediaType": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "format": "byte"
+        }
+      }
+    },
+    "v1VerificationFileInfo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mediaType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "v1VerificationFileUpload": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "format": "byte"
         }
       }
     },
