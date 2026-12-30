@@ -285,6 +285,14 @@ const (
 	// AcceptanceReviewNotConfirmed stops changing a scope that is not agreed
 	// yet.
 	AcceptanceReviewNotConfirmed Failure = "ACCEPTANCE_REVIEW_NOT_CONFIRMED"
+	// InvalidAcceptanceImport rejects a value of a proposed or selected
+	// suggestion.
+	InvalidAcceptanceImport Failure = "INVALID_ACCEPTANCE_IMPORT"
+	// AcceptanceImportChanged rejects a decision on a suggestion that is decided
+	// already, or one that lost against a simultaneous decision.
+	AcceptanceImportChanged Failure = "ACCEPTANCE_IMPORT_CHANGED"
+	// AcceptanceImportFull stops the agent from proposing more in one turn.
+	AcceptanceImportFull Failure = "ACCEPTANCE_IMPORT_FULL"
 	// InvalidScopeChange rejects a value of a Scope Change.
 	InvalidScopeChange Failure = "INVALID_SCOPE_CHANGE"
 	// ScopeChangeDecided rejects a decision on, or replacement of, a Scope

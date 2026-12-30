@@ -112,6 +112,9 @@ const (
 	AuditBusinessRequirementCreate AuditAction = "business_requirement.create"
 	AuditBusinessRequirementUpdate AuditAction = "business_requirement.update"
 
+	AuditAcceptanceImportPropose AuditAction = "acceptance_import.propose"
+	AuditAcceptanceImportApply   AuditAction = "acceptance_import.apply"
+	AuditAcceptanceImportReject  AuditAction = "acceptance_import.reject"
 	AuditAcceptanceReviewCreate  AuditAction = "acceptance_review.create"
 	AuditAcceptanceReviewUpdate  AuditAction = "acceptance_review.update"
 	AuditAcceptanceReviewConfirm AuditAction = "acceptance_review.confirm"
@@ -173,6 +176,7 @@ const (
 
 	TargetBusinessArea        = "business_area"
 	TargetBusinessRequirement = "business_requirement"
+	TargetAcceptanceImport    = "acceptance_import"
 	TargetAcceptanceReview    = "acceptance_review"
 	TargetScopeChange         = "scope_change"
 	TargetDeliveryUpdate      = "delivery_update"

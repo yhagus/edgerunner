@@ -13,9 +13,13 @@ definePageMeta({
 })
 
 const projectId = useProject().value.id
+const { can } = useProjectPermissions()
 const sections = [
   { label: 'Reviews', icon: 'i-lucide-list-checks', to: reviewsLink(projectId) },
   { label: 'Requirement library', icon: 'i-lucide-library', to: requirementsLink(projectId) },
+  ...(can('user_acceptance:create')
+    ? [{ label: 'Suggestions', icon: 'i-lucide-sparkles', to: importsLink(projectId) }]
+    : []),
 ]
 </script>
 

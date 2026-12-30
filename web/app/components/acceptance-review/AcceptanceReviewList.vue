@@ -27,7 +27,8 @@ const columns: TableColumn<AcceptanceReviewSummary>[] = [
 
 <template>
   <div class="space-y-4">
-    <div class="flex justify-end">
+    <div class="flex flex-wrap justify-end gap-2">
+      <AcceptanceImportPrepareButton />
       <UButton
         v-if="can('user_acceptance:create')"
         label="New review"
