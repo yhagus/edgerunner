@@ -1,0 +1,158 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// BusinessRequirementService manages the library of Business Requirements of a
+// Project, grouped by Business Area, for User Acceptance. Everything below
+// another Project is NOT_FOUND.
+//
+// All texts come from users. They are plain text: escape them.
+service BusinessRequirementService {
+  // ListBusinessAreas returns the areas by name.
+  rpc ListBusinessAreas(ListBusinessAreasRequest) returns (ListBusinessAreasResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/business-areas"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // CreateBusinessArea answers BUSINESS_AREA_NAME_TAKEN for a name the Project
+  // has, ignoring case.
+  rpc CreateBusinessArea(CreateBusinessAreaRequest) returns (BusinessArea) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/business-areas" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+  rpc UpdateBusinessArea(UpdateBusinessAreaRequest) returns (BusinessArea) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/business-areas/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // ListBusinessRequirements returns requirements by Requirement Reference.
+  rpc ListBusinessRequirements(ListBusinessRequirementsRequest) returns (ListBusinessRequirementsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/business-requirements"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  rpc GetBusinessRequirement(GetBusinessRequirementRequest) returns (BusinessRequirement) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/business-requirements/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // CreateBusinessRequirement answers REQUIREMENT_REFERENCE_TAKEN for a
+  // reference the Project has, ignoring case.
+  rpc CreateBusinessRequirement(CreateBusinessRequirementRequest) returns (BusinessRequirement) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/business-requirements" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+  // UpdateBusinessRequirement changes the fields that are present. The
+  // Requirement Reference never changes.
+  rpc UpdateBusinessRequirement(UpdateBusinessRequirementRequest) returns (BusinessRequirement) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/business-requirements/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+}
+
+message BusinessArea {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// AcceptanceCriterion is an observable condition of a Business Requirement.
+message AcceptanceCriterion {
+  // Stays the same through edits. Empty in a request for a new criterion.
+  string id = 1;
+  string text = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+  // A requirement is met only when every mandatory criterion is.
+  bool mandatory = 3;
+}
+
+message BusinessRequirement {
+  string id = 1;
+  string project_id = 2;
+  string business_area_id = 3;
+  string business_area_name = 4;
+  // The permanent Requirement Reference, the client's or a generated one.
+  string reference = 5;
+  string title = 6;
+  // May be empty and have several lines.
+  string description = 7;
+  // essential, important or desirable.
+  string priority = 8;
+  // The Acceptance Criteria, in order.
+  repeated AcceptanceCriterion criteria = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message ListBusinessAreasRequest {
+  string project_id = 1;
+}
+
+message ListBusinessAreasResponse {
+  repeated BusinessArea items = 1;
+}
+
+message CreateBusinessAreaRequest {
+  string project_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+}
+
+message UpdateBusinessAreaRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+}
+
+message ListBusinessRequirementsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Filters. An empty one matches every requirement.
+  string business_area_id = 4 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+  string priority = 5 [(buf.validate.field).string = {in: ["", "essential", "important", "desirable"]}];
+  // A part of the Requirement Reference or title, ignoring case.
+  string search = 6 [(buf.validate.field).string.max_len = 200];
+}
+
+message ListBusinessRequirementsResponse {
+  repeated BusinessRequirement items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message GetBusinessRequirementRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateBusinessRequirementRequest {
+  string project_id = 1;
+  string business_area_id = 2 [(buf.validate.field).string.uuid = true];
+  // The client's reference. Empty generates one.
+  string reference = 3 [(buf.validate.field).string.max_len = 64];
+  string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string description = 5 [(buf.validate.field).string.max_len = 10000];
+  string priority = 6 [(buf.validate.field).string = {in: ["essential", "important", "desirable"]}];
+  repeated AcceptanceCriterion criteria = 7 [(buf.validate.field).repeated.max_items = 50];
+}
+
+message UpdateBusinessRequirementRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  optional string business_area_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string description = 5 [(buf.validate.field).string.max_len = 10000];
+  optional string priority = 6 [(buf.validate.field).string = {in: ["essential", "important", "desirable"]}];
+  // An array replaces all criteria. Those that keep their ID keep their
+  // identity.
+  AcceptanceCriteria criteria = 7;
+}
+
+message AcceptanceCriteria {
+  repeated AcceptanceCriterion values = 1 [(buf.validate.field).repeated.max_items = 50];
+}

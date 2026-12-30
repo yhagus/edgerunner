@@ -25,6 +25,7 @@ var readOnlyPermissions = []string{
 	"test_runs:read",
 	"browser_auth_states:read",
 	"qa_findings:read",
+	"user_acceptance:read",
 }
 
 // ownerPermissions manage a Project and the infrastructure it tests. A role
@@ -64,6 +65,8 @@ var engineeringPermissions = []string{
 	"interactive_takeover:claim",
 	"browser_auth_states:create", "browser_auth_states:delete",
 	"qa_findings:create", "qa_findings:update", "qa_findings:delete",
+	// user_acceptance:create and update cover the requirement library.
+	"user_acceptance:create", "user_acceptance:update",
 	"runner_settings:read",
 	// usage:read covers the turns of every user in the Projects that the holder
 	// may access, and the cost of a turn in its Chat Thread.
