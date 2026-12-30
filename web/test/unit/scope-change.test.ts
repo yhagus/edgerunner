@@ -9,6 +9,8 @@ import {
 import type { ProposalInput, ScopeChange } from '~/utils/scope-change'
 
 const invoices: ScopeRequirement = {
+  source: '',
+  basis: '',
   requirementId: 'r1',
   businessAreaId: 'a1',
   businessAreaName: 'Billing',

@@ -23,6 +23,7 @@ const exclusionsHeadingId = useId()
           <BusinessRequirementPriority :priority="requirement.priority" />
           <span class="wrap-anywhere">{{ requirement.businessAreaName }}</span>
         </p>
+        <BusinessRequirementOrigin :source="requirement.source" :basis="requirement.basis" />
       </header>
       <p v-if="requirement.description" class="wrap-anywhere whitespace-pre-wrap">
         {{ requirement.description }}

@@ -378,7 +378,7 @@ async function copyLink() {
           </p>
           <ul v-if="issues.length">
             <li v-for="issue in issues" :key="issue.section">
-              {{ issue.section }}:
+              {{ sensitiveSectionLabel(issue.section) }}:
               {{
                 issue.blocked
                   ? 'Remove sensitive text before review.'

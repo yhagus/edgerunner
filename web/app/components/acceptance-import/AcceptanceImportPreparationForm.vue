@@ -67,12 +67,12 @@ async function handleSubmit() {
     <RequestError v-if="loadError" title="The settings could not load" :error="loadError" />
     <UFormField
       label="Source material"
-      help="Up to 5 documents or CSV or TSV files, 2 MiB in all and 128 KiB of text."
+      help="Up to 5 PDF, DOCX, XLSX, CSV, TSV or text files, 2 MiB in all and 128 KiB of text."
     >
       <input
         type="file"
         multiple
-        accept=".md,.txt,.csv,.tsv,.pdf"
+        accept=".md,.txt,.csv,.tsv,.pdf,.docx,.xlsx"
         aria-label="Source material"
         class="block w-full text-sm"
         @change="handleFiles"

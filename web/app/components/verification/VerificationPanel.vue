@@ -5,7 +5,7 @@
  */
 const props = defineProps<{ reviewId: string; isConfirmed: boolean }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 const toast = useToast()
 const { projectId, readVerification, confirmAttempts } = useVerification()
 
@@ -17,7 +17,7 @@ const {
   readVerification(props.reviewId),
 )
 
-const canConfirm = computed(() => can('user_acceptance:update'))
+const canConfirm = computed(() => canEdit('user_acceptance:update'))
 const selected = ref<string[]>([])
 const isConfirmingSelected = ref(false)
 const isRejectingSelected = ref(false)

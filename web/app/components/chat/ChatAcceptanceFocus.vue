@@ -21,7 +21,11 @@ const focus = computed(() => view.value?.focus)
 
 const { readReview } = useAcceptanceReviews()
 // A completed review takes no more checks or coverage.
-const { data: focusedReview } = useAsyncData(
+const {
+  data: focusedReview,
+  error: focusedReviewError,
+  refresh: reloadFocusedReview,
+} = useAsyncData(
   `acceptance-focus-review-${projectId}-${props.threadId}`,
   async () => (focus.value ? readReview(focus.value.reviewId) : undefined),
   { watch: [focus] },
@@ -42,7 +46,11 @@ const checking = ref<CheckMode>()
  * check first asks which criteria the agent may check.
  */
 const guidedActions = computed(() =>
-  !isCompleted.value && can('chat_threads:prompt') && can('user_acceptance:create')
+  // An unread review may be completed.
+  focusedReview.value &&
+  !isCompleted.value &&
+  can('chat_threads:prompt') &&
+  can('user_acceptance:create')
     ? [
         {
           label: 'Assess coverage',
@@ -87,10 +95,12 @@ function addRequest(request: string) {
 </script>
 
 <template>
+  <!-- On a phone it gives its height to the conversation while the agent works. -->
   <section
     v-if="maySelect"
     aria-label="Acceptance focus"
     class="mx-auto w-full max-w-3xl shrink-0 space-y-2"
+    :class="{ 'max-sm:hidden': isBusy }"
   >
     <RequestError
       v-if="error"
@@ -98,7 +108,11 @@ function addRequest(request: string) {
       :error="error"
       @retry="refresh()"
     />
-    <div v-else-if="view" class="flex flex-wrap items-center gap-2">
+    <!-- One row on a phone, to leave the height to the conversation. -->
+    <div
+      v-else-if="view"
+      class="flex items-center gap-2 *:shrink-0 max-sm:overflow-x-auto sm:flex-wrap"
+    >
       <UButton
         :label="focus ? focus.reviewName : 'Select Acceptance Review'"
         :aria-label="focus ? `Change acceptance focus, ${focus.reviewName}` : undefined"
@@ -110,7 +124,7 @@ function addRequest(request: string) {
         @click="isSelecting = true"
       />
       <template v-if="focus">
-        <p class="min-w-0 text-xs wrap-anywhere text-muted">
+        <p class="min-w-0 text-xs text-muted max-sm:whitespace-nowrap sm:wrap-anywhere">
           Revision {{ focus.agreementRevision }} ·
           {{ focus.businessAreaName || 'All Business Areas' }}
           <template v-if="focus.testingFocus">· {{ focus.testingFocus }}</template>
@@ -146,6 +160,12 @@ function addRequest(request: string) {
         />
       </template>
     </div>
+    <RequestError
+      v-if="focusedReviewError"
+      title="The focused review could not load"
+      :error="focusedReviewError"
+      @retry="reloadFocusedReview()"
+    />
     <UAlert
       v-if="focus && !focus.businessAreaInScope"
       role="alert"

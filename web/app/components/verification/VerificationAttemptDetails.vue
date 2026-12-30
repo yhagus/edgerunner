@@ -1,7 +1,13 @@
 <script setup lang="ts">
 /** What one Verification Attempt observed, and who stands behind it. */
-defineProps<{ reviewId: string; attempt: VerificationAttempt }>()
+const props = defineProps<{ reviewId: string; attempt: VerificationAttempt }>()
 defineSlots<{ default?(): unknown }>()
+
+const provenance = computed(() => {
+  const { observer, observedOn, recordedBy, deliveryStatus, confirmation } = props.attempt
+  const recorded = `Checked by ${observer} on ${observedOn}, recorded by ${recordedBy.name}, while ${deliveryStatusLabel(deliveryStatus)}`
+  return confirmation ? `${recorded}, confirmed by ${confirmation.confirmedBy.name}` : recorded
+})
 </script>
 
 <template>
@@ -19,16 +25,10 @@ defineSlots<{ default?(): unknown }>()
       <slot />
     </p>
     <p class="wrap-anywhere whitespace-pre-wrap">{{ attempt.observation }}</p>
-    <p v-if="attempt.businessImpact" class="wrap-anywhere whitespace-pre-wrap">
-      Business impact: {{ attempt.businessImpact }}
+    <p v-if="attempt.businessImpact" class="wrap-anywhere">
+      Business impact: <span class="whitespace-pre-wrap">{{ attempt.businessImpact }}</span>
     </p>
-    <p class="wrap-anywhere text-muted">
-      Checked by {{ attempt.observer }} on {{ attempt.observedOn }}, recorded by
-      {{ attempt.recordedBy.name }}, while {{ deliveryStatusLabel(attempt.deliveryStatus) }}
-      <template v-if="attempt.confirmation">
-        , confirmed by {{ attempt.confirmation.confirmedBy.name }}
-      </template>
-    </p>
+    <p class="wrap-anywhere text-muted">{{ provenance }}</p>
     <p v-if="attempt.rejection" class="wrap-anywhere whitespace-pre-wrap">
       Rejected by {{ attempt.rejection.rejectedBy.name }}: {{ attempt.rejection.reason }}
     </p>

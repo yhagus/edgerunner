@@ -7,6 +7,8 @@ import {
 import type { BusinessRequirement } from '~/utils/business-requirement'
 
 const saved: BusinessRequirement = {
+  source: '',
+  basis: '',
   id: 'r1',
   projectId: 'p1',
   businessAreaId: 'a1',

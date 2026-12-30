@@ -50,13 +50,9 @@ const languageItems = Object.entries(reportLanguages).map(([value, { label }]) =
   value,
   label,
 }))
-const audienceItems = Object.entries(reportTemplates).map(([value, { label }]) => ({
-  value,
-  label,
-}))
 
 const canEdit = computed(() => can('user_acceptance:update'))
-const tab = ref(canEdit.value ? 'edit' : 'preview')
+const chosenTab = ref(canEdit.value ? 'edit' : 'preview')
 const tabs = computed(() => [
   ...(canEdit.value
     ? [
@@ -67,6 +63,12 @@ const tabs = computed(() => [
   { value: 'preview', slot: 'preview' as const, label: 'Preview' },
   ...(canEdit.value ? [{ value: 'issue', slot: 'issue' as const, label: 'Review and issue' }] : []),
 ])
+/** The preview, once the chosen tab is gone with the permission to edit. */
+const tab = computed({
+  get: () =>
+    tabs.value.some(({ value }) => value === chosenTab.value) ? chosenTab.value : 'preview',
+  set: (value) => (chosenTab.value = value),
+})
 const hasTextChanges = ref(false)
 const hasTranslationChanges = ref(false)
 const hasChanges = computed(() => hasTextChanges.value || hasTranslationChanges.value)
@@ -113,7 +115,7 @@ async function handleUse(view: { template?: string; language?: ReportLanguage },
           Nothing is published.
         </p>
         <ULink :to="editionsLink(projectId, draft.reviewId)" class="text-sm underline">
-          Issued editions of this review
+          Issued revisions of this review
         </ULink>
         <p v-if="draft.scheduledFor" class="text-sm text-muted">
           Prepared on schedule, due
@@ -149,7 +151,7 @@ async function handleUse(view: { template?: string; language?: ReportLanguage },
               :model-value="audience ?? draft.template"
               legend="Audience"
               orientation="horizontal"
-              :items="audienceItems"
+              :items="reportTemplateItems"
               @update:model-value="(template) => change({ template: String(template) })"
             />
             <URadioGroup

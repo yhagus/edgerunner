@@ -22,7 +22,7 @@ const headingId = useId()
         <tbody>
           <tr
             v-for="requirement in requirements"
-            :key="requirement.requirementId"
+            :key="`${requirement.requirementId}-${requirement.reviewId}`"
             class="border-b border-default"
           >
             <th scope="row" class="py-2 pr-4 font-normal wrap-anywhere">

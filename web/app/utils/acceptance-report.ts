@@ -35,6 +35,11 @@ export const reportTemplates = {
 
 export type ReportTemplate = keyof typeof reportTemplates
 
+export const reportTemplateItems = Object.entries(reportTemplates).map(([value, { label }]) => ({
+  value,
+  label,
+}))
+
 /** The texts QA writes, in the order a report reads them. */
 export const commentaryFields = [
   { key: 'summary', label: 'Summary' },
@@ -50,7 +55,7 @@ export const reportErrorMessages = {
   ACCEPTANCE_REVIEW_NOT_CONFIRMED: 'Confirm the Agreed Scope of the review first.',
   ACCEPTANCE_REPORT_CHANGED:
     'Somebody else changed this draft. Copy your text, then reload the page.',
-  ACCEPTANCE_REPORT_ISSUED: 'The latest edition already has this content.',
+  ACCEPTANCE_REPORT_ISSUED: 'The latest revision already has this content.',
 }
 
 export function isReportType(value: string): value is ReportType {

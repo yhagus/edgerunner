@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One issued edition, as its recipient reads it. */
+/** One issued revision, as its recipient reads it. */
 definePageMeta({ permission: 'user_acceptance:read' })
 
 const route = useRoute()
@@ -19,7 +19,7 @@ const {
   <div class="max-w-3xl space-y-6">
     <UButton
       :to="editionsLink(projectId)"
-      label="All editions"
+      label="All revisions"
       icon="i-lucide-arrow-left"
       color="neutral"
       variant="link"
@@ -28,11 +28,11 @@ const {
 
     <RequestError
       v-if="error"
-      title="The edition could not load"
+      title="The revision could not load"
       :error="error"
       @retry="refresh()"
     />
-    <div v-else-if="!edition" role="status" aria-label="Loading the edition">
+    <div v-else-if="!edition" role="status" aria-label="Loading the revision">
       <USkeleton class="h-64 w-full" />
     </div>
     <template v-else>

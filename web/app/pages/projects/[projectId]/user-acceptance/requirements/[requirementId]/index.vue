@@ -52,6 +52,7 @@ const {
             <BusinessRequirementPriority :priority="requirement.priority" />
             <span class="wrap-anywhere">{{ requirement.businessAreaName }}</span>
           </p>
+          <BusinessRequirementOrigin :source="requirement.source" :basis="requirement.basis" />
         </div>
         <UButton
           v-if="can('user_acceptance:update')"

@@ -19,7 +19,7 @@ watch(
   { immediate: true },
 )
 
-const { failure, saving, submit } = useSaveForm({ errorMessages: reportErrorMessages })
+const { failure, form, saving, submit } = useSaveForm({ errorMessages: reportErrorMessages })
 
 async function handleSubmit() {
   await submit(async () => {
@@ -46,10 +46,10 @@ function handleEvidence(id: string, isSelected: boolean) {
 </script>
 
 <template>
-  <form class="space-y-6" @submit.prevent="handleSubmit">
+  <UForm ref="form" :state="input" class="space-y-6" @submit="handleSubmit">
     <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
 
-    <UFormField label="Title">
+    <UFormField label="Title" name="title">
       <UInput
         v-model="input.title"
         required
@@ -60,7 +60,7 @@ function handleEvidence(id: string, isSelected: boolean) {
     </UFormField>
 
     <div v-for="{ key, label } in commentaryFields" :key="key" class="space-y-2">
-      <UFormField :label="label">
+      <UFormField :label="label" :name="`commentary.${key}`">
         <UTextarea
           v-model="input.commentary[key]"
           :maxlength="reportLimits.commentary"
@@ -105,5 +105,5 @@ function handleEvidence(id: string, isSelected: boolean) {
     </fieldset>
 
     <UButton type="submit" label="Save draft" :loading="saving" />
-  </form>
+  </UForm>
 </template>

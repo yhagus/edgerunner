@@ -103,15 +103,15 @@ describe('toggledMedia', () => {
 })
 
 describe('editionLabel', () => {
-  it('names an Acceptance Report edition by its permanent reference', () => {
+  it('names an Acceptance Report revision by its permanent reference', () => {
     expect(editionLabel({ type: 'acceptance', reference: 'AR-0001', number: 2 })).toBe(
-      'AR-0001, edition 2',
+      'AR-0001, revision 2',
     )
   })
 
-  it('names a Progress Report edition by its number', () => {
+  it('names a Progress Report revision by its number', () => {
     expect(editionLabel({ type: 'progress', reference: '', number: 1 })).toBe(
-      'Progress Report, edition 1',
+      'Progress Report, revision 1',
     )
   })
 })

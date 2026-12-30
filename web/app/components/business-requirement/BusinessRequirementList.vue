@@ -113,16 +113,24 @@ async function handleAreaSaved() {
             />
           </template>
           <template #reference-cell="{ row: { original: requirement } }">
-            <span class="font-mono">{{ requirement.reference }}</span>
+            <span class="block w-max max-w-48 font-mono wrap-anywhere whitespace-normal">
+              {{ requirement.reference }}
+            </span>
           </template>
           <template #title-cell="{ row: { original: requirement } }">
             <ULink
               :to="requirementLink(projectId, requirement.id)"
-              class="font-medium wrap-anywhere text-highlighted hover:underline"
+              class="block min-w-40 font-medium wrap-anywhere text-highlighted hover:underline"
             >
               {{ requirement.title }}
             </ULink>
+            <BusinessRequirementOrigin :source="requirement.source" :basis="requirement.basis" />
             <p class="wrap-anywhere text-muted md:hidden">{{ requirement.businessAreaName }}</p>
+          </template>
+          <template #businessAreaName-cell="{ row: { original: requirement } }">
+            <p class="min-w-32 wrap-break-word whitespace-normal">
+              {{ requirement.businessAreaName }}
+            </p>
           </template>
           <template #priority-cell="{ row: { original: requirement } }">
             <BusinessRequirementPriority :priority="requirement.priority" />

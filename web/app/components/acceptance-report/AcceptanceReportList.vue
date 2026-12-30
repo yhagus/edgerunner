@@ -7,7 +7,6 @@ const pageSize = 20
 const route = useRoute()
 const { can } = useProjectPermissions()
 const { listReports, projectId } = useAcceptanceReports()
-const { listReviews } = useAcceptanceReviews()
 
 const page = computed(() => queryPage(route.query))
 const reviewId = computed(() => queryText(route.query.reviewId))
@@ -17,11 +16,9 @@ const { data, error, status, refresh } = useAsyncData(
   { watch: [page, reviewId] },
 )
 // Names the review of each draft, which the list of drafts does not carry.
-const { data: reviews } = useAsyncData(`report-review-names-${projectId}`, () =>
-  listReviews({ page: 1, limit: 100 }),
-)
+const { reviews } = useReviewChoices('report-review-names')
 const reviewName = (id: string) =>
-  reviews.value?.items.find((review) => review.id === id)?.name ?? 'Open review'
+  reviews.value?.find((review) => review.id === id)?.name ?? 'Open review'
 
 const columns: TableColumn<AcceptanceReport>[] = [
   { accessorKey: 'title', header: 'Report', meta: { class: { td: 'w-full whitespace-normal' } } },
@@ -39,7 +36,7 @@ const columns: TableColumn<AcceptanceReport>[] = [
       <p class="text-sm text-muted">Private drafts. Nothing here is published or shared.</p>
       <div class="flex flex-wrap gap-2">
         <UButton
-          label="Issued editions"
+          label="Issued revisions"
           icon="i-lucide-file-check"
           color="neutral"
           variant="outline"
@@ -100,7 +97,7 @@ const columns: TableColumn<AcceptanceReport>[] = [
         <template #title-cell="{ row: { original: report } }">
           <ULink
             :to="reportLink(projectId, report.id)"
-            class="font-medium wrap-anywhere text-highlighted hover:underline"
+            class="block min-w-48 font-medium wrap-anywhere text-highlighted hover:underline"
           >
             {{ report.title }}
           </ULink>

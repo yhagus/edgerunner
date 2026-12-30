@@ -14,6 +14,8 @@ const invoices = {
   businessAreaName: 'Billing',
   reference: 'FIN-7',
   title: 'Issue invoices',
+  source: '',
+  basis: '',
   description: '',
   priority: 'essential',
   criteria: [{ id: 'c1', text: 'An invoice is emailed', mandatory: true, wordingRevision: 0 }],

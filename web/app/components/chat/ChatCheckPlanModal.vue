@@ -18,6 +18,18 @@ const {
 } = useAsyncData(`check-plan-${projectId}-${props.threadId}-${props.mode}`, () =>
   readCheckPlan(props.focus.reviewId, props.mode, props.focus.businessAreaId),
 )
+const delivery = computed(() => {
+  if (!plan.value) return ''
+  const { reviewName, releaseVersion, phase, agreementRevision } = plan.value
+  return [
+    `Delivery under evaluation: ${reviewName}`,
+    releaseVersion && `Version ${releaseVersion}`,
+    phase,
+    `Revision ${agreementRevision}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+})
 const selected = ref<string[]>([])
 watch(
   plan,
@@ -75,12 +87,7 @@ async function handleAuthorize() {
         />
         <p v-else-if="!plan" role="status">Loading the checks…</p>
         <template v-else>
-          <p class="text-sm wrap-anywhere text-muted">
-            Delivery under evaluation: {{ plan.reviewName }}
-            <template v-if="plan.releaseVersion">· Version {{ plan.releaseVersion }}</template>
-            <template v-if="plan.phase">· {{ plan.phase }}</template>
-            · Revision {{ plan.agreementRevision }}
-          </p>
+          <p class="text-sm wrap-anywhere text-muted">{{ delivery }}</p>
           <p v-if="plan.checks.length === 0" class="text-sm">{{ checkModes[mode].empty }}</p>
           <ul v-else aria-label="Checks to run" class="space-y-3">
             <li

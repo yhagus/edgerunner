@@ -9,7 +9,7 @@ const hasChanges = defineModel<boolean>('hasChanges', { required: true })
 
 const toast = useToast()
 const { updateReport } = useAcceptanceReports()
-const { failure, saving, submit } = useSaveForm({ errorMessages: reportErrorMessages })
+const { failure, form, saving, submit } = useSaveForm({ errorMessages: reportErrorMessages })
 
 // Only what the user typed or read is kept, so that what others save shows.
 const input = reactive<TranslationInput>({ edits: {}, readTexts: {} })
@@ -53,7 +53,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <form class="space-y-6" @submit.prevent="handleSubmit">
+  <UForm ref="form" :state="input" class="space-y-6" @submit="handleSubmit">
     <p class="text-sm text-muted">
       The texts of this draft in {{ languageName }}. References, names, figures and decisions are
       the same in every language.
@@ -96,5 +96,5 @@ async function handleSubmit() {
 
     <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
     <UButton type="submit" label="Save translations" :loading="saving" :disabled="!patch" />
-  </form>
+  </UForm>
 </template>

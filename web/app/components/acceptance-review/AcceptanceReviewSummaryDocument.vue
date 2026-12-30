@@ -6,6 +6,17 @@ const review = computed(() => props.summary.review)
 const outsideScope = computed(() => attemptsOutsideScope(props.summary.verification))
 const commitmentsHeadingId = useId()
 
+const delivery = computed(() => {
+  const { releaseVersion, phase } = review.value
+  return [
+    `Delivery Order ${deliveryText(review.value)}`,
+    releaseVersion && `version ${releaseVersion}`,
+    phase && `phase ${phase}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+})
+
 /** A summary offers no action that would confirm a result. */
 const confirmNothing = async () => {}
 </script>
@@ -25,11 +36,7 @@ const confirmNothing = async () => {}
       <p v-else class="text-sm text-muted">
         As it stands now. It is frozen when the review is completed.
       </p>
-      <p class="text-sm wrap-anywhere">
-        Delivery Order {{ deliveryText(review) }}
-        <template v-if="review.releaseVersion">, version {{ review.releaseVersion }}</template>
-        <template v-if="review.phase">, phase {{ review.phase }}</template>
-      </p>
+      <p class="text-sm wrap-anywhere">{{ delivery }}</p>
     </header>
 
     <section :aria-labelledby="commitmentsHeadingId" class="space-y-3">

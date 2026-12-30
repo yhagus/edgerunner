@@ -76,5 +76,5 @@ export function editionLabel({
   reference,
   number,
 }: Pick<ReportEdition, 'type' | 'reference' | 'number'>): string {
-  return `${reference || reportTypeLabel(type)}, edition ${number}`
+  return `${reference || reportTypeLabel(type)}, revision ${number}`
 }
