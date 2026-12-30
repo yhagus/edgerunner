@@ -82,6 +82,10 @@ func (s *ReportService) UpdateReport(ctx context.Context, in *v1.UpdateReportReq
 	if in.Evidence != nil {
 		patch.EvidenceIDs = &in.Evidence.Ids
 	}
+	if in.Media != nil {
+		patch.Media = new(mediaSelection(in.Media))
+	}
+	patch.ReviewedMediaIDs = in.ReviewedMediaIds
 	r, err := s.Reports.Update(ctx, in.ProjectId, in.Id, patch)
 	if err != nil {
 		return nil, err
@@ -101,7 +105,7 @@ func reportHeader(r biz.AcceptanceReport) *v1.AcceptanceReport {
 	}
 	return &v1.AcceptanceReport{ScheduleId: r.ScheduleID, ScheduledFor: scheduledFor, Id: r.ID, ReviewId: r.ReviewID, Type: string(r.Type), Template: string(r.Template),
 		Title: r.Title, Commentary: commentaryView(r.Commentary), Suggestions: commentaryView(r.Suggestions),
-		EvidenceIds: r.EvidenceIDs, Version: int32(r.Version), PreviousReportId: r.PreviousID,
+		EvidenceIds: r.EvidenceIDs, Media: reportMediaViews(r.Media), Version: int32(r.Version), PreviousReportId: r.PreviousID,
 		Language: string(r.Language), EffectiveAt: timestamppb.New(r.EffectiveAt), CreatedBy: userRef(r.CreatedBy),
 		CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
 }

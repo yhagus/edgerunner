@@ -19,6 +19,7 @@ type acceptanceReport struct {
 	Commentary, Suggestions   biz.ReportCommentary `gorm:"serializer:json"`
 	EvidenceIDs, CandidateIDs []string             `gorm:"serializer:json"`
 	Snapshot                  string
+	Media                     []biz.ReportMedia `gorm:"serializer:json"`
 	Language                  biz.ReportLanguage
 	Translations              []biz.ReportTranslation `gorm:"serializer:json"`
 	PreviousReportID          *string
@@ -38,7 +39,7 @@ func (row acceptanceReport) report() biz.AcceptanceReport {
 	}
 	return biz.AcceptanceReport{ScheduleID: value(row.ScheduleID), ScheduledFor: scheduledFor, ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, Type: row.Type,
 		Template: row.Template, Title: row.Title, Commentary: row.Commentary, Suggestions: row.Suggestions,
-		EvidenceIDs: row.EvidenceIDs, CandidateIDs: row.CandidateIDs, Snapshot: []byte(row.Snapshot),
+		EvidenceIDs: row.EvidenceIDs, CandidateIDs: row.CandidateIDs, Snapshot: []byte(row.Snapshot), Media: row.Media,
 		Language: row.Language, Translations: row.Translations,
 		PreviousID: value(row.PreviousReportID), EffectiveAt: row.EffectiveAt, Version: row.Version,
 		CreatedBy: biz.UserRef{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
@@ -48,7 +49,7 @@ func (row acceptanceReport) report() biz.AcceptanceReport {
 func (s *Store) InsertAcceptanceReport(ctx context.Context, r biz.AcceptanceReport) error {
 	row := acceptanceReport{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID,
 		Type: r.Type, Template: r.Template, Title: r.Title, Commentary: r.Commentary, Suggestions: r.Suggestions,
-		EvidenceIDs: r.EvidenceIDs, CandidateIDs: r.CandidateIDs, Snapshot: string(r.Snapshot),
+		EvidenceIDs: r.EvidenceIDs, CandidateIDs: r.CandidateIDs, Snapshot: string(r.Snapshot), Media: r.Media,
 		Language: r.Language, Translations: r.Translations,
 		PreviousReportID: optional(r.PreviousID), EffectiveAt: r.EffectiveAt, Version: r.Version,
 		CreatedBy: optional(r.CreatedBy.ID), CreatedByName: r.CreatedBy.Name, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
@@ -123,8 +124,8 @@ func (s *Store) AcceptanceReports(ctx context.Context, projectID, reviewID strin
 func (s *Store) UpdateAcceptanceReport(ctx context.Context, r biz.AcceptanceReport) (bool, error) {
 	result := s.db.WithContext(ctx).Model(&acceptanceReport{}).
 		Where("project_id = ? AND id = ? AND version = ?", r.ProjectID, r.ID, r.Version).
-		Select("Title", "Template", "Commentary", "EvidenceIDs", "Language", "Translations", "Version", "UpdatedAt").
-		Updates(&acceptanceReport{Title: r.Title, Template: r.Template, Commentary: r.Commentary, EvidenceIDs: r.EvidenceIDs,
+		Select("Title", "Template", "Commentary", "EvidenceIDs", "Media", "Language", "Translations", "Version", "UpdatedAt").
+		Updates(&acceptanceReport{Title: r.Title, Template: r.Template, Commentary: r.Commentary, EvidenceIDs: r.EvidenceIDs, Media: r.Media,
 			Language: r.Language, Translations: r.Translations, Version: r.Version + 1, UpdatedAt: r.UpdatedAt})
 	return result.RowsAffected == 1, result.Error
 }

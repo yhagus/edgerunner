@@ -301,6 +301,9 @@ const (
 	// AcceptanceReportChanged rejects an edit that starts from an outdated
 	// report draft.
 	AcceptanceReportChanged Failure = "ACCEPTANCE_REPORT_CHANGED"
+	// AcceptanceReportIssued rejects an edition with the content of the latest
+	// one.
+	AcceptanceReportIssued Failure = "ACCEPTANCE_REPORT_ISSUED"
 	// InvalidAcceptanceImport rejects a value of a proposed or selected
 	// suggestion.
 	InvalidAcceptanceImport Failure = "INVALID_ACCEPTANCE_IMPORT"

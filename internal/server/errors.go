@@ -71,7 +71,7 @@ func describe(err error) problem {
 		biz.AcceptanceReviewChanged, biz.AcceptanceReviewConfirmed,
 		biz.AcceptanceReviewNotConfirmed, biz.AcceptanceReviewCompleted, biz.AcceptanceReviewNotCompleted, biz.ScopeChangeDecided, biz.ScopeChangeOutdated,
 		biz.VerificationOutdated, biz.VerificationConfirmed, biz.VerificationRejected, biz.DeliveryPlanChanged,
-		biz.AcceptanceReportChanged, biz.AcceptanceImportChanged, biz.ResponsibilityAssigned, biz.DecisionOutdated, biz.CoverageOutdated,
+		biz.AcceptanceReportChanged, biz.AcceptanceReportIssued, biz.AcceptanceImportChanged, biz.ResponsibilityAssigned, biz.DecisionOutdated, biz.CoverageOutdated,
 		biz.ChatThreadBusy, biz.ChatThreadIdle,
 		biz.TestRunNotLive, biz.TakeoverHeld, biz.TakeoverLost, biz.BrowserNotOpen,
 		biz.BrowserAuthStateLabelTaken, biz.BrowserAuthStateEmpty, biz.BrowserAuthStateTooLarge:

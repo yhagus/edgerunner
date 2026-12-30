@@ -74,8 +74,15 @@
       "description": "AcceptanceImportService reviews the suggestions that the agent extracted from\ndocuments and spreadsheets for User Acceptance. The agent records them with\nthe tool propose_acceptance_requirements in a Chat Thread, to which the\nsource material is attached. An import holds what one turn proposed. Only the\nuser who sent that prompt can see or decide it; for everybody else it is\nNOT_FOUND. Nothing in an import is part of the library or of a review until\nit is applied.\n\nAll texts come from users or the agent. They are plain text: escape them."
     },
     {
+      "name": "ProjectService"
+    },
+    {
+      "name": "TestRunService",
+      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:\n    {reason, user: {id, name}} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
+    },
+    {
       "name": "AcceptanceReportService",
-      "description": "AcceptanceReportService prepares Progress Reports and Acceptance Reports of\nan Acceptance Review as private drafts of the Project: nothing here publishes\nor shares them. A draft keeps the official figures it was prepared with;\nthey cannot be edited, and no template changes them. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users or the agent. They are plain text: escape them."
+      "description": "AcceptanceReportService prepares Progress Reports and Acceptance Reports of\nan Acceptance Review as private drafts of the Project, and issues reviewed\nnumbered editions of them. Nothing here publishes or shares either: every\nroute needs a signed-in user of the Project. A draft keeps the official figures it was prepared with;\nthey cannot be edited, and no template changes them. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users or the agent. They are plain text: escape them."
     },
     {
       "name": "BrowserAuthStateService",
@@ -98,9 +105,6 @@
       "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count. Only\nthe Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and\ngoes on watching.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
     },
     {
-      "name": "ProjectService"
-    },
-    {
       "name": "ProjectMemberService",
       "description": "ProjectMemberService shares a Project with individual users. Being a member\nnever adds to what the role of a user permits."
     },
@@ -111,10 +115,6 @@
     {
       "name": "QaAssetService",
       "description": "QaAssetService reads and edits the QA Asset files of a Project. Every\nchange is a commit in the Project's internal Git repository, attributed to\nthe caller.\n\nReads work as in RepositoryExplorerService. ref is a commit SHA, for looking\nat the past; empty means the latest commit."
-    },
-    {
-      "name": "TestRunService",
-      "description": "TestRunService launches Playwright against a Target Environment, without an\nagent, and serves what came out of it. Everything below another Project is\nNOT_FOUND.\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/events streams the progress\nas server-sent events, outside Protobuf. Its events only preview what this\nservice returns:\n\n  waiting_for_runner {since}: as many runners as allowed are busy\n  run_started {startedAt}\n  tests_found {total}\n  test_started {id, title, file, line, attempt}\n  test_finished {id, title, file, line, attempt, status, final, durationMs,\n    error, counts}, where counts has the fields of TestRunCounts\n  log {lines: [{text, stderr}], skipped}, where skipped counts the lines\n    left out of the stream; the Test Artifact run.log has them. A secret that\n    became known later, such as what a person typed, is hidden there but not\n    in the events before\n  preview {state}, where state is that of TestRunView.preview\n  takeover {holder: {user: {id, name}, claimedAt} or null, automation, ended:\n    {reason, user: {id, name}} or null}, as in TakeoverView\n  artifacts_saving {}\n  run_finished {status, failure, counts, durationMs, finishedAt}, the last\n  reset {}: events are missing, load the run again\n\nGET /api/v1/projects/{projectId}/test-runs/{id}/preview is a WebSocket with\nthe screen of a run whose preview is starting or live, for noVNC. See \"Live\npreview\" in the README."
     },
     {
       "name": "QaFindingService",
@@ -2037,6 +2037,138 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-report-editions": {
+      "get": {
+        "summary": "ListReportEditions returns the editions of a Project or of one review,\nwithout content, the latest issued first.",
+        "operationId": "AcceptanceReportService_ListReportEditions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportEditionsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "description": "Empty for all reviews.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-report-editions/{id}": {
+      "get": {
+        "operationId": "AcceptanceReportService_GetReportEdition",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportEdition"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-report-editions/{id}/media/{mediaId}": {
+      "get": {
+        "summary": "GetReportEditionMedia returns the copy that the edition keeps.",
+        "operationId": "AcceptanceReportService_GetReportEditionMedia",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportMediaContent"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "description": "The draft or the edition.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reports": {
       "get": {
         "summary": "ListReports returns the drafts of a Project or of one review, the latest\neffective date first.",
@@ -2138,7 +2270,7 @@
         ]
       },
       "patch": {
-        "summary": "UpdateReport changes the texts, template, language, translations and\nselected evidence of a draft.\nACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.",
+        "summary": "UpdateReport changes the texts, template, language, translations, selected\nevidence and media of a draft.\nACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.",
         "operationId": "AcceptanceReportService_UpdateReport",
         "responses": {
           "200": {
@@ -2174,6 +2306,132 @@
             "schema": {
               "$ref": "#/definitions/AcceptanceReportServiceUpdateReportBody"
             }
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reports/{id}/editions": {
+      "post": {
+        "summary": "IssueReportEdition keeps the previewed content of a draft as an edition\nthat never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest\nthat is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content\nthat the latest edition already has; VALIDATION_FAILED, naming media,\ntranslations, text or acknowledged_warnings, content that is not ready.",
+        "operationId": "AcceptanceReportService_IssueReportEdition",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportEdition"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReportServiceIssueReportEditionBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reports/{id}/media/{mediaId}": {
+      "get": {
+        "summary": "GetReportMedia returns a selected screenshot with its masks burnt in, or a\nselected recording. NOT_FOUND also answers media that is no longer\navailable. A screenshot or recording of a Test Run also needs\ntest_runs:read.",
+        "operationId": "AcceptanceReportService_GetReportMedia",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportMediaContent"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "description": "The draft or the edition.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reports/{id}/preview": {
+      "get": {
+        "summary": "PreviewReport returns the edition that issuing the draft now would make,\nand what still keeps it from being issued. Issuing needs its digest.",
+        "operationId": "AcceptanceReportService_PreviewReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportPreview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
           }
         ],
         "tags": [
@@ -9744,6 +10002,32 @@
         }
       }
     },
+    "AcceptanceReportServiceIssueReportEditionBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "The user has read the previewed content and evidence."
+        },
+        "acknowledgedWarnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The sections of the warnings that the user has reviewed."
+        }
+      }
+    },
     "AcceptanceReportServicePrepareReportBody": {
       "type": "object",
       "properties": {
@@ -9797,6 +10081,17 @@
         },
         "translations": {
           "$ref": "#/definitions/v1ReportTranslationPatch"
+        },
+        "media": {
+          "$ref": "#/definitions/v1ReportMediaSelection",
+          "description": "Replaces the selected media. An item that stays as it was keeps its review."
+        },
+        "reviewedMediaIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Media of the selection, as the other fields leave it, that the user has\nreviewed."
         }
       },
       "description": "UpdateReportRequest changes the fields that are present."
@@ -11798,6 +12093,14 @@
         "publication": {
           "$ref": "#/definitions/v1ReportPublication",
           "description": "Whether this view can be published. Absent in lists."
+        },
+        "media": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportMedia"
+          },
+          "description": "The screenshots and recordings selected from the shown evidence."
         },
         "scheduleId": {
           "type": "string",
@@ -14718,6 +15021,30 @@
         }
       }
     },
+    "v1ListReportEditionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportEdition"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListReportSchedulesResponse": {
       "type": "object",
       "properties": {
@@ -16765,6 +17092,110 @@
         }
       }
     },
+    "v1ReportEdition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "reportId": {
+          "type": "string",
+          "description": "The draft it was issued from."
+        },
+        "type": {
+          "type": "string",
+          "description": "progress or acceptance."
+        },
+        "reference": {
+          "type": "string",
+          "description": "The permanent reference of the Acceptance Report of the review, such as\nAR-0001; empty for a progress report."
+        },
+        "number": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counts the editions under the reference, or of a progress report draft."
+        },
+        "title": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "issuedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "content": {
+          "$ref": "#/definitions/v1ReportEditionContent",
+          "description": "Absent in lists."
+        },
+        "media": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportEditionMedia"
+          }
+        }
+      }
+    },
+    "v1ReportEditionContent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "commentary": {
+          "$ref": "#/definitions/v1ReportCommentary"
+        },
+        "content": {
+          "$ref": "#/definitions/v1ReportContent"
+        },
+        "omittedSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "ReportEditionContent is what a recipient of an edition reads, in its\nlanguage and template."
+    },
+    "v1ReportEditionMedia": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "evidenceId": {
+          "type": "string",
+          "description": "The entry of content.evidence."
+        },
+        "kind": {
+          "type": "string",
+          "description": "screenshot or video."
+        }
+      }
+    },
     "v1ReportEvidence": {
       "type": "object",
       "properties": {
@@ -16808,6 +17239,104 @@
         }
       }
     },
+    "v1ReportMedia": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The supporting file of a Verification Attempt, or the Test Artifact it\ncites."
+        },
+        "evidenceId": {
+          "type": "string",
+          "description": "The Verification Attempt, one of evidence_ids."
+        },
+        "kind": {
+          "type": "string",
+          "description": "screenshot or video."
+        },
+        "masks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScreenshotMask"
+          },
+          "description": "Black rectangles of a screenshot, in its pixels."
+        },
+        "reviewedBy": {
+          "$ref": "#/definitions/v1UserRef",
+          "description": "null until a user confirms that the whole of it, as masked, holds no\ncredentials, confidential information or unintended personal data. A\nchange of the masks or of the selection clears it."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "ReportMedia is a screenshot or recording of the evidence selected for a draft."
+    },
+    "v1ReportMediaCandidate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "evidenceId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "The file name, which no edition shows."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "false for what has expired or was deleted."
+        }
+      }
+    },
+    "v1ReportMediaContent": {
+      "type": "object",
+      "properties": {
+        "contentType": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "format": "byte"
+        }
+      }
+    },
+    "v1ReportMediaItem": {
+      "type": "object",
+      "properties": {
+        "evidenceId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "masks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScreenshotMask"
+          }
+        }
+      }
+    },
+    "v1ReportMediaSelection": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportMediaItem"
+          }
+        }
+      }
+    },
     "v1ReportPosition": {
       "type": "object",
       "properties": {
@@ -16823,6 +17352,71 @@
         },
         "readiness": {
           "$ref": "#/definitions/v1Readiness"
+        }
+      }
+    },
+    "v1ReportPreview": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "$ref": "#/definitions/v1ReportEditionContent"
+        },
+        "media": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportEditionMedia"
+          }
+        },
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What IssueReportEdition takes."
+        },
+        "digest": {
+          "type": "string"
+        },
+        "mediaCandidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportMediaCandidate"
+          },
+          "description": "What the evidence in the draft can show, for the editor only."
+        },
+        "textIssues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportTextIssue"
+          },
+          "description": "Texts that must be corrected (blocked) or acknowledged before issuing."
+        },
+        "unavailableMedia": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportEditionMedia"
+          },
+          "description": "Selected media that is no longer available: replace or omit it."
+        },
+        "unreviewedMediaIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Selected media that no one has reviewed as it is now."
+        },
+        "pendingTranslationIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Machine translations that no one has reviewed, as ReportTranslation.id."
+        },
+        "ready": {
+          "type": "boolean",
+          "description": "Nothing but unacknowledged warnings keeps it from being issued."
         }
       }
     },
@@ -16941,6 +17535,19 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1ReportTextIssue": {
+      "type": "object",
+      "properties": {
+        "section": {
+          "type": "string",
+          "description": "Where the text is, such as title or content.evidence[0].observation."
+        },
+        "blocked": {
+          "type": "boolean",
+          "description": "A known secret, credential or URL. Others are possible personal data."
         }
       }
     },

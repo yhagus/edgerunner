@@ -18,14 +18,37 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationAcceptanceReportServiceGetReport = "/api.project.v1.AcceptanceReportService/GetReport"
+const OperationAcceptanceReportServiceGetReportEdition = "/api.project.v1.AcceptanceReportService/GetReportEdition"
+const OperationAcceptanceReportServiceGetReportEditionMedia = "/api.project.v1.AcceptanceReportService/GetReportEditionMedia"
+const OperationAcceptanceReportServiceGetReportMedia = "/api.project.v1.AcceptanceReportService/GetReportMedia"
+const OperationAcceptanceReportServiceIssueReportEdition = "/api.project.v1.AcceptanceReportService/IssueReportEdition"
+const OperationAcceptanceReportServiceListReportEditions = "/api.project.v1.AcceptanceReportService/ListReportEditions"
 const OperationAcceptanceReportServiceListReports = "/api.project.v1.AcceptanceReportService/ListReports"
 const OperationAcceptanceReportServicePrepareReport = "/api.project.v1.AcceptanceReportService/PrepareReport"
+const OperationAcceptanceReportServicePreviewReport = "/api.project.v1.AcceptanceReportService/PreviewReport"
 const OperationAcceptanceReportServiceUpdateReport = "/api.project.v1.AcceptanceReportService/UpdateReport"
 
 type AcceptanceReportServiceHTTPServer interface {
 	// GetReport GetReport returns a draft, with the given template or language instead of
 	// its own when one is named.
 	GetReport(context.Context, *GetReportRequest) (*AcceptanceReport, error)
+	GetReportEdition(context.Context, *GetReportEditionRequest) (*ReportEdition, error)
+	// GetReportEditionMedia GetReportEditionMedia returns the copy that the edition keeps.
+	GetReportEditionMedia(context.Context, *GetReportMediaRequest) (*ReportMediaContent, error)
+	// GetReportMedia GetReportMedia returns a selected screenshot with its masks burnt in, or a
+	// selected recording. NOT_FOUND also answers media that is no longer
+	// available. A screenshot or recording of a Test Run also needs
+	// test_runs:read.
+	GetReportMedia(context.Context, *GetReportMediaRequest) (*ReportMediaContent, error)
+	// IssueReportEdition IssueReportEdition keeps the previewed content of a draft as an edition
+	// that never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest
+	// that is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content
+	// that the latest edition already has; VALIDATION_FAILED, naming media,
+	// translations, text or acknowledged_warnings, content that is not ready.
+	IssueReportEdition(context.Context, *IssueReportEditionRequest) (*ReportEdition, error)
+	// ListReportEditions ListReportEditions returns the editions of a Project or of one review,
+	// without content, the latest issued first.
+	ListReportEditions(context.Context, *ListReportEditionsRequest) (*ListReportEditionsResponse, error)
 	// ListReports ListReports returns the drafts of a Project or of one review, the latest
 	// effective date first.
 	ListReports(context.Context, *ListReportsRequest) (*ListReportsResponse, error)
@@ -34,8 +57,11 @@ type AcceptanceReportServiceHTTPServer interface {
 	// VALIDATION_FAILED answers an at that is in the future or before the Agreed
 	// Scope, and a since_report_id that is not an earlier report of the review.
 	PrepareReport(context.Context, *PrepareReportRequest) (*AcceptanceReport, error)
-	// UpdateReport UpdateReport changes the texts, template, language, translations and
-	// selected evidence of a draft.
+	// PreviewReport PreviewReport returns the edition that issuing the draft now would make,
+	// and what still keeps it from being issued. Issuing needs its digest.
+	PreviewReport(context.Context, *PreviewReportRequest) (*ReportPreview, error)
+	// UpdateReport UpdateReport changes the texts, template, language, translations, selected
+	// evidence and media of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(context.Context, *UpdateReportRequest) (*AcceptanceReport, error)
 }
@@ -46,6 +72,12 @@ func RegisterAcceptanceReportServiceHTTPServer(s *http.Server, srv AcceptanceRep
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reports", _AcceptanceReportService_ListReports0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reports/{id}", _AcceptanceReportService_GetReport0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/acceptance-reports/{id}", _AcceptanceReportService_UpdateReport0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reports/{id}/preview", _AcceptanceReportService_PreviewReport0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reports/{id}/media/{media_id}", _AcceptanceReportService_GetReportMedia0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reports/{id}/editions", _AcceptanceReportService_IssueReportEdition0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-report-editions", _AcceptanceReportService_ListReportEditions0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-report-editions/{id}", _AcceptanceReportService_GetReportEdition0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-report-editions/{id}/media/{media_id}", _AcceptanceReportService_GetReportEditionMedia0_HTTP_Handler(srv))
 }
 
 func _AcceptanceReportService_PrepareReport0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
@@ -136,10 +168,159 @@ func _AcceptanceReportService_UpdateReport0_HTTP_Handler(srv AcceptanceReportSer
 	}
 }
 
+func _AcceptanceReportService_PreviewReport0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PreviewReportRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReportServicePreviewReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PreviewReport(ctx, req.(*PreviewReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportPreview)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReportService_GetReportMedia0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetReportMediaRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReportServiceGetReportMedia)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetReportMedia(ctx, req.(*GetReportMediaRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportMediaContent)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReportService_IssueReportEdition0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in IssueReportEditionRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReportServiceIssueReportEdition)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.IssueReportEdition(ctx, req.(*IssueReportEditionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportEdition)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReportService_ListReportEditions0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListReportEditionsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReportServiceListReportEditions)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListReportEditions(ctx, req.(*ListReportEditionsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListReportEditionsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReportService_GetReportEdition0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetReportEditionRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReportServiceGetReportEdition)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetReportEdition(ctx, req.(*GetReportEditionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportEdition)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReportService_GetReportEditionMedia0_HTTP_Handler(srv AcceptanceReportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetReportMediaRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReportServiceGetReportEditionMedia)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetReportEditionMedia(ctx, req.(*GetReportMediaRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportMediaContent)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AcceptanceReportServiceHTTPClient interface {
 	// GetReport GetReport returns a draft, with the given template or language instead of
 	// its own when one is named.
 	GetReport(ctx context.Context, req *GetReportRequest, opts ...http.CallOption) (rsp *AcceptanceReport, err error)
+	GetReportEdition(ctx context.Context, req *GetReportEditionRequest, opts ...http.CallOption) (rsp *ReportEdition, err error)
+	// GetReportEditionMedia GetReportEditionMedia returns the copy that the edition keeps.
+	GetReportEditionMedia(ctx context.Context, req *GetReportMediaRequest, opts ...http.CallOption) (rsp *ReportMediaContent, err error)
+	// GetReportMedia GetReportMedia returns a selected screenshot with its masks burnt in, or a
+	// selected recording. NOT_FOUND also answers media that is no longer
+	// available. A screenshot or recording of a Test Run also needs
+	// test_runs:read.
+	GetReportMedia(ctx context.Context, req *GetReportMediaRequest, opts ...http.CallOption) (rsp *ReportMediaContent, err error)
+	// IssueReportEdition IssueReportEdition keeps the previewed content of a draft as an edition
+	// that never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest
+	// that is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content
+	// that the latest edition already has; VALIDATION_FAILED, naming media,
+	// translations, text or acknowledged_warnings, content that is not ready.
+	IssueReportEdition(ctx context.Context, req *IssueReportEditionRequest, opts ...http.CallOption) (rsp *ReportEdition, err error)
+	// ListReportEditions ListReportEditions returns the editions of a Project or of one review,
+	// without content, the latest issued first.
+	ListReportEditions(ctx context.Context, req *ListReportEditionsRequest, opts ...http.CallOption) (rsp *ListReportEditionsResponse, err error)
 	// ListReports ListReports returns the drafts of a Project or of one review, the latest
 	// effective date first.
 	ListReports(ctx context.Context, req *ListReportsRequest, opts ...http.CallOption) (rsp *ListReportsResponse, err error)
@@ -148,8 +329,11 @@ type AcceptanceReportServiceHTTPClient interface {
 	// VALIDATION_FAILED answers an at that is in the future or before the Agreed
 	// Scope, and a since_report_id that is not an earlier report of the review.
 	PrepareReport(ctx context.Context, req *PrepareReportRequest, opts ...http.CallOption) (rsp *AcceptanceReport, err error)
-	// UpdateReport UpdateReport changes the texts, template, language, translations and
-	// selected evidence of a draft.
+	// PreviewReport PreviewReport returns the edition that issuing the draft now would make,
+	// and what still keeps it from being issued. Issuing needs its digest.
+	PreviewReport(ctx context.Context, req *PreviewReportRequest, opts ...http.CallOption) (rsp *ReportPreview, err error)
+	// UpdateReport UpdateReport changes the texts, template, language, translations, selected
+	// evidence and media of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(ctx context.Context, req *UpdateReportRequest, opts ...http.CallOption) (rsp *AcceptanceReport, err error)
 }
@@ -171,6 +355,99 @@ func (c *AcceptanceReportServiceHTTPClientImpl) GetReport(ctx context.Context, i
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationAcceptanceReportServiceGetReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AcceptanceReportServiceHTTPClientImpl) GetReportEdition(ctx context.Context, in *GetReportEditionRequest, opts ...http.CallOption) (*ReportEdition, error) {
+	var out ReportEdition
+	pattern := "/api/v1/projects/{project_id}/acceptance-report-editions/{id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReportServiceGetReportEdition),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetReportEditionMedia GetReportEditionMedia returns the copy that the edition keeps.
+func (c *AcceptanceReportServiceHTTPClientImpl) GetReportEditionMedia(ctx context.Context, in *GetReportMediaRequest, opts ...http.CallOption) (*ReportMediaContent, error) {
+	var out ReportMediaContent
+	pattern := "/api/v1/projects/{project_id}/acceptance-report-editions/{id}/media/{media_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReportServiceGetReportEditionMedia),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetReportMedia GetReportMedia returns a selected screenshot with its masks burnt in, or a
+// selected recording. NOT_FOUND also answers media that is no longer
+// available. A screenshot or recording of a Test Run also needs
+// test_runs:read.
+func (c *AcceptanceReportServiceHTTPClientImpl) GetReportMedia(ctx context.Context, in *GetReportMediaRequest, opts ...http.CallOption) (*ReportMediaContent, error) {
+	var out ReportMediaContent
+	pattern := "/api/v1/projects/{project_id}/acceptance-reports/{id}/media/{media_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReportServiceGetReportMedia),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// IssueReportEdition IssueReportEdition keeps the previewed content of a draft as an edition
+// that never changes. ACCEPTANCE_REPORT_CHANGED answers a version or digest
+// that is no longer that of the preview; ACCEPTANCE_REPORT_ISSUED content
+// that the latest edition already has; VALIDATION_FAILED, naming media,
+// translations, text or acknowledged_warnings, content that is not ready.
+func (c *AcceptanceReportServiceHTTPClientImpl) IssueReportEdition(ctx context.Context, in *IssueReportEditionRequest, opts ...http.CallOption) (*ReportEdition, error) {
+	var out ReportEdition
+	pattern := "/api/v1/projects/{project_id}/acceptance-reports/{id}/editions"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAcceptanceReportServiceIssueReportEdition),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListReportEditions ListReportEditions returns the editions of a Project or of one review,
+// without content, the latest issued first.
+func (c *AcceptanceReportServiceHTTPClientImpl) ListReportEditions(ctx context.Context, in *ListReportEditionsRequest, opts ...http.CallOption) (*ListReportEditionsResponse, error) {
+	var out ListReportEditionsResponse
+	pattern := "/api/v1/projects/{project_id}/acceptance-report-editions"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReportServiceListReportEditions),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -219,8 +496,26 @@ func (c *AcceptanceReportServiceHTTPClientImpl) PrepareReport(ctx context.Contex
 	return &out, nil
 }
 
-// UpdateReport UpdateReport changes the texts, template, language, translations and
-// selected evidence of a draft.
+// PreviewReport PreviewReport returns the edition that issuing the draft now would make,
+// and what still keeps it from being issued. Issuing needs its digest.
+func (c *AcceptanceReportServiceHTTPClientImpl) PreviewReport(ctx context.Context, in *PreviewReportRequest, opts ...http.CallOption) (*ReportPreview, error) {
+	var out ReportPreview
+	pattern := "/api/v1/projects/{project_id}/acceptance-reports/{id}/preview"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReportServicePreviewReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateReport UpdateReport changes the texts, template, language, translations, selected
+// evidence and media of a draft.
 // ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 func (c *AcceptanceReportServiceHTTPClientImpl) UpdateReport(ctx context.Context, in *UpdateReportRequest, opts ...http.CallOption) (*AcceptanceReport, error) {
 	var out AcceptanceReport

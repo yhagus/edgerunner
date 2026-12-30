@@ -5,9 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"image"
-	"image/draw"
 	_ "image/jpeg"
-	"image/png"
 	"io"
 	"slices"
 
@@ -97,32 +95,14 @@ func redactScreenshot(ctx context.Context, store *biz.ArtifactStore, a biz.Artif
 		return nil, biz.DraftChanged
 	}
 	defer file.Close()
-	config, _, err := image.DecodeConfig(file)
-	if err != nil || int64(config.Width)*int64(config.Height) > 24000000 || len(masks) > 100 {
-		return nil, biz.DraftChanged
-	}
-	if _, err = file.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-	src, _, err := image.Decode(file)
-	if err != nil {
-		return nil, biz.DraftChanged
-	}
-	dst := image.NewRGBA(src.Bounds())
-	draw.Draw(dst, dst.Bounds(), src, image.Point{}, draw.Src)
-	for _, m := range masks {
-		if m == nil || m.Width <= 0 || m.Height <= 0 {
+	rectangles := make([]image.Rectangle, len(masks))
+	for i, m := range masks {
+		if m.GetWidth() <= 0 || m.GetHeight() <= 0 {
 			return nil, biz.DraftChanged
 		}
-		r := image.Rect(int(m.X), int(m.Y), int(m.X)+int(m.Width), int(m.Y)+int(m.Height))
-		if !r.In(dst.Bounds()) {
-			return nil, biz.DraftChanged
-		}
-		draw.Draw(dst, r, image.Black, image.Point{}, draw.Src)
+		rectangles[i] = image.Rect(int(m.X), int(m.Y), int(m.X)+int(m.Width), int(m.Y)+int(m.Height))
 	}
-	var buf bytes.Buffer
-	err = png.Encode(&buf, dst)
-	return buf.Bytes(), err
+	return biz.MaskImage(file, rectangles)
 }
 
 func readScreenshot(ctx context.Context, store *biz.ArtifactStore, g biz.Gallery, in *v1.GetSharedTestRunReportRequest) ([]byte, error) {
