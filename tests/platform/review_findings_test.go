@@ -58,3 +58,25 @@ func verificationFailures(t *testing.T, c checkout) []failureHistory {
 	c.srv.Do(t, "GET", c.path("/verification"), c.by.AccessToken, nil).Want(t, 200, &v)
 	return v.Failures
 }
+
+func TestProgressAgreesThatVerificationHasStarted(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	c := newCheckout(t, srv, qa, "started", true)
+	code := func(query url.Values) string {
+		t.Helper()
+		var got progress
+		srv.Do(t, "GET", c.path("/progress")+"?"+query.Encode(), qa.AccessToken, nil).Want(t, 200, &got)
+		return got.Readiness.Reasons[0].Code
+	}
+
+	a := c.record(0, "met", nil)
+	if got, want := code(nil), c.outcome(); got != "in_review" || want != "in_review" {
+		t.Errorf("recorded: progress %q, verification %q, want in_review", got, want)
+	}
+	c.reject("Wrong account", a.ID).Want(t, 200, nil)
+	if got, want := code(nil), c.outcome(); got != "awaiting_verification" || want != "awaiting_verification" {
+		t.Errorf("rejected: progress %q, verification %q, want awaiting_verification", got, want)
+	}
+}

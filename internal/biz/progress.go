@@ -386,7 +386,9 @@ type event struct {
 
 // replay goes through the records until at in the order they took effect: an
 // agreement and a confirmation when confirmed, the others when recorded.
-// Records of the same instant make one Measurement.
+// Records of the same instant make one Measurement. A check that is recorded or
+// refused moves no measure and causes none, but says whether verification has
+// started, as startsVerification does.
 func replay(agreements []AcceptanceAgreement, records verificationRecords, at time.Time) ([]Measurement, position) {
 	var now position
 	var known verificationRecords
@@ -404,6 +406,17 @@ func replay(agreements []AcceptanceAgreement, records verificationRecords, at ti
 			func() { known.deliveryUpdates = append(known.deliveryUpdates, u) }})
 	}
 	for _, a := range records.attempts {
+		proposed := a
+		proposed.Confirmation, proposed.Rejection = nil, nil
+		if startsVerification(proposed) {
+			events = append(events, event{a.RecordedAt, MeasurementCause{},
+				func() { known.attempts = append(known.attempts, proposed) }})
+			if a.Rejection != nil {
+				events = append(events, event{a.Rejection.At, MeasurementCause{}, func() {
+					known.attempts = slices.DeleteFunc(known.attempts, func(o VerificationAttempt) bool { return o.ID == a.ID })
+				}})
+			}
+		}
 		if a.Confirmation == nil {
 			continue
 		}
@@ -425,6 +438,9 @@ func replay(agreements []AcceptanceAgreement, records verificationRecords, at ti
 		for ; i < len(events) && events[i].at.Equal(m.At); i++ {
 			e := events[i]
 			e.apply()
+			if e.cause.Kind == "" {
+				continue
+			}
 			m.Causes = append(m.Causes, e.cause)
 			agreed = agreed || e.cause.RequirementID == ""
 			if e.cause.Kind != CauseDeliveryUpdate {
