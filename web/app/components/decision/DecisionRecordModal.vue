@@ -6,6 +6,8 @@ const props = defineProps<{
   reviewId: string
   agreementRevision: number
   assignment: ResponsibilityAssignment
+  /** Decisions of completed reviews that this one may supersede. */
+  supersedable: { value: string; label: string }[]
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
@@ -24,7 +26,13 @@ const input = reactive({
   decidedOn: today(),
   evidence: '',
   conditions: [blankCondition()],
+  supersedesDecisionId: noSupersession,
+  reason: '',
 })
+const supersedesItems = [
+  { value: noSupersession, label: 'No earlier decision' },
+  ...props.supersedable,
+]
 const outcomeItems = Object.entries(decisionOutcomes).map(([value, { label }]) => ({
   value,
   label,
@@ -40,6 +48,7 @@ async function handleSubmit({ data }: FormSubmitEvent<AcceptanceDecisionOutput>)
     try {
       await recordDecision(props.reviewId, {
         ...data,
+        ...supersessionBody(data),
         // The API gives each condition its ID.
         conditions:
           data.outcome === 'accepted_with_conditions'
@@ -83,6 +92,21 @@ async function handleSubmit({ data }: FormSubmitEvent<AcceptanceDecisionOutput>)
         </UFormField>
         <UFormField label="Evidence" name="evidence" help="Such as an email or meeting minutes.">
           <UTextarea v-model="input.evidence" autoresize :rows="2" :maxrows="8" class="w-full" />
+        </UFormField>
+        <UFormField
+          v-if="supersedable.length > 0"
+          label="Supersedes"
+          name="supersedesDecisionId"
+          help="An earlier acceptance stays as it was recorded."
+        >
+          <USelect v-model="input.supersedesDecisionId" :items="supersedesItems" class="w-full" />
+        </UFormField>
+        <UFormField
+          v-if="input.supersedesDecisionId !== noSupersession"
+          label="Reason"
+          name="reason"
+        >
+          <UTextarea v-model="input.reason" autoresize :rows="2" :maxrows="8" class="w-full" />
         </UFormField>
         <template v-if="input.outcome === 'accepted_with_conditions'">
           <fieldset

@@ -3,7 +3,7 @@
 const props = defineProps<{ reviewId: string; change: ScopeChange; number: number }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 const { projectId } = useScopeChanges()
 
 const isDeciding = ref(false)
@@ -55,13 +55,13 @@ const isPending = computed(() => props.change.status === 'pending')
     </dl>
     <div v-if="isPending" class="flex flex-wrap gap-2">
       <UButton
-        v-if="can('user_acceptance:update')"
+        v-if="canEdit('user_acceptance:update')"
         label="Record decision"
         icon="i-lucide-gavel"
         @click="isDeciding = true"
       />
       <UButton
-        v-if="can('user_acceptance:create')"
+        v-if="canEdit('user_acceptance:create')"
         :to="{
           path: `${reviewLink(projectId, reviewId)}/changes/new`,
           query: { supersedes: change.id },

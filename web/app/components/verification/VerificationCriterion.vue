@@ -16,7 +16,7 @@ const props = defineProps<{
 const selected = defineModel<string[]>('selected', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 const toast = useToast()
 
 const headingId = useId()
@@ -73,7 +73,7 @@ async function handleConfirm(attemptId: string) {
       </div>
       <div v-if="isConfirmed" class="flex flex-wrap gap-2">
         <UButton
-          v-if="hasVerdict && can('user_acceptance:update')"
+          v-if="hasVerdict && canEdit('user_acceptance:update')"
           label="Require Reverification"
           icon="i-lucide-shield-question"
           color="neutral"
@@ -82,7 +82,7 @@ async function handleConfirm(attemptId: string) {
           @click="isRequiringReverification = true"
         />
         <UButton
-          v-if="can('user_acceptance:create')"
+          v-if="canEdit('user_acceptance:create')"
           label="Record check"
           icon="i-lucide-clipboard-check"
           color="neutral"
@@ -125,7 +125,7 @@ async function handleConfirm(attemptId: string) {
           />
         </VerificationAttemptDetails>
         <div v-if="isConfirmed" class="flex flex-wrap items-center gap-2">
-          <template v-if="attempt.canConfirm && can('user_acceptance:update')">
+          <template v-if="attempt.canConfirm && canEdit('user_acceptance:update')">
             <UCheckbox
               :model-value="selected.includes(attempt.id)"
               :aria-label="`Select check ${index + 1} of ${criterion.text}`"
@@ -140,7 +140,7 @@ async function handleConfirm(attemptId: string) {
             />
           </template>
           <UButton
-            v-if="attempt.canReject && can('user_acceptance:update')"
+            v-if="attempt.canReject && canEdit('user_acceptance:update')"
             label="Reject"
             icon="i-lucide-ban"
             color="neutral"
@@ -149,7 +149,7 @@ async function handleConfirm(attemptId: string) {
             @click="rejectingId = attempt.id"
           />
           <UButton
-            v-if="can('user_acceptance:create')"
+            v-if="canEdit('user_acceptance:create')"
             label="Correct"
             icon="i-lucide-pencil"
             color="neutral"
@@ -175,7 +175,7 @@ async function handleConfirm(attemptId: string) {
             :attempt="evidence.attempt"
           />
           <UButton
-            v-if="isConfirmed && evidence.canReconfirm && can('user_acceptance:update')"
+            v-if="isConfirmed && evidence.canReconfirm && canEdit('user_acceptance:update')"
             label="Reconfirm"
             icon="i-lucide-rotate-ccw"
             size="sm"

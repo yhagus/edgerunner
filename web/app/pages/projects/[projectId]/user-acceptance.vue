@@ -18,6 +18,7 @@ const sections = [
   { label: 'Overview', icon: 'i-lucide-chart-column', to: overviewLink(projectId) },
   { label: 'Reviews', icon: 'i-lucide-list-checks', to: reviewsLink(projectId) },
   { label: 'Requirement library', icon: 'i-lucide-library', to: requirementsLink(projectId) },
+  { label: 'Commitments', icon: 'i-lucide-handshake', to: commitmentsLink(projectId) },
   ...(can('user_acceptance:create')
     ? [{ label: 'Suggestions', icon: 'i-lucide-sparkles', to: importsLink(projectId) }]
     : []),

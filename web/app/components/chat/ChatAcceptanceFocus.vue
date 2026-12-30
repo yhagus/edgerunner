@@ -19,6 +19,15 @@ const {
 )
 const focus = computed(() => view.value?.focus)
 
+const { readReview } = useAcceptanceReviews()
+// A completed review takes no more checks or coverage.
+const { data: focusedReview } = useAsyncData(
+  `acceptance-focus-review-${projectId}-${props.threadId}`,
+  async () => (focus.value ? readReview(focus.value.reviewId) : undefined),
+  { watch: [focus] },
+)
+const isCompleted = computed(() => Boolean(focusedReview.value?.completedAt))
+
 // The agreement may have changed while the agent worked.
 watch(
   () => props.isBusy,
@@ -33,7 +42,7 @@ const checking = ref<CheckMode>()
  * check first asks which criteria the agent may check.
  */
 const guidedActions = computed(() =>
-  can('chat_threads:prompt') && can('user_acceptance:create')
+  !isCompleted.value && can('chat_threads:prompt') && can('user_acceptance:create')
     ? [
         {
           label: 'Assess coverage',
@@ -116,6 +125,9 @@ function addRequest(request: string) {
       description="Select another Business Area."
     />
 
+    <p v-if="isCompleted" class="text-xs text-muted">
+      This review is completed. Select a Follow-up Review to check again.
+    </p>
     <p v-if="focus && focus.checkCriterionIds.length > 0" class="text-xs text-muted">
       Criteria the agent may check: {{ focus.checkCriterionIds.length }}
     </p>

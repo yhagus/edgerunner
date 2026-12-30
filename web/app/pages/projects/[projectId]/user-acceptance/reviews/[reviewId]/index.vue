@@ -24,10 +24,14 @@ const pendingCount = computed(
   () => scopeChanges.value?.filter(({ status }) => status === 'pending').length ?? 0,
 )
 const isConfirmed = computed(() => review.value?.status === 'confirmed')
+const isCompleted = computed(() => Boolean(review.value?.completedAt))
+provideReviewReadOnly(isCompleted)
 
 const toast = useToast()
 const isAdding = ref(false)
 const isConfirming = ref(false)
+const isCompleting = ref(false)
+const { completeReview } = useAcceptanceCompletion()
 const canChangeDraft = computed(
   () => review.value?.status === 'draft' && can('user_acceptance:update'),
 )
@@ -74,6 +78,18 @@ async function handleConfirm() {
   }
   toast.add({ title: 'Confirmed the Agreed Scope', color: 'success' })
 }
+
+async function handleComplete() {
+  if (!review.value) return
+  try {
+    await completeReview(reviewId, review.value.agreementRevision)
+  } catch (failure) {
+    await refresh()
+    throw failure
+  }
+  toast.add({ title: 'Completed the review', color: 'success' })
+  await navigateTo(summaryLink(projectId, reviewId))
+}
 </script>
 
 <template>
@@ -107,16 +123,37 @@ async function handleConfirm() {
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0 space-y-1">
             <h2 class="text-lg font-semibold wrap-anywhere text-highlighted">{{ review.name }}</h2>
-            <AcceptanceReviewStatus :status="review.status" />
+            <AcceptanceReviewStatus :status="review.status" :completed-at="review.completedAt" />
           </div>
-          <UButton
-            v-if="isConfirmed && can('user_acceptance:create')"
-            :to="`${reviewLink(projectId, review.id)}/changes/new`"
-            label="Propose change"
-            icon="i-lucide-git-pull-request-arrow"
-            color="neutral"
-            variant="outline"
-          />
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              :to="summaryLink(projectId, review.id)"
+              label="Summary"
+              icon="i-lucide-file-text"
+              color="neutral"
+              variant="outline"
+            />
+            <UButton
+              v-if="isConfirmed && !isCompleted && can('user_acceptance:create')"
+              :to="`${reviewLink(projectId, review.id)}/changes/new`"
+              label="Propose change"
+              icon="i-lucide-git-pull-request-arrow"
+              color="neutral"
+              variant="outline"
+            />
+            <UButton
+              v-if="isConfirmed && !isCompleted && can('user_acceptance:update')"
+              label="Complete review"
+              icon="i-lucide-lock"
+              @click="isCompleting = true"
+            />
+            <UButton
+              v-if="isCompleted && can('user_acceptance:create')"
+              :to="`${reviewLink(projectId, review.id)}/follow-up`"
+              label="Start Follow-up Review"
+              icon="i-lucide-git-branch-plus"
+            />
+          </div>
           <div v-if="canChangeDraft" class="flex flex-wrap gap-2">
             <UButton
               label="Add requirements"
@@ -155,6 +192,16 @@ async function handleConfirm() {
           </div>
         </dl>
       </header>
+
+      <UAlert
+        v-if="review.completedAt"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-lock"
+        title="This review is completed"
+        description="Its records cannot be changed. Investigate a later issue in a Follow-up Review."
+      />
+      <DecisionPriorAcceptance v-if="review.followUpOfReviewId" :review-id="review.id" />
 
       <UTabs v-model="tab" :items="tabs" variant="link" color="neutral" :ui="{ content: 'pt-4' }">
         <template #scope>
@@ -216,6 +263,17 @@ async function handleConfirm() {
           />
         </template>
       </UTabs>
+
+      <ConfirmModal
+        v-if="isConfirmed && !isCompleted"
+        v-model:open="isCompleting"
+        title="Complete the review?"
+        description="The agreement, checks, figures, decisions and summary are frozen. This cannot be undone."
+        confirm-label="Complete review"
+        confirm-color="primary"
+        :error-messages="completionErrorMessages"
+        :action="handleComplete"
+      />
 
       <template v-if="canChangeDraft">
         <AcceptanceReviewAddModal

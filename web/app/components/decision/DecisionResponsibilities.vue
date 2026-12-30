@@ -4,7 +4,7 @@ const props = defineProps<{ review: AcceptanceReview; record: Decisions }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const toast = useToast()
-const { can, askOwner } = useProjectPermissions()
+const { canEdit, askOwner, isReadOnly } = useReviewEditing()
 const { revokeResponsibility } = useDecisions()
 
 const headingId = useId()
@@ -12,7 +12,7 @@ const isAssigning = ref(false)
 const deciding = shallowRef<ResponsibilityAssignment>()
 const revoking = shallowRef<ResponsibilityAssignment>()
 const canRecord = computed(
-  () => props.review.status === 'confirmed' && can('user_acceptance:create'),
+  () => props.review.status === 'confirmed' && canEdit('user_acceptance:create'),
 )
 
 function currentDecision({ currentDecisionId }: ResponsibilityAssignment) {
@@ -32,7 +32,7 @@ async function handleRevoke() {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 :id="headingId" class="font-semibold text-highlighted">Responsibilities</h3>
       <UButton
-        v-if="can('user_acceptance:assign')"
+        v-if="canEdit('user_acceptance:assign')"
         label="Assign responsibility"
         icon="i-lucide-user-plus"
         color="neutral"
@@ -44,7 +44,7 @@ async function handleRevoke() {
     <p class="text-sm text-muted">
       For people who take part outside Edgerunner. Naming them gives them no access to the Project.
     </p>
-    <p v-if="!can('user_acceptance:assign')" class="text-sm text-muted">
+    <p v-if="!isReadOnly && !canEdit('user_acceptance:assign')" class="text-sm text-muted">
       {{ askOwner('assign responsibilities') }}
     </p>
     <p v-if="review.status !== 'confirmed'" class="text-sm text-muted">
@@ -88,7 +88,7 @@ async function handleRevoke() {
             @click="deciding = assignment"
           />
           <UButton
-            v-if="can('user_acceptance:assign') && !assignment.revokedAt"
+            v-if="canEdit('user_acceptance:assign') && !assignment.revokedAt"
             label="Revoke"
             :aria-label="`Revoke ${assignment.participant}, ${areaLabel(assignment)}`"
             color="error"
@@ -112,6 +112,7 @@ async function handleRevoke() {
       :review-id="review.id"
       :agreement-revision="record.agreementRevision"
       :assignment="deciding"
+      :supersedable="supersedableDecisions(record.prior, deciding)"
       @update:open="deciding = undefined"
       @changed="emit('changed')"
     />
