@@ -249,6 +249,9 @@ type Progress struct {
 	// History has a Measurement per agreement and per change of a measure,
 	// oldest first.
 	History []Measurement
+	// Failures and Regressions are those known at EffectiveAt.
+	Failures    []FailureHistory
+	Regressions RegressionSummary
 }
 
 // ProgressRepo reads the records that progress derives from and stores
@@ -259,6 +262,7 @@ type ProgressRepo interface {
 	Reverifications(ctx context.Context, projectID, reviewID string) ([]Reverification, error)
 	// ReadinessRecommendations returns those of a review, oldest first.
 	ReadinessRecommendations(ctx context.Context, projectID, reviewID string) ([]ReadinessRecommendation, error)
+	DeliveryHistory
 	// InsertReadinessRecommendation stores r. It returns VerificationOutdated,
 	// and stores nothing, when the review's agreement is not at
 	// r.AgreementRevision any more.
@@ -284,13 +288,15 @@ func (uc ProgressUsecase) Progress(ctx context.Context, projectID, reviewID, at 
 		}
 		effective = parsed
 	}
-	if _, err := uc.Reviews.AcceptanceReview(ctx, projectID, reviewID); err != nil {
+	review, err := uc.Reviews.AcceptanceReview(ctx, projectID, reviewID)
+	if err != nil {
 		return Progress{}, err
 	}
-	return uc.progressAt(ctx, projectID, reviewID, effective)
+	return uc.progressAt(ctx, review, effective)
 }
 
-func (uc ProgressUsecase) progressAt(ctx context.Context, projectID, reviewID string, at time.Time) (Progress, error) {
+func (uc ProgressUsecase) progressAt(ctx context.Context, review AcceptanceReview, at time.Time) (Progress, error) {
+	projectID, reviewID := review.ProjectID, review.ID
 	agreements, err := uc.Reviews.AcceptanceAgreements(ctx, projectID, reviewID)
 	if err != nil {
 		return Progress{}, err
@@ -310,10 +316,19 @@ func (uc ProgressUsecase) progressAt(ctx context.Context, projectID, reviewID st
 		return Progress{}, err
 	}
 
+	earlier, err := uc.Repo.EarlierDeliveries(ctx, projectID, reviewID)
+	if err != nil {
+		return Progress{}, err
+	}
+	current := DeliveryRecord{ReviewID: reviewID, ReviewName: review.Name, Order: review.Order, Agreements: agreements,
+		Attempts: records.attempts}
+
 	history, last := replay(agreements, records, at)
 	p := Progress{ReviewID: reviewID, EffectiveAt: at, AgreementRevision: last.agreement.Revision, History: history,
 		Overall: MeasureProgress(last.requirements), Readiness: assessReadiness(last.requirements)}
 	p.Areas, p.Priorities = breakDown(last.requirements)
+	p.Failures = traceFailures(last.requirements, asOf(append(earlier, current), at))
+	p.Regressions = summarizeRegressions(p.Failures)
 	for _, r := range recommendations {
 		if !r.RecordedAt.After(at) {
 			r.Outdated = last.verdictsChangedAt.After(r.RecordedAt)
@@ -491,7 +506,7 @@ func (uc ProgressUsecase) Recommend(ctx context.Context, r ReadinessRecommendati
 		}
 	}
 	r.NextActions, r.RecordedAt = actions, databaseNow()
-	current, err := uc.progressAt(ctx, r.ProjectID, r.ReviewID, r.RecordedAt)
+	current, err := uc.progressAt(ctx, review, r.RecordedAt)
 	if err != nil {
 		return ReadinessRecommendation{}, err
 	}

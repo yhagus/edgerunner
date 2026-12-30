@@ -45,6 +45,7 @@ func (s *VerificationService) GetVerification(ctx context.Context, in *v1.GetVer
 		out.PriorEvidence = append(out.PriorEvidence, &v1.PriorEvidence{Attempt: attemptView(e.Attempt), ReviewName: e.ReviewName,
 			Reusable: e.Reusable})
 	}
+	out.Failures = failureViews(v.Failures)
 	return out, nil
 }
 
@@ -66,7 +67,7 @@ func (s *VerificationService) RecordVerificationAttempt(ctx context.Context, in 
 	a, err := s.Verification.Record(ctx, biz.VerificationAttempt{ProjectID: in.ProjectId, ReviewID: in.Id,
 		RequirementID: in.RequirementId, CriterionID: in.CriterionId, AgreementRevision: int(in.AgreementRevision),
 		Result: biz.VerificationResult(in.Result), Observer: in.Observer, Observation: in.Observation, Files: files,
-		CorrectsID: in.CorrectsAttemptId, RecordedBy: Current(ctx).Profile.Ref()}, in.ObservedOn)
+		CorrectsID: in.CorrectsAttemptId, BusinessImpact: in.BusinessImpact, RecordedBy: Current(ctx).Profile.Ref()}, in.ObservedOn)
 	if err != nil {
 		return nil, err
 	}
@@ -130,13 +131,36 @@ func attemptView(a biz.VerificationAttempt) *v1.VerificationAttempt {
 		CriterionText: a.CriterionText, WordingRevision: int32(a.WordingRevision), AgreementRevision: int32(a.AgreementRevision),
 		DeliveryStatus: string(a.DeliveryStatus), Result: string(a.Result), Observer: a.Observer,
 		ObservedOn: a.ObservedOn.Format(time.DateOnly), Observation: a.Observation, CorrectsAttemptId: a.CorrectsID,
-		SourceAttemptId: a.SourceID, RecordedBy: userRef(a.RecordedBy), RecordedAt: timestamppb.New(a.RecordedAt)}
+		SourceAttemptId: a.SourceID, BusinessImpact: a.BusinessImpact, RecordedBy: userRef(a.RecordedBy), RecordedAt: timestamppb.New(a.RecordedAt)}
 	for _, f := range a.Files {
 		out.Files = append(out.Files, &v1.VerificationFileInfo{Id: f.ID, Name: f.Name, MediaType: f.MediaType,
 			Size: int32(f.Size)})
 	}
 	if c := a.Confirmation; c != nil {
 		out.Confirmation = &v1.VerificationConfirmation{ConfirmedBy: userRef(c.By), ConfirmedAt: timestamppb.New(c.At)}
+	}
+	return out
+}
+
+func failureViews(histories []biz.FailureHistory) []*v1.FailureHistory {
+	record := func(a *biz.ConfirmedAttempt) *v1.EvidenceRecord {
+		if a == nil {
+			return nil
+		}
+		return &v1.EvidenceRecord{Attempt: attemptView(a.VerificationAttempt), ReviewName: a.ReviewName}
+	}
+	var out []*v1.FailureHistory
+	for _, h := range histories {
+		item := &v1.FailureHistory{RequirementId: h.RequirementID, Reference: h.Reference, Title: h.Title, Priority: string(h.Priority),
+			CriterionId: h.CriterionID, CriterionText: h.CriterionText, Mandatory: h.Mandatory, Status: string(h.Status)}
+		for _, f := range h.Failures {
+			failure := &v1.FailureEpisode{Kind: string(f.Kind), PriorSuccess: record(f.PriorSuccess), Recovery: record(f.Recovery)}
+			for _, a := range f.Failed {
+				failure.Failed = append(failure.Failed, record(&a))
+			}
+			item.Failures = append(item.Failures, failure)
+		}
+		out = append(out, item)
 	}
 	return out
 }

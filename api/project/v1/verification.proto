@@ -88,6 +88,48 @@ message Verification {
   repeated PriorEvidence prior_evidence = 5;
   // Every Reverification of the review, oldest first.
   repeated Reverification reverifications = 6;
+  // The criteria in scope that have failed, here or in an earlier delivery.
+  repeated FailureHistory failures = 7;
+}
+
+// FailureHistory is every confirmed failure of one agreed wording of a
+// criterion, in this delivery and those before it in its sequence.
+message FailureHistory {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  // essential, important or desirable.
+  string priority = 4;
+  string criterion_id = 5;
+  string criterion_text = 6;
+  bool mandatory = 7;
+  // previously_working while a Regression is confirmed here, recurring_issue
+  // when it is not the first one, restored once recovery is confirmed here;
+  // empty otherwise, as for a failure that is no Regression.
+  string status = 8;
+  // Oldest first; only the last one can be without recovery.
+  repeated FailureEpisode failures = 9;
+}
+
+// FailureEpisode lasts from a confirmed failure until a confirmed success.
+message FailureEpisode {
+  // regression after a success; new_expectation for a first failure of an
+  // expectation agreed by a Scope Change; previously_undetected for any other
+  // first failure.
+  string kind = 1;
+  // The success that a regression lost; null for the other kinds.
+  EvidenceRecord prior_success = 2;
+  // The confirmed failures, oldest first.
+  repeated EvidenceRecord failed = 3;
+  // The success that ended it; null while none is confirmed.
+  EvidenceRecord recovery = 4;
+}
+
+// EvidenceRecord is an attempt with the delivery it checked, whose ID is
+// attempt.review_id.
+message EvidenceRecord {
+  VerificationAttempt attempt = 1;
+  string review_name = 2;
 }
 
 message RequirementVerification {
@@ -162,6 +204,8 @@ message VerificationAttempt {
   google.protobuf.Timestamp recorded_at = 17;
   // Null while the result is only proposed.
   VerificationConfirmation confirmation = 18;
+  // What a failure costs the business; empty for none.
+  string business_impact = 19;
 }
 
 message Reverification {
@@ -252,6 +296,9 @@ message RecordVerificationAttemptRequest {
     ignore: IGNORE_IF_ZERO_VALUE
     string: {uuid: true}
   }];
+  // What the failure costs the business, in plain language. Only for the
+  // result failed.
+  string business_impact = 12 [(buf.validate.field).string.max_len = 2000];
 }
 
 message ConfirmVerificationAttemptsRequest {

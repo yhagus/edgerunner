@@ -52,6 +52,10 @@ func (s *ProgressService) GetProgress(ctx context.Context, in *v1.GetProgressReq
 		}
 		out.History = append(out.History, item)
 	}
+	out.Failures = failureViews(p.Failures)
+	out.Regressions = &v1.RegressionSummary{OutstandingRequirementIds: p.Regressions.Outstanding,
+		RestoredRequirementIds: p.Regressions.Restored, RecurringRequirementIds: p.Regressions.Recurring,
+		AffectedEssentialRequirementIds: p.Regressions.AffectedEssential}
 	return out, nil
 }
 
