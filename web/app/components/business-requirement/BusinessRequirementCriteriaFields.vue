@@ -15,7 +15,7 @@ const maxCriteria = 50
 const fields = useTemplateRef('fields')
 
 async function handleAdd() {
-  criteria.value = [...criteria.value, { id: '', text: '', mandatory: true }]
+  criteria.value = [...criteria.value, { id: '', text: '', mandatory: true, wordingRevision: 0 }]
   await nextTick()
   const inputs = fields.value?.querySelectorAll('textarea')
   inputs?.item(inputs.length - 1).focus()

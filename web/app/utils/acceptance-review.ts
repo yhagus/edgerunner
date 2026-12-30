@@ -1,4 +1,5 @@
 import type { Schemas } from '~/api/api-client'
+import { criterionBody } from './business-requirement'
 
 export type AcceptanceReview = Schemas['AcceptanceReview']
 export type AcceptanceReviewSummary = Schemas['AcceptanceReviewSummary']
@@ -67,7 +68,7 @@ function draftBody(input: DraftInput) {
         title: title.trim(),
         description,
         priority,
-        criteria: criteria.map(({ id, text, mandatory }) => ({ id, text: text.trim(), mandatory })),
+        criteria: criteria.map(criterionBody),
       }),
     ),
     exclusions: input.exclusions.map(({ requirementId, description }) => ({

@@ -14,6 +14,17 @@ const {
   refresh,
 } = useAsyncData(`acceptance-review-${projectId}-${reviewId}`, () => readReview(reviewId))
 
+const { listScopeChanges } = useScopeChanges()
+const {
+  data: scopeChanges,
+  error: scopeChangesError,
+  refresh: reloadScopeChanges,
+} = useAsyncData(`scope-changes-${projectId}-${reviewId}`, () => listScopeChanges(reviewId))
+const pendingCount = computed(
+  () => scopeChanges.value?.filter(({ status }) => status === 'pending').length ?? 0,
+)
+const isConfirmed = computed(() => review.value?.status === 'confirmed')
+
 const toast = useToast()
 const isAdding = ref(false)
 const isConfirming = ref(false)
@@ -28,14 +39,24 @@ const tabs = computed(() => [
     slot: 'scope' as const,
     label: review.value?.originalAgreement ? 'Agreed Scope' : 'Draft scope',
   },
-  ...(review.value?.originalAgreement
-    ? [{ value: 'original', slot: 'original' as const, label: 'Original agreement' }]
+  ...(isConfirmed.value
+    ? [
+        { value: 'original', slot: 'original' as const, label: 'Original agreement' },
+        { value: 'revisions', slot: 'revisions' as const, label: 'Revisions' },
+        { value: 'changes', slot: 'changes' as const, label: 'Scope changes' },
+      ]
     : []),
 ])
 const tab = computed({
   get: () => tabs.value.find(({ value }) => value === route.query.tab)?.value ?? 'scope',
   set: (value) => void change({ tab: value === 'scope' ? undefined : value }),
 })
+
+/** A decision may have changed the Agreed Scope, so both are read again. */
+function handleScopeChanged() {
+  void refresh()
+  void reloadScopeChanges()
+}
 
 async function handleConfirm() {
   if (!review.value) return
@@ -83,6 +104,14 @@ async function handleConfirm() {
             <h2 class="text-lg font-semibold wrap-anywhere text-highlighted">{{ review.name }}</h2>
             <AcceptanceReviewStatus :status="review.status" />
           </div>
+          <UButton
+            v-if="isConfirmed && can('user_acceptance:create')"
+            :to="`${reviewLink(projectId, review.id)}/changes/new`"
+            label="Propose change"
+            icon="i-lucide-git-pull-request-arrow"
+            color="neutral"
+            variant="outline"
+          />
           <div v-if="canChangeDraft" class="flex flex-wrap gap-2">
             <UButton
               label="Add requirements"
@@ -124,7 +153,16 @@ async function handleConfirm() {
 
       <UTabs v-model="tab" :items="tabs" variant="link" color="neutral" :ui="{ content: 'pt-4' }">
         <template #scope>
-          <AcceptanceReviewScope :scope="review.scope" />
+          <div class="space-y-4">
+            <UAlert
+              v-if="pendingCount > 0"
+              color="warning"
+              variant="subtle"
+              :title="`Scope Changes pending approval: ${pendingCount}`"
+              description="The Agreed Scope below does not include them."
+            />
+            <AcceptanceReviewScope :scope="review.scope" />
+          </div>
         </template>
         <template #original>
           <div v-if="review.originalAgreement" class="space-y-4">
@@ -138,6 +176,24 @@ async function handleConfirm() {
             </p>
             <AcceptanceReviewScope :scope="review.originalAgreement.scope" />
           </div>
+        </template>
+        <template #revisions>
+          <ScopeChangeRevisions :review-id="review.id" />
+        </template>
+        <template #changes>
+          <RequestError
+            v-if="scopeChangesError"
+            title="The Scope Changes could not load"
+            :error="scopeChangesError"
+            @retry="reloadScopeChanges()"
+          />
+          <p v-else-if="!scopeChanges" role="status">Loading Scope Changes…</p>
+          <ScopeChangeList
+            v-else
+            :review-id="review.id"
+            :changes="scopeChanges"
+            @changed="handleScopeChanged"
+          />
         </template>
       </UTabs>
 
