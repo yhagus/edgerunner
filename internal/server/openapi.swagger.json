@@ -11559,7 +11559,7 @@
             "type": "object",
             "$ref": "#/definitions/v1VerificationFileUpload"
           },
-          "description": "Up to 5 images, PDFs or text files of 2 MiB together."
+          "description": "Up to 5 images, PDFs, DOCX, XLSX or text files of 2 MiB together."
         },
         "correctsAttemptId": {
           "type": "string",

@@ -347,7 +347,7 @@ message RecordVerificationAttemptRequest {
   string observed_on = 8 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
   // What was observed, the supporting evidence of the result.
   string observation = 9 [(buf.validate.field).string = {min_len: 1 max_len: 10000}];
-  // Up to 5 images, PDFs or text files of 2 MiB together.
+  // Up to 5 images, PDFs, DOCX, XLSX or text files of 2 MiB together.
   repeated VerificationFileUpload files = 10 [(buf.validate.field).repeated.max_items = 5];
   // An earlier attempt on the same criterion that was recorded wrongly. It
   // stops counting once this one is confirmed.
