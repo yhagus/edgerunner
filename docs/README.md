@@ -545,6 +545,7 @@ overwriting files. Use `make proto-breaking` to compare against the local
 | `make vuln` | Scan dependencies and the Go toolchain with govulncheck |
 | `make generate-check` | Fail when committed generated files differ from their sources |
 | `make test`, `make test-race` | Run the feature tests, optionally with the race detector |
+| `make test-all` | Prepare the runner image and dashboard dependencies, then run dashboard unit, Go, browser and runner contract tests in sequence. Requires Go, Docker, Bun and the [dashboard browser](../web/README.md). |
 | `make cover` | Run the tests with race detection and write `coverage.out` |
 | `make build` | Build every command into `bin/` |
 | `make image` | Build the production image |
@@ -709,6 +710,13 @@ prune old rows to suit your retention policy. Keep those of `project.create` unt
 the [upgrade to private Projects](#upgrade-to-private-projects) is done.
 
 ## Continuous integration
+
+Run `make test-all` on a quiet host for the combined test budget. The timer
+starts after image and dependency preparation. It includes test setup and
+teardown. The command lets every suite finish, reports elapsed time and
+fails on a test failure or a run over 600 seconds. To try a tighter limit,
+set `TEST_BUDGET_SECONDS` on the make command. See [AGENTS.md](../AGENTS.md)
+for focused checks while editing.
 
 No pipeline was generated. Run `make ci` before pushing: it runs the
 checks, the tests with race detection and coverage, the build and the
