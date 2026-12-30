@@ -26,13 +26,33 @@ watch(
 )
 
 const isSelecting = ref(false)
+const checking = ref<CheckMode>()
 
-/** Each puts its request into the prompt, for the user to complete and send. */
+/**
+ * Each puts its request into the prompt, for the user to complete and send. A
+ * check first asks which criteria the agent may check.
+ */
 const guidedActions = computed(() =>
   can('chat_threads:prompt') && can('user_acceptance:create')
-    ? [{ label: 'Assess coverage', icon: 'i-lucide-list-checks', request: assessCoverageRequest }]
+    ? [
+        {
+          label: 'Assess coverage',
+          icon: 'i-lucide-list-checks',
+          run: () => addRequest(assessCoverageRequest),
+        },
+        ...(['outstanding', 'issues'] as const).map((mode) => ({
+          label: checkModes[mode].label,
+          icon: checkModes[mode].icon,
+          run: () => (checking.value = mode),
+        })),
+      ]
     : [],
 )
+
+function handleAuthorized(mode: CheckMode) {
+  addRequest(checkModes[mode].request)
+  void refresh()
+}
 
 function addRequest(request: string) {
   prompt.value = withGuidedRequest(prompt.value, request)
@@ -76,7 +96,7 @@ function addRequest(request: string) {
           color="neutral"
           variant="soft"
           size="sm"
-          @click="addRequest(action.request)"
+          @click="action.run()"
         />
         <UButton
           :to="coverageLink(projectId, focus.reviewId)"
@@ -96,6 +116,27 @@ function addRequest(request: string) {
       description="Select another Business Area."
     />
 
+    <p v-if="focus && focus.checkCriterionIds.length > 0" class="text-xs text-muted">
+      Criteria the agent may check: {{ focus.checkCriterionIds.length }}
+    </p>
+    <UAlert
+      v-if="focus && focus.outdatedCheckCriterionIds.length > 0"
+      role="alert"
+      color="warning"
+      variant="subtle"
+      :title="`Authorized criteria changed since: ${focus.outdatedCheckCriterionIds.length}`"
+      description="The agent may not check them until you authorize the new wording."
+    />
+
+    <ChatCheckPlanModal
+      v-if="checking && focus"
+      :open="true"
+      :thread-id="threadId"
+      :focus="focus"
+      :mode="checking"
+      @update:open="checking = undefined"
+      @authorized="handleAuthorized"
+    />
     <ChatAcceptanceFocusModal
       v-if="isSelecting"
       v-model:open="isSelecting"

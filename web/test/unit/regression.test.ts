@@ -38,6 +38,10 @@ function failed(businessImpact: string): FailureHistory['failures'][number] {
     recordedAt: '2026-01-05T10:00:00Z',
     confirmation: null,
     businessImpact,
+    origin: 'manual',
+    state: 'confirmed',
+    rejection: null,
+    references: [],
   }
   return {
     kind: 'regression',
