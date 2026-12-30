@@ -36,6 +36,8 @@ var ownerPermissions = []string{
 	// target_environments:update also covers Branch Mappings.
 	"target_environments:create", "target_environments:update", "target_environments:delete",
 	"environment_secrets:create", "environment_secrets:update", "environment_secrets:delete",
+	// user_acceptance:assign covers who is responsible for an Acceptance Review.
+	"user_acceptance:assign",
 }
 
 // ProjectOwnerRequirements returns the permissions that the roles of a user have

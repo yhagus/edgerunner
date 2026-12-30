@@ -158,6 +158,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		AcceptanceReviews:    &service.AcceptanceReviewService{Reviews: biz.AcceptanceReviewUsecase{Repo: store, Library: store, Audit: audit}},
 		Verification:         &service.VerificationService{Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit}},
 		Progress:             &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit}},
+		Decisions:            &service.DecisionService{Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
 		Scenarios:            &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
 		RunPresets:           schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),

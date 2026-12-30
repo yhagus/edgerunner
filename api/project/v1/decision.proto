@@ -1,0 +1,165 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// DecisionService records who is responsible for an Acceptance Review and what
+// the Decision Makers said outside Edgerunner, and derives the Overall
+// Decision. The people it names need no account, and naming them gives no
+// access to the Project. No decision is ever changed or removed: a later one of
+// the same assignment supersedes it. Everything below another Project is
+// NOT_FOUND.
+//
+// All texts come from users. They are plain text: escape them.
+service DecisionService {
+  // GetDecisions returns the assignments, every decision and the Overall
+  // Decision they amount to now.
+  rpc GetDecisions(GetDecisionsRequest) returns (Decisions) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/decisions"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // AssignResponsibility gives somebody a responsibility for the whole review
+  // or one Business Area in its scope. Only the Project Owner may.
+  // RESPONSIBILITY_ASSIGNED answers one that the person holds already.
+  rpc AssignResponsibility(AssignResponsibilityRequest) returns (ResponsibilityAssignment) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/responsibilities" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:assign"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // RevokeResponsibility ends an assignment. It stays listed with its
+  // decisions, which stop counting. Only the Project Owner may; one that has
+  // ended already is NOT_FOUND.
+  rpc RevokeResponsibility(RevokeResponsibilityRequest) returns (ResponsibilityAssignment) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/responsibilities/{assignment_id}/revoke" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:assign"};
+  }
+  // RecordDecision documents the decision that a Decision Maker or advisory
+  // reviewer gave outside Edgerunner. It needs a confirmed Agreed Scope
+  // (ACCEPTANCE_REVIEW_NOT_CONFIRMED). ACCEPTANCE_DECISION_OUTDATED answers an
+  // agreement_revision that is not the current one: the person has to
+  // reconsider.
+  rpc RecordDecision(RecordDecisionRequest) returns (AcceptanceDecision) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/decisions" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+}
+
+message GetDecisionsRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message Decisions {
+  string review_id = 1;
+  // The revision of the current agreement; 0 for a draft.
+  int32 agreement_revision = 2;
+  OverallDecision overall = 3;
+  // All assignments, revoked ones included, oldest first.
+  repeated ResponsibilityAssignment assignments = 4;
+  // All decisions, oldest first.
+  repeated AcceptanceDecision decisions = 5;
+}
+
+// OverallDecision combines the current decisions of the mandatory Decision
+// Makers. A decision is current when it is the latest of its assignment and was
+// given on the current agreement. Advisory reviewers do not count.
+message OverallDecision {
+  // The first that applies: changes_required, decision_deferred,
+  // awaiting_outstanding_decisions, accepted_with_conditions or accepted.
+  string status = 1;
+  // The mandatory assignments in scope without a current decision.
+  repeated string awaiting_assignment_ids = 2;
+  // The Business Areas in scope that no mandatory assignment covers. A review
+  // without any mandatory assignment is awaiting too.
+  repeated UncoveredArea uncovered_areas = 3;
+}
+
+message UncoveredArea {
+  string id = 1;
+  string name = 2;
+}
+
+message ResponsibilityAssignment {
+  string id = 1;
+  string participant = 2;
+  // decision_maker (mandatory), advisory_reviewer, business_reviewer,
+  // delivery_representative or business_representative.
+  string responsibility = 3;
+  // Empty for the whole review.
+  string business_area_id = 4;
+  string business_area_name = 5;
+  // Whether it is for the whole review or an area that is in scope now.
+  bool in_scope = 6;
+  // The decision that counts now; empty for none.
+  string current_decision_id = 7;
+  api.common.v1.UserRef assigned_by = 8;
+  google.protobuf.Timestamp assigned_at = 9;
+  // Both null while the assignment holds.
+  api.common.v1.UserRef revoked_by = 10;
+  google.protobuf.Timestamp revoked_at = 11;
+}
+
+message AcceptanceDecision {
+  string id = 1;
+  string assignment_id = 2;
+  // Who decided, with what responsibility and for what, as assigned then.
+  string decision_maker = 3;
+  string responsibility = 4;
+  string business_area_id = 5;
+  string business_area_name = 6;
+  int32 agreement_revision = 7;
+  // accepted, accepted_with_conditions, changes_required or decision_deferred.
+  string outcome = 8;
+  // YYYY-MM-DD.
+  string decided_on = 9;
+  string evidence = 10;
+  repeated AcceptanceCondition conditions = 11;
+  // The decision of this assignment before this one; empty for the first.
+  string supersedes_id = 12;
+  api.common.v1.UserRef recorded_by = 13;
+  google.protobuf.Timestamp recorded_at = 14;
+}
+
+message AcceptanceCondition {
+  // Empty in requests.
+  string id = 1;
+  string commitment = 2;
+  string owner = 3;
+  // YYYY-MM-DD.
+  string due_on = 4;
+}
+
+message AssignResponsibilityRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string participant = 3 [(buf.validate.field).string.max_len = 1000];
+  string responsibility = 4 [(buf.validate.field).string.max_len = 40];
+  // Empty for the whole review.
+  string business_area_id = 5 [(buf.validate.field).string.max_len = 40];
+}
+
+message RevokeResponsibilityRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string assignment_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message RecordDecisionRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string assignment_id = 3 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 4;
+  string outcome = 5 [(buf.validate.field).string.max_len = 40];
+  string decided_on = 6 [(buf.validate.field).string.max_len = 10];
+  string evidence = 7 [(buf.validate.field).string.max_len = 40000];
+  // At least one with accepted_with_conditions, none otherwise.
+  repeated AcceptanceCondition conditions = 8 [(buf.validate.field).repeated.max_items = 50];
+}

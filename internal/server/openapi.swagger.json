@@ -58,6 +58,10 @@
       "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
     },
     {
+      "name": "DecisionService",
+      "description": "DecisionService records who is responsible for an Acceptance Review and what\nthe Decision Makers said outside Edgerunner, and derives the Overall\nDecision. The people it names need no account, and naming them gives no\naccess to the Project. No decision is ever changed or removed: a later one of\nthe same assignment supersedes it. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
       "name": "EnvironmentSecretService",
       "description": "EnvironmentSecretService manages the Environment Secrets of a Target\nEnvironment. Values are write-only: no response contains one."
     },
@@ -2162,6 +2166,86 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/decisions": {
+      "get": {
+        "summary": "GetDecisions returns the assignments, every decision and the Overall\nDecision they amount to now.",
+        "operationId": "DecisionService_GetDecisions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Decisions"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "DecisionService"
+        ]
+      },
+      "post": {
+        "summary": "RecordDecision documents the decision that a Decision Maker or advisory\nreviewer gave outside Edgerunner. It needs a confirmed Agreed Scope\n(ACCEPTANCE_REVIEW_NOT_CONFIRMED). ACCEPTANCE_DECISION_OUTDATED answers an\nagreement_revision that is not the current one: the person has to\nreconsider.",
+        "operationId": "DecisionService_RecordDecision",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceDecision"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DecisionServiceRecordDecisionBody"
+            }
+          }
+        ],
+        "tags": [
+          "DecisionService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/delivery-updates": {
       "post": {
         "summary": "RecordDeliveryUpdate records how much of a requirement is available. It is\nindependent of verification.",
@@ -2338,6 +2422,102 @@
         ],
         "tags": [
           "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/responsibilities": {
+      "post": {
+        "summary": "AssignResponsibility gives somebody a responsibility for the whole review\nor one Business Area in its scope. Only the Project Owner may.\nRESPONSIBILITY_ASSIGNED answers one that the person holds already.",
+        "operationId": "DecisionService_AssignResponsibility",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ResponsibilityAssignment"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DecisionServiceAssignResponsibilityBody"
+            }
+          }
+        ],
+        "tags": [
+          "DecisionService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/responsibilities/{assignmentId}/revoke": {
+      "post": {
+        "summary": "RevokeResponsibility ends an assignment. It stays listed with its\ndecisions, which stop counting. Only the Project Owner may; one that has\nended already is NOT_FOUND.",
+        "operationId": "DecisionService_RevokeResponsibility",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ResponsibilityAssignment"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DecisionServiceRevokeResponsibilityBody"
+            }
+          }
+        ],
+        "tags": [
+          "DecisionService"
         ]
       }
     },
@@ -8528,6 +8708,53 @@
         }
       }
     },
+    "DecisionServiceAssignResponsibilityBody": {
+      "type": "object",
+      "properties": {
+        "participant": {
+          "type": "string"
+        },
+        "responsibility": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty for the whole review."
+        }
+      }
+    },
+    "DecisionServiceRecordDecisionBody": {
+      "type": "object",
+      "properties": {
+        "assignmentId": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "decidedOn": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCondition"
+          },
+          "description": "At least one with accepted_with_conditions, none otherwise."
+        }
+      }
+    },
+    "DecisionServiceRevokeResponsibilityBody": {
+      "type": "object"
+    },
     "EnvironmentSecretServiceCreateEnvironmentSecretBody": {
       "type": "object",
       "properties": {
@@ -9545,6 +9772,25 @@
       },
       "description": "AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as\nan approved Scope Change left it. It never changes."
     },
+    "v1AcceptanceCondition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty in requests."
+        },
+        "commitment": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "dueOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        }
+      }
+    },
     "v1AcceptanceCriteria": {
       "type": "object",
       "properties": {
@@ -9578,6 +9824,63 @@
         }
       },
       "description": "AcceptanceCriterion is an observable condition of a Business Requirement."
+    },
+    "v1AcceptanceDecision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "assignmentId": {
+          "type": "string"
+        },
+        "decisionMaker": {
+          "type": "string",
+          "description": "Who decided, with what responsibility and for what, as assigned then."
+        },
+        "responsibility": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "accepted, accepted_with_conditions, changes_required or decision_deferred."
+        },
+        "decidedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCondition"
+          }
+        },
+        "supersedesId": {
+          "type": "string",
+          "description": "The decision of this assignment before this one; empty for the first."
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1AcceptanceImport": {
       "type": "object",
@@ -10889,6 +11192,38 @@
         "reverificationId": {
           "type": "string",
           "description": "The Reverification that gives the state; empty for none."
+        }
+      }
+    },
+    "v1Decisions": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the current agreement; 0 for a draft."
+        },
+        "overall": {
+          "$ref": "#/definitions/v1OverallDecision"
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ResponsibilityAssignment"
+          },
+          "description": "All assignments, revoked ones included, oldest first."
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceDecision"
+          },
+          "description": "All decisions, oldest first."
         }
       }
     },
@@ -12394,6 +12729,31 @@
         }
       }
     },
+    "v1OverallDecision": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "The first that applies: changes_required, decision_deferred,\nawaiting_outstanding_decisions, accepted_with_conditions or accepted."
+        },
+        "awaitingAssignmentIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The mandatory assignments in scope without a current decision."
+        },
+        "uncoveredAreas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UncoveredArea"
+          },
+          "description": "The Business Areas in scope that no mandatory assignment covers. A review\nwithout any mandatory assignment is awaiting too."
+        }
+      },
+      "description": "OverallDecision combines the current decisions of the mandatory Decision\nMakers. A decision is current when it is the latest of its assignment and was\ngiven on the current agreement. Advisory reviewers do not count."
+    },
     "v1Permissions": {
       "type": "object",
       "properties": {
@@ -13316,6 +13676,51 @@
     },
     "v1ResetPasswordResponse": {
       "type": "object"
+    },
+    "v1ResponsibilityAssignment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "participant": {
+          "type": "string"
+        },
+        "responsibility": {
+          "type": "string",
+          "description": "decision_maker (mandatory), advisory_reviewer, business_reviewer,\ndelivery_representative or business_representative."
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty for the whole review."
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "inScope": {
+          "type": "boolean",
+          "description": "Whether it is for the whole review or an area that is in scope now."
+        },
+        "currentDecisionId": {
+          "type": "string",
+          "description": "The decision that counts now; empty for none."
+        },
+        "assignedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "assignedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revokedBy": {
+          "$ref": "#/definitions/v1UserRef",
+          "description": "Both null while the assignment holds."
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1Reverification": {
       "type": "object",
@@ -15127,6 +15532,17 @@
     },
     "v1TransferProjectResponse": {
       "type": "object"
+    },
+    "v1UncoveredArea": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
     },
     "v1UpdateAgentProfileRequest": {
       "type": "object",
