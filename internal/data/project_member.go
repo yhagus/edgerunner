@@ -82,6 +82,9 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 				return err
 			}
 		}
+		if err := revokeCheckRules(tx, projectID, userID); err != nil {
+			return err
+		}
 		return suspendScheduledRuns(tx, projectID, userID)
 	})
 }

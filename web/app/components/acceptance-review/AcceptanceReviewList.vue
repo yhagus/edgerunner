@@ -74,7 +74,7 @@ const columns: TableColumn<AcceptanceReviewSummary>[] = [
           {{ deliveryText(review) }}
         </template>
         <template #status-cell="{ row: { original: review } }">
-          <AcceptanceReviewStatus :status="review.status" />
+          <AcceptanceReviewStatus :status="review.status" :completed-at="review.completedAt" />
         </template>
       </UTable>
 

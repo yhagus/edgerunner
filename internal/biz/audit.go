@@ -143,6 +143,10 @@ const (
 	AuditReverificationRequire AuditAction = "verification.require_reverification"
 	AuditReadinessRecommend    AuditAction = "readiness.recommend"
 	AuditDeliveryPlanRecord    AuditAction = "delivery_plan.record"
+	AuditChangeImpactRecord    AuditAction = "change_impact.record"
+	AuditCheckRuleCreate       AuditAction = "check_rule.create"
+	AuditCheckRuleRevoke       AuditAction = "check_rule.revoke"
+	AuditAutomaticCheckStart   AuditAction = "automatic_check.start"
 
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"

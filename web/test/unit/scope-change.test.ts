@@ -32,6 +32,9 @@ const review: AcceptanceReview = {
   agreementRevision: 3,
   scope: { requirements: [invoices, refunds], exclusions: [] },
   originalAgreement: null,
+  followUpOfReviewId: '',
+  completedAt: null,
+  completedBy: { id: '', name: '' },
   createdAt: '2026-12-30T10:00:00Z',
   updatedAt: '2026-12-30T10:00:00Z',
 }

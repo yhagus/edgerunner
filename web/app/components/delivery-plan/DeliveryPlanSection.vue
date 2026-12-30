@@ -3,7 +3,7 @@
 const props = defineProps<{ reviewId: string; plans: DeliveryPlans }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 const headingId = useId()
 const isRecording = ref(false)
 const earlier = computed(() => props.plans.history.slice(0, -1).toReversed())
@@ -14,7 +14,7 @@ const earlier = computed(() => props.plans.history.slice(0, -1).toReversed())
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 :id="headingId" class="font-semibold text-highlighted">Delivery plan</h3>
       <UButton
-        v-if="can('user_acceptance:update')"
+        v-if="canEdit('user_acceptance:update')"
         :label="plans.current ? 'Change plan' : 'Record plan'"
         icon="i-lucide-calendar-range"
         color="neutral"

@@ -51,6 +51,14 @@ export const decisionErrorMessages = {
   ACCEPTANCE_REVIEW_NOT_CONFIRMED: 'Confirm the Agreed Scope before recording decisions.',
 }
 
+export function decisionOutcomeLabel(outcome: string): string {
+  return isDecisionOutcome(outcome) ? decisionOutcomes[outcome].label : outcome
+}
+
+function isDecisionOutcome(value: string): value is keyof typeof decisionOutcomes {
+  return value in decisionOutcomes
+}
+
 export function responsibilityLabel(responsibility: string): string {
   return isResponsibility(responsibility) ? responsibilities[responsibility] : responsibility
 }

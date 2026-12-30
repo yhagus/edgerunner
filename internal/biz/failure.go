@@ -338,6 +338,8 @@ const (
 	// CoverageOutdated rejects confirming coverage of wording that is not
 	// agreed now, or a proposal that was replaced.
 	CoverageOutdated Failure = "COVERAGE_OUTDATED"
+	// InvalidCheckRule rejects a value of a rule for automatic checks.
+	InvalidCheckRule Failure = "INVALID_CHECK_RULE"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

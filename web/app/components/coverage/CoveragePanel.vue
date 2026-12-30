@@ -7,7 +7,7 @@ import { describeError } from '~/api/api-error'
  */
 const props = defineProps<{ reviewId: string }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 const { projectId, readCoverage, confirmCoverage, dismissProposal } = useAcceptanceAssistance()
 
 const {
@@ -16,7 +16,7 @@ const {
   refresh,
 } = useAsyncData(`coverage-${projectId}-${props.reviewId}`, () => readCoverage(props.reviewId))
 
-const mayDecide = computed(() => can('user_acceptance:update'))
+const mayDecide = computed(() => canEdit('user_acceptance:update'))
 const proposalIds = computed(() => confirmableProposalIds(coverage.value?.requirements ?? []))
 
 const problem = ref<string>()

@@ -49,6 +49,9 @@ const { data, error, refresh } = useAsyncData(
     <div v-else-if="!data" role="status" aria-label="Loading the form">
       <USkeleton class="h-64 w-full" />
     </div>
+    <p v-else-if="data.review.completedAt">
+      {{ completionErrorMessages.ACCEPTANCE_REVIEW_COMPLETED }}
+    </p>
     <p v-else-if="data.review.status !== 'confirmed'">
       {{ scopeChangeErrorMessages.ACCEPTANCE_REVIEW_NOT_CONFIRMED }}
     </p>

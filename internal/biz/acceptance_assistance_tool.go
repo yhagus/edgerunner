@@ -86,6 +86,8 @@ func assistanceAnswer(answer string, err error) (string, error) {
 	switch {
 	case errors.Is(err, errNoFocus):
 		return "", &ToolError{Message: "No Acceptance Review is selected for this chat. Ask the user to select one."}
+	case errors.Is(err, AcceptanceReviewCompleted):
+		return "", &ToolError{Message: "The selected review is completed and takes no more records. Ask the user to select its Follow-up Review."}
 	case errors.Is(err, Forbidden):
 		return "", &ToolError{Message: "The user who sent the prompt may not do this in User Acceptance."}
 	case errors.Is(err, AcceptanceReviewCompleted):
@@ -337,10 +339,13 @@ type coverageInput struct {
 		Assets        []string `json:"assets"`
 		Note          string   `json:"note"`
 	} `json:"criteria"`
-	OutOfScope []struct {
-		Description string `json:"description"`
-		Reason      string `json:"reason"`
-	} `json:"outOfScope"`
+	OutOfScope []riskInput `json:"outOfScope"`
+}
+
+// riskInput is a check that a tool call suggests beyond the agreement.
+type riskInput struct {
+	Description string `json:"description"`
+	Reason      string `json:"reason"`
 }
 
 // assessForAgent records the proposals and risks, all or none.
@@ -368,7 +373,7 @@ func (uc AcceptanceAssistanceUsecase) assessForAgent(ctx context.Context, scope 
 	if err != nil {
 		return "", err
 	}
-	risks, err := proposedRisks(in, scope.Hide.Strict())
+	risks, err := proposedRisks(in.OutOfScope, scope.Hide.Strict())
 	if err != nil {
 		return "", err
 	}
@@ -438,9 +443,9 @@ func proposedEntries(in coverageInput, r AcceptanceReview, index *ProjectIndex, 
 	return entries, nil
 }
 
-func proposedRisks(in coverageInput, hide redact.Strict) ([]AcceptanceRisk, error) {
+func proposedRisks(outOfScope []riskInput, hide redact.Strict) ([]AcceptanceRisk, error) {
 	var risks []AcceptanceRisk
-	for n, raw := range in.OutOfScope {
+	for n, raw := range outOfScope {
 		field := "outOfScope." + strconv.Itoa(n) + "."
 		description, err := coverageText(field+"description", raw.Description, hide)
 		if err != nil {

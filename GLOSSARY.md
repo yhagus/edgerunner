@@ -160,6 +160,10 @@ A fresh check of a previously evaluated Acceptance Criterion to establish whethe
 **Reverification required**:
 QA has determined that previous evidence no longer establishes whether an expectation is met. The outcome remains uncertain until QA confirms a fresh result.
 
+**Check Rule**:
+QA's authorization to run the Test Specs that cover selected Acceptance Criteria again without asking each time. Its creator owns the Test Runs it starts, and a run records no Verification Result.
+_Avoid_: Automation policy, auto-verify
+
 **Regression**:
 A confirmed loss of previously working behavior under the same agreed Acceptance Criterion. Stakeholders see **Previously working** while the problem is outstanding, **Restored** after recovery and **Recurring issue** if it returns.
 
