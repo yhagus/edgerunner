@@ -21,6 +21,8 @@ const headingId = useId()
 /** `true` for a new check, or the attempt that it corrects. */
 const recording = ref<true | VerificationAttempt>()
 const reconfirming = ref<PriorEvidence>()
+const isRequiringReverification = ref(false)
+const hasVerdict = computed(() => ['met', 'failed'].includes(props.criterion.state))
 const confirmingId = ref<string>()
 
 function toggle(attemptId: string, isSelected: boolean) {
@@ -49,7 +51,9 @@ async function handleConfirm(attemptId: string) {
   <section :aria-labelledby="headingId" class="space-y-3 border-t border-default pt-3">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0 space-y-1">
-        <h4 :id="headingId" class="wrap-anywhere text-highlighted">{{ criterion.text }}</h4>
+        <h4 :id="headingId" class="wrap-anywhere text-highlighted">
+          {{ criterion.text }}
+        </h4>
         <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
           {{ criterion.mandatory ? 'Mandatory' : 'Optional' }}
           <VerificationBadge
@@ -59,16 +63,39 @@ async function handleConfirm(attemptId: string) {
           />
         </p>
       </div>
-      <UButton
-        v-if="isConfirmed && can('user_acceptance:create')"
-        label="Record check"
-        icon="i-lucide-clipboard-check"
-        color="neutral"
-        variant="outline"
-        size="sm"
-        @click="recording = true"
-      />
+      <div v-if="isConfirmed" class="flex flex-wrap gap-2">
+        <UButton
+          v-if="hasVerdict && can('user_acceptance:update')"
+          label="Require Reverification"
+          icon="i-lucide-shield-question"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          @click="isRequiringReverification = true"
+        />
+        <UButton
+          v-if="can('user_acceptance:create')"
+          label="Record check"
+          icon="i-lucide-clipboard-check"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="recording = true"
+        />
+      </div>
     </div>
+
+    <ul v-if="history.reverifications.length > 0" aria-label="Reverifications" class="space-y-1">
+      <li
+        v-for="reverification in history.reverifications"
+        :key="reverification.id"
+        class="text-sm wrap-anywhere"
+      >
+        Reverification required by {{ reverification.recordedBy.name }} on
+        <NuxtTime :datetime="reverification.recordedAt" date-style="medium" time-style="short" />:
+        <span class="whitespace-pre-wrap text-muted">{{ reverification.reason }}</span>
+      </li>
+    </ul>
 
     <ol v-if="history.attempts.length > 0" aria-label="Checks" class="space-y-2">
       <li
@@ -148,6 +175,15 @@ async function handleConfirm(attemptId: string) {
       :criterion="criterion"
       :corrects="recording === true ? undefined : recording"
       @update:open="recording = undefined"
+      @changed="emit('changed')"
+    />
+    <VerificationReverificationModal
+      v-if="isRequiringReverification"
+      v-model:open="isRequiringReverification"
+      :review-id="reviewId"
+      :agreement-revision="agreementRevision"
+      :requirement-id="requirementId"
+      :criterion="criterion"
       @changed="emit('changed')"
     />
     <VerificationReconfirmModal

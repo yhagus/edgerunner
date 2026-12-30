@@ -15,13 +15,22 @@ export function useVerification() {
     recordDelivery: (
       reviewId: string,
       body: Schemas['VerificationServiceRecordDeliveryUpdateBody'],
-    ) => unwrap(api.POST(`${base}/delivery-updates`, { params: { path: pathOf(reviewId) }, body })),
+    ) =>
+      unwrap(
+        api.POST(`${base}/delivery-updates`, {
+          params: { path: pathOf(reviewId) },
+          body,
+        }),
+      ),
     recordAttempt: (
       reviewId: string,
       body: Schemas['VerificationServiceRecordVerificationAttemptBody'],
     ) =>
       unwrap(
-        api.POST(`${base}/verification-attempts`, { params: { path: pathOf(reviewId) }, body }),
+        api.POST(`${base}/verification-attempts`, {
+          params: { path: pathOf(reviewId) },
+          body,
+        }),
       ),
     confirmAttempts: (
       reviewId: string,
@@ -39,6 +48,16 @@ export function useVerification() {
     ) =>
       unwrap(
         api.POST(`${base}/verification-attempts/reconfirm`, {
+          params: { path: pathOf(reviewId) },
+          body,
+        }),
+      ),
+    requireReverification: (
+      reviewId: string,
+      body: Schemas['VerificationServiceRequireReverificationBody'],
+    ) =>
+      unwrap(
+        api.POST(`${base}/reverifications`, {
           params: { path: pathOf(reviewId) },
           body,
         }),
