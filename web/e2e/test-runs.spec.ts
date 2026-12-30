@@ -78,8 +78,14 @@ test('launches chosen Test Specs and follows them until the result', async ({
   await expect(testItem(page, 'pays by card').getByRole('link')).toHaveText(
     'tests/browser/cart.spec.ts:9',
   )
-  const passed = testItem(page, 'adds an item').getByText('Passed', { exact: true })
-  expect((await passed.boundingBox())?.width).toBeLessThan(80)
+  // The status and title should fit beside each other on a desktop.
+  const item = testItem(page, 'adds an item')
+  const badge = await item.getByText('Passed', { exact: true }).boundingBox()
+  const title = await item.getByText('adds an item', { exact: true }).boundingBox()
+  if (!badge || !title) throw new Error('Missing status or title in passed result')
+  expect(badge.x + badge.width).toBeLessThanOrEqual(title.x)
+  expect(title.y).toBeLessThan(badge.y + badge.height)
+  expect(badge.y).toBeLessThan(title.y + title.height)
   await page.setViewportSize({ width: 390, height: 844 })
   await testItem(page, 'pays by card').getByRole('button', { name: 'Details' }).click()
   const dialog = page.getByRole('dialog', { name: 'pays by card' })

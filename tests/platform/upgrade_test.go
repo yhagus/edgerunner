@@ -377,10 +377,14 @@ func TestUpgradeKeepsHistoryAndStopsPendingWork(t *testing.T) {
 		t.Errorf("schedule after it was enabled = %+v, want it to go on", enabled)
 	}
 
-	// The release before says it in its own words.
+	// Drain the server before changing the schema, as on the way up. The
+	// API must not reuse prepared queries from the newer schema.
+	c.srv.Stop(t)
 	if _, err := newMigrations(t, db).DownTo(t.Context(), lastMigrationBeforeOwners); err != nil {
 		t.Fatal(err)
 	}
+	use(stack.Start(t, "api"))
+	// The release before says it in its own words.
 	if s := dev.scheduled(t, idle.ID); s.Enabled || s.Suspension == nil || s.Suspension.Code != "OWNER_REMOVED" {
 		t.Errorf("schedule after the way back = %+v %+v, want it to stay suspended", s, s.Suspension)
 	}

@@ -180,12 +180,17 @@ test('only publishes a permitted, available related run summary', async ({
   const stale = await adminApi.put(path, {
     data: { title: 'Reviewed', relatedRunId: '00000000-0000-0000-0000-000000000000' },
   })
+  expect(stale.status()).toBe(200)
   const staleDraft = await stale.json()
-  await adminApi.post(`${path}/review`, { data: { revision: staleDraft.revision } })
+  const staleReview = await adminApi.post(`${path}/review`, {
+    data: { revision: staleDraft.revision },
+  })
+  expect((await staleReview.json()).reviewed).toBe(true)
   const rejected = await adminApi.post(`${path}/publish`, {
     data: { revision: staleDraft.revision, expiryDays: 7 },
   })
-  expect(rejected.ok()).toBe(false)
+  expect(rejected.status()).toBe(409)
+  expect((await rejected.json()).errorCode).toBe('PUBLICATION_DRAFT_CHANGED')
 })
 
 test('requires membership and prevents publishing agent drafts and inaccessible related runs', async ({
@@ -198,11 +203,12 @@ test('requires membership and prevents publishing agent drafts and inaccessible 
   const denied = await engineerApi.get(
     `/api/v1/projects/${privateProject.id}/qa-findings/${privateFinding.id}/publication-draft`,
   )
-  expect(denied.ok()).toBe(false)
+  expect(denied.status()).toBe(404)
+  expect((await denied.json()).errorCode).toBe('NOT_FOUND')
 
   const stage = await createSampleTestRun(adminApi, stack.runnerDirectory)
   const { project, run } = stage
-  await adminApi.patch(`/api/v1/projects/${project.id}`, {
+  const settings = await adminApi.patch(`/api/v1/projects/${project.id}`, {
     data: {
       sharingSettings: {
         enabled: true,
@@ -212,11 +218,14 @@ test('requires membership and prevents publishing agent drafts and inaccessible 
       },
     },
   })
+  expect(settings.status()).toBe(200)
   const finding = await createQaFinding(adminApi, project.id, { testRunId: run.id })
   const path = `/api/v1/projects/${project.id}/qa-findings/${finding.id}/publication-draft`
   const saved = await adminApi.put(path, { data: { title: 'Reviewed' } })
+  expect(saved.status()).toBe(200)
   const draft = await saved.json()
-  await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
+  const review = await adminApi.post(`${path}/review`, { data: { revision: draft.revision } })
+  expect((await review.json()).reviewed).toBe(true)
   await changeDatabase(
     stack.database,
     `UPDATE qa_findings SET status = 'draft', origin = 'agent' WHERE id = '${finding.id}'`,
@@ -224,32 +233,53 @@ test('requires membership and prevents publishing agent drafts and inaccessible 
   const rejectedDraft = await adminApi.post(`${path}/publish`, {
     data: { revision: draft.revision, expiryDays: 7 },
   })
-  expect(rejectedDraft.ok()).toBe(false)
+  expect(rejectedDraft.status()).toBe(403)
+  expect((await rejectedDraft.json()).errorCode).toBe('AUTH_FORBIDDEN')
   await changeDatabase(
     stack.database,
     `UPDATE qa_findings SET status = 'open' WHERE id = '${finding.id}'`,
   )
-  await changeDatabase(
+  // Eligibility requires the system QA role. Restore its grant before this
+  // worker reuses the same role and database for another spec.
+  const role = "SELECT id FROM roles WHERE name = 'qa_engineer' AND is_system"
+  const removed = await changeDatabase(
     stack.database,
-    "DELETE FROM role_permissions WHERE permission = 'test_runs:read' AND role_id IN (SELECT id FROM roles WHERE name = 'qa_engineer' AND is_system)",
+    `DELETE FROM role_permissions WHERE permission = 'test_runs:read' AND role_id IN (${role})`,
   )
-  const own = await engineerApi.put(path, {
-    data: { title: 'Reviewed by engineer', relatedRunId: run.id },
-  })
-  expect(own.status(), await own.text()).toBe(200)
-  const ownDraft = await own.json()
-  await engineerApi.post(`${path}/review`, { data: { revision: ownDraft.revision } })
-  const deniedRun = await engineerApi.post(`${path}/publish`, {
-    data: { revision: ownDraft.revision, expiryDays: 7 },
-  })
-  expect(deniedRun.ok()).toBe(false)
-  const withoutRun = await engineerApi.put(path, { data: { title: 'Reviewed by engineer' } })
-  const safe = await withoutRun.json()
-  await engineerApi.post(`${path}/review`, { data: { revision: safe.revision } })
-  const allowed = await engineerApi.post(`${path}/publish`, {
-    data: { revision: safe.revision, expiryDays: 7 },
-  })
-  expect(allowed.status(), await allowed.text()).toBe(200)
+  expect(removed).toBe('DELETE 1')
+  try {
+    const own = await engineerApi.put(path, {
+      data: { title: 'Reviewed by engineer', relatedRunId: run.id },
+    })
+    expect(own.status(), await own.text()).toBe(200)
+    const ownDraft = await own.json()
+    const ownReview = await engineerApi.post(`${path}/review`, {
+      data: { revision: ownDraft.revision },
+    })
+    expect((await ownReview.json()).reviewed).toBe(true)
+    const deniedRun = await engineerApi.post(`${path}/publish`, {
+      data: { revision: ownDraft.revision, expiryDays: 7 },
+    })
+    expect(deniedRun.status()).toBe(403)
+    expect((await deniedRun.json()).errorCode).toBe('AUTH_FORBIDDEN')
+    const withoutRun = await engineerApi.put(path, { data: { title: 'Reviewed by engineer' } })
+    expect(withoutRun.status()).toBe(200)
+    const safe = await withoutRun.json()
+    const safeReview = await engineerApi.post(`${path}/review`, {
+      data: { revision: safe.revision },
+    })
+    expect((await safeReview.json()).reviewed).toBe(true)
+    const allowed = await engineerApi.post(`${path}/publish`, {
+      data: { revision: safe.revision, expiryDays: 7 },
+    })
+    expect(allowed.status(), await allowed.text()).toBe(200)
+  } finally {
+    const restored = await changeDatabase(
+      stack.database,
+      `INSERT INTO role_permissions (role_id, permission) VALUES ((${role}), 'test_runs:read')`,
+    )
+    expect(restored).toBe('INSERT 0 1')
+  }
 })
 
 test('protects a published finding with its own password', async ({

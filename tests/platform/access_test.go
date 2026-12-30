@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"google.golang.org/genproto/googleapis/api/annotations"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -30,6 +32,47 @@ type operation struct {
 
 var pathVariable = regexp.MustCompile(`\{[^}]+\}`)
 
+// A public method must reach its handler without a bearer token. A refused
+// login or refresh must report the specific credential error on both transports.
+type publicRequest struct {
+	body       string
+	httpStatus int
+	rpcCode    codes.Code
+	reason     string
+}
+
+func (want publicRequest) check(t *testing.T, srv *support.Server, op operation) {
+	t.Helper()
+	in := dynamicpb.NewMessage(op.input)
+	var body any
+	if want.body != "" {
+		if err := protojson.Unmarshal([]byte(want.body), in); err != nil {
+			t.Fatal(err)
+		}
+		if op.httpMethod != "GET" {
+			body = want.body
+		}
+	}
+	err := srv.GRPC.Invoke(t.Context(), op.name, in, dynamicpb.NewMessage(op.output))
+	var reason string
+	if err != nil {
+		for _, detail := range status.Convert(err).Details() {
+			if info, ok := detail.(*errdetails.ErrorInfo); ok {
+				reason = info.Reason
+			}
+		}
+	}
+	if status.Code(err) != want.rpcCode || reason != want.reason {
+		t.Errorf("anonymous RPC = %v (%s), want %s (%s)", err, reason, want.rpcCode, want.reason)
+	}
+	res := srv.Do(t, op.httpMethod, op.httpPath, "", body)
+	if want.reason == "" {
+		res.Want(t, want.httpStatus, nil)
+	} else {
+		res.WantError(t, want.httpStatus, want.reason)
+	}
+}
+
 // TestEveryOperationEnforcesItsAccessPolicy calls each declared operation on
 // both transports, anonymously and as a viewer. New services are covered as
 // soon as the server registers them.
@@ -41,18 +84,42 @@ func TestEveryOperationEnforcesItsAccessPolicy(t *testing.T) {
 	if len(operations) < 20 {
 		t.Fatalf("found %d operations, want the whole API", len(operations))
 	}
+	// Keep this list independent of the declarations. Otherwise marking a
+	// protected method public would silently bypass its anonymous checks.
+	const unknownEmail = `{"email":"unknown@example.test"}`
+	const unknownReport = `{"token":"01930000-0000-7000-8000-000000000009"}`
+	public := map[string]publicRequest{
+		"/api.health.v1.HealthService/Live":                       {"", 200, codes.OK, ""},
+		"/api.health.v1.HealthService/Check":                      {"", 200, codes.OK, ""},
+		"/api.auth.v1.AuthService/GetAuthSettings":                {"", 200, codes.OK, ""},
+		"/api.auth.v1.AuthService/Register":                       {newcomer, 403, codes.PermissionDenied, "AUTH_REGISTRATION_DISABLED"},
+		"/api.auth.v1.AuthService/VerifyEmail":                    {`{"token":"unknown"}`, 400, codes.InvalidArgument, "AUTH_INVALID_TOKEN"},
+		"/api.auth.v1.AuthService/ResendVerification":             {unknownEmail, 202, codes.OK, ""},
+		"/api.auth.v1.AuthService/ForgotPassword":                 {unknownEmail, 202, codes.OK, ""},
+		"/api.auth.v1.AuthService/ResetPassword":                  {`{"token":"unknown","password":"new-password"}`, 400, codes.InvalidArgument, "AUTH_INVALID_TOKEN"},
+		"/api.auth.v1.AuthService/Refresh":                        {`{"refreshToken":"unknown"}`, 401, codes.Unauthenticated, "AUTH_INVALID_REFRESH_TOKEN"},
+		"/api.auth.v1.AuthService/Login":                          {`{"email":"unknown@example.test","password":"wrong-password"}`, 401, codes.Unauthenticated, "AUTH_INVALID_CREDENTIALS"},
+		"/api.project.v1.TestRunService/GetSharedTestRunReport":   {unknownReport, 404, codes.NotFound, "NOT_FOUND"},
+		"/api.project.v1.QaFindingService/GetSharedFindingReport": {unknownReport, 404, codes.NotFound, "NOT_FOUND"},
+	}
 	for _, op := range operations {
+		probe, wantPublic := public[op.name]
+		delete(public, op.name)
 		t.Run(strings.TrimPrefix(op.name, "/"), func(t *testing.T) {
+			if op.access.GetPublic() != wantPublic {
+				t.Fatalf("public = %t, want %t", op.access.GetPublic(), wantPublic)
+			}
+			if wantPublic {
+				probe.check(t, srv, op)
+				return
+			}
 			permission := op.access.GetPermission()
 			switch {
-			case op.access.GetPublic(), op.access.GetAuthenticated():
+			case op.access.GetAuthenticated():
 			case permission == "":
 				t.Fatal("no access policy declared")
 			case !slices.Contains(biz.Permissions(), permission):
 				t.Fatalf("permission %q is not in the catalog", permission)
-			}
-			if op.access.GetPublic() {
-				return
 			}
 			if err := op.call(t, srv, ""); status.Code(err) != codes.Unauthenticated {
 				t.Errorf("anonymous RPC = %v, want Unauthenticated", err)
@@ -66,6 +133,9 @@ func TestEveryOperationEnforcesItsAccessPolicy(t *testing.T) {
 			}
 			srv.Do(t, op.httpMethod, op.httpPath, viewer.AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
 		})
+	}
+	for name := range public {
+		t.Errorf("missing public method %s", name)
 	}
 }
 
