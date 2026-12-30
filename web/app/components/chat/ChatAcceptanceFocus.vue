@@ -63,6 +63,19 @@ const guidedActions = computed(() =>
     : [],
 )
 
+/** A report may also be prepared of a completed review, which takes no checks. */
+const preparing = ref<ReportType>()
+const preparedReport = ref<AcceptanceReport>()
+const canPrepare = computed(
+  () => focusedReview.value?.status === 'confirmed' && can('user_acceptance:create'),
+)
+
+function handlePrepared(report: AcceptanceReport) {
+  preparing.value = undefined
+  preparedReport.value = report
+  if (can('chat_threads:prompt')) addRequest(explainReportRequest(report))
+}
+
 function handleAuthorized(mode: CheckMode) {
   addRequest(checkModes[mode].request)
   void refresh()
@@ -112,6 +125,18 @@ function addRequest(request: string) {
           size="sm"
           @click="action.run()"
         />
+        <template v-if="canPrepare">
+          <UButton
+            v-for="(entry, type) in reportTypes"
+            :key="type"
+            :label="`Prepare ${entry.label}`"
+            icon="i-lucide-file-plus"
+            color="neutral"
+            variant="soft"
+            size="sm"
+            @click="preparing = type"
+          />
+        </template>
         <UButton
           :to="coverageLink(projectId, focus.reviewId)"
           label="Coverage"
@@ -130,6 +155,12 @@ function addRequest(request: string) {
       description="Select another Business Area."
     />
 
+    <p v-if="preparedReport" role="status" class="text-xs text-muted">
+      Prepared a private draft.
+      <ULink :to="reportLink(projectId, preparedReport.id)" class="underline">
+        Open {{ preparedReport.title }}
+      </ULink>
+    </p>
     <p v-if="isCompleted" class="text-xs text-muted">
       This review is completed. Select a Follow-up Review to check again.
     </p>
@@ -145,6 +176,22 @@ function addRequest(request: string) {
       description="The agent may not check them until you authorize the new wording."
     />
 
+    <UModal
+      v-if="preparing && focus"
+      :open="true"
+      :title="`Prepare ${reportTypeLabel(preparing)}`"
+      :description="`A private draft of ${focus.reviewName} from what was recorded.`"
+      @update:open="preparing = undefined"
+    >
+      <template #body>
+        <AcceptanceReportPrepareForm
+          :review-id="focus.reviewId"
+          :type="preparing"
+          is-review-fixed
+          @prepared="handlePrepared"
+        />
+      </template>
+    </UModal>
     <ChatCheckPlanModal
       v-if="checking && focus"
       :open="true"

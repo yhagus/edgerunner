@@ -167,11 +167,11 @@ function eventItem(event: CriterionEvent, text: string, detail?: string): Moveme
   return { key: `${event.at}-${event.criterionId}`, at: event.at, text, detail }
 }
 
-function impactText(impact: string): string | undefined {
+export function impactText(impact: string): string | undefined {
   return impact ? `What it costs the business: ${impact}` : undefined
 }
 
-function scopeItem({
+export function scopeItem({
   at,
   agreementRevision,
   added,
