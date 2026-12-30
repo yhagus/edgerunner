@@ -290,6 +290,11 @@ const (
 	// AcceptanceReviewNotCompleted stops following up on a review that is not
 	// completed.
 	AcceptanceReviewNotCompleted Failure = "ACCEPTANCE_REVIEW_NOT_COMPLETED"
+	// InvalidAcceptanceReport rejects a value of a report draft.
+	InvalidAcceptanceReport Failure = "INVALID_ACCEPTANCE_REPORT"
+	// AcceptanceReportChanged rejects an edit that starts from an outdated
+	// report draft.
+	AcceptanceReportChanged Failure = "ACCEPTANCE_REPORT_CHANGED"
 	// InvalidAcceptanceImport rejects a value of a proposed or selected
 	// suggestion.
 	InvalidAcceptanceImport Failure = "INVALID_ACCEPTANCE_IMPORT"

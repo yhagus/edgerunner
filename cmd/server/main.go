@@ -140,7 +140,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	assets := &biz.AssetIndex{Assets: git.assetStore}
 	assistance := biz.AcceptanceAssistanceUsecase{Repo: store, Reviews: store, Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit},
 		Decisions: store, Index: assets, Audit: audit}
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn)
+	reports := newReportService(store, audit, assistance)
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn, reports.Reports.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
 	acceptance := newAcceptanceFeature(store, audit)
@@ -160,6 +161,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
 		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
 		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
+		AcceptanceReports:    reports,
 		AcceptanceReviews:    acceptance.reviews, Verification: acceptance.verification, Progress: acceptance.progress,
 		Decisions: acceptance.decisions, Completions: acceptance.completions,
 		Scenarios:  &service.ScenarioService{Index: assets},

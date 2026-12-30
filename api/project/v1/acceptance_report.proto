@@ -1,0 +1,262 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "api/project/v1/acceptance_completion.proto";
+import "api/project/v1/progress.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// AcceptanceReportService prepares Progress Reports and Acceptance Reports of
+// an Acceptance Review as private drafts of the Project: nothing here publishes
+// or shares them. A draft keeps the official figures it was prepared with;
+// they cannot be edited, and no template changes them. Everything below
+// another Project is NOT_FOUND.
+//
+// All texts come from users or the agent. They are plain text: escape them.
+service AcceptanceReportService {
+  // PrepareReport drafts a report of a confirmed review from what was recorded
+  // until at (ACCEPTANCE_REVIEW_NOT_CONFIRMED for a draft review).
+  // VALIDATION_FAILED answers an at that is in the future or before the Agreed
+  // Scope, and a since_report_id that is not an earlier report of the review.
+  rpc PrepareReport(PrepareReportRequest) returns (AcceptanceReport) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/reports" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // ListReports returns the drafts of a Project or of one review, the latest
+  // effective date first.
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // GetReport returns a draft, with the given template instead of its own when
+  // one is named.
+  rpc GetReport(GetReportRequest) returns (AcceptanceReport) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // UpdateReport changes the texts, template and selected evidence of a draft.
+  // ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
+  rpc UpdateReport(UpdateReportRequest) returns (AcceptanceReport) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/acceptance-reports/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+}
+
+// AcceptanceReport is a private draft.
+message AcceptanceReport {
+  string id = 1;
+  string review_id = 2;
+  // progress or acceptance.
+  string type = 3;
+  // executive_summary, business_acceptance or detailed_verification.
+  string template = 4;
+  string title = 5;
+  // QA's editable texts.
+  ReportCommentary commentary = 6;
+  // What the agent suggested; never part of the report until QA copies it into
+  // commentary.
+  ReportCommentary suggestions = 7;
+  // The attempts whose evidence the report shows.
+  repeated string evidence_ids = 8;
+  // The confirmed results that evidence_ids can name. For the editor only:
+  // they are not part of the report.
+  repeated ReportEvidence evidence_candidates = 9;
+  // What a stakeholder is told, filtered by template. Absent in lists.
+  ReportContent content = 10;
+  // The parts of content that the template leaves out: original_scope,
+  // requirements, criteria, areas or evidence. Label them as filtered.
+  repeated string omitted_sections = 11;
+  int32 version = 12;
+  // The report that changes are counted from; empty for none.
+  string previous_report_id = 13;
+  // The time the figures are of.
+  google.protobuf.Timestamp effective_at = 14;
+  api.common.v1.UserRef created_by = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+message ReportCommentary {
+  string summary = 1 [(buf.validate.field).string.max_len = 4000];
+  string business_impact = 2 [(buf.validate.field).string.max_len = 4000];
+  string risks = 3 [(buf.validate.field).string.max_len = 4000];
+  string next_actions = 4 [(buf.validate.field).string.max_len = 4000];
+}
+
+// ReportSnapshot is what a draft stores of the records, once.
+message ReportSnapshot {
+  ReportContent content = 1;
+  repeated ReportEvidence evidence_candidates = 2;
+}
+
+message ReportContent {
+  string review_name = 1;
+  string release_version = 2;
+  string phase = 3;
+  string delivery_sequence = 4;
+  int32 delivery_order = 5;
+  // The revision of the Agreed Scope in effect.
+  int32 agreement_revision = 6;
+  google.protobuf.Timestamp effective_at = 7;
+  // When the delivery was completed; null if it was not by effective_at.
+  google.protobuf.Timestamp completed_at = 8;
+  // The number of requirements first agreed; overall.total is the current one.
+  int32 original_total = 9;
+  repeated RequirementRef original_scope = 10;
+  repeated string original_exclusions = 11;
+  // The current scope.
+  repeated ReportRequirement requirements = 12;
+  repeated string exclusions = 13;
+  // All approved Scope Changes until effective_at.
+  repeated ScopeMovement scope_changes = 14;
+  ProgressMeasures overall = 15;
+  repeated AreaProgress areas = 16;
+  repeated PriorityProgress priorities = 17;
+  // Its reasons are the outstanding checks, with next actions.
+  Readiness readiness = 18;
+  // QA's advice; null for none. recorded_by is left out.
+  ReadinessRecommendation recommendation = 19;
+  // Open Regressions with their business impact.
+  repeated OpenProblem problems = 20;
+  RegressionSummary regressions = 21;
+  // The Overall Decision of this delivery on effective_at, historical once
+  // the review is completed.
+  ReportDecision decision = 22;
+  // The open Acceptance Conditions of the decisions that counted.
+  repeated AcceptanceCommitment commitments = 23;
+  // Where the same requirements stand by the latest delivery of them, which
+  // can differ from what was accepted.
+  ReportPosition current_position = 24;
+  // What moved since the previous report; null without one.
+  ReportChanges changes = 25;
+  // The selected evidence.
+  repeated ReportEvidence evidence = 26;
+}
+
+message ReportRequirement {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  string description = 4;
+  string priority = 5;
+  string business_area_id = 6;
+  string business_area_name = 7;
+  string delivery_status = 8;
+  string outcome = 9;
+  repeated ReportCriterion criteria = 10;
+}
+
+message ReportCriterion {
+  string criterion_id = 1;
+  string text = 2;
+  bool mandatory = 3;
+  string state = 4;
+}
+
+message ReportDecision {
+  // As OverallDecision.status; empty when nothing was assigned or decided.
+  string status = 1;
+  repeated ReportDecisionEntry decisions = 2;
+}
+
+message ReportDecisionEntry {
+  string decision_maker = 1;
+  string responsibility = 2;
+  // Empty for the whole review.
+  string business_area_name = 3;
+  string outcome = 4;
+  // YYYY-MM-DD.
+  string decided_on = 5;
+}
+
+message ReportPosition {
+  // The reviews that are the latest delivery of a requirement.
+  repeated string review_names = 1;
+  ProgressMeasures measures = 2;
+  Readiness readiness = 3;
+}
+
+message ReportChanges {
+  google.protobuf.Timestamp since = 1;
+  // From since to effective_at.
+  Movement movement = 2;
+}
+
+message ReportEvidence {
+  // The Verification Attempt.
+  string id = 1;
+  string requirement_id = 2;
+  string reference = 3;
+  string title = 4;
+  string criterion_text = 5;
+  // met, failed, blocked or incomplete.
+  string result = 6;
+  // YYYY-MM-DD.
+  string observed_on = 7;
+  string observation = 8;
+}
+
+message PrepareReportRequest {
+  string project_id = 1;
+  // The review.
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string type = 3 [(buf.validate.field).string = {in: ["progress", "acceptance"]}];
+  // Empty for executive_summary of a progress report and business_acceptance
+  // of an acceptance report.
+  string template = 4 [(buf.validate.field).string = {in: ["", "executive_summary", "business_acceptance", "detailed_verification"]}];
+  // An RFC 3339 time; empty for now.
+  string at = 5 [(buf.validate.field).string.max_len = 40];
+  // The report to count changes from; empty for the latest with an earlier
+  // effective date.
+  string since_report_id = 6 [(buf.validate.field).string.max_len = 40];
+  // Empty for one made from the review's name.
+  string title = 7 [(buf.validate.field).string.max_len = 250];
+}
+
+message ListReportsRequest {
+  string project_id = 1;
+  // Empty for all reviews.
+  string review_id = 2 [(buf.validate.field).string.max_len = 40];
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+
+message ListReportsResponse {
+  repeated AcceptanceReport items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message GetReportRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string template = 3 [(buf.validate.field).string = {in: ["", "executive_summary", "business_acceptance", "detailed_verification"]}];
+}
+
+// UpdateReportRequest changes the fields that are present.
+message UpdateReportRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 version = 3 [(buf.validate.field).int32.gte = 1];
+  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 250}];
+  optional string template = 5 [(buf.validate.field).string = {in: ["executive_summary", "business_acceptance", "detailed_verification"]}];
+  // Replaces all four texts.
+  ReportCommentary commentary = 6;
+  ReportEvidenceSelection evidence = 7;
+}
+
+message ReportEvidenceSelection {
+  repeated string ids = 1 [(buf.validate.field).repeated = {
+    max_items: 100
+    unique: true
+    items: {string: {uuid: true}}
+  }];
+}

@@ -1,0 +1,103 @@
+package data
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"gorm.io/gorm"
+
+	"edgerunner/internal/biz"
+)
+
+type acceptanceReport struct {
+	ID, ProjectID, ReviewID   string
+	Type                      biz.ReportType
+	Template                  biz.ReportTemplate
+	Title                     string
+	Commentary, Suggestions   biz.ReportCommentary `gorm:"serializer:json"`
+	EvidenceIDs, CandidateIDs []string             `gorm:"serializer:json"`
+	Snapshot                  string
+	PreviousReportID          *string
+	EffectiveAt               time.Time
+	Version                   int
+	CreatedBy                 *string
+	CreatedByName             string
+	CreatedAt, UpdatedAt      time.Time
+}
+
+func (row acceptanceReport) report() biz.AcceptanceReport {
+	return biz.AcceptanceReport{ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, Type: row.Type,
+		Template: row.Template, Title: row.Title, Commentary: row.Commentary, Suggestions: row.Suggestions,
+		EvidenceIDs: row.EvidenceIDs, CandidateIDs: row.CandidateIDs, Snapshot: []byte(row.Snapshot),
+		PreviousID: value(row.PreviousReportID), EffectiveAt: row.EffectiveAt, Version: row.Version,
+		CreatedBy: biz.UserRef{ID: value(row.CreatedBy), Name: row.CreatedByName}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+}
+
+// InsertAcceptanceReport implements biz.AcceptanceReportRepo.
+func (s *Store) InsertAcceptanceReport(ctx context.Context, r biz.AcceptanceReport) error {
+	return s.db.WithContext(ctx).Create(&acceptanceReport{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID,
+		Type: r.Type, Template: r.Template, Title: r.Title, Commentary: r.Commentary, Suggestions: r.Suggestions,
+		EvidenceIDs: r.EvidenceIDs, CandidateIDs: r.CandidateIDs, Snapshot: string(r.Snapshot),
+		PreviousReportID: optional(r.PreviousID), EffectiveAt: r.EffectiveAt, Version: r.Version,
+		CreatedBy: optional(r.CreatedBy.ID), CreatedByName: r.CreatedBy.Name, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}).Error
+}
+
+// AcceptanceReport implements biz.AcceptanceReportRepo.
+func (s *Store) AcceptanceReport(ctx context.Context, projectID, id string) (biz.AcceptanceReport, error) {
+	return takeReport(s.db.WithContext(ctx).Where("project_id = ? AND id = ?", projectID, id))
+}
+
+// PrecedingReport implements biz.AcceptanceReportRepo.
+func (s *Store) PrecedingReport(ctx context.Context, projectID, reviewID string, before time.Time) (biz.AcceptanceReport, error) {
+	return takeReport(s.db.WithContext(ctx).
+		Where("project_id = ? AND review_id = ? AND effective_at < ?", projectID, reviewID, before).
+		Order("effective_at DESC, id DESC"))
+}
+
+func takeReport(query *gorm.DB) (biz.AcceptanceReport, error) {
+	var row acceptanceReport
+	err := query.Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.AcceptanceReport{}, biz.NotFound
+	}
+	return row.report(), err
+}
+
+// AcceptanceReports implements biz.AcceptanceReportRepo.
+func (s *Store) AcceptanceReports(ctx context.Context, projectID, reviewID string, offset, limit int) ([]biz.AcceptanceReport, int, error) {
+	query := s.db.WithContext(ctx).Model(&acceptanceReport{}).Where("project_id = ?", projectID)
+	if reviewID != "" {
+		query = query.Where("review_id = ?", reviewID)
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []acceptanceReport
+	err := query.Omit("snapshot").Order("effective_at DESC, id DESC").Offset(offset).Limit(limit).Find(&rows).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	reports := make([]biz.AcceptanceReport, len(rows))
+	for i, row := range rows {
+		reports[i] = row.report()
+	}
+	return reports, int(total), nil
+}
+
+// UpdateAcceptanceReport implements biz.AcceptanceReportRepo.
+func (s *Store) UpdateAcceptanceReport(ctx context.Context, r biz.AcceptanceReport) (bool, error) {
+	result := s.db.WithContext(ctx).Model(&acceptanceReport{}).
+		Where("project_id = ? AND id = ? AND version = ?", r.ProjectID, r.ID, r.Version).
+		Select("Title", "Template", "Commentary", "EvidenceIDs", "Version", "UpdatedAt").
+		Updates(&acceptanceReport{Title: r.Title, Template: r.Template, Commentary: r.Commentary, EvidenceIDs: r.EvidenceIDs,
+			Version: r.Version + 1, UpdatedAt: r.UpdatedAt})
+	return result.RowsAffected == 1, result.Error
+}
+
+// SuggestReportCommentary implements biz.AcceptanceReportRepo.
+func (s *Store) SuggestReportCommentary(ctx context.Context, projectID, id string, c biz.ReportCommentary) error {
+	return s.db.WithContext(ctx).Model(&acceptanceReport{}).Where("project_id = ? AND id = ?", projectID, id).
+		Select("Suggestions").UpdateColumns(&acceptanceReport{Suggestions: c}).Error
+}
