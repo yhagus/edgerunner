@@ -45,10 +45,11 @@ type AcceptanceReportServiceClient interface {
 	// ListReports returns the drafts of a Project or of one review, the latest
 	// effective date first.
 	ListReports(ctx context.Context, in *ListReportsRequest, opts ...grpc.CallOption) (*ListReportsResponse, error)
-	// GetReport returns a draft, with the given template instead of its own when
-	// one is named.
+	// GetReport returns a draft, with the given template or language instead of
+	// its own when one is named.
 	GetReport(ctx context.Context, in *GetReportRequest, opts ...grpc.CallOption) (*AcceptanceReport, error)
-	// UpdateReport changes the texts, template and selected evidence of a draft.
+	// UpdateReport changes the texts, template, language, translations and
+	// selected evidence of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(ctx context.Context, in *UpdateReportRequest, opts ...grpc.CallOption) (*AcceptanceReport, error)
 }
@@ -121,10 +122,11 @@ type AcceptanceReportServiceServer interface {
 	// ListReports returns the drafts of a Project or of one review, the latest
 	// effective date first.
 	ListReports(context.Context, *ListReportsRequest) (*ListReportsResponse, error)
-	// GetReport returns a draft, with the given template instead of its own when
-	// one is named.
+	// GetReport returns a draft, with the given template or language instead of
+	// its own when one is named.
 	GetReport(context.Context, *GetReportRequest) (*AcceptanceReport, error)
-	// UpdateReport changes the texts, template and selected evidence of a draft.
+	// UpdateReport changes the texts, template, language, translations and
+	// selected evidence of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(context.Context, *UpdateReportRequest) (*AcceptanceReport, error)
 	mustEmbedUnimplementedAcceptanceReportServiceServer()

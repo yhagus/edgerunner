@@ -35,5 +35,6 @@ func newReportService(store *data.Store, audit *biz.Auditor, assistance biz.Acce
 	return &service.ReportService{Reports: biz.ReportUsecase{Repo: store,
 		Progress:  biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit},
 		Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit},
-		Encode:    service.EncodeReportSnapshot, Digest: service.DigestReportSnapshot, Assistance: assistance, Audit: audit}}
+		Encode:    service.EncodeReportSnapshot, Digest: service.DigestReportSnapshot,
+		Texts: service.ReportTexts, Assistance: assistance, Audit: audit}}
 }

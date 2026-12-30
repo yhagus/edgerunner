@@ -12,7 +12,7 @@ import (
 // change no figure and publish nothing.
 func (uc ReportUsecase) ForTurn(scope TurnScope) []AgentTool {
 	reportID := textProperty("The id of the draft.")
-	return []AgentTool{{
+	return append(uc.translationTools(scope), []AgentTool{{
 		Name: "get_acceptance_report",
 		Description: "Get a private Progress Report or Acceptance Report draft of the Acceptance Review selected for this chat, " +
 			"with its official figures. Explain only what these figures and records show.",
@@ -43,7 +43,7 @@ func (uc ReportUsecase) ForTurn(scope TurnScope) []AgentTool {
 			return reportAnswer(uc.suggestForAgent(ctx, scope, in.ReportID,
 				ReportCommentary{in.Summary, in.BusinessImpact, in.Risks, in.NextActions}))
 		}),
-	}}
+	}}...)
 }
 
 var errNoReport = errors.New("no such report draft")
@@ -89,12 +89,13 @@ func (uc ReportUsecase) reportForAgent(ctx context.Context, scope TurnScope, id 
 	}
 	encoded, err := json.Marshal(struct {
 		ID          string           `json:"id"`
+		Language    ReportLanguage   `json:"language"`
 		Type        ReportType       `json:"type"`
 		Title       string           `json:"title"`
 		EffectiveAt string           `json:"effectiveAt"`
 		Commentary  ReportCommentary `json:"commentary"`
 		Figures     json.RawMessage  `json:"figures"`
-	}{r.ID, r.Type, r.Title, r.EffectiveAt.Format(time.RFC3339), r.Commentary, figures})
+	}{r.ID, r.Language, r.Type, r.Title, r.EffectiveAt.Format(time.RFC3339), r.Commentary, figures})
 	return scope.Hide.Strict().String(string(encoded)), err
 }
 
