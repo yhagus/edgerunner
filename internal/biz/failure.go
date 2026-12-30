@@ -282,6 +282,17 @@ const (
 	AcceptanceReviewChanged Failure = "ACCEPTANCE_REVIEW_CHANGED"
 	// AcceptanceReviewConfirmed stops editing an Agreed Scope as a draft.
 	AcceptanceReviewConfirmed Failure = "ACCEPTANCE_REVIEW_CONFIRMED"
+	// AcceptanceReviewNotConfirmed stops changing a scope that is not agreed
+	// yet.
+	AcceptanceReviewNotConfirmed Failure = "ACCEPTANCE_REVIEW_NOT_CONFIRMED"
+	// InvalidScopeChange rejects a value of a Scope Change.
+	InvalidScopeChange Failure = "INVALID_SCOPE_CHANGE"
+	// ScopeChangeDecided rejects a decision on, or replacement of, a Scope
+	// Change that is no longer pending.
+	ScopeChangeDecided Failure = "SCOPE_CHANGE_DECIDED"
+	// ScopeChangeOutdated rejects a change that starts from an agreement that
+	// is no longer current.
+	ScopeChangeOutdated Failure = "SCOPE_CHANGE_OUTDATED"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

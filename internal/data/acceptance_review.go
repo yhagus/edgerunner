@@ -27,6 +27,23 @@ type acceptanceAgreement struct {
 	ConfirmedAt         time.Time
 }
 
+func newAcceptanceAgreement(projectID, reviewID string, a biz.AcceptanceAgreement) *acceptanceAgreement {
+	return &acceptanceAgreement{ProjectID: projectID, ReviewID: reviewID, Revision: a.Revision, Scope: newAcceptanceScope(a.Scope),
+		ConfirmedBy: optional(a.ConfirmedBy.ID), ConfirmedByName: a.ConfirmedBy.Name, ConfirmedAt: a.ConfirmedAt}
+}
+
+func (row acceptanceAgreement) entity() biz.AcceptanceAgreement {
+	scope := row.Scope.entity()
+	// Agreements confirmed before wording revisions were stored have none.
+	for _, q := range scope.Requirements {
+		for i := range q.Criteria {
+			q.Criteria[i].WordingRevision = max(q.Criteria[i].WordingRevision, 1)
+		}
+	}
+	return biz.AcceptanceAgreement{Revision: row.Revision, Scope: scope,
+		ConfirmedBy: biz.UserRef{ID: value(row.ConfirmedBy), Name: row.ConfirmedByName}, ConfirmedAt: row.ConfirmedAt}
+}
+
 // acceptanceScope is the stored form of biz.AcceptanceScope.
 type acceptanceScope struct {
 	Requirements []scopeRequirement `json:"requirements"`
@@ -50,16 +67,29 @@ type scopeExclusion struct {
 	Description   string `json:"description"`
 }
 
+func newScopeRequirement(q biz.ScopeRequirement) scopeRequirement {
+	criteria := make([]acceptanceCriterion, len(q.Criteria))
+	for i, c := range q.Criteria {
+		criteria[i] = acceptanceCriterion(c)
+	}
+	return scopeRequirement{RequirementID: q.RequirementID, AreaID: q.AreaID, AreaName: q.AreaName,
+		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria}
+}
+
+func (q scopeRequirement) entity() biz.ScopeRequirement {
+	criteria := make([]biz.AcceptanceCriterion, len(q.Criteria))
+	for i, c := range q.Criteria {
+		criteria[i] = biz.AcceptanceCriterion(c)
+	}
+	return biz.ScopeRequirement{RequirementID: q.RequirementID, AreaID: q.AreaID, AreaName: q.AreaName,
+		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria}
+}
+
 func newAcceptanceScope(s biz.AcceptanceScope) acceptanceScope {
 	// Empty, not null: the list counts the requirements in SQL.
 	stored := acceptanceScope{Requirements: make([]scopeRequirement, len(s.Requirements)), Exclusions: make([]scopeExclusion, len(s.Exclusions))}
 	for i, q := range s.Requirements {
-		criteria := make([]acceptanceCriterion, len(q.Criteria))
-		for j, c := range q.Criteria {
-			criteria[j] = acceptanceCriterion(c)
-		}
-		stored.Requirements[i] = scopeRequirement{RequirementID: q.RequirementID, AreaID: q.AreaID, AreaName: q.AreaName,
-			Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria}
+		stored.Requirements[i] = newScopeRequirement(q)
 	}
 	for i, e := range s.Exclusions {
 		stored.Exclusions[i] = scopeExclusion(e)
@@ -70,12 +100,7 @@ func newAcceptanceScope(s biz.AcceptanceScope) acceptanceScope {
 func (stored acceptanceScope) entity() biz.AcceptanceScope {
 	s := biz.AcceptanceScope{Requirements: make([]biz.ScopeRequirement, len(stored.Requirements)), Exclusions: make([]biz.ScopeExclusion, len(stored.Exclusions))}
 	for i, q := range stored.Requirements {
-		criteria := make([]biz.AcceptanceCriterion, len(q.Criteria))
-		for j, c := range q.Criteria {
-			criteria[j] = biz.AcceptanceCriterion(c)
-		}
-		s.Requirements[i] = biz.ScopeRequirement{RequirementID: q.RequirementID, AreaID: q.AreaID, AreaName: q.AreaName,
-			Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria}
+		s.Requirements[i] = q.entity()
 	}
 	for i, e := range stored.Exclusions {
 		s.Exclusions[i] = biz.ScopeExclusion(e)
@@ -146,12 +171,24 @@ func (s *Store) AcceptanceReview(ctx context.Context, projectID, id string) (biz
 	r := biz.AcceptanceReview{ID: row.ID, ProjectID: row.ProjectID, Delivery: row.delivery(), Scope: row.Draft.entity(),
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
 	if len(agreements) > 0 {
-		first := agreements[0]
-		r.Original = &biz.AcceptanceAgreement{Revision: first.Revision, Scope: first.Scope.entity(),
-			ConfirmedBy: biz.UserRef{ID: value(first.ConfirmedBy), Name: first.ConfirmedByName}, ConfirmedAt: first.ConfirmedAt}
-		r.Scope = agreements[len(agreements)-1].Scope.entity()
+		original, latest := agreements[0].entity(), agreements[len(agreements)-1]
+		r.Original, r.Scope, r.Revision = &original, latest.entity().Scope, latest.Revision
 	}
 	return r, nil
+}
+
+// AcceptanceAgreements implements biz.AcceptanceReviewRepo.
+func (s *Store) AcceptanceAgreements(ctx context.Context, projectID, reviewID string) ([]biz.AcceptanceAgreement, error) {
+	var rows []acceptanceAgreement
+	err := s.db.WithContext(ctx).Where("project_id = ? AND review_id = ?", projectID, reviewID).Order("revision").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	agreements := make([]biz.AcceptanceAgreement, len(rows))
+	for i, row := range rows {
+		agreements[i] = row.entity()
+	}
+	return agreements, nil
 }
 
 // InsertAcceptanceReview implements biz.AcceptanceReviewRepo.
@@ -179,8 +216,7 @@ func (s *Store) ConfirmAcceptanceReview(ctx context.Context, r biz.AcceptanceRev
 		if saved, err = updateReview(tx, r); err != nil || !saved {
 			return err
 		}
-		return tx.Create(&acceptanceAgreement{ProjectID: r.ProjectID, ReviewID: r.ID, Revision: a.Revision, Scope: newAcceptanceScope(a.Scope),
-			ConfirmedBy: optional(a.ConfirmedBy.ID), ConfirmedByName: a.ConfirmedBy.Name, ConfirmedAt: a.ConfirmedAt}).Error
+		return tx.Create(newAcceptanceAgreement(r.ProjectID, r.ID, a)).Error
 	})
 	return saved && err == nil, err
 }

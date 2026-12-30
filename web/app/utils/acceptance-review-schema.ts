@@ -19,19 +19,20 @@ export const deliveryEntries = {
   ),
 }
 
-export const draftSchema = v.object({
-  ...deliveryEntries,
-  requirements: v.array(
+/** The wording of a requirement in the scope of a review. */
+export const wordingSchema = v.object({
+  title: requiredText(reviewLimits.requirementTitle, 'Enter a title'),
+  description: text(reviewLimits.requirementDescription),
+  criteria: v.array(
     v.object({
-      title: requiredText(reviewLimits.requirementTitle, 'Enter a title'),
-      description: text(reviewLimits.requirementDescription),
-      criteria: v.array(
-        v.object({
-          text: requiredText(2_000, 'Describe this criterion, or remove it'),
-        }),
-      ),
+      text: requiredText(2_000, 'Describe this criterion, or remove it'),
     }),
   ),
+})
+
+export const draftSchema = v.object({
+  ...deliveryEntries,
+  requirements: v.array(wordingSchema),
   exclusions: v.array(
     v.object({
       description: requiredText(reviewLimits.exclusion, 'Say what is left out and why'),

@@ -11,7 +11,7 @@ import (
 // acceptanceReview is an Acceptance Review as the API returns it.
 type acceptanceReview struct {
 	ID, ProjectID, Name, ReleaseVersion, Phase, DeliverySequence, Status string
-	DeliveryOrder, DraftVersion                                          int
+	DeliveryOrder, DraftVersion, AgreementRevision                       int
 	Scope                                                                acceptanceScope
 	OriginalAgreement                                                    *acceptanceAgreement
 }

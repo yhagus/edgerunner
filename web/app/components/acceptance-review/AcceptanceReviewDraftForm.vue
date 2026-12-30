@@ -12,12 +12,6 @@ const hasChanges = computed(
   () => !saved.value && JSON.stringify(input.value) !== JSON.stringify(initial),
 )
 
-const priorityItems = Object.entries(businessPriorities).map(([value, { label, icon }]) => ({
-  value,
-  label,
-  icon,
-}))
-
 const { failure, form, saving, submit } = useSaveForm({ errorMessages: reviewErrorMessages })
 
 // Errors name entries by their place, which another one takes over.
@@ -25,12 +19,6 @@ watch(
   () => [input.value.requirements.length, input.value.exclusions.length],
   () => form.value?.clear(/^(requirements|exclusions)\b/),
 )
-
-function changeRequirement(index: number, changes: Partial<ScopeRequirement>) {
-  input.value.requirements = input.value.requirements.map((requirement, place) =>
-    place === index ? { ...requirement, ...changes } : requirement,
-  )
-}
 
 function removeRequirement(requirementId: string) {
   input.value.requirements = input.value.requirements.filter(
@@ -97,38 +85,10 @@ async function handleSubmit() {
           />
         </div>
       </div>
-      <UFormField label="Title" :name="`requirements.${index}.title`">
-        <UInput
-          :model-value="requirement.title"
-          autocomplete="off"
-          class="w-full"
-          @update:model-value="(title) => changeRequirement(index, { title: String(title) })"
-        />
-      </UFormField>
-      <UFormField label="Description" :name="`requirements.${index}.description`" hint="Optional">
-        <UTextarea
-          :model-value="requirement.description"
-          autoresize
-          :rows="2"
-          :maxrows="12"
-          class="w-full"
-          @update:model-value="
-            (description) => changeRequirement(index, { description: String(description) })
-          "
-        />
-      </UFormField>
-      <UFormField label="Business Priority" :name="`requirements.${index}.priority`">
-        <USelect
-          :model-value="requirement.priority"
-          :items="priorityItems"
-          class="w-40"
-          @update:model-value="(priority) => changeRequirement(index, { priority })"
-        />
-      </UFormField>
-      <BusinessRequirementCriteriaFields
-        :model-value="requirement.criteria"
-        :name="`requirements.${index}.criteria`"
-        @update:model-value="(criteria) => changeRequirement(index, { criteria })"
+      <AcceptanceReviewRequirementFields
+        :model-value="requirement"
+        :name="`requirements.${index}`"
+        @update:model-value="(changed) => (input.requirements[index] = changed)"
       />
     </fieldset>
 

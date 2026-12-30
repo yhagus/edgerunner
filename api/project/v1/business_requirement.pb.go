@@ -108,9 +108,14 @@ type AcceptanceCriterion struct {
 	Id   string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// A requirement is met only when every mandatory criterion is.
-	Mandatory     bool `protobuf:"varint,3,opt,name=mandatory,proto3" json:"mandatory,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Mandatory bool `protobuf:"varint,3,opt,name=mandatory,proto3" json:"mandatory,omitempty"`
+	// Ignored in a request. In an Agreed Scope, the agreement revision that last
+	// changed the text of the criterion or the title or description of its
+	// requirement: a verification of an earlier wording does not apply. 0 in the
+	// library, in a draft and in a proposed requirement.
+	WordingRevision int32 `protobuf:"varint,4,opt,name=wording_revision,json=wordingRevision,proto3" json:"wording_revision,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *AcceptanceCriterion) Reset() {
@@ -162,6 +167,13 @@ func (x *AcceptanceCriterion) GetMandatory() bool {
 		return x.Mandatory
 	}
 	return false
+}
+
+func (x *AcceptanceCriterion) GetWordingRevision() int32 {
+	if x != nil {
+		return x.WordingRevision
+	}
+	return 0
 }
 
 type BusinessRequirement struct {
@@ -942,12 +954,13 @@ const file_api_project_v1_business_requirement_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"c\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x8e\x01\n" +
 	"\x13AcceptanceCriterion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\x04text\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xd0\x0fR\x04text\x12\x1c\n" +
-	"\tmandatory\x18\x03 \x01(\bR\tmandatory\"\xc5\x03\n" +
+	"\tmandatory\x18\x03 \x01(\bR\tmandatory\x12)\n" +
+	"\x10wording_revision\x18\x04 \x01(\x05R\x0fwordingRevision\"\xc5\x03\n" +
 	"\x13BusinessRequirement\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +

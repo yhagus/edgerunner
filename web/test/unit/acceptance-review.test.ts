@@ -16,7 +16,7 @@ const invoices = {
   title: 'Issue invoices',
   description: '',
   priority: 'essential',
-  criteria: [{ id: 'c1', text: 'An invoice is emailed', mandatory: true }],
+  criteria: [{ id: 'c1', text: 'An invoice is emailed', mandatory: true, wordingRevision: 0 }],
 }
 const draft: AcceptanceReview = {
   id: 'v1',
@@ -28,6 +28,7 @@ const draft: AcceptanceReview = {
   deliveryOrder: 1,
   status: 'draft',
   draftVersion: 4,
+  agreementRevision: 0,
   scope: { requirements: [invoices], exclusions: [] },
   originalAgreement: null,
   createdAt: '2026-12-30T10:00:00Z',
@@ -46,7 +47,12 @@ describe('changes to a draft Acceptance Review', () => {
   it('replaces the requirements, keeping the ID of each criterion that stays', () => {
     const before = inputOfReview(draft)
     const after = inputOfReview(draft)
-    after.requirements[0]?.criteria.push({ id: '', text: ' It names the order ', mandatory: false })
+    after.requirements[0]?.criteria.push({
+      id: '',
+      text: ' It names the order ',
+      mandatory: false,
+      wordingRevision: 0,
+    })
 
     const changes = draftChanges(before, after, 4)
 
@@ -57,8 +63,8 @@ describe('changes to a draft Acceptance Review', () => {
         description: '',
         priority: 'essential',
         criteria: [
-          { id: 'c1', text: 'An invoice is emailed', mandatory: true },
-          { id: '', text: 'It names the order', mandatory: false },
+          { id: 'c1', text: 'An invoice is emailed', mandatory: true, wordingRevision: 0 },
+          { id: '', text: 'It names the order', mandatory: false, wordingRevision: 0 },
         ],
       },
     ])

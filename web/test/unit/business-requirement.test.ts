@@ -16,8 +16,8 @@ const saved: BusinessRequirement = {
   description: 'Within a day of dispatch.',
   priority: 'essential',
   criteria: [
-    { id: 'c1', text: 'An invoice is emailed', mandatory: true },
-    { id: 'c2', text: 'It can be downloaded', mandatory: false },
+    { id: 'c1', text: 'An invoice is emailed', mandatory: true, wordingRevision: 0 },
+    { id: 'c2', text: 'It can be downloaded', mandatory: false, wordingRevision: 0 },
   ],
   createdAt: '2026-12-30T10:00:00Z',
   updatedAt: '2026-12-30T10:00:00Z',
@@ -31,7 +31,7 @@ describe('a new Business Requirement', () => {
       title: ' Issue invoices ',
       description: '',
       priority: 'important',
-      criteria: [{ id: '', text: ' An invoice is emailed ', mandatory: true }],
+      criteria: [{ id: '', text: ' An invoice is emailed ', mandatory: true, wordingRevision: 0 }],
     })
 
     expect(body).toEqual({
@@ -40,7 +40,7 @@ describe('a new Business Requirement', () => {
       title: 'Issue invoices',
       description: '',
       priority: 'important',
-      criteria: [{ id: '', text: 'An invoice is emailed', mandatory: true }],
+      criteria: [{ id: '', text: 'An invoice is emailed', mandatory: true, wordingRevision: 0 }],
     })
   })
 })
@@ -60,15 +60,15 @@ describe('changes to a Business Requirement', () => {
     const changes = requirementChanges(before, {
       ...before,
       criteria: [
-        { id: 'c2', text: 'It can be downloaded', mandatory: true },
-        { id: '', text: 'It names the order', mandatory: true },
+        { id: 'c2', text: 'It can be downloaded', mandatory: true, wordingRevision: 0 },
+        { id: '', text: 'It names the order', mandatory: true, wordingRevision: 0 },
       ],
     })
 
     expect(changes).toEqual({
       criteria: [
-        { id: 'c2', text: 'It can be downloaded', mandatory: true },
-        { id: '', text: 'It names the order', mandatory: true },
+        { id: 'c2', text: 'It can be downloaded', mandatory: true, wordingRevision: 0 },
+        { id: '', text: 'It names the order', mandatory: true, wordingRevision: 0 },
       ],
     })
   })

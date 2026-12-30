@@ -57,12 +57,7 @@ func (s *AcceptanceReviewService) UpdateAcceptanceReview(ctx context.Context, in
 		patch.Order = new(int(*in.DeliveryOrder))
 	}
 	if in.Requirements != nil {
-		requirements := make([]biz.ScopeRequirement, len(in.Requirements.Values))
-		for i, q := range in.Requirements.Values {
-			requirements[i] = biz.ScopeRequirement{RequirementID: q.RequirementId, Title: q.Title, Description: q.Description,
-				Priority: biz.BusinessPriority(q.Priority), Criteria: acceptanceCriteria(q.Criteria)}
-		}
-		patch.Requirements = &requirements
+		patch.Requirements = new(scopeRequirements(in.Requirements.Values))
 	}
 	if in.Exclusions != nil {
 		exclusions := make([]biz.ScopeExclusion, len(in.Exclusions.Values))
@@ -105,23 +100,41 @@ func reviewStatus(confirmed bool) string {
 func acceptanceReviewView(r biz.AcceptanceReview) *v1.AcceptanceReview {
 	out := &v1.AcceptanceReview{Id: r.ID, ProjectId: r.ProjectID, Name: r.Name, ReleaseVersion: r.ReleaseVersion, Phase: r.Phase,
 		DeliverySequence: r.Sequence, DeliveryOrder: int32(r.Order), Status: reviewStatus(r.Confirmed()), DraftVersion: int32(r.Version),
-		Scope: acceptanceScopeView(r.Scope), CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
+		AgreementRevision: int32(r.Revision), Scope: acceptanceScopeView(r.Scope), CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
 	if a := r.Original; a != nil {
-		out.OriginalAgreement = &v1.AcceptanceAgreement{Revision: int32(a.Revision), Scope: acceptanceScopeView(a.Scope),
-			ConfirmedBy: userRef(a.ConfirmedBy), ConfirmedAt: timestamppb.New(a.ConfirmedAt)}
+		out.OriginalAgreement = acceptanceAgreementView(*a)
 	}
 	return out
+}
+
+func acceptanceAgreementView(a biz.AcceptanceAgreement) *v1.AcceptanceAgreement {
+	return &v1.AcceptanceAgreement{Revision: int32(a.Revision), Scope: acceptanceScopeView(a.Scope),
+		ConfirmedBy: userRef(a.ConfirmedBy), ConfirmedAt: timestamppb.New(a.ConfirmedAt)}
+}
+
+func scopeRequirementView(q biz.ScopeRequirement) *v1.ScopeRequirement {
+	out := &v1.ScopeRequirement{RequirementId: q.RequirementID, BusinessAreaId: q.AreaID, BusinessAreaName: q.AreaName,
+		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: string(q.Priority)}
+	for _, c := range q.Criteria {
+		out.Criteria = append(out.Criteria, &v1.AcceptanceCriterion{Id: c.ID, Text: c.Text, Mandatory: c.Mandatory,
+			WordingRevision: int32(c.WordingRevision)})
+	}
+	return out
+}
+
+func scopeRequirements(edits []*v1.ScopeRequirementEdit) []biz.ScopeRequirement {
+	requirements := make([]biz.ScopeRequirement, len(edits))
+	for i, q := range edits {
+		requirements[i] = biz.ScopeRequirement{RequirementID: q.RequirementId, Title: q.Title, Description: q.Description,
+			Priority: biz.BusinessPriority(q.Priority), Criteria: acceptanceCriteria(q.Criteria)}
+	}
+	return requirements
 }
 
 func acceptanceScopeView(s biz.AcceptanceScope) *v1.AcceptanceScope {
 	out := &v1.AcceptanceScope{}
 	for _, q := range s.Requirements {
-		item := &v1.ScopeRequirement{RequirementId: q.RequirementID, BusinessAreaId: q.AreaID, BusinessAreaName: q.AreaName,
-			Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: string(q.Priority)}
-		for _, c := range q.Criteria {
-			item.Criteria = append(item.Criteria, &v1.AcceptanceCriterion{Id: c.ID, Text: c.Text, Mandatory: c.Mandatory})
-		}
-		out.Requirements = append(out.Requirements, item)
+		out.Requirements = append(out.Requirements, scopeRequirementView(q))
 	}
 	for _, e := range s.Exclusions {
 		out.Exclusions = append(out.Exclusions, &v1.ScopeExclusion{RequirementId: e.RequirementID, Reference: e.Reference, Description: e.Description})

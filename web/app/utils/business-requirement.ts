@@ -53,6 +53,11 @@ export function inputOfRequirement(requirement: BusinessRequirement): Requiremen
   }
 }
 
+/** The API ignores the wording revision of a request, which its type still asks for. */
+export function criterionBody({ id, text, mandatory }: AcceptanceCriterion): AcceptanceCriterion {
+  return { id, text: text.trim(), mandatory, wordingRevision: 0 }
+}
+
 export function newRequirementBody(input: RequirementInput) {
   const { businessAreaId, reference, title, description, priority, criteria } = input
   return {
@@ -61,7 +66,7 @@ export function newRequirementBody(input: RequirementInput) {
     title: title.trim(),
     description,
     priority,
-    criteria: criteria.map(({ id, text, mandatory }) => ({ id, text: text.trim(), mandatory })),
+    criteria: criteria.map(criterionBody),
   } satisfies Schemas['BusinessRequirementServiceCreateBusinessRequirementBody']
 }
 

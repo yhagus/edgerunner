@@ -25,6 +25,10 @@ const (
 	AcceptanceReviewService_UpdateAcceptanceReview_FullMethodName          = "/api.project.v1.AcceptanceReviewService/UpdateAcceptanceReview"
 	AcceptanceReviewService_AddAcceptanceReviewRequirements_FullMethodName = "/api.project.v1.AcceptanceReviewService/AddAcceptanceReviewRequirements"
 	AcceptanceReviewService_ConfirmAcceptanceReview_FullMethodName         = "/api.project.v1.AcceptanceReviewService/ConfirmAcceptanceReview"
+	AcceptanceReviewService_ListAcceptanceAgreements_FullMethodName        = "/api.project.v1.AcceptanceReviewService/ListAcceptanceAgreements"
+	AcceptanceReviewService_ListScopeChanges_FullMethodName                = "/api.project.v1.AcceptanceReviewService/ListScopeChanges"
+	AcceptanceReviewService_ProposeScopeChange_FullMethodName              = "/api.project.v1.AcceptanceReviewService/ProposeScopeChange"
+	AcceptanceReviewService_DecideScopeChange_FullMethodName               = "/api.project.v1.AcceptanceReviewService/DecideScopeChange"
 )
 
 // AcceptanceReviewServiceClient is the client API for AcceptanceReviewService service.
@@ -38,6 +42,10 @@ const (
 // A review is a draft until its Agreed Scope is confirmed. Every change to a
 // draft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED
 // answers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.
+//
+// A confirmed Agreed Scope changes only by an approved Scope Change. Each
+// approval adds an agreement revision; pending, rejected and superseded changes
+// leave the scope as it is.
 //
 // All texts come from users. They are plain text: escape them.
 type AcceptanceReviewServiceClient interface {
@@ -58,6 +66,22 @@ type AcceptanceReviewServiceClient interface {
 	// ConfirmAcceptanceReview freezes the draft as the Agreed Scope. It needs at
 	// least one requirement.
 	ConfirmAcceptanceReview(ctx context.Context, in *ConfirmAcceptanceReviewRequest, opts ...grpc.CallOption) (*AcceptanceReview, error)
+	// ListAcceptanceAgreements returns every revision of the Agreed Scope, the
+	// original first; none for a draft.
+	ListAcceptanceAgreements(ctx context.Context, in *ListAcceptanceAgreementsRequest, opts ...grpc.CallOption) (*ListAcceptanceAgreementsResponse, error)
+	// ListScopeChanges returns every Scope Change of a review, oldest first.
+	ListScopeChanges(ctx context.Context, in *ListScopeChangesRequest, opts ...grpc.CallOption) (*ListScopeChangesResponse, error)
+	// ProposeScopeChange records a pending change to a confirmed Agreed Scope. It
+	// adds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED
+	// answers an agreement_revision that is not the current one,
+	// ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a
+	// supersedes_id that is not pending.
+	ProposeScopeChange(ctx context.Context, in *ProposeScopeChangeRequest, opts ...grpc.CallOption) (*ScopeChange, error)
+	// DecideScopeChange records what the business representative decided. Only
+	// approval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change
+	// that is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose
+	// agreement_revision is not current: propose it again, superseding it.
+	DecideScopeChange(ctx context.Context, in *DecideScopeChangeRequest, opts ...grpc.CallOption) (*ScopeChange, error)
 }
 
 type acceptanceReviewServiceClient struct {
@@ -128,6 +152,46 @@ func (c *acceptanceReviewServiceClient) ConfirmAcceptanceReview(ctx context.Cont
 	return out, nil
 }
 
+func (c *acceptanceReviewServiceClient) ListAcceptanceAgreements(ctx context.Context, in *ListAcceptanceAgreementsRequest, opts ...grpc.CallOption) (*ListAcceptanceAgreementsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAcceptanceAgreementsResponse)
+	err := c.cc.Invoke(ctx, AcceptanceReviewService_ListAcceptanceAgreements_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReviewServiceClient) ListScopeChanges(ctx context.Context, in *ListScopeChangesRequest, opts ...grpc.CallOption) (*ListScopeChangesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListScopeChangesResponse)
+	err := c.cc.Invoke(ctx, AcceptanceReviewService_ListScopeChanges_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReviewServiceClient) ProposeScopeChange(ctx context.Context, in *ProposeScopeChangeRequest, opts ...grpc.CallOption) (*ScopeChange, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ScopeChange)
+	err := c.cc.Invoke(ctx, AcceptanceReviewService_ProposeScopeChange_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceReviewServiceClient) DecideScopeChange(ctx context.Context, in *DecideScopeChangeRequest, opts ...grpc.CallOption) (*ScopeChange, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ScopeChange)
+	err := c.cc.Invoke(ctx, AcceptanceReviewService_DecideScopeChange_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AcceptanceReviewServiceServer is the server API for AcceptanceReviewService service.
 // All implementations must embed UnimplementedAcceptanceReviewServiceServer
 // for forward compatibility.
@@ -139,6 +203,10 @@ func (c *acceptanceReviewServiceClient) ConfirmAcceptanceReview(ctx context.Cont
 // A review is a draft until its Agreed Scope is confirmed. Every change to a
 // draft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED
 // answers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.
+//
+// A confirmed Agreed Scope changes only by an approved Scope Change. Each
+// approval adds an agreement revision; pending, rejected and superseded changes
+// leave the scope as it is.
 //
 // All texts come from users. They are plain text: escape them.
 type AcceptanceReviewServiceServer interface {
@@ -159,6 +227,22 @@ type AcceptanceReviewServiceServer interface {
 	// ConfirmAcceptanceReview freezes the draft as the Agreed Scope. It needs at
 	// least one requirement.
 	ConfirmAcceptanceReview(context.Context, *ConfirmAcceptanceReviewRequest) (*AcceptanceReview, error)
+	// ListAcceptanceAgreements returns every revision of the Agreed Scope, the
+	// original first; none for a draft.
+	ListAcceptanceAgreements(context.Context, *ListAcceptanceAgreementsRequest) (*ListAcceptanceAgreementsResponse, error)
+	// ListScopeChanges returns every Scope Change of a review, oldest first.
+	ListScopeChanges(context.Context, *ListScopeChangesRequest) (*ListScopeChangesResponse, error)
+	// ProposeScopeChange records a pending change to a confirmed Agreed Scope. It
+	// adds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED
+	// answers an agreement_revision that is not the current one,
+	// ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a
+	// supersedes_id that is not pending.
+	ProposeScopeChange(context.Context, *ProposeScopeChangeRequest) (*ScopeChange, error)
+	// DecideScopeChange records what the business representative decided. Only
+	// approval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change
+	// that is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose
+	// agreement_revision is not current: propose it again, superseding it.
+	DecideScopeChange(context.Context, *DecideScopeChangeRequest) (*ScopeChange, error)
 	mustEmbedUnimplementedAcceptanceReviewServiceServer()
 }
 
@@ -186,6 +270,18 @@ func (UnimplementedAcceptanceReviewServiceServer) AddAcceptanceReviewRequirement
 }
 func (UnimplementedAcceptanceReviewServiceServer) ConfirmAcceptanceReview(context.Context, *ConfirmAcceptanceReviewRequest) (*AcceptanceReview, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfirmAcceptanceReview not implemented")
+}
+func (UnimplementedAcceptanceReviewServiceServer) ListAcceptanceAgreements(context.Context, *ListAcceptanceAgreementsRequest) (*ListAcceptanceAgreementsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAcceptanceAgreements not implemented")
+}
+func (UnimplementedAcceptanceReviewServiceServer) ListScopeChanges(context.Context, *ListScopeChangesRequest) (*ListScopeChangesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListScopeChanges not implemented")
+}
+func (UnimplementedAcceptanceReviewServiceServer) ProposeScopeChange(context.Context, *ProposeScopeChangeRequest) (*ScopeChange, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProposeScopeChange not implemented")
+}
+func (UnimplementedAcceptanceReviewServiceServer) DecideScopeChange(context.Context, *DecideScopeChangeRequest) (*ScopeChange, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideScopeChange not implemented")
 }
 func (UnimplementedAcceptanceReviewServiceServer) mustEmbedUnimplementedAcceptanceReviewServiceServer() {
 }
@@ -317,6 +413,78 @@ func _AcceptanceReviewService_ConfirmAcceptanceReview_Handler(srv interface{}, c
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AcceptanceReviewService_ListAcceptanceAgreements_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAcceptanceAgreementsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReviewServiceServer).ListAcceptanceAgreements(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReviewService_ListAcceptanceAgreements_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReviewServiceServer).ListAcceptanceAgreements(ctx, req.(*ListAcceptanceAgreementsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReviewService_ListScopeChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListScopeChangesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReviewServiceServer).ListScopeChanges(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReviewService_ListScopeChanges_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReviewServiceServer).ListScopeChanges(ctx, req.(*ListScopeChangesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReviewService_ProposeScopeChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProposeScopeChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReviewServiceServer).ProposeScopeChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReviewService_ProposeScopeChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReviewServiceServer).ProposeScopeChange(ctx, req.(*ProposeScopeChangeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcceptanceReviewService_DecideScopeChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideScopeChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceReviewServiceServer).DecideScopeChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceReviewService_DecideScopeChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceReviewServiceServer).DecideScopeChange(ctx, req.(*DecideScopeChangeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AcceptanceReviewService_ServiceDesc is the grpc.ServiceDesc for AcceptanceReviewService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -347,6 +515,22 @@ var AcceptanceReviewService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfirmAcceptanceReview",
 			Handler:    _AcceptanceReviewService_ConfirmAcceptanceReview_Handler,
+		},
+		{
+			MethodName: "ListAcceptanceAgreements",
+			Handler:    _AcceptanceReviewService_ListAcceptanceAgreements_Handler,
+		},
+		{
+			MethodName: "ListScopeChanges",
+			Handler:    _AcceptanceReviewService_ListScopeChanges_Handler,
+		},
+		{
+			MethodName: "ProposeScopeChange",
+			Handler:    _AcceptanceReviewService_ProposeScopeChange_Handler,
+		},
+		{
+			MethodName: "DecideScopeChange",
+			Handler:    _AcceptanceReviewService_DecideScopeChange_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
