@@ -37,14 +37,23 @@ const columns: TableColumn<AcceptanceReport>[] = [
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm text-muted">Private drafts. Nothing here is published or shared.</p>
-      <div v-if="can('user_acceptance:create')" class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2">
         <UButton
-          v-for="(entry, type) in reportTypes"
-          :key="type"
-          :label="`Prepare ${entry.label}`"
-          icon="i-lucide-file-plus"
-          :to="newReportLink(projectId, { reviewId, type })"
+          label="Report schedules"
+          icon="i-lucide-calendar-clock"
+          color="neutral"
+          variant="outline"
+          :to="reportSchedulesLink(projectId)"
         />
+        <template v-if="can('user_acceptance:create')">
+          <UButton
+            v-for="(entry, type) in reportTypes"
+            :key="type"
+            :label="`Prepare ${entry.label}`"
+            icon="i-lucide-file-plus"
+            :to="newReportLink(projectId, { reviewId, type })"
+          />
+        </template>
       </div>
     </div>
     <UButton
