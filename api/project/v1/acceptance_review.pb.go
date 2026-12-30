@@ -348,8 +348,12 @@ type ScopeRequirement struct {
 	Title       string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
 	Description string `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
 	// essential, important or desirable.
-	Priority      string                 `protobuf:"bytes,7,opt,name=priority,proto3" json:"priority,omitempty"`
-	Criteria      []*AcceptanceCriterion `protobuf:"bytes,8,rep,name=criteria,proto3" json:"criteria,omitempty"`
+	Priority string                 `protobuf:"bytes,7,opt,name=priority,proto3" json:"priority,omitempty"`
+	Criteria []*AcceptanceCriterion `protobuf:"bytes,8,rep,name=criteria,proto3" json:"criteria,omitempty"`
+	// Where an imported requirement comes from, and documented or inferred; both
+	// empty for one written by hand. Read only.
+	Source        string `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
+	Basis         string `protobuf:"bytes,10,opt,name=basis,proto3" json:"basis,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -438,6 +442,20 @@ func (x *ScopeRequirement) GetCriteria() []*AcceptanceCriterion {
 		return x.Criteria
 	}
 	return nil
+}
+
+func (x *ScopeRequirement) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ScopeRequirement) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
 }
 
 // ScopeExclusion is something that the review deliberately does not cover.
@@ -2170,7 +2188,7 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\frequirements\x18\x01 \x03(\v2 .api.project.v1.ScopeRequirementR\frequirements\x12>\n" +
 	"\n" +
 	"exclusions\x18\x02 \x03(\v2\x1e.api.project.v1.ScopeExclusionR\n" +
-	"exclusions\"\xc4\x02\n" +
+	"exclusions\"\xf2\x02\n" +
 	"\x10ScopeRequirement\x12%\n" +
 	"\x0erequirement_id\x18\x01 \x01(\tR\rrequirementId\x12(\n" +
 	"\x10business_area_id\x18\x02 \x01(\tR\x0ebusinessAreaId\x12,\n" +
@@ -2179,7 +2197,10 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\x05title\x18\x05 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x06 \x01(\tR\vdescription\x12\x1a\n" +
 	"\bpriority\x18\a \x01(\tR\bpriority\x12?\n" +
-	"\bcriteria\x18\b \x03(\v2#.api.project.v1.AcceptanceCriterionR\bcriteria\"w\n" +
+	"\bcriteria\x18\b \x03(\v2#.api.project.v1.AcceptanceCriterionR\bcriteria\x12\x16\n" +
+	"\x06source\x18\t \x01(\tR\x06source\x12\x14\n" +
+	"\x05basis\x18\n" +
+	" \x01(\tR\x05basis\"w\n" +
 	"\x0eScopeExclusion\x12%\n" +
 	"\x0erequirement_id\x18\x01 \x01(\tR\rrequirementId\x12\x1c\n" +
 	"\treference\x18\x02 \x01(\tR\treference\x12 \n" +

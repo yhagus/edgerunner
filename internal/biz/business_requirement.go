@@ -45,7 +45,12 @@ type BusinessRequirement struct {
 	Reference, Title, Description string
 	Priority                      BusinessPriority
 	Criteria                      []AcceptanceCriterion
-	CreatedAt, UpdatedAt          time.Time
+	// Source and Basis say where an imported requirement comes from and whether
+	// the source states it. Both are empty for one written by hand, and no edit
+	// changes them.
+	Source               string
+	Basis                SuggestionBasis
+	CreatedAt, UpdatedAt time.Time
 	// Version counts the changes.
 	Version int
 }

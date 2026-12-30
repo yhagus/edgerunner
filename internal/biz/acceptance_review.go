@@ -82,6 +82,9 @@ type ScopeRequirement struct {
 	Reference, Title, Description   string
 	Priority                        BusinessPriority
 	Criteria                        []AcceptanceCriterion
+	// Source and Basis are those of the library requirement when copied.
+	Source string
+	Basis  SuggestionBasis
 }
 
 // ScopeExclusion is something that a review deliberately does not cover.
@@ -493,7 +496,8 @@ func scopeByID(requirements []ScopeRequirement) map[string]ScopeRequirement {
 
 func scopeCopy(r BusinessRequirement) ScopeRequirement {
 	return ScopeRequirement{RequirementID: r.ID, AreaID: r.Area.ID, AreaName: r.Area.Name, Reference: r.Reference,
-		Title: r.Title, Description: r.Description, Priority: r.Priority, Criteria: slices.Clone(r.Criteria)}
+		Title: r.Title, Description: r.Description, Priority: r.Priority, Criteria: slices.Clone(r.Criteria),
+		Source: r.Source, Basis: r.Basis}
 }
 
 func cleanDelivery(d Delivery) (Delivery, error) {

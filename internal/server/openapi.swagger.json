@@ -12704,6 +12704,14 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "source": {
+          "type": "string",
+          "description": "Where an imported requirement comes from; empty for one written by hand."
+        },
+        "basis": {
+          "type": "string",
+          "description": "documented or inferred; empty for one written by hand."
         }
       }
     },
@@ -18517,6 +18525,13 @@
             "type": "object",
             "$ref": "#/definitions/v1AcceptanceCriterion"
           }
+        },
+        "source": {
+          "type": "string",
+          "description": "Where an imported requirement comes from, and documented or inferred; both\nempty for one written by hand. Read only."
+        },
+        "basis": {
+          "type": "string"
         }
       },
       "description": "ScopeRequirement is the copy of a Business Requirement that a review holds.\nEdits to the library leave it as it is."

@@ -228,6 +228,14 @@ func TestOnlySelectedSuggestionsEnterTheDraft(t *testing.T) {
 		t.Fatalf("draft = %+v", draft)
 	}
 	got := draft.Scope.Requirements[0]
+	var stored struct{ Source, Basis string }
+	c.srv.Do(t, "GET", requirementsPath(c.project)+"/"+got.RequirementID, c.account.AccessToken, nil).Want(t, 200, &stored)
+	suggested := applied.Suggestions[0]
+	if suggested.Source == "" || got.Source != suggested.Source || got.Basis != suggested.Basis ||
+		stored.Source != suggested.Source || stored.Basis != suggested.Basis {
+		t.Errorf("source = %q/%q draft, %q/%q library, want %q/%q", got.Source, got.Basis, stored.Source, stored.Basis,
+			suggested.Source, suggested.Basis)
+	}
 	if got.RequirementID != applied.Suggestions[0].RequirementID || got.Reference != "REQ-001" || got.BusinessAreaName != "order FULFILMENT" ||
 		got.Title != "Orders are confirmed by email" || got.Description != "Edited by QA" || got.Priority != "important" ||
 		len(got.Criteria) != 1 || got.Criteria[0].Text != "An email arrives" {

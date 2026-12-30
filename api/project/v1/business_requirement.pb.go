@@ -190,9 +190,13 @@ type BusinessRequirement struct {
 	// essential, important or desirable.
 	Priority string `protobuf:"bytes,8,opt,name=priority,proto3" json:"priority,omitempty"`
 	// The Acceptance Criteria, in order.
-	Criteria      []*AcceptanceCriterion `protobuf:"bytes,9,rep,name=criteria,proto3" json:"criteria,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Criteria  []*AcceptanceCriterion `protobuf:"bytes,9,rep,name=criteria,proto3" json:"criteria,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Where an imported requirement comes from; empty for one written by hand.
+	Source string `protobuf:"bytes,12,opt,name=source,proto3" json:"source,omitempty"`
+	// documented or inferred; empty for one written by hand.
+	Basis         string `protobuf:"bytes,13,opt,name=basis,proto3" json:"basis,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -302,6 +306,20 @@ func (x *BusinessRequirement) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *BusinessRequirement) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *BusinessRequirement) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
 }
 
 type ListBusinessAreasRequest struct {
@@ -960,7 +978,7 @@ const file_api_project_v1_business_requirement_proto_rawDesc = "" +
 	"\x04text\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xd0\x0fR\x04text\x12\x1c\n" +
 	"\tmandatory\x18\x03 \x01(\bR\tmandatory\x12)\n" +
-	"\x10wording_revision\x18\x04 \x01(\x05R\x0fwordingRevision\"\xc5\x03\n" +
+	"\x10wording_revision\x18\x04 \x01(\x05R\x0fwordingRevision\"\xf3\x03\n" +
 	"\x13BusinessRequirement\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -976,7 +994,9 @@ const file_api_project_v1_business_requirement_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"9\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x16\n" +
+	"\x06source\x18\f \x01(\tR\x06source\x12\x14\n" +
+	"\x05basis\x18\r \x01(\tR\x05basis\"9\n" +
 	"\x18ListBusinessAreasRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"O\n" +

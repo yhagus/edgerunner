@@ -105,7 +105,8 @@ func businessAreaView(a biz.BusinessArea) *v1.BusinessArea {
 func businessRequirementView(r biz.BusinessRequirement) *v1.BusinessRequirement {
 	out := &v1.BusinessRequirement{Id: r.ID, ProjectId: r.ProjectID, BusinessAreaId: r.Area.ID, BusinessAreaName: r.Area.Name,
 		Reference: r.Reference, Title: r.Title, Description: r.Description, Priority: string(r.Priority),
-		CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
+		CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt),
+		Source: r.Source, Basis: string(r.Basis)}
 	for _, c := range r.Criteria {
 		out.Criteria = append(out.Criteria, &v1.AcceptanceCriterion{Id: c.ID, Text: c.Text, Mandatory: c.Mandatory})
 	}

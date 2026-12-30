@@ -154,6 +154,10 @@ message ScopeRequirement {
   // essential, important or desirable.
   string priority = 7;
   repeated AcceptanceCriterion criteria = 8;
+  // Where an imported requirement comes from, and documented or inferred; both
+  // empty for one written by hand. Read only.
+  string source = 9;
+  string basis = 10;
 }
 
 // ScopeExclusion is something that the review deliberately does not cover.

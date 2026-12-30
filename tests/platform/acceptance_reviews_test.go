@@ -25,6 +25,7 @@ type scopeRequirement struct {
 	RequirementID, BusinessAreaID, BusinessAreaName string
 	Reference, Title, Description, Priority         string
 	Criteria                                        []acceptanceCriterion
+	Source, Basis                                   string
 }
 
 type scopeExclusion struct{ RequirementID, Reference, Description string }
