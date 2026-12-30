@@ -118,6 +118,16 @@ func (s *Store) AcceptanceRisks(ctx context.Context, projectID, reviewID, userID
 // ProposeCoverage implements biz.AssistanceRepo.
 func (s *Store) ProposeCoverage(ctx context.Context, entries []biz.CoverageEntry, risks []biz.AcceptanceRisk) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// One call of the agent is about one review.
+		var projectID, reviewID string
+		if len(entries) > 0 {
+			projectID, reviewID = entries[0].ProjectID, entries[0].ReviewID
+		} else {
+			projectID, reviewID = risks[0].ProjectID, risks[0].ReviewID
+		}
+		if err := holdOpenReview(tx, projectID, reviewID); err != nil {
+			return err
+		}
 		for _, e := range entries {
 			row := acceptanceCoverage{ID: e.ID, ProjectID: e.ProjectID, ReviewID: e.ReviewID, RequirementID: e.RequirementID, CriterionID: e.CriterionID,
 				WordingRevision: e.WordingRevision, Coverage: e.Coverage, Assets: e.Assets, Note: e.Note,
@@ -155,11 +165,8 @@ func saveRisks(tx *gorm.DB, risks []biz.AcceptanceRisk) error {
 // ConfirmCoverage implements biz.AssistanceRepo.
 func (s *Store) ConfirmCoverage(ctx context.Context, proposals []biz.CoverageEntry, by biz.Confirmation) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Holding the review keeps two confirmations of a criterion apart.
-		var held string
-		err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Table("acceptance_reviews").Select("id").
-			Where("id = ?", proposals[0].ReviewID).Take(&held).Error
-		if err != nil {
+		// This also keeps two confirmations of a criterion apart.
+		if err := holdOpenReview(tx, proposals[0].ProjectID, proposals[0].ReviewID); err != nil {
 			return err
 		}
 		for _, p := range proposals {
@@ -183,15 +190,19 @@ func (s *Store) ConfirmCoverage(ctx context.Context, proposals []biz.CoverageEnt
 
 // DismissProposal implements biz.AssistanceRepo.
 func (s *Store) DismissProposal(ctx context.Context, projectID, reviewID, userID, id string) error {
-	db := s.db.WithContext(ctx)
-	mine := "project_id = ? AND review_id = ? AND proposed_by = ? AND id = ?"
-	result := db.Where(mine+" AND confirmed_at IS NULL", projectID, reviewID, userID, id).Delete(&acceptanceCoverage{})
-	if result.Error != nil || result.RowsAffected > 0 {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, projectID, reviewID); err != nil {
+			return err
+		}
+		mine := "project_id = ? AND review_id = ? AND proposed_by = ? AND id = ?"
+		result := tx.Where(mine+" AND confirmed_at IS NULL", projectID, reviewID, userID, id).Delete(&acceptanceCoverage{})
+		if result.Error != nil || result.RowsAffected > 0 {
+			return result.Error
+		}
+		result = tx.Where(mine, projectID, reviewID, userID, id).Delete(&acceptanceRisk{})
+		if result.Error == nil && result.RowsAffected == 0 {
+			return biz.NotFound
+		}
 		return result.Error
-	}
-	result = db.Where(mine, projectID, reviewID, userID, id).Delete(&acceptanceRisk{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	})
 }

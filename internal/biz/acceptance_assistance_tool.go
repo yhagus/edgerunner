@@ -90,6 +90,8 @@ func assistanceAnswer(answer string, err error) (string, error) {
 		return "", &ToolError{Message: "The selected review is completed and takes no more records. Ask the user to select its Follow-up Review."}
 	case errors.Is(err, Forbidden):
 		return "", &ToolError{Message: "The user who sent the prompt may not do this in User Acceptance."}
+	case errors.Is(err, AcceptanceReviewCompleted):
+		return "", &ToolError{Message: "The Acceptance Review is completed, so nothing can be recorded in it."}
 	case isInvalid:
 		return "", &ToolError{Message: invalid.Field + ": " + invalid.Reason}
 	}

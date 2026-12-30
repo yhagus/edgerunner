@@ -21,6 +21,15 @@ export function useAcceptanceAssistance() {
     clearFocus: (threadId: string) => api.DELETE(focus, { params: { path: threadPath(threadId) } }),
     readCoverage: (reviewId: string) =>
       unwrap(api.GET(coverage, { params: { path: reviewPath(reviewId) } })),
+    readCheckPlan: (reviewId: string, mode: CheckMode, businessAreaId: string) =>
+      unwrap(
+        api.GET('/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/check-plan', {
+          params: {
+            path: reviewPath(reviewId),
+            query: { mode, businessAreaId: businessAreaId || undefined },
+          },
+        }),
+      ),
     confirmCoverage: (reviewId: string, entryIds: string[]) =>
       unwrap(
         api.POST(`${coverage}/confirm`, {

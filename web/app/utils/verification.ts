@@ -7,6 +7,7 @@ export type VerificationAttempt = Schemas['VerificationAttempt']
 export type PriorEvidence = Schemas['PriorEvidence']
 export type DeliveryUpdate = Schemas['DeliveryUpdate']
 export type Reverification = Schemas['Reverification']
+export type EvidenceReference = Schemas['EvidenceReference']
 
 /** The API's limits, see api/project/v1/verification.proto. */
 export const verificationLimits = {
@@ -15,6 +16,8 @@ export const verificationLimits = {
   observation: 10_000,
   reason: 2_000,
   businessImpact: 2_000,
+  rejectionReason: 2_000,
+  referencesPerKind: 20,
 } as const
 
 export const deliveryStatuses = {
@@ -66,6 +69,13 @@ export interface HistoryAttempt extends VerificationAttempt {
   /** It gives the criterion its state. */
   isCurrent: boolean
   canConfirm: boolean
+  canReject: boolean
+}
+
+export interface CitedEvidence {
+  testRunIds: string[]
+  artifactIds: string[]
+  findingIds: string[]
 }
 
 export interface HistoryEvidence extends PriorEvidence {
@@ -120,11 +130,9 @@ export function criterionHistory(
         isEarlierWording,
         isCorrected: corrected.has(attempt.id),
         isCurrent: attempt.id === criterion.currentAttemptId,
-        canConfirm:
-          !isEarlierWording &&
-          !isWithdrawn(attempt) &&
-          !attempt.confirmation &&
-          attempt.result !== 'incomplete',
+        // A stale result can only be rejected.
+        canConfirm: attempt.state === 'proposed' && attempt.result !== 'incomplete',
+        canReject: attempt.state === 'proposed' || attempt.state === 'stale',
       }
     }),
     prior: priorEvidence
@@ -155,7 +163,26 @@ export const verificationErrorMessages = {
   VERIFICATION_OUTDATED:
     'The Agreed Scope changed in the meantime. Check the current wording, then try again.',
   VERIFICATION_CONFIRMED: 'This result is already confirmed.',
+  VERIFICATION_REJECTED: 'This result is already rejected.',
   ACCEPTANCE_REVIEW_NOT_CONFIRMED: 'Confirm the Agreed Scope before recording evidence.',
+}
+
+/** How an attempt stands with QA, by VerificationAttempt.state. */
+export function attemptStateLabel({ state }: Pick<VerificationAttempt, 'state'>): string {
+  if (state === 'confirmed') return 'Confirmed'
+  if (state === 'rejected') return 'Rejected'
+  if (state === 'stale') return 'Stale'
+  return 'Not confirmed'
+}
+
+const evidenceKinds: Record<string, string> = {
+  test_run: 'Test Run',
+  test_artifact: 'Test Artifact',
+  qa_finding: 'QA Finding',
+}
+
+export function evidenceKindLabel(kind: string): string {
+  return evidenceKinds[kind] ?? kind
 }
 
 export function deliveryStatusLabel(status: string): string {

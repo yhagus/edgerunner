@@ -22,6 +22,7 @@ const input = reactive({
   businessImpact: props.corrects?.businessImpact ?? '',
 })
 const files = ref<File[]>([])
+const evidence = ref<CitedEvidence>({ testRunIds: [], artifactIds: [], findingIds: [] })
 const fileProblem = computed(() => attachmentProblem(files.value))
 const resultItems = Object.entries(attemptResults).map(([value, { label }]) => ({ value, label }))
 
@@ -46,6 +47,7 @@ async function handleSubmit() {
         correctsAttemptId: props.corrects?.id,
         files: await Promise.all(files.value.map(encodeAttachment)),
         ...input,
+        ...evidence.value,
         // Only a failure has one, whatever was typed before the result changed.
         businessImpact: input.result === 'failed' ? input.businessImpact : '',
       })
@@ -109,6 +111,7 @@ async function handleSubmit() {
             class="w-full"
           />
         </UFormField>
+        <VerificationEvidenceFields v-model="evidence" />
         <UFormField
           label="Supporting files"
           name="files"

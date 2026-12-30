@@ -42,6 +42,16 @@ export function useVerification() {
           body,
         }),
       ),
+    rejectAttempts: (
+      reviewId: string,
+      body: Schemas['VerificationServiceRejectVerificationAttemptsBody'],
+    ) =>
+      unwrap(
+        api.POST(`${base}/verification-attempts/reject`, {
+          params: { path: pathOf(reviewId) },
+          body,
+        }),
+      ),
     reconfirmEvidence: (
       reviewId: string,
       body: Schemas['VerificationServiceReconfirmEvidenceBody'],
