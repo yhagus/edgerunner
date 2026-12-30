@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /** The three measures of each group of the agreed requirements. */
-defineProps<{
+const props = defineProps<{
+  language?: string
   caption: string
   groupLabel: string
   rows: { key: string; name: string; measures: ProgressMeasures }[]
 }>()
+
+const words = computed(() => reportWords(props.language ?? 'en'))
 </script>
 
 <template>
@@ -17,12 +20,12 @@ defineProps<{
         <tr class="border-b border-default">
           <th scope="col" class="py-2 pr-4 font-medium">{{ groupLabel }}</th>
           <th
-            v-for="{ key, label } in progressMeasures"
+            v-for="{ key } in progressMeasures"
             :key="key"
             scope="col"
             class="py-2 pr-4 font-medium"
           >
-            {{ label }}
+            {{ words.measures[key] }}
           </th>
         </tr>
       </thead>
@@ -32,7 +35,7 @@ defineProps<{
             {{ row.name }}
           </th>
           <td v-for="{ key } in progressMeasures" :key="key" class="py-2 pr-4">
-            {{ measureText(row.measures[key], row.measures.total) }}
+            {{ words.measureText(row.measures[key], row.measures.total) }}
           </td>
         </tr>
       </tbody>

@@ -1,57 +1,7 @@
-import type { APIRequestContext } from '@playwright/test'
+import { createVerifiedReview } from './support/acceptance-reports'
 import { createChatThread } from './support/chats'
-import { createProject } from './support/projects'
 import { createTargetEnvironment } from './support/target-environments'
 import { expect, test } from './support/test'
-
-async function postJson(api: APIRequestContext, url: string, data: unknown) {
-  const response = await api.post(url, { data })
-  expect(response.ok(), await response.text()).toBe(true)
-  return response.json()
-}
-
-/** A confirmed review whose only requirement was delivered and confirmed as met. */
-async function createVerifiedReview(api: APIRequestContext) {
-  const project = await createProject(api)
-  const base = `/api/v1/projects/${project.id}`
-  const area = await postJson(api, `${base}/business-areas`, { name: 'Finance' })
-  const requirement = await postJson(api, `${base}/business-requirements`, {
-    businessAreaId: area.id,
-    reference: 'FIN-1',
-    title: 'Issue invoices',
-    priority: 'essential',
-    criteria: [{ text: 'The customer receives the invoice', mandatory: true }],
-  })
-  const { id, draftVersion } = await postJson(api, `${base}/acceptance-reviews`, {
-    name: 'Spring release',
-    deliveryOrder: 1,
-    requirementIds: [requirement.id],
-  })
-  const review = `${base}/acceptance-reviews/${id}`
-  const confirmed = await postJson(api, `${review}/confirm`, { draftVersion })
-  const criterionId = confirmed.scope.requirements[0].criteria[0].id
-  const requirementId = confirmed.scope.requirements[0].requirementId
-  await postJson(api, `${review}/delivery-updates`, {
-    requirementId,
-    status: 'delivered',
-    representative: 'Dana Ruiz',
-    reportedOn: '2026-01-05',
-  })
-  const attempt = await postJson(api, `${review}/verification-attempts`, {
-    agreementRevision: 1,
-    requirementId,
-    criterionId,
-    result: 'met',
-    observer: 'Sam Lee',
-    observedOn: '2026-01-06',
-    observation: 'The invoice arrived',
-  })
-  await postJson(api, `${review}/verification-attempts/confirm`, {
-    agreementRevision: 1,
-    attemptIds: [attempt.id],
-  })
-  return { project, reviewId: id as string }
-}
 
 test('prepares both report types from chat and the list, and switches audiences', async ({
   adminApi,
