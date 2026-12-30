@@ -64,10 +64,11 @@ func (s *VerificationService) RecordVerificationAttempt(ctx context.Context, in 
 	for i, f := range in.Files {
 		files[i] = biz.EvidenceFile{ChatAttachment: biz.ChatAttachment{Name: f.Name, Data: f.Data}}
 	}
-	a, err := s.Verification.Record(ctx, biz.VerificationAttempt{ProjectID: in.ProjectId, ReviewID: in.Id,
+	a, err := s.Verification.Record(ctx, Current(ctx).Profile, biz.VerificationAttempt{ProjectID: in.ProjectId, ReviewID: in.Id,
 		RequirementID: in.RequirementId, CriterionID: in.CriterionId, AgreementRevision: int(in.AgreementRevision),
 		Result: biz.VerificationResult(in.Result), Observer: in.Observer, Observation: in.Observation, Files: files,
-		CorrectsID: in.CorrectsAttemptId, BusinessImpact: in.BusinessImpact, RecordedBy: Current(ctx).Profile.Ref()}, in.ObservedOn)
+		CorrectsID: in.CorrectsAttemptId, BusinessImpact: in.BusinessImpact,
+		References: biz.References(in.TestRunIds, in.ArtifactIds, in.FindingIds)}, in.ObservedOn)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +81,18 @@ func (s *VerificationService) ConfirmVerificationAttempts(ctx context.Context, i
 		return nil, err
 	}
 	out := &v1.ConfirmVerificationAttemptsResponse{}
+	for _, a := range attempts {
+		out.Items = append(out.Items, attemptView(a))
+	}
+	return out, nil
+}
+
+func (s *VerificationService) RejectVerificationAttempts(ctx context.Context, in *v1.RejectVerificationAttemptsRequest) (*v1.RejectVerificationAttemptsResponse, error) {
+	attempts, err := s.Verification.Reject(ctx, in.ProjectId, in.Id, in.AttemptIds, in.Reason, Current(ctx).Profile.Ref())
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.RejectVerificationAttemptsResponse{}
 	for _, a := range attempts {
 		out.Items = append(out.Items, attemptView(a))
 	}
@@ -131,7 +144,15 @@ func attemptView(a biz.VerificationAttempt) *v1.VerificationAttempt {
 		CriterionText: a.CriterionText, WordingRevision: int32(a.WordingRevision), AgreementRevision: int32(a.AgreementRevision),
 		DeliveryStatus: string(a.DeliveryStatus), Result: string(a.Result), Observer: a.Observer,
 		ObservedOn: a.ObservedOn.Format(time.DateOnly), Observation: a.Observation, CorrectsAttemptId: a.CorrectsID,
-		SourceAttemptId: a.SourceID, BusinessImpact: a.BusinessImpact, RecordedBy: userRef(a.RecordedBy), RecordedAt: timestamppb.New(a.RecordedAt)}
+		SourceAttemptId: a.SourceID, BusinessImpact: a.BusinessImpact, RecordedBy: userRef(a.RecordedBy), RecordedAt: timestamppb.New(a.RecordedAt),
+		Origin: string(a.Origin), State: string(a.State())}
+	if r := a.Rejection; r != nil {
+		out.Rejection = &v1.VerificationRejection{RejectedBy: userRef(r.By), RejectedAt: timestamppb.New(r.At), Reason: r.Reason}
+	}
+	for _, r := range a.References {
+		out.References = append(out.References, &v1.EvidenceReference{Kind: string(r.Kind), Id: r.ID, Name: r.Name, Status: r.Status,
+			TestRunId: r.TestRunID, Available: r.Available})
+	}
 	for _, f := range a.Files {
 		out.Files = append(out.Files, &v1.VerificationFileInfo{Id: f.ID, Name: f.Name, MediaType: f.MediaType,
 			Size: int32(f.Size)})

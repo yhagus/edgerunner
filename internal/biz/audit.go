@@ -134,6 +134,8 @@ const (
 	AuditVerificationRecord    AuditAction = "verification.record"
 	AuditVerificationConfirm   AuditAction = "verification.confirm"
 	AuditVerificationReconfirm AuditAction = "verification.reconfirm"
+	AuditVerificationReject    AuditAction = "verification.reject"
+	AuditVerificationPropose   AuditAction = "verification.propose"
 	AuditReverificationRequire AuditAction = "verification.require_reverification"
 	AuditReadinessRecommend    AuditAction = "readiness.recommend"
 	AuditDeliveryPlanRecord    AuditAction = "delivery_plan.record"

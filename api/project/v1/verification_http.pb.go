@@ -23,12 +23,14 @@ const OperationVerificationServiceGetVerificationFile = "/api.project.v1.Verific
 const OperationVerificationServiceReconfirmEvidence = "/api.project.v1.VerificationService/ReconfirmEvidence"
 const OperationVerificationServiceRecordDeliveryUpdate = "/api.project.v1.VerificationService/RecordDeliveryUpdate"
 const OperationVerificationServiceRecordVerificationAttempt = "/api.project.v1.VerificationService/RecordVerificationAttempt"
+const OperationVerificationServiceRejectVerificationAttempts = "/api.project.v1.VerificationService/RejectVerificationAttempts"
 const OperationVerificationServiceRequireReverification = "/api.project.v1.VerificationService/RequireReverification"
 
 type VerificationServiceHTTPServer interface {
 	// ConfirmVerificationAttempts ConfirmVerificationAttempts confirms results as QA's, all or none.
 	// VERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete
-	// check has no result to confirm.
+	// check has no result to confirm. VERIFICATION_REJECTED answers a rejected
+	// one, and VERIFICATION_OUTDATED one that is stale.
 	ConfirmVerificationAttempts(context.Context, *ConfirmVerificationAttemptsRequest) (*ConfirmVerificationAttemptsResponse, error)
 	// GetVerification GetVerification returns the current position of a review with its whole
 	// history. For a draft it shows the scope and the prior evidence for it.
@@ -45,6 +47,10 @@ type VerificationServiceHTTPServer interface {
 	// RecordVerificationAttempt RecordVerificationAttempt records one check of one criterion. It changes no
 	// outcome until ConfirmVerificationAttempts.
 	RecordVerificationAttempt(context.Context, *RecordVerificationAttemptRequest) (*VerificationAttempt, error)
+	// RejectVerificationAttempts RejectVerificationAttempts refuses proposed results, all or none. They stay
+	// in the history and never count. VERIFICATION_CONFIRMED answers one that is
+	// confirmed, VERIFICATION_REJECTED one that is rejected already.
+	RejectVerificationAttempts(context.Context, *RejectVerificationAttemptsRequest) (*RejectVerificationAttemptsResponse, error)
 	// RequireReverification RequireReverification withdraws the evidence of a criterion with a
 	// confirmed success or failure: it is reverification_required until a check
 	// recorded afterwards is confirmed. Attempts are kept. Confirming one from
@@ -58,6 +64,7 @@ func RegisterVerificationServiceHTTPServer(s *http.Server, srv VerificationServi
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/delivery-updates", _VerificationService_RecordDeliveryUpdate0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts", _VerificationService_RecordVerificationAttempt0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/confirm", _VerificationService_ConfirmVerificationAttempts0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reject", _VerificationService_RejectVerificationAttempts0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reconfirm", _VerificationService_ReconfirmEvidence0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/reverifications", _VerificationService_RequireReverification0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/{attempt_id}/files/{file_id}", _VerificationService_GetVerificationFile0_HTTP_Handler(srv))
@@ -151,6 +158,28 @@ func _VerificationService_ConfirmVerificationAttempts0_HTTP_Handler(srv Verifica
 	}
 }
 
+func _VerificationService_RejectVerificationAttempts0_HTTP_Handler(srv VerificationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RejectVerificationAttemptsRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationVerificationServiceRejectVerificationAttempts)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RejectVerificationAttempts(ctx, req.(*RejectVerificationAttemptsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RejectVerificationAttemptsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _VerificationService_ReconfirmEvidence0_HTTP_Handler(srv VerificationServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ReconfirmEvidenceRequest
@@ -220,7 +249,8 @@ func _VerificationService_GetVerificationFile0_HTTP_Handler(srv VerificationServ
 type VerificationServiceHTTPClient interface {
 	// ConfirmVerificationAttempts ConfirmVerificationAttempts confirms results as QA's, all or none.
 	// VERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete
-	// check has no result to confirm.
+	// check has no result to confirm. VERIFICATION_REJECTED answers a rejected
+	// one, and VERIFICATION_OUTDATED one that is stale.
 	ConfirmVerificationAttempts(ctx context.Context, req *ConfirmVerificationAttemptsRequest, opts ...http.CallOption) (rsp *ConfirmVerificationAttemptsResponse, err error)
 	// GetVerification GetVerification returns the current position of a review with its whole
 	// history. For a draft it shows the scope and the prior evidence for it.
@@ -237,6 +267,10 @@ type VerificationServiceHTTPClient interface {
 	// RecordVerificationAttempt RecordVerificationAttempt records one check of one criterion. It changes no
 	// outcome until ConfirmVerificationAttempts.
 	RecordVerificationAttempt(ctx context.Context, req *RecordVerificationAttemptRequest, opts ...http.CallOption) (rsp *VerificationAttempt, err error)
+	// RejectVerificationAttempts RejectVerificationAttempts refuses proposed results, all or none. They stay
+	// in the history and never count. VERIFICATION_CONFIRMED answers one that is
+	// confirmed, VERIFICATION_REJECTED one that is rejected already.
+	RejectVerificationAttempts(ctx context.Context, req *RejectVerificationAttemptsRequest, opts ...http.CallOption) (rsp *RejectVerificationAttemptsResponse, err error)
 	// RequireReverification RequireReverification withdraws the evidence of a criterion with a
 	// confirmed success or failure: it is reverification_required until a check
 	// recorded afterwards is confirmed. Attempts are kept. Confirming one from
@@ -254,7 +288,8 @@ func NewVerificationServiceHTTPClient(client *http.Client) VerificationServiceHT
 
 // ConfirmVerificationAttempts ConfirmVerificationAttempts confirms results as QA's, all or none.
 // VERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete
-// check has no result to confirm.
+// check has no result to confirm. VERIFICATION_REJECTED answers a rejected
+// one, and VERIFICATION_OUTDATED one that is stale.
 func (c *VerificationServiceHTTPClientImpl) ConfirmVerificationAttempts(ctx context.Context, in *ConfirmVerificationAttemptsRequest, opts ...http.CallOption) (*ConfirmVerificationAttemptsResponse, error) {
 	var out ConfirmVerificationAttemptsResponse
 	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/confirm"
@@ -356,6 +391,26 @@ func (c *VerificationServiceHTTPClientImpl) RecordVerificationAttempt(ctx contex
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationVerificationServiceRecordVerificationAttempt),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RejectVerificationAttempts RejectVerificationAttempts refuses proposed results, all or none. They stay
+// in the history and never count. VERIFICATION_CONFIRMED answers one that is
+// confirmed, VERIFICATION_REJECTED one that is rejected already.
+func (c *VerificationServiceHTTPClientImpl) RejectVerificationAttempts(ctx context.Context, in *RejectVerificationAttemptsRequest, opts ...http.CallOption) (*RejectVerificationAttemptsResponse, error) {
+	var out RejectVerificationAttemptsResponse
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reject"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationVerificationServiceRejectVerificationAttempts),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

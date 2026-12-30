@@ -26,7 +26,7 @@ func (s *AcceptanceAssistanceService) GetAcceptanceFocus(ctx context.Context, in
 
 func (s *AcceptanceAssistanceService) SetAcceptanceFocus(ctx context.Context, in *v1.SetAcceptanceFocusRequest) (*v1.AcceptanceFocusView, error) {
 	f, err := s.Assistance.SetFocus(ctx, Current(ctx).Profile, biz.AcceptanceFocus{ProjectID: in.ProjectId, ThreadID: in.ThreadId,
-		ReviewID: in.ReviewId, AreaID: in.BusinessAreaId, TestingFocus: in.TestingFocus})
+		ReviewID: in.ReviewId, AreaID: in.BusinessAreaId, TestingFocus: in.TestingFocus}, in.CheckCriterionIds)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,26 @@ func (s *AcceptanceAssistanceService) ClearAcceptanceFocus(ctx context.Context, 
 func acceptanceFocusView(f biz.CurrentFocus) *v1.AcceptanceFocusView {
 	return &v1.AcceptanceFocusView{Focus: &v1.AcceptanceFocus{ReviewId: f.ReviewID, ReviewName: f.ReviewName,
 		AgreementRevision: int32(f.AgreementRevision), BusinessAreaId: f.AreaID, BusinessAreaName: f.AreaName, BusinessAreaInScope: f.AreaInScope,
-		TestingFocus: f.TestingFocus, UpdatedAt: timestamppb.New(f.UpdatedAt)}}
+		TestingFocus: f.TestingFocus, UpdatedAt: timestamppb.New(f.UpdatedAt),
+		CheckCriterionIds: f.CheckIDs, OutdatedCheckCriterionIds: f.OutdatedCheckIDs}}
+}
+
+func (s *AcceptanceAssistanceService) GetCheckPlan(ctx context.Context, in *v1.GetCheckPlanRequest) (*v1.CheckPlan, error) {
+	plan, err := s.Assistance.CheckPlan(ctx, in.ProjectId, Current(ctx).Profile.ID, in.ReviewId, biz.CheckMode(in.Mode), in.BusinessAreaId)
+	if err != nil {
+		return nil, err
+	}
+	r := plan.Review
+	out := &v1.CheckPlan{AgreementRevision: int32(r.Revision), ReviewId: r.ID, ReviewName: r.Name, ReleaseVersion: r.ReleaseVersion,
+		Phase: r.Phase}
+	for _, c := range plan.Checks {
+		q := c.Requirement
+		out.Checks = append(out.Checks, &v1.PlannedCheck{RequirementId: q.RequirementID, Reference: q.Reference, Title: q.Title,
+			Priority: string(q.Priority), BusinessAreaId: q.AreaID, BusinessAreaName: q.AreaName, DeliveryStatus: string(q.DeliveryStatus),
+			CriterionId: c.Criterion.ID, Text: c.Criterion.Text, Mandatory: c.Criterion.Mandatory, State: string(c.Criterion.State),
+			Coverage: string(c.Coverage), Assets: c.Assets, PendingProposals: int32(c.PendingProposals)})
+	}
+	return out, nil
 }
 
 func (s *AcceptanceAssistanceService) GetAcceptanceCoverage(ctx context.Context, in *v1.GetAcceptanceCoverageRequest) (*v1.AcceptanceCoverage, error) {

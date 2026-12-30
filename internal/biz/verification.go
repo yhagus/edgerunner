@@ -89,8 +89,17 @@ type VerificationAttempt struct {
 	CorrectsID, SourceID string
 	RecordedBy           UserRef
 	RecordedAt           time.Time
+	// Origin says whether a person or the agent recorded it.
+	Origin AttemptOrigin
+	// References are what the attempt cites as evidence.
+	References []EvidenceReference
 	// Confirmation is nil while the result is only proposed.
 	Confirmation *Confirmation
+	// Rejection is nil unless QA refused the proposal.
+	Rejection *Rejection
+	// Stale marks an unconfirmed result that the agreement or a Reverification
+	// has overtaken. Only VerificationUsecase.Verification sets it.
+	Stale bool
 }
 
 // Confirmation is QA's confirmation of a result.
@@ -244,7 +253,7 @@ func assessCriterion(c AcceptanceCriterion, attempts []VerificationAttempt, reve
 		assessed.State, assessed.ReverificationID = CriterionReverificationRequired, stale.ID
 	case blocked != nil:
 		assessed.State, assessed.CurrentAttemptID = CriterionBlocked, blocked.ID
-	case len(attempts) > 0:
+	case slices.ContainsFunc(attempts, startsVerification):
 		assessed.State = CriterionInReview
 	}
 	return assessed
@@ -333,14 +342,21 @@ type VerificationRepo interface {
 	// requirements, oldest first.
 	ConfirmedAttempts(ctx context.Context, projectID string, requirementIDs []string) ([]ConfirmedAttempt, error)
 	DeliveryHistory
-	// InsertAttempt stores a, its files and any confirmation. It returns
-	// VerificationOutdated, and stores nothing, when the review's agreement is
-	// not at a.AgreementRevision any more.
-	InsertAttempt(ctx context.Context, a VerificationAttempt) error
+	// InsertAttempts stores attempts of one review and agreement revision, with
+	// their files and any confirmation. It returns VerificationOutdated, and
+	// stores nothing, when the agreement is not at that revision any more.
+	InsertAttempts(ctx context.Context, attempts []VerificationAttempt) error
 	// ConfirmAttempts confirms all of ids or none. It returns
-	// VerificationOutdated when the agreement is not at revision any more, and
-	// VerificationConfirmed when one is confirmed already.
+	// VerificationOutdated when the agreement is not at revision any more,
+	// VerificationConfirmed when one is confirmed already and
+	// VerificationRejected when one is rejected.
 	ConfirmAttempts(ctx context.Context, projectID, reviewID string, revision int, ids []string, by Confirmation) error
+	// RejectAttempts rejects all of ids or none, with the errors and the
+	// revision of ConfirmAttempts.
+	RejectAttempts(ctx context.Context, projectID, reviewID string, revision int, ids []string, by Rejection) error
+	// EvidenceReferences returns, of the references named by Kind and ID, those
+	// that the Project has and can be cited, with their details.
+	EvidenceReferences(ctx context.Context, projectID string, refs []EvidenceReference) ([]EvidenceReference, error)
 	// Reverifications returns those of a review, oldest first.
 	Reverifications(ctx context.Context, projectID, reviewID string) ([]Reverification, error)
 	// InsertReverification stores r. It returns VerificationOutdated, and
@@ -383,6 +399,7 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 	if err != nil {
 		return Verification{}, err
 	}
+	markStale(v.Attempts, r.Scope.Requirements, v.Reverifications)
 	v.Requirements = assessScope(r.Scope.Requirements,
 		verificationRecords{deliveryUpdates: v.DeliveryUpdates, attempts: v.Attempts, reverifications: v.Reverifications})
 	for _, q := range r.Scope.Requirements {
@@ -469,53 +486,66 @@ func (uc VerificationUsecase) RecordDelivery(ctx context.Context, u DeliveryUpda
 	return u, nil
 }
 
-// Record stores one check of a criterion. a has the IDs, the revision the
-// caller saw, result, observer, observation, files and CorrectsID; observedOn
-// is a date as YYYY-MM-DD.
-func (uc VerificationUsecase) Record(ctx context.Context, a VerificationAttempt, observedOn string) (_ VerificationAttempt, err error) {
+// Record stores one check of a criterion for user. a has the IDs, the revision
+// the caller saw, result, observer, observation, files, CorrectsID and the Kind
+// and ID of its References; observedOn is a date as YYYY-MM-DD. It returns
+// Forbidden when user may not read what a cites.
+func (uc VerificationUsecase) Record(ctx context.Context, user Profile, a VerificationAttempt, observedOn string) (_ VerificationAttempt, err error) {
 	defer func() { uc.audit(ctx, AuditVerificationRecord, a, err) }()
+	a.RecordedBy, a.Origin = user.Ref(), AttemptManual
+	if a, err = uc.prepare(ctx, user, a, observedOn); err != nil {
+		return a, err
+	}
+	err = uc.Repo.InsertAttempts(ctx, []VerificationAttempt{a})
+	return a, err
+}
+
+// prepare checks a new check of a criterion and completes it, without storing it.
+func (uc VerificationUsecase) prepare(ctx context.Context, user Profile, a VerificationAttempt, observedOn string) (VerificationAttempt, error) {
 	criterion, err := uc.criterion(ctx, a)
 	if err != nil {
-		return VerificationAttempt{}, err
+		return a, err
 	}
 	if !slices.Contains(verificationResults, a.Result) {
-		return VerificationAttempt{}, invalidVerification("result", "Must be met, failed, blocked or incomplete")
+		return a, invalidVerification("result", "Must be met, failed, blocked or incomplete")
 	}
 	if a.Observer, err = verificationText("observer", singleLine(a.Observer), maxPersonName); err != nil {
-		return VerificationAttempt{}, err
+		return a, err
 	}
 	if a.Observation, err = verificationText("observation", a.Observation, maxObservation); err != nil {
-		return VerificationAttempt{}, err
+		return a, err
 	}
 	if a.Files, err = evidenceFiles(a.Files); err != nil {
-		return VerificationAttempt{}, err
+		return a, err
 	}
 	a.RecordedAt = databaseNow()
 	if a.ObservedOn, err = verificationDate("observedOn", observedOn, a.RecordedAt); err != nil {
-		return VerificationAttempt{}, err
+		return a, err
 	}
 	if a.CorrectsID != "" {
 		attempts, err := uc.Repo.VerificationAttempts(ctx, a.ProjectID, a.ReviewID)
 		if err != nil {
-			return VerificationAttempt{}, err
+			return a, err
 		}
 		if !slices.ContainsFunc(attempts, func(o VerificationAttempt) bool {
 			return o.ID == a.CorrectsID && o.RequirementID == a.RequirementID && o.CriterionID == a.CriterionID
 		}) {
-			return VerificationAttempt{}, invalidVerification("correctsAttemptId", "Must be an attempt on this criterion")
+			return a, invalidVerification("correctsAttemptId", "Must be an attempt on this criterion")
 		}
 	}
 	a.BusinessImpact = strings.TrimSpace(cleanText(a.BusinessImpact))
 	switch {
 	case utf8.RuneCountInString(a.BusinessImpact) > maxBusinessImpact:
-		return VerificationAttempt{}, invalidVerification("businessImpact", fmt.Sprintf("Must have at most %d characters", maxBusinessImpact))
+		return a, invalidVerification("businessImpact", fmt.Sprintf("Must have at most %d characters", maxBusinessImpact))
 	case a.BusinessImpact != "" && a.Result != ResultFailed:
-		return VerificationAttempt{}, invalidVerification("businessImpact", "Only a failure has a business impact")
+		return a, invalidVerification("businessImpact", "Only a failure has a business impact")
+	}
+	if a.References, err = uc.cite(ctx, user, a.ProjectID, a.References); err != nil {
+		return a, err
 	}
 	a.CriterionText, a.WordingRevision = criterion.Text, criterion.WordingRevision
-	a.SourceID, a.Confirmation = "", nil
-	err = uc.insert(ctx, &a)
-	return a, err
+	a.SourceID, a.Confirmation, a.Rejection = "", nil, nil
+	return uc.identify(ctx, a)
 }
 
 // Reconfirm records that the confirmed success a.SourceID still applies, as an
@@ -543,10 +573,14 @@ func (uc VerificationUsecase) Reconfirm(ctx context.Context, a VerificationAttem
 	}
 	a.CriterionText, a.WordingRevision = criterion.Text, criterion.WordingRevision
 	a.Result, a.Observer, a.CorrectsID, a.Files, a.BusinessImpact = ResultMet, a.RecordedBy.Name, "", nil, ""
+	a.Origin, a.References = AttemptManual, nil
 	a.RecordedAt = databaseNow()
 	a.ObservedOn = a.RecordedAt.Truncate(24 * time.Hour)
 	a.Confirmation = &Confirmation{By: a.RecordedBy, At: a.RecordedAt}
-	err = uc.insert(ctx, &a)
+	if a, err = uc.identify(ctx, a); err != nil {
+		return a, err
+	}
+	err = uc.Repo.InsertAttempts(ctx, []VerificationAttempt{a})
 	return a, err
 }
 
@@ -588,13 +622,10 @@ func (uc VerificationUsecase) Confirm(ctx context.Context, projectID, reviewID s
 		current := slices.ContainsFunc(requirements[a.RequirementID].Criteria, func(c AcceptanceCriterion) bool {
 			return c.ID == a.CriterionID && c.WordingRevision == a.WordingRevision
 		})
-		// A check recorded before a Reverification is not the fresh one it
-		// asks for.
-		stale := slices.ContainsFunc(reverifications, func(o Reverification) bool {
-			return o.RequirementID == a.RequirementID && o.CriterionID == a.CriterionID && o.WordingRevision == a.WordingRevision &&
-				!a.RecordedAt.After(o.RecordedAt)
-		})
+		stale := a.predates(reverifications)
 		switch {
+		case a.Rejection != nil:
+			return nil, VerificationRejected
 		case r.Revision != revision || !current || stale && a.Confirmation == nil:
 			return nil, VerificationOutdated
 		case a.Confirmation != nil:
@@ -658,19 +689,19 @@ func (uc VerificationUsecase) audit(ctx context.Context, action AuditAction, a V
 	uc.Audit.Result(ctx, event, err)
 }
 
-// insert stores a under a new ID.
-func (uc VerificationUsecase) insert(ctx context.Context, a *VerificationAttempt) error {
+// identify gives a new attempt its ID and the Delivery Status it checks.
+func (uc VerificationUsecase) identify(ctx context.Context, a VerificationAttempt) (VerificationAttempt, error) {
 	updates, err := uc.Repo.DeliveryUpdates(ctx, a.ProjectID, a.ReviewID)
 	if err != nil {
-		return err
+		return a, err
 	}
 	a.DeliveryStatus = deliveryStatus(updates, a.RequirementID)
 	id, err := uuid.NewV7()
 	if err != nil {
-		return err
+		return a, err
 	}
 	a.ID = id.String()
-	return uc.Repo.InsertAttempt(ctx, *a)
+	return a, nil
 }
 
 // confirmedReview returns the review if it has an Agreed Scope.

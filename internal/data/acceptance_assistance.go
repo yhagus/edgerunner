@@ -15,7 +15,14 @@ type acceptanceFocus struct {
 	ThreadID, ProjectID, ReviewID string
 	AreaID                        *string
 	AreaName, TestingFocus        string
+	Checks                        []authorizedCheck `gorm:"serializer:json"`
 	UpdatedAt                     time.Time
+}
+
+// authorizedCheck is a biz.AuthorizedCheck.
+type authorizedCheck struct {
+	CriterionID     string `json:"criterion_id"`
+	WordingRevision int    `json:"wording_revision"`
 }
 
 func (acceptanceFocus) TableName() string { return "chat_acceptance_focus" }
@@ -60,13 +67,21 @@ func (s *Store) AcceptanceFocus(ctx context.Context, threadID string) (biz.Accep
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.AcceptanceFocus{}, biz.NotFound
 	}
-	return biz.AcceptanceFocus{ThreadID: row.ThreadID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, AreaID: value(row.AreaID),
+	var checks []biz.AuthorizedCheck
+	for _, c := range row.Checks {
+		checks = append(checks, biz.AuthorizedCheck(c))
+	}
+	return biz.AcceptanceFocus{Checks: checks, ThreadID: row.ThreadID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, AreaID: value(row.AreaID),
 		AreaName: row.AreaName, TestingFocus: row.TestingFocus, UpdatedAt: row.UpdatedAt}, err
 }
 
 // SaveAcceptanceFocus implements biz.AssistanceRepo.
 func (s *Store) SaveAcceptanceFocus(ctx context.Context, f biz.AcceptanceFocus) error {
-	row := acceptanceFocus{ThreadID: f.ThreadID, ProjectID: f.ProjectID, ReviewID: f.ReviewID, AreaID: optional(f.AreaID),
+	checks := make([]authorizedCheck, len(f.Checks))
+	for i, c := range f.Checks {
+		checks[i] = authorizedCheck(c)
+	}
+	row := acceptanceFocus{Checks: checks, ThreadID: f.ThreadID, ProjectID: f.ProjectID, ReviewID: f.ReviewID, AreaID: optional(f.AreaID),
 		AreaName: f.AreaName, TestingFocus: f.TestingFocus, UpdatedAt: f.UpdatedAt}
 	return s.db.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "thread_id"}}, UpdateAll: true}).Create(&row).Error
 }
