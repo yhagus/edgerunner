@@ -81,6 +81,11 @@ message AcceptanceReport {
   api.common.v1.UserRef created_by = 15;
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
+  // The report schedule that prepared the draft; empty when a user did, and
+  // after the schedule was deleted.
+  string schedule_id = 30;
+  // The due time that the draft was prepared for; null when a user did.
+  google.protobuf.Timestamp scheduled_for = 31;
 }
 
 message ReportCommentary {

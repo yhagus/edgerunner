@@ -50,6 +50,7 @@ type Services struct {
 	Decisions            *service.DecisionService
 	Completions          *service.CompletionService
 	AcceptanceReports    *service.ReportService
+	ReportSchedules      *service.ReportScheduleService
 
 	Scenarios  *service.ScenarioService
 	RunPresets *service.RunPresetService

@@ -428,7 +428,7 @@ func (uc ScheduledRunUsecase) launch(ctx context.Context, s ScheduledRun) (DueRe
 	default:
 		return DueResult{Outcome: DueSkipped, Reason: DuePreviousActive}, nil
 	}
-	reason, err := uc.checkOwner(ctx, s.ProjectID, s.Owner.ID)
+	reason, err := checkScheduleOwner(ctx, uc.Users, s.ProjectID, s.Owner.ID, PermissionLaunchRun)
 	if err != nil {
 		return DueResult{}, err
 	}
@@ -473,13 +473,13 @@ func scheduledMode(mode PlaywrightMode) PlaywrightMode {
 	return PlaywrightHeadless
 }
 
-// checkOwner returns why the user may not launch Test Runs in the Project now, or
-// empty.
-func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, projectID, id string) (DueReason, error) {
+// checkScheduleOwner returns why a schedule of the Project may not act for the
+// user now, who needs permission for it, or empty.
+func checkScheduleOwner(ctx context.Context, users ProjectAccessReader, projectID, id, permission string) (DueReason, error) {
 	if id == "" {
 		return DueOwnerDeleted, nil
 	}
-	owner, err := uc.Users.Profile(ctx, id)
+	owner, err := users.Profile(ctx, id)
 	switch {
 	case errors.Is(err, NotFound):
 		return DueOwnerDeleted, nil
@@ -488,8 +488,8 @@ func (uc ScheduledRunUsecase) checkOwner(ctx context.Context, projectID, id stri
 	case !owner.Active():
 		return DueOwnerDeactivated, nil
 	}
-	access, err := FindProjectAccess(ctx, uc.Users, owner, projectID)
-	if errors.Is(err, NotFound) || err == nil && !access.May(PermissionLaunchRun) {
+	access, err := FindProjectAccess(ctx, users, owner, projectID)
+	if errors.Is(err, NotFound) || err == nil && !access.May(permission) {
 		return DueOwnerNotPermitted, nil
 	}
 	return "", err

@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "api/project/v1/scheduled_run.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ReportScheduleService manages the cron schedules that prepare Progress Report
+// drafts of confirmed Acceptance Reviews. They are apart from Scheduled Runs,
+// which run Run Presets. A review has at most one schedule for each template;
+// one more is a conflict, REPORT_SCHEDULE_EXISTS. Everything below another
+// Project is NOT_FOUND.
+//
+// Rules of a schedule:
+//
+//   - At each due time it prepares one private draft, with the figures at the
+//     time of preparation and the changes since the report before it. The first
+//     report of a review has no changes. Nothing is published or shared.
+//   - However many times passed without a worker, one draft makes up for them.
+//   - When the clocks change, it goes as a Scheduled Run does.
+//   - Drafts are prepared for the owner, who is the user that saved the schedule
+//     last. While the account is deactivated or may not prepare reports, no
+//     draft is prepared and last_due says why. The schedule stays enabled.
+//   - Removing the owner from the Project suspends the schedule: it is disabled,
+//     and suspension says why. It stays so when the user is invited again, until
+//     somebody enables it.
+service ReportScheduleService {
+  // ListReportSchedules returns the schedules of a Project or of one review, by
+  // review name and template.
+  rpc ListReportSchedules(ListReportSchedulesRequest) returns (ListReportSchedulesResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/report-schedules"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  rpc GetReportSchedule(GetReportScheduleRequest) returns (ReportSchedule) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/report-schedules/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // CreateReportSchedule answers ACCEPTANCE_REVIEW_NOT_CONFIRMED for a draft
+  // review.
+  rpc CreateReportSchedule(CreateReportScheduleRequest) returns (ReportSchedule) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/report-schedules" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // UpdateReportSchedule changes the fields that are present and makes the
+  // caller the owner, which needs user_acceptance:create too. Only disabling
+  // the schedule does neither.
+  rpc UpdateReportSchedule(UpdateReportScheduleRequest) returns (ReportSchedule) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/report-schedules/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // DeleteReportSchedule keeps the drafts of the schedule.
+  rpc DeleteReportSchedule(DeleteReportScheduleRequest) returns (DeleteReportScheduleResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/report-schedules/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+}
+
+message ReportSchedule {
+  string id = 1;
+  string project_id = 2;
+  string review_id = 3;
+  string review_name = 4;
+  // executive_summary, business_acceptance or detailed_verification.
+  string template = 5;
+  string cron = 6;
+  string time_zone = 7;
+  bool enabled = 8;
+  // The user drafts are prepared for; null after the account was deleted.
+  api.common.v1.UserRef owner = 9;
+  // null while the schedule is disabled.
+  google.protobuf.Timestamp next_run_at = 10;
+  // What came of the latest due time; null before the first one. outcome is
+  // prepared or failed (no draft could be prepared), and code then
+  // OWNER_DELETED, OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, or INTERNAL, which
+  // is tried again for an hour.
+  DueTimeResult last_due = 11;
+  // The latest draft of the schedule; empty before the first one.
+  string latest_report_id = 12;
+  // Why the platform disabled the schedule; null while it is enabled, and when a
+  // user paused it.
+  ScheduleSuspension suspension = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message ListReportSchedulesRequest {
+  string project_id = 1;
+  // Empty for all reviews.
+  string review_id = 2 [(buf.validate.field).string.max_len = 40];
+}
+
+message ListReportSchedulesResponse {
+  repeated ReportSchedule items = 1;
+}
+
+message GetReportScheduleRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateReportScheduleRequest {
+  string project_id = 1;
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  // Empty for executive_summary.
+  string template = 3 [(buf.validate.field).string = {in: ["", "executive_summary", "business_acceptance", "detailed_verification"]}];
+  // Five fields: minute, hour, day of the month, month and day of the week.
+  string cron = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  // An IANA name, such as Asia/Jakarta or UTC.
+  string time_zone = 5 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  // Defaults to true.
+  optional bool enabled = 6;
+}
+
+message UpdateReportScheduleRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  optional string template = 3 [(buf.validate.field).string = {in: ["executive_summary", "business_acceptance", "detailed_verification"]}];
+  optional string cron = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string time_zone = 5 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+  // Enabling starts with the next time from now on.
+  optional bool enabled = 6;
+}
+
+message DeleteReportScheduleRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message DeleteReportScheduleResponse {}

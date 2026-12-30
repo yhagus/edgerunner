@@ -55,10 +55,15 @@ type AcceptanceReport struct {
 	// The report that changes are counted from; empty for none.
 	PreviousReportId string `protobuf:"bytes,13,opt,name=previous_report_id,json=previousReportId,proto3" json:"previous_report_id,omitempty"`
 	// The time the figures are of.
-	EffectiveAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
-	CreatedBy     *v1.UserRef            `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	EffectiveAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
+	CreatedBy   *v1.UserRef            `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The report schedule that prepared the draft; empty when a user did, and
+	// after the schedule was deleted.
+	ScheduleId string `protobuf:"bytes,30,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	// The due time that the draft was prepared for; null when a user did.
+	ScheduledFor  *timestamppb.Timestamp `protobuf:"bytes,31,opt,name=scheduled_for,json=scheduledFor,proto3" json:"scheduled_for,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -208,6 +213,20 @@ func (x *AcceptanceReport) GetCreatedAt() *timestamppb.Timestamp {
 func (x *AcceptanceReport) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *AcceptanceReport) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *AcceptanceReport) GetScheduledFor() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ScheduledFor
 	}
 	return nil
 }
@@ -1562,7 +1581,7 @@ var File_api_project_v1_acceptance_report_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\n" +
-	"&api/project/v1/acceptance_report.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a*api/project/v1/acceptance_completion.proto\x1a\x1dapi/project/v1/progress.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x06\n" +
+	"&api/project/v1/acceptance_report.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a*api/project/v1/acceptance_completion.proto\x1a\x1dapi/project/v1/progress.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf9\x06\n" +
 	"\x10AcceptanceReport\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\treview_id\x18\x02 \x01(\tR\breviewId\x12\x12\n" +
@@ -1586,7 +1605,10 @@ const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xb6\x01\n" +
+	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
+	"\vschedule_id\x18\x1e \x01(\tR\n" +
+	"scheduleId\x12?\n" +
+	"\rscheduled_for\x18\x1f \x01(\v2\x1a.google.protobuf.TimestampR\fscheduledFor\"\xb6\x01\n" +
 	"\x10ReportCommentary\x12\"\n" +
 	"\asummary\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xa0\x1fR\asummary\x121\n" +
 	"\x0fbusiness_impact\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xa0\x1fR\x0ebusinessImpact\x12\x1e\n" +
@@ -1776,47 +1798,48 @@ var file_api_project_v1_acceptance_report_proto_depIdxs = []int32{
 	18, // 5: api.project.v1.AcceptanceReport.created_by:type_name -> api.common.v1.UserRef
 	17, // 6: api.project.v1.AcceptanceReport.created_at:type_name -> google.protobuf.Timestamp
 	17, // 7: api.project.v1.AcceptanceReport.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 8: api.project.v1.ReportSnapshot.content:type_name -> api.project.v1.ReportContent
-	10, // 9: api.project.v1.ReportSnapshot.evidence_candidates:type_name -> api.project.v1.ReportEvidence
-	17, // 10: api.project.v1.ReportContent.effective_at:type_name -> google.protobuf.Timestamp
-	17, // 11: api.project.v1.ReportContent.completed_at:type_name -> google.protobuf.Timestamp
-	19, // 12: api.project.v1.ReportContent.original_scope:type_name -> api.project.v1.RequirementRef
-	4,  // 13: api.project.v1.ReportContent.requirements:type_name -> api.project.v1.ReportRequirement
-	20, // 14: api.project.v1.ReportContent.scope_changes:type_name -> api.project.v1.ScopeMovement
-	21, // 15: api.project.v1.ReportContent.overall:type_name -> api.project.v1.ProgressMeasures
-	22, // 16: api.project.v1.ReportContent.areas:type_name -> api.project.v1.AreaProgress
-	23, // 17: api.project.v1.ReportContent.priorities:type_name -> api.project.v1.PriorityProgress
-	24, // 18: api.project.v1.ReportContent.readiness:type_name -> api.project.v1.Readiness
-	25, // 19: api.project.v1.ReportContent.recommendation:type_name -> api.project.v1.ReadinessRecommendation
-	26, // 20: api.project.v1.ReportContent.problems:type_name -> api.project.v1.OpenProblem
-	27, // 21: api.project.v1.ReportContent.regressions:type_name -> api.project.v1.RegressionSummary
-	6,  // 22: api.project.v1.ReportContent.decision:type_name -> api.project.v1.ReportDecision
-	28, // 23: api.project.v1.ReportContent.commitments:type_name -> api.project.v1.AcceptanceCommitment
-	8,  // 24: api.project.v1.ReportContent.current_position:type_name -> api.project.v1.ReportPosition
-	9,  // 25: api.project.v1.ReportContent.changes:type_name -> api.project.v1.ReportChanges
-	10, // 26: api.project.v1.ReportContent.evidence:type_name -> api.project.v1.ReportEvidence
-	5,  // 27: api.project.v1.ReportRequirement.criteria:type_name -> api.project.v1.ReportCriterion
-	7,  // 28: api.project.v1.ReportDecision.decisions:type_name -> api.project.v1.ReportDecisionEntry
-	21, // 29: api.project.v1.ReportPosition.measures:type_name -> api.project.v1.ProgressMeasures
-	24, // 30: api.project.v1.ReportPosition.readiness:type_name -> api.project.v1.Readiness
-	17, // 31: api.project.v1.ReportChanges.since:type_name -> google.protobuf.Timestamp
-	29, // 32: api.project.v1.ReportChanges.movement:type_name -> api.project.v1.Movement
-	0,  // 33: api.project.v1.ListReportsResponse.items:type_name -> api.project.v1.AcceptanceReport
-	1,  // 34: api.project.v1.UpdateReportRequest.commentary:type_name -> api.project.v1.ReportCommentary
-	16, // 35: api.project.v1.UpdateReportRequest.evidence:type_name -> api.project.v1.ReportEvidenceSelection
-	11, // 36: api.project.v1.AcceptanceReportService.PrepareReport:input_type -> api.project.v1.PrepareReportRequest
-	12, // 37: api.project.v1.AcceptanceReportService.ListReports:input_type -> api.project.v1.ListReportsRequest
-	14, // 38: api.project.v1.AcceptanceReportService.GetReport:input_type -> api.project.v1.GetReportRequest
-	15, // 39: api.project.v1.AcceptanceReportService.UpdateReport:input_type -> api.project.v1.UpdateReportRequest
-	0,  // 40: api.project.v1.AcceptanceReportService.PrepareReport:output_type -> api.project.v1.AcceptanceReport
-	13, // 41: api.project.v1.AcceptanceReportService.ListReports:output_type -> api.project.v1.ListReportsResponse
-	0,  // 42: api.project.v1.AcceptanceReportService.GetReport:output_type -> api.project.v1.AcceptanceReport
-	0,  // 43: api.project.v1.AcceptanceReportService.UpdateReport:output_type -> api.project.v1.AcceptanceReport
-	40, // [40:44] is the sub-list for method output_type
-	36, // [36:40] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	17, // 8: api.project.v1.AcceptanceReport.scheduled_for:type_name -> google.protobuf.Timestamp
+	3,  // 9: api.project.v1.ReportSnapshot.content:type_name -> api.project.v1.ReportContent
+	10, // 10: api.project.v1.ReportSnapshot.evidence_candidates:type_name -> api.project.v1.ReportEvidence
+	17, // 11: api.project.v1.ReportContent.effective_at:type_name -> google.protobuf.Timestamp
+	17, // 12: api.project.v1.ReportContent.completed_at:type_name -> google.protobuf.Timestamp
+	19, // 13: api.project.v1.ReportContent.original_scope:type_name -> api.project.v1.RequirementRef
+	4,  // 14: api.project.v1.ReportContent.requirements:type_name -> api.project.v1.ReportRequirement
+	20, // 15: api.project.v1.ReportContent.scope_changes:type_name -> api.project.v1.ScopeMovement
+	21, // 16: api.project.v1.ReportContent.overall:type_name -> api.project.v1.ProgressMeasures
+	22, // 17: api.project.v1.ReportContent.areas:type_name -> api.project.v1.AreaProgress
+	23, // 18: api.project.v1.ReportContent.priorities:type_name -> api.project.v1.PriorityProgress
+	24, // 19: api.project.v1.ReportContent.readiness:type_name -> api.project.v1.Readiness
+	25, // 20: api.project.v1.ReportContent.recommendation:type_name -> api.project.v1.ReadinessRecommendation
+	26, // 21: api.project.v1.ReportContent.problems:type_name -> api.project.v1.OpenProblem
+	27, // 22: api.project.v1.ReportContent.regressions:type_name -> api.project.v1.RegressionSummary
+	6,  // 23: api.project.v1.ReportContent.decision:type_name -> api.project.v1.ReportDecision
+	28, // 24: api.project.v1.ReportContent.commitments:type_name -> api.project.v1.AcceptanceCommitment
+	8,  // 25: api.project.v1.ReportContent.current_position:type_name -> api.project.v1.ReportPosition
+	9,  // 26: api.project.v1.ReportContent.changes:type_name -> api.project.v1.ReportChanges
+	10, // 27: api.project.v1.ReportContent.evidence:type_name -> api.project.v1.ReportEvidence
+	5,  // 28: api.project.v1.ReportRequirement.criteria:type_name -> api.project.v1.ReportCriterion
+	7,  // 29: api.project.v1.ReportDecision.decisions:type_name -> api.project.v1.ReportDecisionEntry
+	21, // 30: api.project.v1.ReportPosition.measures:type_name -> api.project.v1.ProgressMeasures
+	24, // 31: api.project.v1.ReportPosition.readiness:type_name -> api.project.v1.Readiness
+	17, // 32: api.project.v1.ReportChanges.since:type_name -> google.protobuf.Timestamp
+	29, // 33: api.project.v1.ReportChanges.movement:type_name -> api.project.v1.Movement
+	0,  // 34: api.project.v1.ListReportsResponse.items:type_name -> api.project.v1.AcceptanceReport
+	1,  // 35: api.project.v1.UpdateReportRequest.commentary:type_name -> api.project.v1.ReportCommentary
+	16, // 36: api.project.v1.UpdateReportRequest.evidence:type_name -> api.project.v1.ReportEvidenceSelection
+	11, // 37: api.project.v1.AcceptanceReportService.PrepareReport:input_type -> api.project.v1.PrepareReportRequest
+	12, // 38: api.project.v1.AcceptanceReportService.ListReports:input_type -> api.project.v1.ListReportsRequest
+	14, // 39: api.project.v1.AcceptanceReportService.GetReport:input_type -> api.project.v1.GetReportRequest
+	15, // 40: api.project.v1.AcceptanceReportService.UpdateReport:input_type -> api.project.v1.UpdateReportRequest
+	0,  // 41: api.project.v1.AcceptanceReportService.PrepareReport:output_type -> api.project.v1.AcceptanceReport
+	13, // 42: api.project.v1.AcceptanceReportService.ListReports:output_type -> api.project.v1.ListReportsResponse
+	0,  // 43: api.project.v1.AcceptanceReportService.GetReport:output_type -> api.project.v1.AcceptanceReport
+	0,  // 44: api.project.v1.AcceptanceReportService.UpdateReport:output_type -> api.project.v1.AcceptanceReport
+	41, // [41:45] is the sub-list for method output_type
+	37, // [37:41] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_acceptance_report_proto_init() }
