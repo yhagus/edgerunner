@@ -23,6 +23,7 @@ const (
 	VerificationService_RecordDeliveryUpdate_FullMethodName        = "/api.project.v1.VerificationService/RecordDeliveryUpdate"
 	VerificationService_RecordVerificationAttempt_FullMethodName   = "/api.project.v1.VerificationService/RecordVerificationAttempt"
 	VerificationService_ConfirmVerificationAttempts_FullMethodName = "/api.project.v1.VerificationService/ConfirmVerificationAttempts"
+	VerificationService_RejectVerificationAttempts_FullMethodName  = "/api.project.v1.VerificationService/RejectVerificationAttempts"
 	VerificationService_ReconfirmEvidence_FullMethodName           = "/api.project.v1.VerificationService/ReconfirmEvidence"
 	VerificationService_RequireReverification_FullMethodName       = "/api.project.v1.VerificationService/RequireReverification"
 	VerificationService_GetVerificationFile_FullMethodName         = "/api.project.v1.VerificationService/GetVerificationFile"
@@ -56,8 +57,13 @@ type VerificationServiceClient interface {
 	RecordVerificationAttempt(ctx context.Context, in *RecordVerificationAttemptRequest, opts ...grpc.CallOption) (*VerificationAttempt, error)
 	// ConfirmVerificationAttempts confirms results as QA's, all or none.
 	// VERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete
-	// check has no result to confirm.
+	// check has no result to confirm. VERIFICATION_REJECTED answers a rejected
+	// one, and VERIFICATION_OUTDATED one that is stale.
 	ConfirmVerificationAttempts(ctx context.Context, in *ConfirmVerificationAttemptsRequest, opts ...grpc.CallOption) (*ConfirmVerificationAttemptsResponse, error)
+	// RejectVerificationAttempts refuses proposed results, all or none. They stay
+	// in the history and never count. VERIFICATION_CONFIRMED answers one that is
+	// confirmed, VERIFICATION_REJECTED one that is rejected already.
+	RejectVerificationAttempts(ctx context.Context, in *RejectVerificationAttemptsRequest, opts ...grpc.CallOption) (*RejectVerificationAttemptsResponse, error)
 	// ReconfirmEvidence records that an earlier confirmed success still applies,
 	// as a new attempt that is confirmed at once. The source is one of the
 	// reusable prior_evidence of the criterion.
@@ -113,6 +119,16 @@ func (c *verificationServiceClient) ConfirmVerificationAttempts(ctx context.Cont
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ConfirmVerificationAttemptsResponse)
 	err := c.cc.Invoke(ctx, VerificationService_ConfirmVerificationAttempts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *verificationServiceClient) RejectVerificationAttempts(ctx context.Context, in *RejectVerificationAttemptsRequest, opts ...grpc.CallOption) (*RejectVerificationAttemptsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RejectVerificationAttemptsResponse)
+	err := c.cc.Invoke(ctx, VerificationService_RejectVerificationAttempts_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,8 +193,13 @@ type VerificationServiceServer interface {
 	RecordVerificationAttempt(context.Context, *RecordVerificationAttemptRequest) (*VerificationAttempt, error)
 	// ConfirmVerificationAttempts confirms results as QA's, all or none.
 	// VERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete
-	// check has no result to confirm.
+	// check has no result to confirm. VERIFICATION_REJECTED answers a rejected
+	// one, and VERIFICATION_OUTDATED one that is stale.
 	ConfirmVerificationAttempts(context.Context, *ConfirmVerificationAttemptsRequest) (*ConfirmVerificationAttemptsResponse, error)
+	// RejectVerificationAttempts refuses proposed results, all or none. They stay
+	// in the history and never count. VERIFICATION_CONFIRMED answers one that is
+	// confirmed, VERIFICATION_REJECTED one that is rejected already.
+	RejectVerificationAttempts(context.Context, *RejectVerificationAttemptsRequest) (*RejectVerificationAttemptsResponse, error)
 	// ReconfirmEvidence records that an earlier confirmed success still applies,
 	// as a new attempt that is confirmed at once. The source is one of the
 	// reusable prior_evidence of the criterion.
@@ -211,6 +232,9 @@ func (UnimplementedVerificationServiceServer) RecordVerificationAttempt(context.
 }
 func (UnimplementedVerificationServiceServer) ConfirmVerificationAttempts(context.Context, *ConfirmVerificationAttemptsRequest) (*ConfirmVerificationAttemptsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfirmVerificationAttempts not implemented")
+}
+func (UnimplementedVerificationServiceServer) RejectVerificationAttempts(context.Context, *RejectVerificationAttemptsRequest) (*RejectVerificationAttemptsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RejectVerificationAttempts not implemented")
 }
 func (UnimplementedVerificationServiceServer) ReconfirmEvidence(context.Context, *ReconfirmEvidenceRequest) (*VerificationAttempt, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReconfirmEvidence not implemented")
@@ -314,6 +338,24 @@ func _VerificationService_ConfirmVerificationAttempts_Handler(srv interface{}, c
 	return interceptor(ctx, in, info, handler)
 }
 
+func _VerificationService_RejectVerificationAttempts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RejectVerificationAttemptsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(VerificationServiceServer).RejectVerificationAttempts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: VerificationService_RejectVerificationAttempts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(VerificationServiceServer).RejectVerificationAttempts(ctx, req.(*RejectVerificationAttemptsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _VerificationService_ReconfirmEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ReconfirmEvidenceRequest)
 	if err := dec(in); err != nil {
@@ -390,6 +432,10 @@ var VerificationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfirmVerificationAttempts",
 			Handler:    _VerificationService_ConfirmVerificationAttempts_Handler,
+		},
+		{
+			MethodName: "RejectVerificationAttempts",
+			Handler:    _VerificationService_RejectVerificationAttempts_Handler,
 		},
 		{
 			MethodName: "ReconfirmEvidence",

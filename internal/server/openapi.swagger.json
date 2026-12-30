@@ -43,7 +43,7 @@
     },
     {
       "name": "AcceptanceAssistanceService",
-      "description": "AcceptanceAssistanceService keeps the agent on an Acceptance Review.\n\nA user selects a review, a Business Area and a testing focus for a Chat\nThread of their own. The selection is as private as the thread: for everybody\nelse it is NOT_FOUND. The agent reads the agreed scope of the selection with\nthe tool get_acceptance_context at each request and proposes with\nrecord_coverage_assessment which Scenarios and Test Specs cover each\ncriterion. A proposal is seen by the user who sent the prompt only, until\nthey confirm it. Neither a tag such as @uat nor a passed Test Run covers a\ncriterion, and coverage records no result.\n\nAll texts come from users or the agent. They are plain text: escape them."
+      "description": "AcceptanceAssistanceService keeps the agent on an Acceptance Review.\n\nA user selects a review, a Business Area and a testing focus for a Chat\nThread of their own. The selection is as private as the thread: for everybody\nelse it is NOT_FOUND. The agent reads the agreed scope of the selection with\nthe tool get_acceptance_context at each request and proposes with\nrecord_coverage_assessment which Scenarios and Test Specs cover each\ncriterion. A proposal is seen by the user who sent the prompt only, until\nthey confirm it. Neither a tag such as @uat nor a passed Test Run covers a\ncriterion, and coverage records no result.\n\nA selection can also authorize the agent to check criteria, which GetCheckPlan\nsuggests. The agent then proposes results for those with the tool\nrecord_verification_results. A proposal changes no outcome until QA confirms\nit through VerificationService. A criterion whose wording was revised has to\nbe selected again.\n\nAll texts come from users or the agent. They are plain text: escape them."
     },
     {
       "name": "BusinessRequirementService",
@@ -2964,7 +2964,7 @@
     },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts/confirm": {
       "post": {
-        "summary": "ConfirmVerificationAttempts confirms results as QA's, all or none.\nVERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete\ncheck has no result to confirm.",
+        "summary": "ConfirmVerificationAttempts confirms results as QA's, all or none.\nVERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete\ncheck has no result to confirm. VERIFICATION_REJECTED answers a rejected\none, and VERIFICATION_OUTDATED one that is stale.",
         "operationId": "VerificationService_ConfirmVerificationAttempts",
         "responses": {
           "200": {
@@ -3052,6 +3052,51 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts/reject": {
+      "post": {
+        "summary": "RejectVerificationAttempts refuses proposed results, all or none. They stay\nin the history and never count. VERIFICATION_CONFIRMED answers one that is\nconfirmed, VERIFICATION_REJECTED one that is rejected already.",
+        "operationId": "VerificationService_RejectVerificationAttempts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RejectVerificationAttemptsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/VerificationServiceRejectVerificationAttemptsBody"
+            }
+          }
+        ],
+        "tags": [
+          "VerificationService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification-attempts/{attemptId}/files/{fileId}": {
       "get": {
         "summary": "GetVerificationFile returns a supporting document or screenshot.",
@@ -3098,6 +3143,57 @@
         ],
         "tags": [
           "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/check-plan": {
+      "get": {
+        "summary": "GetCheckPlan returns the criteria of a confirmed review that are left to\nverify or recheck, with the checks that cover them and the delivery under\nevaluation.",
+        "operationId": "AcceptanceAssistanceService_GetCheckPlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CheckPlan"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "mode",
+            "description": "outstanding: what has no confirmed result yet. issues: what failed.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "businessAreaId",
+            "description": "Empty for all Business Areas.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
         ]
       }
     },
@@ -8739,6 +8835,13 @@
         },
         "testingFocus": {
           "type": "string"
+        },
+        "checkCriterionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Criteria of the agreement, in the selected area, that the agent may check.\nEmpty authorizes none."
         }
       }
     },
@@ -10170,6 +10273,41 @@
         "businessImpact": {
           "type": "string",
           "description": "What the failure costs the business, in plain language. Only for the\nresult failed."
+        },
+        "testRunIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Finished Test Runs of the Project. Needs test_runs:read, as artifact_ids do."
+        },
+        "artifactIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Test Artifacts of Test Runs of the Project that have not expired."
+        },
+        "findingIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "QA Findings of the Project. Needs qa_findings:read."
+        }
+      }
+    },
+    "VerificationServiceRejectVerificationAttemptsBody": {
+      "type": "object",
+      "properties": {
+        "attemptIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string"
         }
       }
     },
@@ -10407,6 +10545,20 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "checkCriterionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The criteria that the agent may propose results for."
+        },
+        "outdatedCheckCriterionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Selected criteria whose wording was since revised or removed. They are not\nauthorized any more."
         }
       }
     },
@@ -11468,6 +11620,35 @@
       },
       "description": "ChatTurnView is one prompt with everything the agent did about it. All its\ntexts come from users, a model and product code: escape them."
     },
+    "v1CheckPlan": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PlannedCheck"
+          },
+          "description": "Essential criteria first."
+        }
+      }
+    },
     "v1CheckResponse": {
       "type": "object",
       "properties": {
@@ -12170,6 +12351,35 @@
         }
       },
       "description": "EvidenceRecord is an attempt with the delivery it checked, whose ID is\nattempt.review_id."
+    },
+    "v1EvidenceReference": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "test_run, test_artifact or qa_finding."
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "The mode of a Test Run, the file name of an artifact or the title of a QA\nFinding."
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of a Test Run or QA Finding, the kind of an artifact."
+        },
+        "testRunId": {
+          "type": "string",
+          "description": "The Test Run of an artifact or a run itself; empty for a QA Finding."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False when it expired or was deleted."
+        }
+      },
+      "description": "EvidenceReference is something in the Project that supports a result. What it\nwas when it was cited stays, also after it expired or was deleted."
     },
     "v1ExportQaFindingResponse": {
       "type": "object",
@@ -13785,6 +13995,63 @@
         }
       }
     },
+    "v1PlannedCheck": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "description": "awaiting_delivery, partially_delivered or delivered."
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string",
+          "description": "failed, reverification_required, blocked, in_review or\nawaiting_verification."
+        },
+        "coverage": {
+          "type": "string",
+          "description": "unassessed, covered, partial, missing or manual."
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The Scenarios and Test Specs of the confirmed coverage that exist."
+        },
+        "pendingProposals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Results that wait for QA."
+        }
+      }
+    },
     "v1PlannedCheckpoint": {
       "type": "object",
       "properties": {
@@ -14578,6 +14845,18 @@
         }
       },
       "description": "RegressionSummary names the requirements in scope that have had a Regression\nof a mandatory criterion, each once per list, in the order of the scope. A\nrequirement can be in several lists."
+    },
+    "v1RejectVerificationAttemptsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1VerificationAttempt"
+          }
+        }
+      }
     },
     "v1ReleaseTakeoverResponse": {
       "type": "object"
@@ -17094,6 +17373,26 @@
         "businessImpact": {
           "type": "string",
           "description": "What a failure costs the business; empty for none."
+        },
+        "origin": {
+          "type": "string",
+          "description": "manual, or agent for a proposal of the agent of a chat."
+        },
+        "state": {
+          "type": "string",
+          "description": "proposed, confirmed, rejected, or stale: an unconfirmed result whose\ncriterion was since revised, removed or sent to Reverification. Only a\nproposed one can be confirmed."
+        },
+        "rejection": {
+          "$ref": "#/definitions/v1VerificationRejection",
+          "description": "Null unless rejected."
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EvidenceReference"
+          },
+          "description": "The Test Runs, Test Artifacts and QA Findings cited as evidence."
         }
       }
     },
@@ -17151,6 +17450,21 @@
         "data": {
           "type": "string",
           "format": "byte"
+        }
+      }
+    },
+    "v1VerificationRejection": {
+      "type": "object",
+      "properties": {
+        "rejectedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "rejectedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string"
         }
       }
     },

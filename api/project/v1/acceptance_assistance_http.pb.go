@@ -22,6 +22,7 @@ const OperationAcceptanceAssistanceServiceConfirmAcceptanceCoverage = "/api.proj
 const OperationAcceptanceAssistanceServiceDismissAcceptanceProposal = "/api.project.v1.AcceptanceAssistanceService/DismissAcceptanceProposal"
 const OperationAcceptanceAssistanceServiceGetAcceptanceCoverage = "/api.project.v1.AcceptanceAssistanceService/GetAcceptanceCoverage"
 const OperationAcceptanceAssistanceServiceGetAcceptanceFocus = "/api.project.v1.AcceptanceAssistanceService/GetAcceptanceFocus"
+const OperationAcceptanceAssistanceServiceGetCheckPlan = "/api.project.v1.AcceptanceAssistanceService/GetCheckPlan"
 const OperationAcceptanceAssistanceServiceSetAcceptanceFocus = "/api.project.v1.AcceptanceAssistanceService/SetAcceptanceFocus"
 
 type AcceptanceAssistanceServiceHTTPServer interface {
@@ -37,6 +38,10 @@ type AcceptanceAssistanceServiceHTTPServer interface {
 	GetAcceptanceCoverage(context.Context, *GetAcceptanceCoverageRequest) (*AcceptanceCoverage, error)
 	// GetAcceptanceFocus GetAcceptanceFocus returns the selection of a thread of the caller.
 	GetAcceptanceFocus(context.Context, *GetAcceptanceFocusRequest) (*AcceptanceFocusView, error)
+	// GetCheckPlan GetCheckPlan returns the criteria of a confirmed review that are left to
+	// verify or recheck, with the checks that cover them and the delivery under
+	// evaluation.
+	GetCheckPlan(context.Context, *GetCheckPlanRequest) (*CheckPlan, error)
 	// SetAcceptanceFocus SetAcceptanceFocus selects a confirmed review, else it fails with
 	// ACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.
 	SetAcceptanceFocus(context.Context, *SetAcceptanceFocusRequest) (*AcceptanceFocusView, error)
@@ -47,6 +52,7 @@ func RegisterAcceptanceAssistanceServiceHTTPServer(s *http.Server, srv Acceptanc
 	r.Handle("GET", "/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus", _AcceptanceAssistanceService_GetAcceptanceFocus0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus", _AcceptanceAssistanceService_SetAcceptanceFocus0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus", _AcceptanceAssistanceService_ClearAcceptanceFocus0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-plan", _AcceptanceAssistanceService_GetCheckPlan0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage", _AcceptanceAssistanceService_GetAcceptanceCoverage0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage/confirm", _AcceptanceAssistanceService_ConfirmAcceptanceCoverage0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage/proposals/{id}", _AcceptanceAssistanceService_DismissAcceptanceProposal0_HTTP_Handler(srv))
@@ -114,6 +120,28 @@ func _AcceptanceAssistanceService_ClearAcceptanceFocus0_HTTP_Handler(srv Accepta
 			return err
 		}
 		reply := out.(*ClearAcceptanceFocusResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceAssistanceService_GetCheckPlan0_HTTP_Handler(srv AcceptanceAssistanceServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetCheckPlanRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceAssistanceServiceGetCheckPlan)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetCheckPlan(ctx, req.(*GetCheckPlanRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CheckPlan)
 		return ctx.Result(200, reply)
 	}
 }
@@ -197,6 +225,10 @@ type AcceptanceAssistanceServiceHTTPClient interface {
 	GetAcceptanceCoverage(ctx context.Context, req *GetAcceptanceCoverageRequest, opts ...http.CallOption) (rsp *AcceptanceCoverage, err error)
 	// GetAcceptanceFocus GetAcceptanceFocus returns the selection of a thread of the caller.
 	GetAcceptanceFocus(ctx context.Context, req *GetAcceptanceFocusRequest, opts ...http.CallOption) (rsp *AcceptanceFocusView, err error)
+	// GetCheckPlan GetCheckPlan returns the criteria of a confirmed review that are left to
+	// verify or recheck, with the checks that cover them and the delivery under
+	// evaluation.
+	GetCheckPlan(ctx context.Context, req *GetCheckPlanRequest, opts ...http.CallOption) (rsp *CheckPlan, err error)
 	// SetAcceptanceFocus SetAcceptanceFocus selects a confirmed review, else it fails with
 	// ACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.
 	SetAcceptanceFocus(ctx context.Context, req *SetAcceptanceFocusRequest, opts ...http.CallOption) (rsp *AcceptanceFocusView, err error)
@@ -289,6 +321,25 @@ func (c *AcceptanceAssistanceServiceHTTPClientImpl) GetAcceptanceFocus(ctx conte
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationAcceptanceAssistanceServiceGetAcceptanceFocus),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetCheckPlan GetCheckPlan returns the criteria of a confirmed review that are left to
+// verify or recheck, with the checks that cover them and the delivery under
+// evaluation.
+func (c *AcceptanceAssistanceServiceHTTPClientImpl) GetCheckPlan(ctx context.Context, in *GetCheckPlanRequest, opts ...http.CallOption) (*CheckPlan, error) {
+	var out CheckPlan
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-plan"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceAssistanceServiceGetCheckPlan),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

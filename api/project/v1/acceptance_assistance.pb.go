@@ -83,8 +83,13 @@ type AcceptanceFocus struct {
 	BusinessAreaInScope bool                   `protobuf:"varint,6,opt,name=business_area_in_scope,json=businessAreaInScope,proto3" json:"business_area_in_scope,omitempty"`
 	TestingFocus        string                 `protobuf:"bytes,7,opt,name=testing_focus,json=testingFocus,proto3" json:"testing_focus,omitempty"`
 	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The criteria that the agent may propose results for.
+	CheckCriterionIds []string `protobuf:"bytes,9,rep,name=check_criterion_ids,json=checkCriterionIds,proto3" json:"check_criterion_ids,omitempty"`
+	// Selected criteria whose wording was since revised or removed. They are not
+	// authorized any more.
+	OutdatedCheckCriterionIds []string `protobuf:"bytes,10,rep,name=outdated_check_criterion_ids,json=outdatedCheckCriterionIds,proto3" json:"outdated_check_criterion_ids,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *AcceptanceFocus) Reset() {
@@ -173,6 +178,20 @@ func (x *AcceptanceFocus) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AcceptanceFocus) GetCheckCriterionIds() []string {
+	if x != nil {
+		return x.CheckCriterionIds
+	}
+	return nil
+}
+
+func (x *AcceptanceFocus) GetOutdatedCheckCriterionIds() []string {
+	if x != nil {
+		return x.OutdatedCheckCriterionIds
+	}
+	return nil
+}
+
 type GetAcceptanceFocusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -233,8 +252,11 @@ type SetAcceptanceFocusRequest struct {
 	// Empty selects all Business Areas.
 	BusinessAreaId string `protobuf:"bytes,4,opt,name=business_area_id,json=businessAreaId,proto3" json:"business_area_id,omitempty"`
 	TestingFocus   string `protobuf:"bytes,5,opt,name=testing_focus,json=testingFocus,proto3" json:"testing_focus,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Criteria of the agreement, in the selected area, that the agent may check.
+	// Empty authorizes none.
+	CheckCriterionIds []string `protobuf:"bytes,6,rep,name=check_criterion_ids,json=checkCriterionIds,proto3" json:"check_criterion_ids,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SetAcceptanceFocusRequest) Reset() {
@@ -300,6 +322,13 @@ func (x *SetAcceptanceFocusRequest) GetTestingFocus() string {
 		return x.TestingFocus
 	}
 	return ""
+}
+
+func (x *SetAcceptanceFocusRequest) GetCheckCriterionIds() []string {
+	if x != nil {
+		return x.CheckCriterionIds
+	}
+	return nil
 }
 
 type ClearAcceptanceFocusRequest struct {
@@ -390,6 +419,316 @@ func (*ClearAcceptanceFocusResponse) Descriptor() ([]byte, []int) {
 	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{5}
 }
 
+type GetCheckPlanRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	ReviewId  string                 `protobuf:"bytes,2,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	// outstanding: what has no confirmed result yet. issues: what failed.
+	Mode string `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Empty for all Business Areas.
+	BusinessAreaId string `protobuf:"bytes,4,opt,name=business_area_id,json=businessAreaId,proto3" json:"business_area_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetCheckPlanRequest) Reset() {
+	*x = GetCheckPlanRequest{}
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCheckPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCheckPlanRequest) ProtoMessage() {}
+
+func (x *GetCheckPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCheckPlanRequest.ProtoReflect.Descriptor instead.
+func (*GetCheckPlanRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetCheckPlanRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *GetCheckPlanRequest) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *GetCheckPlanRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *GetCheckPlanRequest) GetBusinessAreaId() string {
+	if x != nil {
+		return x.BusinessAreaId
+	}
+	return ""
+}
+
+type CheckPlan struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	AgreementRevision int32                  `protobuf:"varint,1,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	ReviewId          string                 `protobuf:"bytes,2,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	ReviewName        string                 `protobuf:"bytes,3,opt,name=review_name,json=reviewName,proto3" json:"review_name,omitempty"`
+	ReleaseVersion    string                 `protobuf:"bytes,4,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	Phase             string                 `protobuf:"bytes,5,opt,name=phase,proto3" json:"phase,omitempty"`
+	// Essential criteria first.
+	Checks        []*PlannedCheck `protobuf:"bytes,6,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPlan) Reset() {
+	*x = CheckPlan{}
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPlan) ProtoMessage() {}
+
+func (x *CheckPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPlan.ProtoReflect.Descriptor instead.
+func (*CheckPlan) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CheckPlan) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *CheckPlan) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *CheckPlan) GetReviewName() string {
+	if x != nil {
+		return x.ReviewName
+	}
+	return ""
+}
+
+func (x *CheckPlan) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *CheckPlan) GetPhase() string {
+	if x != nil {
+		return x.Phase
+	}
+	return ""
+}
+
+func (x *CheckPlan) GetChecks() []*PlannedCheck {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
+type PlannedCheck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequirementId string                 `protobuf:"bytes,1,opt,name=requirement_id,json=requirementId,proto3" json:"requirement_id,omitempty"`
+	Reference     string                 `protobuf:"bytes,2,opt,name=reference,proto3" json:"reference,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// essential, important or desirable.
+	Priority         string `protobuf:"bytes,4,opt,name=priority,proto3" json:"priority,omitempty"`
+	BusinessAreaId   string `protobuf:"bytes,5,opt,name=business_area_id,json=businessAreaId,proto3" json:"business_area_id,omitempty"`
+	BusinessAreaName string `protobuf:"bytes,6,opt,name=business_area_name,json=businessAreaName,proto3" json:"business_area_name,omitempty"`
+	// awaiting_delivery, partially_delivered or delivered.
+	DeliveryStatus string `protobuf:"bytes,7,opt,name=delivery_status,json=deliveryStatus,proto3" json:"delivery_status,omitempty"`
+	CriterionId    string `protobuf:"bytes,8,opt,name=criterion_id,json=criterionId,proto3" json:"criterion_id,omitempty"`
+	Text           string `protobuf:"bytes,9,opt,name=text,proto3" json:"text,omitempty"`
+	Mandatory      bool   `protobuf:"varint,10,opt,name=mandatory,proto3" json:"mandatory,omitempty"`
+	// failed, reverification_required, blocked, in_review or
+	// awaiting_verification.
+	State string `protobuf:"bytes,11,opt,name=state,proto3" json:"state,omitempty"`
+	// unassessed, covered, partial, missing or manual.
+	Coverage string `protobuf:"bytes,12,opt,name=coverage,proto3" json:"coverage,omitempty"`
+	// The Scenarios and Test Specs of the confirmed coverage that exist.
+	Assets []string `protobuf:"bytes,13,rep,name=assets,proto3" json:"assets,omitempty"`
+	// Results that wait for QA.
+	PendingProposals int32 `protobuf:"varint,14,opt,name=pending_proposals,json=pendingProposals,proto3" json:"pending_proposals,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *PlannedCheck) Reset() {
+	*x = PlannedCheck{}
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlannedCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlannedCheck) ProtoMessage() {}
+
+func (x *PlannedCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlannedCheck.ProtoReflect.Descriptor instead.
+func (*PlannedCheck) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PlannedCheck) GetRequirementId() string {
+	if x != nil {
+		return x.RequirementId
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetPriority() string {
+	if x != nil {
+		return x.Priority
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetBusinessAreaId() string {
+	if x != nil {
+		return x.BusinessAreaId
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetBusinessAreaName() string {
+	if x != nil {
+		return x.BusinessAreaName
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetDeliveryStatus() string {
+	if x != nil {
+		return x.DeliveryStatus
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetCriterionId() string {
+	if x != nil {
+		return x.CriterionId
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetMandatory() bool {
+	if x != nil {
+		return x.Mandatory
+	}
+	return false
+}
+
+func (x *PlannedCheck) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetCoverage() string {
+	if x != nil {
+		return x.Coverage
+	}
+	return ""
+}
+
+func (x *PlannedCheck) GetAssets() []string {
+	if x != nil {
+		return x.Assets
+	}
+	return nil
+}
+
+func (x *PlannedCheck) GetPendingProposals() int32 {
+	if x != nil {
+		return x.PendingProposals
+	}
+	return 0
+}
+
 type AcceptanceCoverage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The revision of the current agreement; 0 for a draft.
@@ -404,7 +743,7 @@ type AcceptanceCoverage struct {
 
 func (x *AcceptanceCoverage) Reset() {
 	*x = AcceptanceCoverage{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[6]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -416,7 +755,7 @@ func (x *AcceptanceCoverage) String() string {
 func (*AcceptanceCoverage) ProtoMessage() {}
 
 func (x *AcceptanceCoverage) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[6]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -429,7 +768,7 @@ func (x *AcceptanceCoverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceCoverage.ProtoReflect.Descriptor instead.
 func (*AcceptanceCoverage) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AcceptanceCoverage) GetAgreementRevision() int32 {
@@ -469,7 +808,7 @@ type CoveredRequirement struct {
 
 func (x *CoveredRequirement) Reset() {
 	*x = CoveredRequirement{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[7]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -481,7 +820,7 @@ func (x *CoveredRequirement) String() string {
 func (*CoveredRequirement) ProtoMessage() {}
 
 func (x *CoveredRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[7]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -494,7 +833,7 @@ func (x *CoveredRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoveredRequirement.ProtoReflect.Descriptor instead.
 func (*CoveredRequirement) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CoveredRequirement) GetRequirementId() string {
@@ -564,7 +903,7 @@ type CoveredCriterion struct {
 
 func (x *CoveredCriterion) Reset() {
 	*x = CoveredCriterion{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[8]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +915,7 @@ func (x *CoveredCriterion) String() string {
 func (*CoveredCriterion) ProtoMessage() {}
 
 func (x *CoveredCriterion) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[8]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +928,7 @@ func (x *CoveredCriterion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoveredCriterion.ProtoReflect.Descriptor instead.
 func (*CoveredCriterion) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CoveredCriterion) GetCriterionId() string {
@@ -652,7 +991,7 @@ type CoverageEntry struct {
 
 func (x *CoverageEntry) Reset() {
 	*x = CoverageEntry{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[9]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -664,7 +1003,7 @@ func (x *CoverageEntry) String() string {
 func (*CoverageEntry) ProtoMessage() {}
 
 func (x *CoverageEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[9]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -677,7 +1016,7 @@ func (x *CoverageEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoverageEntry.ProtoReflect.Descriptor instead.
 func (*CoverageEntry) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CoverageEntry) GetId() string {
@@ -748,7 +1087,7 @@ type CoverageAsset struct {
 
 func (x *CoverageAsset) Reset() {
 	*x = CoverageAsset{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[10]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +1099,7 @@ func (x *CoverageAsset) String() string {
 func (*CoverageAsset) ProtoMessage() {}
 
 func (x *CoverageAsset) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[10]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +1112,7 @@ func (x *CoverageAsset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoverageAsset.ProtoReflect.Descriptor instead.
 func (*CoverageAsset) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{10}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CoverageAsset) GetPath() string {
@@ -802,7 +1141,7 @@ type AcceptanceRisk struct {
 
 func (x *AcceptanceRisk) Reset() {
 	*x = AcceptanceRisk{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[11]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +1153,7 @@ func (x *AcceptanceRisk) String() string {
 func (*AcceptanceRisk) ProtoMessage() {}
 
 func (x *AcceptanceRisk) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[11]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +1166,7 @@ func (x *AcceptanceRisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceRisk.ProtoReflect.Descriptor instead.
 func (*AcceptanceRisk) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{11}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AcceptanceRisk) GetId() string {
@@ -868,7 +1207,7 @@ type GetAcceptanceCoverageRequest struct {
 
 func (x *GetAcceptanceCoverageRequest) Reset() {
 	*x = GetAcceptanceCoverageRequest{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[12]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -880,7 +1219,7 @@ func (x *GetAcceptanceCoverageRequest) String() string {
 func (*GetAcceptanceCoverageRequest) ProtoMessage() {}
 
 func (x *GetAcceptanceCoverageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[12]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -893,7 +1232,7 @@ func (x *GetAcceptanceCoverageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAcceptanceCoverageRequest.ProtoReflect.Descriptor instead.
 func (*GetAcceptanceCoverageRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{12}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetAcceptanceCoverageRequest) GetProjectId() string {
@@ -921,7 +1260,7 @@ type ConfirmAcceptanceCoverageRequest struct {
 
 func (x *ConfirmAcceptanceCoverageRequest) Reset() {
 	*x = ConfirmAcceptanceCoverageRequest{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[13]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -933,7 +1272,7 @@ func (x *ConfirmAcceptanceCoverageRequest) String() string {
 func (*ConfirmAcceptanceCoverageRequest) ProtoMessage() {}
 
 func (x *ConfirmAcceptanceCoverageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[13]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -946,7 +1285,7 @@ func (x *ConfirmAcceptanceCoverageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmAcceptanceCoverageRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmAcceptanceCoverageRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{13}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ConfirmAcceptanceCoverageRequest) GetProjectId() string {
@@ -981,7 +1320,7 @@ type DismissAcceptanceProposalRequest struct {
 
 func (x *DismissAcceptanceProposalRequest) Reset() {
 	*x = DismissAcceptanceProposalRequest{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[14]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -993,7 +1332,7 @@ func (x *DismissAcceptanceProposalRequest) String() string {
 func (*DismissAcceptanceProposalRequest) ProtoMessage() {}
 
 func (x *DismissAcceptanceProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[14]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1006,7 +1345,7 @@ func (x *DismissAcceptanceProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissAcceptanceProposalRequest.ProtoReflect.Descriptor instead.
 func (*DismissAcceptanceProposalRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{14}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DismissAcceptanceProposalRequest) GetProjectId() string {
@@ -1038,7 +1377,7 @@ type DismissAcceptanceProposalResponse struct {
 
 func (x *DismissAcceptanceProposalResponse) Reset() {
 	*x = DismissAcceptanceProposalResponse{}
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[15]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1389,7 @@ func (x *DismissAcceptanceProposalResponse) String() string {
 func (*DismissAcceptanceProposalResponse) ProtoMessage() {}
 
 func (x *DismissAcceptanceProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[15]
+	mi := &file_api_project_v1_acceptance_assistance_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1402,7 @@ func (x *DismissAcceptanceProposalResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use DismissAcceptanceProposalResponse.ProtoReflect.Descriptor instead.
 func (*DismissAcceptanceProposalResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_acceptance_assistance_proto_rawDescGZIP(), []int{18}
 }
 
 var File_api_project_v1_acceptance_assistance_proto protoreflect.FileDescriptor
@@ -1072,7 +1411,7 @@ const file_api_project_v1_acceptance_assistance_proto_rawDesc = "" +
 	"\n" +
 	"*api/project/v1/acceptance_assistance.proto\x12\x0eapi.project.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"L\n" +
 	"\x13AcceptanceFocusView\x125\n" +
-	"\x05focus\x18\x01 \x01(\v2\x1f.api.project.v1.AcceptanceFocusR\x05focus\"\xeb\x02\n" +
+	"\x05focus\x18\x01 \x01(\v2\x1f.api.project.v1.AcceptanceFocusR\x05focus\"\xdc\x03\n" +
 	"\x0fAcceptanceFocus\x12\x1b\n" +
 	"\treview_id\x18\x01 \x01(\tR\breviewId\x12\x1f\n" +
 	"\vreview_name\x18\x02 \x01(\tR\n" +
@@ -1083,23 +1422,57 @@ const file_api_project_v1_acceptance_assistance_proto_rawDesc = "" +
 	"\x16business_area_in_scope\x18\x06 \x01(\bR\x13businessAreaInScope\x12#\n" +
 	"\rtesting_focus\x18\a \x01(\tR\ftestingFocus\x129\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"a\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
+	"\x13check_criterion_ids\x18\t \x03(\tR\x11checkCriterionIds\x12?\n" +
+	"\x1coutdated_check_criterion_ids\x18\n" +
+	" \x03(\tR\x19outdatedCheckCriterionIds\"a\n" +
 	"\x19GetAcceptanceFocusRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
-	"\tthread_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bthreadId\"\xee\x01\n" +
+	"\tthread_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bthreadId\"\xb2\x02\n" +
 	"\x19SetAcceptanceFocusRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
 	"\tthread_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bthreadId\x12%\n" +
 	"\treview_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\breviewId\x125\n" +
 	"\x10business_area_id\x18\x04 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x0ebusinessAreaId\x12-\n" +
-	"\rtesting_focus\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\ftestingFocus\"c\n" +
+	"\rtesting_focus\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\ftestingFocus\x12B\n" +
+	"\x13check_criterion_ids\x18\x06 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xc8\x01\x18\x01\"\x05r\x03\xb0\x01\x01R\x11checkCriterionIds\"c\n" +
 	"\x1bClearAcceptanceFocusRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
 	"\tthread_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bthreadId\"\x1e\n" +
-	"\x1cClearAcceptanceFocusResponse\"\xc1\x01\n" +
+	"\x1cClearAcceptanceFocusResponse\"\xc2\x01\n" +
+	"\x13GetCheckPlanRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
+	"\treview_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\breviewId\x12.\n" +
+	"\x04mode\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15R\voutstandingR\x06issuesR\x04mode\x125\n" +
+	"\x10business_area_id\x18\x04 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x0ebusinessAreaId\"\xed\x01\n" +
+	"\tCheckPlan\x12-\n" +
+	"\x12agreement_revision\x18\x01 \x01(\x05R\x11agreementRevision\x12\x1b\n" +
+	"\treview_id\x18\x02 \x01(\tR\breviewId\x12\x1f\n" +
+	"\vreview_name\x18\x03 \x01(\tR\n" +
+	"reviewName\x12'\n" +
+	"\x0frelease_version\x18\x04 \x01(\tR\x0ereleaseVersion\x12\x14\n" +
+	"\x05phase\x18\x05 \x01(\tR\x05phase\x124\n" +
+	"\x06checks\x18\x06 \x03(\v2\x1c.api.project.v1.PlannedCheckR\x06checks\"\xd2\x03\n" +
+	"\fPlannedCheck\x12%\n" +
+	"\x0erequirement_id\x18\x01 \x01(\tR\rrequirementId\x12\x1c\n" +
+	"\treference\x18\x02 \x01(\tR\treference\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
+	"\bpriority\x18\x04 \x01(\tR\bpriority\x12(\n" +
+	"\x10business_area_id\x18\x05 \x01(\tR\x0ebusinessAreaId\x12,\n" +
+	"\x12business_area_name\x18\x06 \x01(\tR\x10businessAreaName\x12'\n" +
+	"\x0fdelivery_status\x18\a \x01(\tR\x0edeliveryStatus\x12!\n" +
+	"\fcriterion_id\x18\b \x01(\tR\vcriterionId\x12\x12\n" +
+	"\x04text\x18\t \x01(\tR\x04text\x12\x1c\n" +
+	"\tmandatory\x18\n" +
+	" \x01(\bR\tmandatory\x12\x14\n" +
+	"\x05state\x18\v \x01(\tR\x05state\x12\x1a\n" +
+	"\bcoverage\x18\f \x01(\tR\bcoverage\x12\x16\n" +
+	"\x06assets\x18\r \x03(\tR\x06assets\x12+\n" +
+	"\x11pending_proposals\x18\x0e \x01(\x05R\x10pendingProposals\"\xc1\x01\n" +
 	"\x12AcceptanceCoverage\x12-\n" +
 	"\x12agreement_revision\x18\x01 \x01(\x05R\x11agreementRevision\x12F\n" +
 	"\frequirements\x18\x02 \x03(\v2\".api.project.v1.CoveredRequirementR\frequirements\x124\n" +
@@ -1152,12 +1525,12 @@ const file_api_project_v1_acceptance_assistance_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
 	"\treview_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\breviewId\x12\x18\n" +
 	"\x02id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"#\n" +
-	"!DismissAcceptanceProposalResponse2\xda\n" +
-	"\n" +
+	"!DismissAcceptanceProposalResponse2\x96\f\n" +
 	"\x1bAcceptanceAssistanceService\x12\xcc\x01\n" +
 	"\x12GetAcceptanceFocus\x12).api.project.v1.GetAcceptanceFocusRequest\x1a#.api.project.v1.AcceptanceFocusView\"f\xca\xf3\x18\x13\x1a\x11chat_threads:read\x82\xd3\xe4\x93\x02I\x12G/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus\x12\xd1\x01\n" +
 	"\x12SetAcceptanceFocus\x12).api.project.v1.SetAcceptanceFocusRequest\x1a#.api.project.v1.AcceptanceFocusView\"k\xca\xf3\x18\x15\x1a\x13chat_threads:update\x82\xd3\xe4\x93\x02L:\x01*\x1aG/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus\x12\xdb\x01\n" +
-	"\x14ClearAcceptanceFocus\x12+.api.project.v1.ClearAcceptanceFocusRequest\x1a,.api.project.v1.ClearAcceptanceFocusResponse\"h\xca\xf3\x18\x15\x1a\x13chat_threads:update\x82\xd3\xe4\x93\x02I*G/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus\x12\xd2\x01\n" +
+	"\x14ClearAcceptanceFocus\x12+.api.project.v1.ClearAcceptanceFocusRequest\x1a,.api.project.v1.ClearAcceptanceFocusResponse\"h\xca\xf3\x18\x15\x1a\x13chat_threads:update\x82\xd3\xe4\x93\x02I*G/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus\x12\xb9\x01\n" +
+	"\fGetCheckPlan\x12#.api.project.v1.GetCheckPlanRequest\x1a\x19.api.project.v1.CheckPlan\"i\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02I\x12G/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-plan\x12\xd2\x01\n" +
 	"\x15GetAcceptanceCoverage\x12,.api.project.v1.GetAcceptanceCoverageRequest\x1a\".api.project.v1.AcceptanceCoverage\"g\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02G\x12E/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage\x12\xe7\x01\n" +
 	"\x19ConfirmAcceptanceCoverage\x120.api.project.v1.ConfirmAcceptanceCoverageRequest\x1a\".api.project.v1.AcceptanceCoverage\"t\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02R:\x01*\"M/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage/confirm\x12\xfa\x01\n" +
 	"\x19DismissAcceptanceProposal\x120.api.project.v1.DismissAcceptanceProposalRequest\x1a1.api.project.v1.DismissAcceptanceProposalResponse\"x\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02V*T/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage/proposals/{id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
@@ -1174,7 +1547,7 @@ func file_api_project_v1_acceptance_assistance_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_acceptance_assistance_proto_rawDescData
 }
 
-var file_api_project_v1_acceptance_assistance_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_api_project_v1_acceptance_assistance_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_api_project_v1_acceptance_assistance_proto_goTypes = []any{
 	(*AcceptanceFocusView)(nil),               // 0: api.project.v1.AcceptanceFocusView
 	(*AcceptanceFocus)(nil),                   // 1: api.project.v1.AcceptanceFocus
@@ -1182,47 +1555,53 @@ var file_api_project_v1_acceptance_assistance_proto_goTypes = []any{
 	(*SetAcceptanceFocusRequest)(nil),         // 3: api.project.v1.SetAcceptanceFocusRequest
 	(*ClearAcceptanceFocusRequest)(nil),       // 4: api.project.v1.ClearAcceptanceFocusRequest
 	(*ClearAcceptanceFocusResponse)(nil),      // 5: api.project.v1.ClearAcceptanceFocusResponse
-	(*AcceptanceCoverage)(nil),                // 6: api.project.v1.AcceptanceCoverage
-	(*CoveredRequirement)(nil),                // 7: api.project.v1.CoveredRequirement
-	(*CoveredCriterion)(nil),                  // 8: api.project.v1.CoveredCriterion
-	(*CoverageEntry)(nil),                     // 9: api.project.v1.CoverageEntry
-	(*CoverageAsset)(nil),                     // 10: api.project.v1.CoverageAsset
-	(*AcceptanceRisk)(nil),                    // 11: api.project.v1.AcceptanceRisk
-	(*GetAcceptanceCoverageRequest)(nil),      // 12: api.project.v1.GetAcceptanceCoverageRequest
-	(*ConfirmAcceptanceCoverageRequest)(nil),  // 13: api.project.v1.ConfirmAcceptanceCoverageRequest
-	(*DismissAcceptanceProposalRequest)(nil),  // 14: api.project.v1.DismissAcceptanceProposalRequest
-	(*DismissAcceptanceProposalResponse)(nil), // 15: api.project.v1.DismissAcceptanceProposalResponse
-	(*timestamppb.Timestamp)(nil),             // 16: google.protobuf.Timestamp
+	(*GetCheckPlanRequest)(nil),               // 6: api.project.v1.GetCheckPlanRequest
+	(*CheckPlan)(nil),                         // 7: api.project.v1.CheckPlan
+	(*PlannedCheck)(nil),                      // 8: api.project.v1.PlannedCheck
+	(*AcceptanceCoverage)(nil),                // 9: api.project.v1.AcceptanceCoverage
+	(*CoveredRequirement)(nil),                // 10: api.project.v1.CoveredRequirement
+	(*CoveredCriterion)(nil),                  // 11: api.project.v1.CoveredCriterion
+	(*CoverageEntry)(nil),                     // 12: api.project.v1.CoverageEntry
+	(*CoverageAsset)(nil),                     // 13: api.project.v1.CoverageAsset
+	(*AcceptanceRisk)(nil),                    // 14: api.project.v1.AcceptanceRisk
+	(*GetAcceptanceCoverageRequest)(nil),      // 15: api.project.v1.GetAcceptanceCoverageRequest
+	(*ConfirmAcceptanceCoverageRequest)(nil),  // 16: api.project.v1.ConfirmAcceptanceCoverageRequest
+	(*DismissAcceptanceProposalRequest)(nil),  // 17: api.project.v1.DismissAcceptanceProposalRequest
+	(*DismissAcceptanceProposalResponse)(nil), // 18: api.project.v1.DismissAcceptanceProposalResponse
+	(*timestamppb.Timestamp)(nil),             // 19: google.protobuf.Timestamp
 }
 var file_api_project_v1_acceptance_assistance_proto_depIdxs = []int32{
 	1,  // 0: api.project.v1.AcceptanceFocusView.focus:type_name -> api.project.v1.AcceptanceFocus
-	16, // 1: api.project.v1.AcceptanceFocus.updated_at:type_name -> google.protobuf.Timestamp
-	7,  // 2: api.project.v1.AcceptanceCoverage.requirements:type_name -> api.project.v1.CoveredRequirement
-	11, // 3: api.project.v1.AcceptanceCoverage.risks:type_name -> api.project.v1.AcceptanceRisk
-	8,  // 4: api.project.v1.CoveredRequirement.criteria:type_name -> api.project.v1.CoveredCriterion
-	9,  // 5: api.project.v1.CoveredCriterion.confirmed:type_name -> api.project.v1.CoverageEntry
-	9,  // 6: api.project.v1.CoveredCriterion.proposal:type_name -> api.project.v1.CoverageEntry
-	10, // 7: api.project.v1.CoverageEntry.assets:type_name -> api.project.v1.CoverageAsset
-	16, // 8: api.project.v1.CoverageEntry.proposed_at:type_name -> google.protobuf.Timestamp
-	16, // 9: api.project.v1.CoverageEntry.confirmed_at:type_name -> google.protobuf.Timestamp
-	16, // 10: api.project.v1.AcceptanceRisk.proposed_at:type_name -> google.protobuf.Timestamp
-	2,  // 11: api.project.v1.AcceptanceAssistanceService.GetAcceptanceFocus:input_type -> api.project.v1.GetAcceptanceFocusRequest
-	3,  // 12: api.project.v1.AcceptanceAssistanceService.SetAcceptanceFocus:input_type -> api.project.v1.SetAcceptanceFocusRequest
-	4,  // 13: api.project.v1.AcceptanceAssistanceService.ClearAcceptanceFocus:input_type -> api.project.v1.ClearAcceptanceFocusRequest
-	12, // 14: api.project.v1.AcceptanceAssistanceService.GetAcceptanceCoverage:input_type -> api.project.v1.GetAcceptanceCoverageRequest
-	13, // 15: api.project.v1.AcceptanceAssistanceService.ConfirmAcceptanceCoverage:input_type -> api.project.v1.ConfirmAcceptanceCoverageRequest
-	14, // 16: api.project.v1.AcceptanceAssistanceService.DismissAcceptanceProposal:input_type -> api.project.v1.DismissAcceptanceProposalRequest
-	0,  // 17: api.project.v1.AcceptanceAssistanceService.GetAcceptanceFocus:output_type -> api.project.v1.AcceptanceFocusView
-	0,  // 18: api.project.v1.AcceptanceAssistanceService.SetAcceptanceFocus:output_type -> api.project.v1.AcceptanceFocusView
-	5,  // 19: api.project.v1.AcceptanceAssistanceService.ClearAcceptanceFocus:output_type -> api.project.v1.ClearAcceptanceFocusResponse
-	6,  // 20: api.project.v1.AcceptanceAssistanceService.GetAcceptanceCoverage:output_type -> api.project.v1.AcceptanceCoverage
-	6,  // 21: api.project.v1.AcceptanceAssistanceService.ConfirmAcceptanceCoverage:output_type -> api.project.v1.AcceptanceCoverage
-	15, // 22: api.project.v1.AcceptanceAssistanceService.DismissAcceptanceProposal:output_type -> api.project.v1.DismissAcceptanceProposalResponse
-	17, // [17:23] is the sub-list for method output_type
-	11, // [11:17] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	19, // 1: api.project.v1.AcceptanceFocus.updated_at:type_name -> google.protobuf.Timestamp
+	8,  // 2: api.project.v1.CheckPlan.checks:type_name -> api.project.v1.PlannedCheck
+	10, // 3: api.project.v1.AcceptanceCoverage.requirements:type_name -> api.project.v1.CoveredRequirement
+	14, // 4: api.project.v1.AcceptanceCoverage.risks:type_name -> api.project.v1.AcceptanceRisk
+	11, // 5: api.project.v1.CoveredRequirement.criteria:type_name -> api.project.v1.CoveredCriterion
+	12, // 6: api.project.v1.CoveredCriterion.confirmed:type_name -> api.project.v1.CoverageEntry
+	12, // 7: api.project.v1.CoveredCriterion.proposal:type_name -> api.project.v1.CoverageEntry
+	13, // 8: api.project.v1.CoverageEntry.assets:type_name -> api.project.v1.CoverageAsset
+	19, // 9: api.project.v1.CoverageEntry.proposed_at:type_name -> google.protobuf.Timestamp
+	19, // 10: api.project.v1.CoverageEntry.confirmed_at:type_name -> google.protobuf.Timestamp
+	19, // 11: api.project.v1.AcceptanceRisk.proposed_at:type_name -> google.protobuf.Timestamp
+	2,  // 12: api.project.v1.AcceptanceAssistanceService.GetAcceptanceFocus:input_type -> api.project.v1.GetAcceptanceFocusRequest
+	3,  // 13: api.project.v1.AcceptanceAssistanceService.SetAcceptanceFocus:input_type -> api.project.v1.SetAcceptanceFocusRequest
+	4,  // 14: api.project.v1.AcceptanceAssistanceService.ClearAcceptanceFocus:input_type -> api.project.v1.ClearAcceptanceFocusRequest
+	6,  // 15: api.project.v1.AcceptanceAssistanceService.GetCheckPlan:input_type -> api.project.v1.GetCheckPlanRequest
+	15, // 16: api.project.v1.AcceptanceAssistanceService.GetAcceptanceCoverage:input_type -> api.project.v1.GetAcceptanceCoverageRequest
+	16, // 17: api.project.v1.AcceptanceAssistanceService.ConfirmAcceptanceCoverage:input_type -> api.project.v1.ConfirmAcceptanceCoverageRequest
+	17, // 18: api.project.v1.AcceptanceAssistanceService.DismissAcceptanceProposal:input_type -> api.project.v1.DismissAcceptanceProposalRequest
+	0,  // 19: api.project.v1.AcceptanceAssistanceService.GetAcceptanceFocus:output_type -> api.project.v1.AcceptanceFocusView
+	0,  // 20: api.project.v1.AcceptanceAssistanceService.SetAcceptanceFocus:output_type -> api.project.v1.AcceptanceFocusView
+	5,  // 21: api.project.v1.AcceptanceAssistanceService.ClearAcceptanceFocus:output_type -> api.project.v1.ClearAcceptanceFocusResponse
+	7,  // 22: api.project.v1.AcceptanceAssistanceService.GetCheckPlan:output_type -> api.project.v1.CheckPlan
+	9,  // 23: api.project.v1.AcceptanceAssistanceService.GetAcceptanceCoverage:output_type -> api.project.v1.AcceptanceCoverage
+	9,  // 24: api.project.v1.AcceptanceAssistanceService.ConfirmAcceptanceCoverage:output_type -> api.project.v1.AcceptanceCoverage
+	18, // 25: api.project.v1.AcceptanceAssistanceService.DismissAcceptanceProposal:output_type -> api.project.v1.DismissAcceptanceProposalResponse
+	19, // [19:26] is the sub-list for method output_type
+	12, // [12:19] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_acceptance_assistance_proto_init() }
@@ -1236,7 +1615,7 @@ func file_api_project_v1_acceptance_assistance_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_acceptance_assistance_proto_rawDesc), len(file_api_project_v1_acceptance_assistance_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

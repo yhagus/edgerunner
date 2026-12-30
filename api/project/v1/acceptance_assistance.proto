@@ -20,6 +20,12 @@ option go_package = "api/project/v1;projectv1";
 // they confirm it. Neither a tag such as @uat nor a passed Test Run covers a
 // criterion, and coverage records no result.
 //
+// A selection can also authorize the agent to check criteria, which GetCheckPlan
+// suggests. The agent then proposes results for those with the tool
+// record_verification_results. A proposal changes no outcome until QA confirms
+// it through VerificationService. A criterion whose wording was revised has to
+// be selected again.
+//
 // All texts come from users or the agent. They are plain text: escape them.
 service AcceptanceAssistanceService {
   // GetAcceptanceFocus returns the selection of a thread of the caller.
@@ -38,6 +44,13 @@ service AcceptanceAssistanceService {
     option (api.policy.v1.access) = {permission: "chat_threads:update"};
   }
 
+  // GetCheckPlan returns the criteria of a confirmed review that are left to
+  // verify or recheck, with the checks that cover them and the delivery under
+  // evaluation.
+  rpc GetCheckPlan(GetCheckPlanRequest) returns (CheckPlan) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-plan"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
   // GetAcceptanceCoverage returns every criterion of the current agreement
   // with its confirmed coverage, and the caller's own proposals and risks.
   rpc GetAcceptanceCoverage(GetAcceptanceCoverageRequest) returns (AcceptanceCoverage) {
@@ -75,6 +88,11 @@ message AcceptanceFocus {
   bool business_area_in_scope = 6;
   string testing_focus = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // The criteria that the agent may propose results for.
+  repeated string check_criterion_ids = 9;
+  // Selected criteria whose wording was since revised or removed. They are not
+  // authorized any more.
+  repeated string outdated_check_criterion_ids = 10;
 }
 
 message GetAcceptanceFocusRequest {
@@ -88,12 +106,58 @@ message SetAcceptanceFocusRequest {
   // Empty selects all Business Areas.
   string business_area_id = 4 [(buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).string.uuid = true];
   string testing_focus = 5 [(buf.validate.field).string.max_len = 1000];
+  // Criteria of the agreement, in the selected area, that the agent may check.
+  // Empty authorizes none.
+  repeated string check_criterion_ids = 6 [(buf.validate.field).repeated = {max_items: 200 unique: true items: {string: {uuid: true}}}];
 }
 message ClearAcceptanceFocusRequest {
   string project_id = 1;
   string thread_id = 2 [(buf.validate.field).string.uuid = true];
 }
 message ClearAcceptanceFocusResponse {}
+
+message GetCheckPlanRequest {
+  string project_id = 1;
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  // outstanding: what has no confirmed result yet. issues: what failed.
+  string mode = 3 [(buf.validate.field).string = {in: ["outstanding", "issues"]}];
+  // Empty for all Business Areas.
+  string business_area_id = 4 [(buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).string.uuid = true];
+}
+
+message CheckPlan {
+  int32 agreement_revision = 1;
+  string review_id = 2;
+  string review_name = 3;
+  string release_version = 4;
+  string phase = 5;
+  // Essential criteria first.
+  repeated PlannedCheck checks = 6;
+}
+
+message PlannedCheck {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  // essential, important or desirable.
+  string priority = 4;
+  string business_area_id = 5;
+  string business_area_name = 6;
+  // awaiting_delivery, partially_delivered or delivered.
+  string delivery_status = 7;
+  string criterion_id = 8;
+  string text = 9;
+  bool mandatory = 10;
+  // failed, reverification_required, blocked, in_review or
+  // awaiting_verification.
+  string state = 11;
+  // unassessed, covered, partial, missing or manual.
+  string coverage = 12;
+  // The Scenarios and Test Specs of the confirmed coverage that exist.
+  repeated string assets = 13;
+  // Results that wait for QA.
+  int32 pending_proposals = 14;
+}
 
 message AcceptanceCoverage {
   // The revision of the current agreement; 0 for a draft.

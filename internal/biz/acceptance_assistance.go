@@ -18,7 +18,9 @@ type AcceptanceFocus struct {
 	// AreaID is empty for all Business Areas. AreaName is the name at the time of
 	// the selection.
 	AreaID, AreaName, TestingFocus string
-	UpdatedAt                      time.Time
+	// Checks are the criteria that the agent may propose results for.
+	Checks    []AuthorizedCheck
+	UpdatedAt time.Time
 }
 
 // CurrentFocus is a selection with the agreement it names at the moment.
@@ -26,6 +28,9 @@ type CurrentFocus struct {
 	AcceptanceFocus
 	ReviewName        string
 	AgreementRevision int
+	// CheckIDs are the authorized criteria, and OutdatedCheckIDs those whose
+	// wording was revised or removed since.
+	CheckIDs, OutdatedCheckIDs []string
 	// AreaInScope is false when the current agreement has nothing left in the
 	// selected area.
 	AreaInScope bool
@@ -100,16 +105,17 @@ func (uc AcceptanceAssistanceUsecase) focus(ctx context.Context, projectID, user
 }
 
 func currentFocus(f AcceptanceFocus, r AcceptanceReview) CurrentFocus {
-	return CurrentFocus{AcceptanceFocus: f, ReviewName: r.Name, AgreementRevision: r.Revision,
+	current, outdated := authorized(f.Checks, r.Scope.Requirements)
+	return CurrentFocus{AcceptanceFocus: f, ReviewName: r.Name, AgreementRevision: r.Revision, CheckIDs: current, OutdatedCheckIDs: outdated,
 		AreaInScope: f.AreaID == "" || slices.ContainsFunc(r.Scope.Requirements, func(q ScopeRequirement) bool { return q.AreaID == f.AreaID })}
 }
 
 // SetFocus selects a confirmed review for a thread of by. f has the IDs and the
-// testing focus.
-func (uc AcceptanceAssistanceUsecase) SetFocus(ctx context.Context, by Profile, f AcceptanceFocus) (_ CurrentFocus, err error) {
+// testing focus; checkIDs are the criteria that the agent may check.
+func (uc AcceptanceAssistanceUsecase) SetFocus(ctx context.Context, by Profile, f AcceptanceFocus, checkIDs []string) (_ CurrentFocus, err error) {
 	defer func() {
 		event := projectEvent(AuditAcceptanceFocusSet, TargetChatThread, f.ProjectID, f.ThreadID)
-		event.Details["review_id"] = f.ReviewID
+		event.Details["review_id"], event.Details["checks"] = f.ReviewID, len(checkIDs)
 		uc.Audit.Result(ctx, event, err)
 	}()
 	if !by.May("user_acceptance:read") {
@@ -137,6 +143,9 @@ func (uc AcceptanceAssistanceUsecase) SetFocus(ctx context.Context, by Profile, 
 	f.TestingFocus, f.UpdatedAt = strings.TrimSpace(cleanText(f.TestingFocus)), databaseNow()
 	if len([]rune(f.TestingFocus)) > maxTestingFocus {
 		return CurrentFocus{}, &InvalidField{Code: InvalidCoverage, Field: "testingFocus", Reason: "Must have at most 1000 characters"}
+	}
+	if f.Checks, err = authorizeChecks(checkIDs, r, f.AreaID); err != nil {
+		return CurrentFocus{}, err
 	}
 	if err := uc.Repo.SaveAcceptanceFocus(ctx, f); err != nil {
 		return CurrentFocus{}, err

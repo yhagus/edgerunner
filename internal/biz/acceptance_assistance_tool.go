@@ -28,8 +28,8 @@ const (
 	maxContextBytes = 60_000
 )
 
-// ForTurn is a TurnTools: it makes get_acceptance_context and
-// record_coverage_assessment, which work on what the user who sent the prompt
+// ForTurn is a TurnTools: it makes get_acceptance_context,
+// record_verification_results and record_coverage_assessment, which work on what the user who sent the prompt
 // selected for the Chat Thread. The selection is read at each call.
 func (uc AcceptanceAssistanceUsecase) ForTurn(scope TurnScope) []AgentTool {
 	entry := map[string]any{
@@ -65,7 +65,7 @@ func (uc AcceptanceAssistanceUsecase) ForTurn(scope TurnScope) []AgentTool {
 		}) (string, error) {
 			return assistanceAnswer(uc.contextForAgent(ctx, scope, in.Offset))
 		}),
-	}, {
+	}, uc.proposalTool(scope), {
 		Name: "record_coverage_assessment",
 		Description: "Propose which Scenarios and Test Specs cover each agreed criterion of the selected review, and which have gaps or need manual work. " +
 			"The user who sent the prompt confirms the proposals; they record no results and change no scope. " +
@@ -168,6 +168,8 @@ type contextCriterion struct {
 	Coverage             Coverage `json:"coverage"`
 	Assets               []string `json:"assets,omitempty"`
 	CoverageNote         string   `json:"coverageNote,omitempty"`
+	// Check marks a criterion that the user selected for checking.
+	Check bool `json:"check,omitempty"`
 }
 
 type contextEvidence struct {
@@ -216,6 +218,12 @@ func (uc AcceptanceAssistanceUsecase) contextForAgent(ctx context.Context, scope
 		return "", err
 	}
 	all := agentRequirements(f.AreaID, verification, coverage)
+	checks, _ := authorized(f.Checks, r.Scope.Requirements)
+	for _, q := range all {
+		for i, c := range q.Criteria {
+			q.Criteria[i].Check = slices.Contains(checks, c.CriterionID)
+		}
+	}
 	out.Regressions = []contextRegression{}
 	for _, h := range verification.Failures {
 		if h.Status != "" && slices.ContainsFunc(all, func(q contextRequirement) bool { return q.RequirementID == h.RequirementID }) {

@@ -316,6 +316,9 @@ const (
 	VerificationOutdated Failure = "VERIFICATION_OUTDATED"
 	// VerificationConfirmed rejects a second confirmation of an attempt.
 	VerificationConfirmed Failure = "VERIFICATION_CONFIRMED"
+	// VerificationRejected rejects the confirmation or second rejection of a
+	// rejected attempt.
+	VerificationRejected Failure = "VERIFICATION_REJECTED"
 	// InvalidDeliveryPlan rejects a target date or Planned Checkpoint.
 	InvalidDeliveryPlan Failure = "INVALID_DELIVERY_PLAN"
 	// DeliveryPlanChanged rejects a plan that replaces one that is not current.

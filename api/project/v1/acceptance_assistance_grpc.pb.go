@@ -22,6 +22,7 @@ const (
 	AcceptanceAssistanceService_GetAcceptanceFocus_FullMethodName        = "/api.project.v1.AcceptanceAssistanceService/GetAcceptanceFocus"
 	AcceptanceAssistanceService_SetAcceptanceFocus_FullMethodName        = "/api.project.v1.AcceptanceAssistanceService/SetAcceptanceFocus"
 	AcceptanceAssistanceService_ClearAcceptanceFocus_FullMethodName      = "/api.project.v1.AcceptanceAssistanceService/ClearAcceptanceFocus"
+	AcceptanceAssistanceService_GetCheckPlan_FullMethodName              = "/api.project.v1.AcceptanceAssistanceService/GetCheckPlan"
 	AcceptanceAssistanceService_GetAcceptanceCoverage_FullMethodName     = "/api.project.v1.AcceptanceAssistanceService/GetAcceptanceCoverage"
 	AcceptanceAssistanceService_ConfirmAcceptanceCoverage_FullMethodName = "/api.project.v1.AcceptanceAssistanceService/ConfirmAcceptanceCoverage"
 	AcceptanceAssistanceService_DismissAcceptanceProposal_FullMethodName = "/api.project.v1.AcceptanceAssistanceService/DismissAcceptanceProposal"
@@ -42,6 +43,12 @@ const (
 // they confirm it. Neither a tag such as @uat nor a passed Test Run covers a
 // criterion, and coverage records no result.
 //
+// A selection can also authorize the agent to check criteria, which GetCheckPlan
+// suggests. The agent then proposes results for those with the tool
+// record_verification_results. A proposal changes no outcome until QA confirms
+// it through VerificationService. A criterion whose wording was revised has to
+// be selected again.
+//
 // All texts come from users or the agent. They are plain text: escape them.
 type AcceptanceAssistanceServiceClient interface {
 	// GetAcceptanceFocus returns the selection of a thread of the caller.
@@ -50,6 +57,10 @@ type AcceptanceAssistanceServiceClient interface {
 	// ACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.
 	SetAcceptanceFocus(ctx context.Context, in *SetAcceptanceFocusRequest, opts ...grpc.CallOption) (*AcceptanceFocusView, error)
 	ClearAcceptanceFocus(ctx context.Context, in *ClearAcceptanceFocusRequest, opts ...grpc.CallOption) (*ClearAcceptanceFocusResponse, error)
+	// GetCheckPlan returns the criteria of a confirmed review that are left to
+	// verify or recheck, with the checks that cover them and the delivery under
+	// evaluation.
+	GetCheckPlan(ctx context.Context, in *GetCheckPlanRequest, opts ...grpc.CallOption) (*CheckPlan, error)
 	// GetAcceptanceCoverage returns every criterion of the current agreement
 	// with its confirmed coverage, and the caller's own proposals and risks.
 	GetAcceptanceCoverage(ctx context.Context, in *GetAcceptanceCoverageRequest, opts ...grpc.CallOption) (*AcceptanceCoverage, error)
@@ -93,6 +104,16 @@ func (c *acceptanceAssistanceServiceClient) ClearAcceptanceFocus(ctx context.Con
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClearAcceptanceFocusResponse)
 	err := c.cc.Invoke(ctx, AcceptanceAssistanceService_ClearAcceptanceFocus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *acceptanceAssistanceServiceClient) GetCheckPlan(ctx context.Context, in *GetCheckPlanRequest, opts ...grpc.CallOption) (*CheckPlan, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckPlan)
+	err := c.cc.Invoke(ctx, AcceptanceAssistanceService_GetCheckPlan_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -144,6 +165,12 @@ func (c *acceptanceAssistanceServiceClient) DismissAcceptanceProposal(ctx contex
 // they confirm it. Neither a tag such as @uat nor a passed Test Run covers a
 // criterion, and coverage records no result.
 //
+// A selection can also authorize the agent to check criteria, which GetCheckPlan
+// suggests. The agent then proposes results for those with the tool
+// record_verification_results. A proposal changes no outcome until QA confirms
+// it through VerificationService. A criterion whose wording was revised has to
+// be selected again.
+//
 // All texts come from users or the agent. They are plain text: escape them.
 type AcceptanceAssistanceServiceServer interface {
 	// GetAcceptanceFocus returns the selection of a thread of the caller.
@@ -152,6 +179,10 @@ type AcceptanceAssistanceServiceServer interface {
 	// ACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.
 	SetAcceptanceFocus(context.Context, *SetAcceptanceFocusRequest) (*AcceptanceFocusView, error)
 	ClearAcceptanceFocus(context.Context, *ClearAcceptanceFocusRequest) (*ClearAcceptanceFocusResponse, error)
+	// GetCheckPlan returns the criteria of a confirmed review that are left to
+	// verify or recheck, with the checks that cover them and the delivery under
+	// evaluation.
+	GetCheckPlan(context.Context, *GetCheckPlanRequest) (*CheckPlan, error)
 	// GetAcceptanceCoverage returns every criterion of the current agreement
 	// with its confirmed coverage, and the caller's own proposals and risks.
 	GetAcceptanceCoverage(context.Context, *GetAcceptanceCoverageRequest) (*AcceptanceCoverage, error)
@@ -179,6 +210,9 @@ func (UnimplementedAcceptanceAssistanceServiceServer) SetAcceptanceFocus(context
 }
 func (UnimplementedAcceptanceAssistanceServiceServer) ClearAcceptanceFocus(context.Context, *ClearAcceptanceFocusRequest) (*ClearAcceptanceFocusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClearAcceptanceFocus not implemented")
+}
+func (UnimplementedAcceptanceAssistanceServiceServer) GetCheckPlan(context.Context, *GetCheckPlanRequest) (*CheckPlan, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCheckPlan not implemented")
 }
 func (UnimplementedAcceptanceAssistanceServiceServer) GetAcceptanceCoverage(context.Context, *GetAcceptanceCoverageRequest) (*AcceptanceCoverage, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAcceptanceCoverage not implemented")
@@ -265,6 +299,24 @@ func _AcceptanceAssistanceService_ClearAcceptanceFocus_Handler(srv interface{}, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AcceptanceAssistanceService_GetCheckPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCheckPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcceptanceAssistanceServiceServer).GetCheckPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcceptanceAssistanceService_GetCheckPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcceptanceAssistanceServiceServer).GetCheckPlan(ctx, req.(*GetCheckPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AcceptanceAssistanceService_GetAcceptanceCoverage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetAcceptanceCoverageRequest)
 	if err := dec(in); err != nil {
@@ -337,6 +389,10 @@ var AcceptanceAssistanceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClearAcceptanceFocus",
 			Handler:    _AcceptanceAssistanceService_ClearAcceptanceFocus_Handler,
+		},
+		{
+			MethodName: "GetCheckPlan",
+			Handler:    _AcceptanceAssistanceService_GetCheckPlan_Handler,
 		},
 		{
 			MethodName: "GetAcceptanceCoverage",

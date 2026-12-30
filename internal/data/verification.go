@@ -38,6 +38,8 @@ type acceptanceVerificationAttempt struct {
 	ObservedOn                                                         time.Time
 	Observation, BusinessImpact                                        string
 	Files                                                              []evidenceFile `gorm:"serializer:json"`
+	Origin                                                             biz.AttemptOrigin
+	Cited                                                              []citedEvidence `gorm:"serializer:json"`
 	CorrectsID, SourceID, RecordedBy                                   *string
 	RecordedByName                                                     string
 	RecordedAt                                                         time.Time
@@ -50,6 +52,15 @@ type evidenceFile struct {
 	Name      string `json:"name"`
 	MediaType string `json:"media_type"`
 	Size      int    `json:"size"`
+}
+
+// citedEvidence is a biz.EvidenceReference as it was when cited.
+type citedEvidence struct {
+	Kind      biz.EvidenceKind `json:"kind"`
+	ID        string           `json:"id"`
+	Name      string           `json:"name"`
+	Status    string           `json:"status"`
+	TestRunID string           `json:"test_run_id,omitempty"`
 }
 
 func (f evidenceFile) entity() biz.EvidenceFile {
@@ -77,7 +88,11 @@ func newVerificationAttempt(a biz.VerificationAttempt) acceptanceVerificationAtt
 	for i, f := range a.Files {
 		files[i] = evidenceFile{ID: f.ID, Name: f.Name, MediaType: f.MediaType, Size: f.Size}
 	}
-	return acceptanceVerificationAttempt{ID: a.ID, ProjectID: a.ProjectID, ReviewID: a.ReviewID, RequirementID: a.RequirementID,
+	cited := make([]citedEvidence, len(a.References))
+	for i, r := range a.References {
+		cited[i] = citedEvidence{Kind: r.Kind, ID: r.ID, Name: r.Name, Status: r.Status, TestRunID: r.TestRunID}
+	}
+	return acceptanceVerificationAttempt{Origin: a.Origin, Cited: cited, ID: a.ID, ProjectID: a.ProjectID, ReviewID: a.ReviewID, RequirementID: a.RequirementID,
 		CriterionID: a.CriterionID, CriterionText: a.CriterionText, WordingRevision: a.WordingRevision,
 		AgreementRevision: a.AgreementRevision, DeliveryStatus: a.DeliveryStatus, Result: a.Result, Observer: a.Observer,
 		ObservedOn: a.ObservedOn, Observation: a.Observation, BusinessImpact: a.BusinessImpact, Files: files, CorrectsID: optional(a.CorrectsID),
@@ -89,7 +104,11 @@ func (row acceptanceVerificationAttempt) entity() biz.VerificationAttempt {
 	for i, f := range row.Files {
 		files[i] = f.entity()
 	}
-	return biz.VerificationAttempt{ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, RequirementID: row.RequirementID,
+	var references []biz.EvidenceReference
+	for _, r := range row.Cited {
+		references = append(references, biz.EvidenceReference{Kind: r.Kind, ID: r.ID, Name: r.Name, Status: r.Status, TestRunID: r.TestRunID})
+	}
+	return biz.VerificationAttempt{Origin: row.Origin, References: references, ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, RequirementID: row.RequirementID,
 		CriterionID: row.CriterionID, CriterionText: row.CriterionText, WordingRevision: row.WordingRevision,
 		AgreementRevision: row.AgreementRevision, DeliveryStatus: row.DeliveryStatus, Result: row.Result, Observer: row.Observer,
 		ObservedOn: row.ObservedOn, Observation: row.Observation, BusinessImpact: row.BusinessImpact, Files: files, CorrectsID: value(row.CorrectsID),
@@ -201,7 +220,7 @@ func (s *Store) EarlierDeliveries(ctx context.Context, projectID, reviewID strin
 }
 
 // verificationAttempts returns the attempts that query selects, oldest first,
-// with their confirmations.
+// with their confirmations, rejections and whether what they cite is there.
 func verificationAttempts(db, query *gorm.DB) ([]biz.VerificationAttempt, error) {
 	var rows []acceptanceVerificationAttempt
 	if err := query.Order("id").Find(&rows).Error; err != nil {
@@ -223,39 +242,128 @@ func verificationAttempts(db, query *gorm.DB) ([]biz.VerificationAttempt, error)
 	for _, c := range confirmations {
 		byAttempt[c.AttemptID] = &biz.Confirmation{By: biz.UserRef{ID: value(c.ConfirmedBy), Name: c.ConfirmedByName}, At: c.ConfirmedAt}
 	}
+	var rejections []acceptanceVerificationRejection
+	if err := db.Where("attempt_id IN ?", ids).Find(&rejections).Error; err != nil {
+		return nil, err
+	}
+	rejected := make(map[string]*biz.Rejection, len(rejections))
+	for _, r := range rejections {
+		rejected[r.AttemptID] = &biz.Rejection{By: biz.UserRef{ID: value(r.RejectedBy), Name: r.RejectedByName}, At: r.RejectedAt,
+			Reason: r.Reason}
+	}
+	var cited []biz.EvidenceReference
 	for i := range attempts {
-		attempts[i].Confirmation = byAttempt[attempts[i].ID]
+		attempts[i].Confirmation, attempts[i].Rejection = byAttempt[attempts[i].ID], rejected[attempts[i].ID]
+		cited = append(cited, attempts[i].References...)
+	}
+	// The query already restricts the attempts to one Project.
+	if len(cited) == 0 {
+		return attempts, nil
+	}
+	there, err := citable(db, attempts[0].ProjectID, cited)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range attempts {
+		for i, r := range a.References {
+			a.References[i].Available = slices.ContainsFunc(there, func(o biz.EvidenceReference) bool { return o.Kind == r.Kind && o.ID == r.ID })
+		}
 	}
 	return attempts, nil
 }
 
-// InsertAttempt implements biz.VerificationRepo.
-func (s *Store) InsertAttempt(ctx context.Context, a biz.VerificationAttempt) error {
+// EvidenceReferences implements biz.VerificationRepo.
+func (s *Store) EvidenceReferences(ctx context.Context, projectID string, refs []biz.EvidenceReference) ([]biz.EvidenceReference, error) {
+	return citable(s.db.WithContext(ctx), projectID, refs)
+}
+
+// citable returns, of the references named by Kind and ID, those that the
+// Project has: artifacts that are still stored and not private to a Chat Thread.
+func citable(db *gorm.DB, projectID string, refs []biz.EvidenceReference) ([]biz.EvidenceReference, error) {
+	ids := map[biz.EvidenceKind][]string{}
+	for _, r := range refs {
+		ids[r.Kind] = append(ids[r.Kind], r.ID)
+	}
+	var found []biz.EvidenceReference
+	if wanted := ids[biz.EvidenceTestRun]; len(wanted) > 0 {
+		var runs []testRun
+		if err := db.Select("id", "mode", "status").Where("project_id = ? AND id IN ?", projectID, wanted).Find(&runs).Error; err != nil {
+			return nil, err
+		}
+		for _, r := range runs {
+			found = append(found, biz.EvidenceReference{Kind: biz.EvidenceTestRun, ID: r.ID, Name: string(r.Mode), Status: string(r.Status),
+				TestRunID: r.ID, Available: true})
+		}
+	}
+	if wanted := ids[biz.EvidenceTestArtifact]; len(wanted) > 0 {
+		var artifacts []artifact
+		err := db.Select("artifacts.id, artifacts.name, artifacts.kind, artifacts.owner_id").
+			Joins("JOIN test_runs ON test_runs.id = artifacts.owner_id AND artifacts.owner_type = ?", biz.TestRunArtifacts).
+			Where("test_runs.project_id = ? AND artifacts.id IN ?", projectID, wanted).
+			Where("artifacts.kind NOT IN ?", biz.PrivateArtifactKinds()).
+			Where("artifacts.published_at IS NOT NULL AND (artifacts.expires_at IS NULL OR artifacts.expires_at > ?)", time.Now()).
+			Find(&artifacts).Error
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range artifacts {
+			found = append(found, biz.EvidenceReference{Kind: biz.EvidenceTestArtifact, ID: a.ID, Name: a.Name, Status: string(a.Kind),
+				TestRunID: value(a.OwnerID), Available: true})
+		}
+	}
+	if wanted := ids[biz.EvidenceQAFinding]; len(wanted) > 0 {
+		var findings []qaFinding
+		if err := db.Select("id", "title", "status").Where("project_id = ? AND id IN ?", projectID, wanted).Find(&findings).Error; err != nil {
+			return nil, err
+		}
+		for _, f := range findings {
+			found = append(found, biz.EvidenceReference{Kind: biz.EvidenceQAFinding, ID: f.ID, Name: f.Title, Status: string(f.Status),
+				Available: true})
+		}
+	}
+	return found, nil
+}
+
+// InsertAttempts implements biz.VerificationRepo.
+func (s *Store) InsertAttempts(ctx context.Context, attempts []biz.VerificationAttempt) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := holdAgreement(tx, a.ProjectID, a.ReviewID, a.AgreementRevision); err != nil {
+		first := attempts[0]
+		if err := holdAgreement(tx, first.ProjectID, first.ReviewID, first.AgreementRevision); err != nil {
 			return err
 		}
-		row := newVerificationAttempt(a)
-		if err := tx.Create(&row).Error; err != nil {
-			return err
-		}
-		for _, f := range a.Files {
-			if err := tx.Create(&acceptanceVerificationFile{ID: f.ID, AttemptID: a.ID, Data: f.Data}).Error; err != nil {
+		for _, a := range attempts {
+			if err := insertAttempt(tx, a); err != nil {
 				return err
 			}
 		}
-		if a.Confirmation == nil {
-			return nil
-		}
-		confirmation := newVerificationConfirmation(a.ID, *a.Confirmation)
-		return tx.Create(&confirmation).Error
+		return nil
 	})
+}
+
+func insertAttempt(tx *gorm.DB, a biz.VerificationAttempt) error {
+	row := newVerificationAttempt(a)
+	if err := tx.Create(&row).Error; err != nil {
+		return err
+	}
+	for _, f := range a.Files {
+		if err := tx.Create(&acceptanceVerificationFile{ID: f.ID, AttemptID: a.ID, Data: f.Data}).Error; err != nil {
+			return err
+		}
+	}
+	if a.Confirmation == nil {
+		return nil
+	}
+	confirmation := newVerificationConfirmation(a.ID, *a.Confirmation)
+	return tx.Create(&confirmation).Error
 }
 
 // ConfirmAttempts implements biz.VerificationRepo.
 func (s *Store) ConfirmAttempts(ctx context.Context, projectID, reviewID string, revision int, ids []string, by biz.Confirmation) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := holdAgreement(tx, projectID, reviewID, revision); err != nil {
+			return err
+		}
+		if err := undecided(tx, &acceptanceVerificationRejection{}, ids, biz.VerificationRejected); err != nil {
 			return err
 		}
 		confirmations := make([]acceptanceVerificationConfirmation, len(ids))
@@ -268,6 +376,49 @@ func (s *Store) ConfirmAttempts(ctx context.Context, projectID, reviewID string,
 		}
 		return err
 	})
+}
+
+type acceptanceVerificationRejection struct {
+	AttemptID      string
+	RejectedBy     *string
+	RejectedByName string
+	RejectedAt     time.Time
+	Reason         string
+}
+
+// RejectAttempts implements biz.VerificationRepo.
+func (s *Store) RejectAttempts(ctx context.Context, projectID, reviewID string, revision int, ids []string, by biz.Rejection) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdAgreement(tx, projectID, reviewID, revision); err != nil {
+			return err
+		}
+		if err := undecided(tx, &acceptanceVerificationConfirmation{}, ids, biz.VerificationConfirmed); err != nil {
+			return err
+		}
+		rejections := make([]acceptanceVerificationRejection, len(ids))
+		for i, id := range ids {
+			rejections[i] = acceptanceVerificationRejection{AttemptID: id, RejectedBy: optional(by.By.ID), RejectedByName: by.By.Name,
+				RejectedAt: by.At, Reason: by.Reason}
+		}
+		err := tx.Create(&rejections).Error
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			return biz.VerificationRejected
+		}
+		return err
+	})
+}
+
+// undecided returns decided when the table of model has one of the attempts.
+// holdAgreement makes confirmations and rejections of a review take turns.
+func undecided(tx *gorm.DB, model any, attemptIDs []string, decided error) error {
+	var count int64
+	if err := tx.Model(model).Where("attempt_id IN ?", attemptIDs).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return decided
+	}
+	return nil
 }
 
 type acceptanceReverification struct {
