@@ -263,6 +263,11 @@ type ProgressRepo interface {
 	// ReadinessRecommendations returns those of a review, oldest first.
 	ReadinessRecommendations(ctx context.Context, projectID, reviewID string) ([]ReadinessRecommendation, error)
 	DeliveryHistory
+	// DeliveryPlans returns every version of the plan of a review, oldest first.
+	DeliveryPlans(ctx context.Context, projectID, reviewID string) ([]DeliveryPlan, error)
+	// InsertDeliveryPlan stores p. It returns DeliveryPlanChanged, and stores
+	// nothing, when the review has a plan of p.Version already.
+	InsertDeliveryPlan(ctx context.Context, p DeliveryPlan) error
 	// InsertReadinessRecommendation stores r. It returns VerificationOutdated,
 	// and stores nothing, when the review's agreement is not at
 	// r.AgreementRevision any more.
@@ -280,19 +285,27 @@ type ProgressUsecase struct {
 // Progress returns the position of a review at a date as RFC 3339, or now when
 // at is empty.
 func (uc ProgressUsecase) Progress(ctx context.Context, projectID, reviewID, at string) (Progress, error) {
-	effective := databaseNow()
-	if at != "" {
-		parsed, err := time.Parse(time.RFC3339Nano, at)
-		if err != nil {
-			return Progress{}, invalidVerification("at", "Must be a time as RFC 3339")
-		}
-		effective = parsed
+	effective, err := timeOr("at", at, databaseNow())
+	if err != nil {
+		return Progress{}, err
 	}
 	review, err := uc.Reviews.AcceptanceReview(ctx, projectID, reviewID)
 	if err != nil {
 		return Progress{}, err
 	}
 	return uc.progressAt(ctx, review, effective)
+}
+
+// timeOr parses text as RFC 3339, or returns fallback when it is empty.
+func timeOr(field, text string, fallback time.Time) (time.Time, error) {
+	if text == "" {
+		return fallback, nil
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, text)
+	if err != nil {
+		return time.Time{}, invalidVerification(field, "Must be a time as RFC 3339")
+	}
+	return parsed, nil
 }
 
 func (uc ProgressUsecase) progressAt(ctx context.Context, review AcceptanceReview, at time.Time) (Progress, error) {

@@ -147,6 +147,21 @@ func (r DecisionRecord) Current(assignmentID string) (AcceptanceDecision, bool) 
 	return AcceptanceDecision{}, false
 }
 
+// asOf returns r as it was at a time, when agreement was the current one.
+func (r DecisionRecord) asOf(at time.Time, agreement AcceptanceAgreement) DecisionRecord {
+	r.Revision, r.Areas = agreement.Revision, reviewAreas(agreement.Scope)
+	r.Assignments = slices.DeleteFunc(slices.Clone(r.Assignments), func(a ResponsibilityAssignment) bool {
+		return a.AssignedAt.After(at)
+	})
+	for i, a := range r.Assignments {
+		if a.Revocation != nil && a.Revocation.At.After(at) {
+			r.Assignments[i].Revocation = nil
+		}
+	}
+	r.Decisions = slices.DeleteFunc(slices.Clone(r.Decisions), func(d AcceptanceDecision) bool { return d.RecordedAt.After(at) })
+	return r
+}
+
 // overall applies the precedence of ADR-0010 to the mandatory assignments of r.
 // Nothing is accepted while a mandatory assignment or response is missing.
 func (r DecisionRecord) overall() OverallDecision {

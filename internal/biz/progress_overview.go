@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 )
 
 // OverviewReview is one delivery with its own position now.
@@ -63,6 +64,7 @@ type DeliveryConflict struct {
 
 // Overview compares the deliveries of a Project.
 type Overview struct {
+	EffectiveAt time.Time
 	// Reviews are all of the Project's, by sequence and order.
 	Reviews []OverviewReview
 	// Lines are the selected ones that have a confirmed review.
@@ -77,10 +79,15 @@ type OverviewUsecase struct {
 	Decisions DecisionUsecase
 }
 
-// Overview returns the position of a Project's deliveries now. selected names
-// reviews of the Project: each selects its delivery sequence through its order,
-// and none selects every sequence through its latest.
-func (uc OverviewUsecase) Overview(ctx context.Context, projectID string, selected []string) (Overview, error) {
+// Overview returns the position of a Project's deliveries at a time as RFC
+// 3339, or now when at is empty. selected names reviews of the Project: each
+// selects its delivery sequence through its order, and none selects every
+// sequence through its latest.
+func (uc OverviewUsecase) Overview(ctx context.Context, projectID string, selected []string, at string) (Overview, error) {
+	effective, err := timeOr("at", at, databaseNow())
+	if err != nil {
+		return Overview{}, err
+	}
 	summaries, _, err := uc.Progress.Reviews.AcceptanceReviews(ctx, projectID, 0, math.MaxInt32)
 	if err != nil {
 		return Overview{}, err
@@ -90,9 +97,9 @@ func (uc OverviewUsecase) Overview(ctx context.Context, projectID string, select
 			return Overview{}, invalidReview("reviewIds", "Must be Acceptance Reviews of the Project")
 		}
 	}
-	o := Overview{Reviews: make([]OverviewReview, len(summaries))}
+	o := Overview{EffectiveAt: effective, Reviews: make([]OverviewReview, len(summaries))}
 	for i, s := range summaries {
-		if o.Reviews[i], err = uc.review(ctx, s); err != nil {
+		if o.Reviews[i], err = uc.review(ctx, s, effective); err != nil {
 			return Overview{}, err
 		}
 	}
@@ -101,16 +108,15 @@ func (uc OverviewUsecase) Overview(ctx context.Context, projectID string, select
 }
 
 // review measures one delivery the way GetProgress does.
-func (uc OverviewUsecase) review(ctx context.Context, s AcceptanceReviewSummary) (OverviewReview, error) {
+func (uc OverviewUsecase) review(ctx context.Context, s AcceptanceReviewSummary, at time.Time) (OverviewReview, error) {
 	agreements, records, err := uc.Progress.records(ctx, s.ProjectID, s.ID)
 	if err != nil {
 		return OverviewReview{}, err
 	}
-	now := databaseNow()
-	_, last := replay(agreements, records, now)
+	_, last := replay(agreements, records, at)
 	r := OverviewReview{ID: s.ID, Delivery: s.Delivery, Revision: last.agreement.Revision, Requirements: last.requirements,
 		Measures: MeasureProgress(last.requirements), Readiness: assessReadiness(last.requirements)}
-	recommendations, err := uc.Progress.recommendations(ctx, s.ProjectID, s.ID, now, last.verdictsChangedAt)
+	recommendations, err := uc.Progress.recommendations(ctx, s.ProjectID, s.ID, at, last.verdictsChangedAt)
 	if err != nil {
 		return OverviewReview{}, err
 	}
@@ -121,8 +127,8 @@ func (uc OverviewUsecase) review(ctx context.Context, s AcceptanceReviewSummary)
 	if err != nil {
 		return OverviewReview{}, err
 	}
-	if len(decisions.Decisions) > 0 {
-		r.DecisionStatus = decisions.Overall.Status
+	if then := decisions.asOf(at, last.agreement); len(then.Decisions) > 0 {
+		r.DecisionStatus = then.overall().Status
 	}
 	return r, nil
 }
