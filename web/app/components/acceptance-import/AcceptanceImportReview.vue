@@ -6,23 +6,16 @@
 const suggestionImport = defineModel<AcceptanceImport>({ required: true })
 
 const { projectId, applyImport, rejectSuggestions } = useAcceptanceImports()
-const { listReviews, readReview } = useAcceptanceReviews()
+const { readReview } = useAcceptanceReviews()
 const { can } = useProjectPermissions()
 const toast = useToast()
 
-/** The review pickers of User Acceptance offer the first hundred. */
 const {
-  data: reviews,
+  reviews,
+  draftItems,
   error: reviewsError,
   refresh: reloadReviews,
-} = useAsyncData(`acceptance-import-reviews-${projectId}`, () =>
-  listReviews({ page: 1, limit: 100 }),
-)
-const draftItems = computed(() =>
-  (reviews.value?.items ?? [])
-    .filter(({ status }) => status === 'draft')
-    .map(({ id, name }) => ({ value: id, label: name })),
-)
+} = useReviewChoices('acceptance-import-reviews')
 
 const state = reactive({
   reviewId: '',

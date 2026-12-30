@@ -212,7 +212,19 @@ async function handleComplete() {
       />
       <DecisionPriorAcceptance v-if="review.followUpOfReviewId" :review-id="review.id" />
 
-      <UTabs v-model="tab" :items="tabs" variant="link" color="neutral" :ui="{ content: 'pt-4' }">
+      <!-- Wrapped, so that every label shows. The sliding indicator follows one row only. -->
+      <UTabs
+        v-model="tab"
+        :items="tabs"
+        variant="link"
+        color="neutral"
+        :ui="{
+          content: 'pt-4',
+          list: 'flex-wrap',
+          indicator: 'hidden',
+          trigger: 'border-b-2 border-transparent data-[state=active]:border-inverted',
+        }"
+      >
         <template #scope>
           <div class="space-y-4">
             <UAlert

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Schemas } from '~/api/api-client'
 
-/** What a recipient of an edition reads: the report and its files. */
+/** What a recipient of a revision reads: the report and its files. */
 const props = defineProps<{
   content: Schemas['ReportEditionContent']
   media: Schemas['ReportEditionMedia'][]

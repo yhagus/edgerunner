@@ -115,7 +115,7 @@ async function handleSubmit() {
         <UFormField
           label="Supporting files"
           name="files"
-          help="Up to 5 images, PDFs or text files, 2 MiB together."
+          help="Up to 5 images, PDFs, DOCX, XLSX or text files, 2 MiB together."
           :error="fileProblem"
         >
           <input type="file" multiple class="block w-full text-sm" @change="handleFiles" />

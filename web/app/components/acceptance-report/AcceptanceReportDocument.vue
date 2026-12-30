@@ -9,6 +9,19 @@ const content = computed(() => props.report.content)
 const words = computed(() => reportWords(props.report.language))
 const filtered = computed(() => words.value.omitted(props.report.omittedSections))
 const isShown = (section: string) => !props.report.omittedSections.includes(section)
+const delivery = computed(() => {
+  const { reviewName, releaseVersion, phase, deliverySequence, deliveryOrder } = content.value
+  const { text } = words.value
+  return [
+    reviewName,
+    releaseVersion && `${text.version} ${releaseVersion}`,
+    phase && `${text.phase} ${phase}`,
+    `${text.deliveryOrder} ${deliverySequence || text.mainSequence}`,
+    String(deliveryOrder),
+  ]
+    .filter(Boolean)
+    .join(', ')
+})
 const commentaryOf = computed(() =>
   commentaryFields.filter(({ key }) => props.report.localizedCommentary[key].trim() !== ''),
 )
@@ -23,15 +36,7 @@ const commentaryOf = computed(() =>
       <h3 class="text-xl font-semibold wrap-anywhere text-highlighted">
         {{ report.localizedTitle }}
       </h3>
-      <p class="text-sm wrap-anywhere">
-        {{ content.reviewName }}
-        <template v-if="content.releaseVersion">
-          , {{ words.text.version }} {{ content.releaseVersion }}
-        </template>
-        <template v-if="content.phase">, {{ words.text.phase }} {{ content.phase }}</template>
-        , {{ words.text.deliveryOrder }} {{ content.deliverySequence || words.text.mainSequence }},
-        {{ content.deliveryOrder }}
-      </p>
+      <p class="text-sm wrap-anywhere">{{ delivery }}</p>
       <p class="text-sm text-muted">
         {{ words.text.agreedScopeRevision }} {{ content.agreementRevision }},
         {{ words.text.asRecordedOn }}
@@ -61,6 +66,7 @@ const commentaryOf = computed(() =>
 
     <ProgressReadiness :readiness="content.readiness" :language="report.language" />
     <AcceptanceReportImpact :content="content" :language="report.language" />
+    <AcceptanceReportStability :stability="content.stability" :language="report.language" />
     <AcceptanceReportChanges :changes="content.changes" :language="report.language" />
     <AcceptanceReportDecision :content="content" :language="report.language" />
     <AcceptanceReportScope :content="content" :language="report.language" :is-shown="isShown" />

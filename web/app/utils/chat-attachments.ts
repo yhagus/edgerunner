@@ -1,6 +1,6 @@
 const textExtension =
   /\.(txt|md|csv|tsv|log|json|xml|ya?ml|html|css|js|ts|sql|py|go|vue|jsx|tsx|java|sh|feature)$/i
-const binaryExtension = /\.(png|jpe?g|gif|pdf)$/i
+const binaryExtension = /\.(png|jpe?g|gif|pdf|docx|xlsx)$/i
 
 export function attachmentProblem(files: File[]): string | undefined {
   if (files.length > 5) return 'Attach up to 5 files.'
@@ -11,7 +11,7 @@ export function attachmentProblem(files: File[]): string | undefined {
     total += file.size
     if (textExtension.test(file.name)) text += file.size
     else if (!binaryExtension.test(file.name))
-      return 'Choose a PNG, JPEG, GIF, PDF or text file such as CSV, JSON or a log.'
+      return 'Choose a PNG, JPEG, GIF, PDF, DOCX, XLSX or text file such as CSV, JSON or a log.'
   }
   if (total > 2 * 1024 * 1024) return 'Attachments must total 2 MiB or less.'
   if (text > 128 * 1024) return 'Text files must total 128 KiB or less.'

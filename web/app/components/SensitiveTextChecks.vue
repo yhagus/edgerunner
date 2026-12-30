@@ -8,7 +8,7 @@ const acknowledged = defineModel<boolean>('acknowledged', { required: true })
 <template>
   <ul v-if="issues.length" aria-label="Sensitive text checks">
     <li v-for="issue in issues" :key="issue.section">
-      {{ issue.section }}:
+      {{ sensitiveSectionLabel(issue.section) }}:
       {{
         issue.blocked
           ? 'Remove sensitive text before review.'

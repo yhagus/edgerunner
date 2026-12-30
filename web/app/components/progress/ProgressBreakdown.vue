@@ -31,7 +31,7 @@ const words = computed(() => reportWords(props.language ?? 'en'))
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="row.key" class="border-b border-default">
-          <th scope="row" class="py-2 pr-4 font-normal wrap-anywhere">
+          <th scope="row" class="min-w-24 py-2 pr-4 font-normal wrap-break-word">
             {{ row.name }}
           </th>
           <td v-for="{ key } in progressMeasures" :key="key" class="py-2 pr-4">

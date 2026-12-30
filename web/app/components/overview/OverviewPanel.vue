@@ -65,7 +65,7 @@ function handleClear() {
       v-else-if="overview.reviews.length === 0"
       variant="naked"
       icon="i-lucide-chart-column"
-      title="No Acceptance Reviews yet"
+      :title="asOf ? 'No Acceptance Review existed then' : 'No Acceptance Reviews yet'"
       description="The overview measures the deliveries that reviews assess."
     />
     <template v-else>

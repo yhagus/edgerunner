@@ -56,12 +56,8 @@ const deliveries = computed(() =>
           @click="isRecordingDelivery = true"
         />
       </div>
-      <p
-        v-for="impact in regression?.businessImpacts"
-        :key="impact"
-        class="text-sm wrap-anywhere whitespace-pre-wrap"
-      >
-        Business impact: {{ impact }}
+      <p v-for="impact in regression?.businessImpacts" :key="impact" class="text-sm wrap-anywhere">
+        Business impact: <span class="whitespace-pre-wrap">{{ impact }}</span>
       </p>
     </header>
 

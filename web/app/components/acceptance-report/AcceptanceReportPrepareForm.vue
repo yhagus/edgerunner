@@ -14,7 +14,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ prepared: [AcceptanceReport] }>()
 
-const { listReviews } = useAcceptanceReviews()
 const { projectId, listReports, prepareReport } = useAcceptanceReports()
 
 /** The selects have no empty value, so the defaults need one. */
@@ -52,15 +51,7 @@ const schema = v.object({
   ),
 })
 
-const { data: reviews, error: reviewsError } = useAsyncData(`report-reviews-${projectId}`, () =>
-  listReviews({ page: 1, limit: 100 }),
-)
-const reviewItems = computed(
-  () =>
-    reviews.value?.items
-      .filter(({ status }) => status === 'confirmed')
-      .map(({ id, name }) => ({ value: id, label: name })) ?? [],
-)
+const { confirmedItems: reviewItems, error: reviewsError } = useReviewChoices('report-reviews')
 
 const { data: previous, error: previousError } = useAsyncData(
   `report-previous-${projectId}-${useId()}`,
@@ -86,7 +77,7 @@ const languageItems = Object.entries(reportLanguages).map(([value, { label }]) =
 }))
 const templateItems = [
   { value: usualTemplate, label: 'Usual for the report type' },
-  ...Object.entries(reportTemplates).map(([value, { label }]) => ({ value, label })),
+  ...reportTemplateItems,
 ]
 
 const { failure, form, saving, submit } = useSaveForm({ errorMessages: reportErrorMessages })

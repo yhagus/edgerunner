@@ -87,12 +87,12 @@ test('reviews evidence and issues corrected editions that keep the earlier one',
   await page.goto(`/projects/${project.id}/user-acceptance/reports/${draft.id}`)
   await page.getByRole('tab', { name: 'Review and issue' }).click()
   const obstacles = page.getByRole('list', { name: 'Before this can be issued' })
-  const issue = page.getByRole('button', { name: 'Issue edition' })
+  const issue = page.getByRole('button', { name: 'Issue revision' })
   const hasRead = page.getByRole('checkbox', { name: 'I have read the previewed content' })
   await expect(page.getByRole('list', { name: 'Sensitive text checks' })).toContainText(
     'Remove sensitive text',
   )
-  await page.getByRole('textbox', { name: 'Reason for this edition' }).fill('First issue')
+  await page.getByRole('textbox', { name: 'Reason for this revision' }).fill('First issue')
   await hasRead.click()
   await expect(issue).toBeDisabled()
 
@@ -113,7 +113,7 @@ test('reviews evidence and issues corrected editions that keep the earlier one',
   await page.getByRole('button', { name: 'Confirm this file is safe to issue' }).click()
   await expect(page.getByText('Reviewed by Quinn')).toBeVisible()
 
-  await page.getByRole('textbox', { name: 'Reason for this edition' }).fill('First issue')
+  await page.getByRole('textbox', { name: 'Reason for this revision' }).fill('First issue')
   await hasRead.click()
   await expect(issue).toBeEnabled()
 
@@ -134,7 +134,7 @@ test('reviews evidence and issues corrected editions that keep the earlier one',
   await hasRead.click()
   await issue.click()
 
-  await expect(page.getByRole('heading', { name: 'AR-0001, edition 1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AR-0001, revision 1' })).toBeVisible()
   await expect(page.getByRole('article')).toContainText('Invoicing works well.')
   const issuedPicture = page.getByRole('article').getByRole('img', { name: /FIN-1 Issue invoices/ })
   await expect.poll(() => colourAt(issuedPicture, 10, 10)).toEqual(black)
@@ -154,10 +154,10 @@ test('reviews evidence and issues corrected editions that keep the earlier one',
   await expect(page.getByText('Saved the translations', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Review and issue' }).click()
   await expect(preview).toContainText('apart from credit notes')
-  await page.getByRole('textbox', { name: 'Reason for this edition' }).fill('Named the gap')
+  await page.getByRole('textbox', { name: 'Reason for this revision' }).fill('Named the gap')
   await hasRead.click()
   await issue.click()
-  await expect(page.getByRole('heading', { name: 'AR-0001, edition 2' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AR-0001, revision 2' })).toBeVisible()
   await expect(page.getByText('Reason: Named the gap')).toBeVisible()
 
   const secondId = page.url().split('/').at(-1)
@@ -167,7 +167,7 @@ test('reviews evidence and issues corrected editions that keep the earlier one',
   expect(await read(adminApi, `${review}/summary`)).toEqual(original)
 
   const viewer = await signIn('viewer', `/projects/${project.id}/user-acceptance/reports`)
-  await viewer.getByRole('link', { name: 'Issued editions' }).click()
-  await viewer.getByRole('link', { name: 'AR-0001, edition 1' }).click()
+  await viewer.getByRole('link', { name: 'Issued revisions' }).click()
+  await viewer.getByRole('link', { name: 'AR-0001, revision 1' }).click()
   await expect(viewer.getByRole('article')).toContainText('Invoicing works well.')
 })

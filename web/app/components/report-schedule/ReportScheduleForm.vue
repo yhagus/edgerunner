@@ -26,25 +26,15 @@ const schema = v.object({
 type ScheduleInput = v.InferOutput<typeof schema>
 
 const toast = useToast()
-const { listReviews } = useAcceptanceReviews()
 const { createSchedule, projectId, updateSchedule } = useReportSchedules()
 
-const { data: reviews, error: reviewsError } = useAsyncData(
-  `report-schedule-reviews-${projectId}`,
-  () => listReviews({ page: 1, limit: 100 }),
-)
+const { confirmedItems, error: reviewsError } = useReviewChoices('report-schedule-reviews')
 const reviewItems = computed(() => {
   const { schedule } = props
-  // The review of a schedule cannot be changed, and may be beyond the list.
+  // The review of a schedule cannot be changed.
   if (schedule) return [{ value: schedule.reviewId, label: schedule.reviewName }]
-  return (reviews.value?.items ?? [])
-    .filter((review) => review.status === 'confirmed')
-    .map(({ id, name }) => ({ value: id, label: name }))
+  return confirmedItems.value
 })
-const audienceItems = Object.entries(reportTemplates).map(([value, { label }]) => ({
-  value,
-  label,
-}))
 
 const draft = reactive<ScheduleInput>({ reviewId: '', template: '', cron: '', timeZone: '' })
 const { dialog, failure, saving, submit } = useSaveForm({
@@ -117,7 +107,7 @@ async function handleSubmit({ data }: FormSubmitEvent<ScheduleInput>) {
           />
         </UFormField>
         <UFormField label="Audience" name="template">
-          <USelect v-model="draft.template" :items="audienceItems" class="w-full" />
+          <USelect v-model="draft.template" :items="reportTemplateItems" class="w-full" />
         </UFormField>
 
         <UFormField

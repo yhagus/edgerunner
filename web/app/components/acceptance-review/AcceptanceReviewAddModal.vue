@@ -9,7 +9,7 @@ const fromLibrary = 'library'
 const listLimit = 100
 
 const toast = useToast()
-const { projectId, listReviews, readReview, addRequirements } = useAcceptanceReviews()
+const { projectId, readReview, addRequirements } = useAcceptanceReviews()
 const { listRequirements } = useBusinessRequirements()
 
 const source = ref(fromLibrary)
@@ -20,13 +20,10 @@ const searchText = useSearchText(
 )
 const chosen = ref<string[]>([])
 
-const { data: reviews, error: reviewsError } = useAsyncData(
-  `acceptance-review-add-sources-${projectId}`,
-  () => listReviews({ page: 1, limit: listLimit }),
-)
+const { reviews, error: reviewsError } = useReviewChoices('acceptance-review-add-sources')
 const sourceItems = computed(() => [
   { value: fromLibrary, label: 'Requirement library' },
-  ...(reviews.value?.items ?? [])
+  ...(reviews.value ?? [])
     .filter(({ id }) => id !== props.review.id)
     .map(({ id, name }) => ({ value: id, label: name })),
 ])

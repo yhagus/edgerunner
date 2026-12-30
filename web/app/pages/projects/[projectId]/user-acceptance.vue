@@ -28,7 +28,12 @@ const sections = [
 
 <template>
   <div class="space-y-4">
-    <UNavigationMenu :items="sections" aria-label="User Acceptance" highlight />
+    <UNavigationMenu
+      :items="sections"
+      aria-label="User Acceptance"
+      highlight
+      :ui="{ root: 'flex-wrap', list: 'flex-wrap' }"
+    />
     <NuxtPage />
   </div>
 </template>

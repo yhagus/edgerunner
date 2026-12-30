@@ -54,7 +54,10 @@ const headingId = useId()
                 {{ review.name }}
               </ULink>
               <p v-if="review.releaseVersion" class="text-muted">{{ review.releaseVersion }}</p>
-              <AcceptanceReviewStatus :status="review.status" />
+              <AcceptanceReviewStatus
+                :status="review.status"
+                :completed-at="review.completedAt ?? undefined"
+              />
             </th>
             <td class="py-2 pr-4">{{ deliveryText(review) }}</td>
             <td class="py-2 pr-4">{{ review.phase }}</td>

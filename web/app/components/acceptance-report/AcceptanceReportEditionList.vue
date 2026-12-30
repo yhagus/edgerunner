@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 
-/** The issued editions, the latest first. */
+/** The issued revisions, the latest first. */
 const pageSize = 20
 
 const route = useRoute()
@@ -16,7 +16,7 @@ const { data, error, status, refresh } = useAsyncData(
 )
 
 const columns: TableColumn<ReportEdition>[] = [
-  { id: 'edition', header: 'Edition' },
+  { id: 'edition', header: 'Revision' },
   { accessorKey: 'title', header: 'Report', meta: { class: { td: 'w-full whitespace-normal' } } },
   { accessorKey: 'reason', header: 'Reason', meta: { class: { td: 'whitespace-normal' } } },
   { accessorKey: 'issuedBy', header: 'Issued by' },
@@ -35,12 +35,12 @@ const columns: TableColumn<ReportEdition>[] = [
       class="-ml-2.5"
     />
     <p class="text-sm text-muted">
-      Editions never change. They are private to the Project; nothing is published or shared.
+      Revisions never change. They are private to the Project; nothing is published or shared.
     </p>
 
     <RequestError
       v-if="error"
-      title="The editions could not load"
+      title="The revisions could not load"
       :error="error"
       @retry="refresh()"
     />
@@ -50,17 +50,17 @@ const columns: TableColumn<ReportEdition>[] = [
         :columns="columns"
         :loading="status === 'pending' && !data"
         :get-row-id="(edition) => edition.id"
-        caption="Issued editions"
+        caption="Issued revisions"
         :ui="{ td: 'align-top' }"
         class="rounded-md border border-default"
       >
-        <template #loading>Loading editions…</template>
+        <template #loading>Loading revisions…</template>
         <template #empty>
           <UEmpty
             variant="naked"
             icon="i-lucide-file-check"
-            title="No issued editions yet"
-            description="Review a report draft and issue it to keep an edition."
+            title="No issued revisions yet"
+            description="Review a report draft and issue it to keep a revision."
           />
         </template>
         <template #edition-cell="{ row: { original: edition } }">
@@ -71,6 +71,12 @@ const columns: TableColumn<ReportEdition>[] = [
             {{ editionLabel(edition) }}
           </ULink>
         </template>
+        <template #title-cell="{ row: { original: edition } }">
+          <p class="min-w-48 wrap-anywhere">{{ edition.title }}</p>
+        </template>
+        <template #reason-cell="{ row: { original: edition } }">
+          <p class="min-w-48 wrap-anywhere">{{ edition.reason }}</p>
+        </template>
         <template #issuedBy-cell="{ row: { original: edition } }">
           {{ edition.issuedBy.name }}
         </template>
@@ -80,7 +86,7 @@ const columns: TableColumn<ReportEdition>[] = [
       </UTable>
 
       <div v-if="data && data.total > pageSize" class="flex items-center justify-between gap-4">
-        <p class="text-sm text-muted">{{ data.total }} editions</p>
+        <p class="text-sm text-muted">{{ data.total }} revisions</p>
         <UPagination
           :page="page"
           :total="data.total"

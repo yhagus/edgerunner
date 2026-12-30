@@ -4,7 +4,7 @@ import { ApiError } from '~/api/api-error'
 
 /**
  * Reviews what the draft would show its recipient, its files included, and
- * issues that as a numbered edition.
+ * issues that as a numbered revision.
  */
 const props = defineProps<{ report: AcceptanceReport; hasUnsavedChanges: boolean }>()
 const emit = defineEmits<{ saved: [AcceptanceReport] }>()
@@ -68,7 +68,14 @@ const canIssue = computed(
     (warnings.value.length === 0 || hasAcknowledged.value),
 )
 
-const { failure, saving, submit } = useSaveForm({ errorMessages: reportErrorMessages })
+const { failure, form, saving, submit } = useSaveForm({
+  errorMessages: {
+    ...reportErrorMessages,
+    // The API asks for this only for screenshots and recordings of a Test Run.
+    AUTH_FORBIDDEN:
+      'Your role does not allow this. Files of a Test Run need the permission to read Test Runs: leave them out, or ask somebody who has it to issue the revision.',
+  },
+})
 
 async function handleMediaChange(
   change: Pick<Schemas['AcceptanceReportServiceUpdateReportBody'], 'media' | 'reviewedMediaIds'>,
@@ -107,7 +114,6 @@ async function handleIssue() {
 
 <template>
   <div class="space-y-6">
-    <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
     <RequestError
       v-if="error"
       title="The preview could not load"
@@ -125,7 +131,7 @@ async function handleIssue() {
 
       <section aria-label="Recipient preview" class="space-y-3">
         <h3 class="font-semibold text-highlighted">Recipient preview</h3>
-        <p class="text-sm text-muted">What the next edition keeps, and nothing else.</p>
+        <p class="text-sm text-muted">What the next revision keeps, and nothing else.</p>
         <div class="rounded-md border border-default p-4 sm:p-6">
           <AcceptanceReportRecipientView
             :content="preview.content"
@@ -136,8 +142,8 @@ async function handleIssue() {
         </div>
       </section>
 
-      <form class="space-y-4" @submit.prevent="handleIssue">
-        <h3 class="font-semibold text-highlighted">Issue an edition</h3>
+      <UForm ref="form" :state="{ reason }" class="space-y-4" @submit="handleIssue">
+        <h3 class="font-semibold text-highlighted">Issue a revision</h3>
         <SensitiveTextChecks v-model:acknowledged="hasAcknowledged" :issues="preview.textIssues" />
         <ul
           v-if="obstacles.length"
@@ -146,7 +152,7 @@ async function handleIssue() {
         >
           <li v-for="obstacle in obstacles" :key="obstacle">{{ obstacle }}</li>
         </ul>
-        <UFormField label="Reason for this edition">
+        <UFormField label="Reason for this revision" name="reason">
           <UTextarea
             v-model="reason"
             required
@@ -157,9 +163,10 @@ async function handleIssue() {
           />
         </UFormField>
         <UCheckbox v-model="hasRead" label="I have read the previewed content and evidence" />
-        <p class="text-sm text-muted">An edition never changes. Nothing is published or shared.</p>
-        <UButton type="submit" label="Issue edition" :loading="saving" :disabled="!canIssue" />
-      </form>
+        <p class="text-sm text-muted">A revision never changes. Nothing is published or shared.</p>
+        <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
+        <UButton type="submit" label="Issue revision" :loading="saving" :disabled="!canIssue" />
+      </UForm>
     </template>
   </div>
 </template>

@@ -30,8 +30,8 @@ const headingId = useId()
             :value="history.status"
           />
         </div>
-        <p v-if="outstandingImpact(history)" class="wrap-anywhere whitespace-pre-wrap">
-          Business impact: {{ outstandingImpact(history) }}
+        <p v-if="outstandingImpact(history)" class="wrap-anywhere">
+          Business impact: <span class="whitespace-pre-wrap">{{ outstandingImpact(history) }}</span>
         </p>
         <RegressionHistory :history="history" />
       </li>

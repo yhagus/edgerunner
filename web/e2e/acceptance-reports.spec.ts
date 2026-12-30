@@ -33,7 +33,7 @@ test('prepares both report types from chat and the list, and switches audiences'
   await page.getByRole('textbox', { name: 'Summary' }).fill('Invoicing works.')
   await page.getByRole('checkbox', { name: /FIN-1 Issue invoices/ }).click()
   await page.getByRole('button', { name: 'Save draft' }).click()
-  await expect(page.getByText('Saved the draft')).toBeVisible()
+  await expect(page.getByText('Saved the draft', { exact: true })).toBeVisible()
 
   await page.getByRole('tab', { name: 'Preview' }).click()
   const report = page.getByRole('article')
@@ -58,8 +58,8 @@ test('prepares both report types from chat and the list, and switches audiences'
   await expect(page.getByRole('heading', { name: 'Acceptance Report draft' })).toBeVisible()
   await page.getByRole('tab', { name: 'Preview' }).click()
   await expect(page.getByRole('radio', { name: 'Business Acceptance' })).toBeChecked()
-  const changes = report.getByRole('list', { name: 'Changes since the previous report' })
-  await expect(changes).toContainText('Requirements Met stayed at 1 of 1 (100%).')
+  // Nothing is issued and this is the first Acceptance Report, so nothing to count changes from.
+  await expect(report).toContainText('There is no earlier report to compare with')
   await expect(report.getByRole('region', { name: 'Current readiness' })).toContainText('Ready')
 
   await page.getByRole('radio', { name: 'Executive Summary' }).click()

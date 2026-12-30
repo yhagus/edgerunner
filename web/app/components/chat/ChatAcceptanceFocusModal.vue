@@ -7,7 +7,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
 const { saveFocus, clearFocus } = useAcceptanceAssistance()
-const { projectId, listReviews, readReview } = useAcceptanceReviews()
+const { projectId, readReview } = useAcceptanceReviews()
 
 /** The area select has no empty value, so all areas need one. */
 const allAreas = 'all'
@@ -17,15 +17,7 @@ const areaId = ref(
 )
 const testingFocus = ref(props.focus?.testingFocus ?? '')
 
-const { data: reviews, error: reviewsError } = useAsyncData(
-  `focus-reviews-${projectId}`,
-  async () => (await listReviews({ page: 1, limit: 100 })).items,
-)
-const reviewItems = computed(() =>
-  (reviews.value ?? [])
-    .filter(({ status }) => status === 'confirmed')
-    .map(({ id, name }) => ({ value: id, label: name })),
-)
+const { confirmedItems: reviewItems, error: reviewsError } = useReviewChoices('focus-reviews')
 
 const { data: review, error: reviewError } = useAsyncData(
   `focus-review-${projectId}-${props.threadId}`,

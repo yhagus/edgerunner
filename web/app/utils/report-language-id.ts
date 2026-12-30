@@ -241,5 +241,14 @@ export const indonesianReportWords: ReportWords = {
     evidenceTitle: 'Bukti terpilih',
     noEvidence: 'Tidak ada bukti yang dipilih.',
     observedOn: 'pada',
+    stabilityTitle: 'Regresi dan kegagalan',
+    outstanding: 'Belum teratasi',
+    restored: 'Dipulihkan',
+    recurring: 'Berulang',
+    affectedEssential: 'Essential yang terdampak',
+    superseded: 'Digantikan oleh',
+    decisionSuperseded: 'keputusannya sudah digantikan',
+    conflicts:
+      'Penyerahan paralel pada satu Delivery Order tidak sepakat tentang kebutuhan berikut, sehingga tidak ada angka gabungan.',
   },
 }

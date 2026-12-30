@@ -108,6 +108,14 @@ export interface ReportWords {
     evidenceTitle: string
     noEvidence: string
     observedOn: string
+    stabilityTitle: string
+    outstanding: string
+    restored: string
+    recurring: string
+    affectedEssential: string
+    superseded: string
+    decisionSuperseded: string
+    conflicts: string
   }
 }
 
@@ -193,6 +201,15 @@ const englishReportWords: ReportWords = {
     evidenceTitle: 'Selected evidence',
     noEvidence: 'No evidence was selected.',
     observedOn: 'on',
+    stabilityTitle: 'Regressions and failures',
+    outstanding: 'Outstanding',
+    restored: 'Restored',
+    recurring: 'Recurring',
+    affectedEssential: 'Affected Essential',
+    superseded: 'Superseded by',
+    decisionSuperseded: 'decision superseded',
+    conflicts:
+      'Parallel deliveries of one Delivery Order disagree about these requirements, so there are no combined figures.',
   },
 }
 

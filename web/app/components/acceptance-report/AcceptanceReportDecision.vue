@@ -7,7 +7,12 @@ const props = defineProps<{ content: ReportContent; language: string }>()
 
 const words = computed(() => reportWords(props.language))
 
-const position = computed(() => props.content.currentPosition)
+/** `measures` is null while there are conflicts, which the generated type leaves out. */
+const position = computed(
+  (): Omit<ReportContent['currentPosition'], 'measures'> & {
+    measures: ProgressMeasures | null
+  } => props.content.currentPosition,
+)
 </script>
 
 <template>
@@ -36,6 +41,14 @@ const position = computed(() => props.content.currentPosition)
           {{ decision.businessAreaName || words.text.wholeReview }}:
           {{ badgeLabel(words.badges.decisions, decision.outcome) }} {{ words.text.decidedOn }}
           <AcceptanceReportDate :date="decision.decidedOn" :locale="words.locale" />
+          <p v-if="decision.supersededBy" class="text-warning">
+            {{ words.text.superseded }} {{ decision.supersededBy.decisionMaker }},
+            {{ decision.supersededBy.reviewName }}:
+            {{ badgeLabel(words.badges.decisions, decision.supersededBy.outcome) }}
+            {{ words.text.decidedOn }}
+            <AcceptanceReportDate :date="decision.supersededBy.decidedOn" :locale="words.locale" />.
+            {{ decision.supersededBy.reason }}
+          </p>
         </li>
       </ul>
     </section>
@@ -51,6 +64,8 @@ const position = computed(() => props.content.currentPosition)
           <AcceptanceReportDate :date="item.dueOn" :locale="words.locale" /><template
             v-if="item.overdue"
             >, {{ words.text.overdue }}</template
+          ><template v-if="item.supersededByDecisionId"
+            >, {{ words.text.decisionSuperseded }}</template
           >.
         </li>
       </ul>
@@ -61,8 +76,22 @@ const position = computed(() => props.content.currentPosition)
       <p class="text-sm wrap-anywhere text-muted">
         {{ words.text.byLatestDelivery }}: {{ position.reviewNames.join(', ') }}.
       </p>
-      <VerificationBadge :labels="words.badges.readiness" :value="position.readiness.status" />
-      <ProgressMeasureCards :measures="position.measures" :language="language" />
+      <template v-if="position.measures">
+        <VerificationBadge :labels="words.badges.readiness" :value="position.readiness.status" />
+        <ProgressMeasureCards :measures="position.measures" :language="language" />
+      </template>
+      <template v-else>
+        <p class="text-sm text-warning">{{ words.text.conflicts }}</p>
+        <ul class="list-disc pl-5 text-sm">
+          <li
+            v-for="conflict in position.conflicts"
+            :key="conflict.requirementId"
+            class="wrap-anywhere"
+          >
+            {{ conflict.reference }} {{ conflict.title }}: {{ conflict.reviewNames.join(', ') }}
+          </li>
+        </ul>
+      </template>
     </section>
   </div>
 </template>

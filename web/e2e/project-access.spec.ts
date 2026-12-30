@@ -54,8 +54,11 @@ test('lets an administrator outside a Project read all but its chats', async ({
     'Test Runs',
     'QA Assets',
     'QA Findings',
+    'User Acceptance',
     'Target Environments',
     'Project Members',
+    'Shared Reports',
+    'Sharing settings',
   ])
   await expect(page.getByRole('region', { name: 'Chat Threads' })).toHaveCount(0)
   await expect(page.getByText('No Test Runs yet')).toBeVisible()

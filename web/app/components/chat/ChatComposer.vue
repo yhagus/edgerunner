@@ -199,7 +199,7 @@ function detailsOf(error: unknown): string[] {
         <UButton
           icon="i-lucide-paperclip"
           aria-label="Attach files"
-          title="Attach images, PDFs or text files (up to 5 files, 2 MiB total)"
+          title="Attach images, PDFs, DOCX, XLSX or text files (up to 5 files, 2 MiB total)"
           color="neutral"
           variant="ghost"
           square

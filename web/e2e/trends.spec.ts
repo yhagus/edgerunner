@@ -273,7 +273,7 @@ test('explains scope growth and lost function against the plan', async ({ adminA
   }
 
   await page.getByLabel('As of').fill(yesterday)
-  await expect(figures).toContainText('No scope has been agreed')
+  await expect(page.getByText('No Acceptance Review existed then')).toBeVisible()
 })
 
 test('lets a viewer read the trend but not record a plan', async ({ adminApi, signIn }) => {
