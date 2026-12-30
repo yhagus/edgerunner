@@ -218,6 +218,12 @@ const (
 	InvalidRunPreset Failure = "INVALID_RUN_PRESET"
 	// RunPresetInUse stops deleting a Run Preset that has Scheduled Runs.
 	RunPresetInUse Failure = "RUN_PRESET_IN_USE"
+	// ReportScheduleExists rejects a second report schedule of a review with the
+	// same template.
+	ReportScheduleExists Failure = "REPORT_SCHEDULE_EXISTS"
+	// ReportOccurrencePrepared says that a due time has its draft already. No
+	// request can cause it.
+	ReportOccurrencePrepared Failure = "REPORT_OCCURRENCE_PREPARED"
 	// ScheduledRunNameTaken rejects a name another Scheduled Run of the Project
 	// has.
 	ScheduledRunNameTaken Failure = "SCHEDULED_RUN_NAME_TAKEN"
@@ -266,6 +272,83 @@ const (
 	// QAFindingLimitReached stops the agent from drafting more QA Findings in
 	// one turn.
 	QAFindingLimitReached Failure = "QA_FINDING_LIMIT_REACHED"
+	// InvalidBusinessRequirement rejects a value of a Business Area or Business
+	// Requirement.
+	InvalidBusinessRequirement Failure = "INVALID_BUSINESS_REQUIREMENT"
+	// BusinessAreaNameTaken rejects a name another Business Area of the Project
+	// has.
+	BusinessAreaNameTaken Failure = "BUSINESS_AREA_NAME_TAKEN"
+	// RequirementReferenceTaken rejects a Requirement Reference that the
+	// Project already has.
+	RequirementReferenceTaken Failure = "REQUIREMENT_REFERENCE_TAKEN"
+	// InvalidAcceptanceReview rejects a value of an Acceptance Review.
+	InvalidAcceptanceReview Failure = "INVALID_ACCEPTANCE_REVIEW"
+	// AcceptanceReviewChanged rejects a change that starts from an outdated
+	// draft.
+	AcceptanceReviewChanged Failure = "ACCEPTANCE_REVIEW_CHANGED"
+	// AcceptanceReviewConfirmed stops editing an Agreed Scope as a draft.
+	AcceptanceReviewConfirmed Failure = "ACCEPTANCE_REVIEW_CONFIRMED"
+	// AcceptanceReviewNotConfirmed stops changing a scope that is not agreed
+	// yet.
+	AcceptanceReviewNotConfirmed Failure = "ACCEPTANCE_REVIEW_NOT_CONFIRMED"
+	// AcceptanceReviewCompleted stops any change to a completed review.
+	AcceptanceReviewCompleted Failure = "ACCEPTANCE_REVIEW_COMPLETED"
+	// AcceptanceReviewNotCompleted stops following up on a review that is not
+	// completed.
+	AcceptanceReviewNotCompleted Failure = "ACCEPTANCE_REVIEW_NOT_COMPLETED"
+	// InvalidAcceptanceReport rejects a value of a report draft.
+	InvalidAcceptanceReport Failure = "INVALID_ACCEPTANCE_REPORT"
+	// AcceptanceReportChanged rejects an edit that starts from an outdated
+	// report draft.
+	AcceptanceReportChanged Failure = "ACCEPTANCE_REPORT_CHANGED"
+	// AcceptanceReportIssued rejects an edition with the content of the latest
+	// one.
+	AcceptanceReportIssued Failure = "ACCEPTANCE_REPORT_ISSUED"
+	// InvalidAcceptanceImport rejects a value of a proposed or selected
+	// suggestion.
+	InvalidAcceptanceImport Failure = "INVALID_ACCEPTANCE_IMPORT"
+	// AcceptanceImportChanged rejects a decision on a suggestion that is decided
+	// already, or one that lost against a simultaneous decision.
+	AcceptanceImportChanged Failure = "ACCEPTANCE_IMPORT_CHANGED"
+	// AcceptanceImportFull stops the agent from proposing more in one turn.
+	AcceptanceImportFull Failure = "ACCEPTANCE_IMPORT_FULL"
+	// InvalidAcceptanceDecision rejects a value of a responsibility or
+	// Acceptance Decision.
+	InvalidAcceptanceDecision Failure = "INVALID_ACCEPTANCE_DECISION"
+	// ResponsibilityAssigned rejects assigning a responsibility twice.
+	ResponsibilityAssigned Failure = "RESPONSIBILITY_ASSIGNED"
+	// DecisionOutdated rejects a decision on an agreement that is not current.
+	DecisionOutdated Failure = "ACCEPTANCE_DECISION_OUTDATED"
+	// InvalidScopeChange rejects a value of a Scope Change.
+	InvalidScopeChange Failure = "INVALID_SCOPE_CHANGE"
+	// ScopeChangeDecided rejects a decision on, or replacement of, a Scope
+	// Change that is no longer pending.
+	ScopeChangeDecided Failure = "SCOPE_CHANGE_DECIDED"
+	// ScopeChangeOutdated rejects a change that starts from an agreement that
+	// is no longer current.
+	ScopeChangeOutdated Failure = "SCOPE_CHANGE_OUTDATED"
+	// InvalidVerification rejects a value of a delivery update or Verification
+	// Attempt.
+	InvalidVerification Failure = "INVALID_VERIFICATION"
+	// VerificationOutdated rejects a record or confirmation made against a
+	// superseded agreement.
+	VerificationOutdated Failure = "VERIFICATION_OUTDATED"
+	// VerificationConfirmed rejects a second confirmation of an attempt.
+	VerificationConfirmed Failure = "VERIFICATION_CONFIRMED"
+	// VerificationRejected rejects the confirmation or second rejection of a
+	// rejected attempt.
+	VerificationRejected Failure = "VERIFICATION_REJECTED"
+	// InvalidDeliveryPlan rejects a target date or Planned Checkpoint.
+	InvalidDeliveryPlan Failure = "INVALID_DELIVERY_PLAN"
+	// DeliveryPlanChanged rejects a plan that replaces one that is not current.
+	DeliveryPlanChanged Failure = "DELIVERY_PLAN_CHANGED"
+	// InvalidCoverage rejects a value of an acceptance selection or coverage.
+	InvalidCoverage Failure = "INVALID_COVERAGE"
+	// CoverageOutdated rejects confirming coverage of wording that is not
+	// agreed now, or a proposal that was replaced.
+	CoverageOutdated Failure = "COVERAGE_OUTDATED"
+	// InvalidCheckRule rejects a value of a rule for automatic checks.
+	InvalidCheckRule Failure = "INVALID_CHECK_RULE"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

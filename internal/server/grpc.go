@@ -54,6 +54,17 @@ func NewGRPCServer(addr string, timeout time.Duration, services Services, guard 
 	projectv1.RegisterInteractiveTakeoverServiceServer(srv, services.InteractiveTakeovers)
 	projectv1.RegisterBrowserAuthStateServiceServer(srv, services.BrowserAuthStates)
 	projectv1.RegisterQaFindingServiceServer(srv, services.QAFindings)
+	projectv1.RegisterBusinessRequirementServiceServer(srv, services.BusinessRequirements)
+	projectv1.RegisterAcceptanceReviewServiceServer(srv, services.AcceptanceReviews)
+	projectv1.RegisterAcceptanceImportServiceServer(srv, services.AcceptanceImports)
+	projectv1.RegisterAcceptanceAssistanceServiceServer(srv, services.AcceptanceAssistance)
+	projectv1.RegisterChangeImpactServiceServer(srv, services.ChangeImpacts)
+	projectv1.RegisterVerificationServiceServer(srv, services.Verification)
+	projectv1.RegisterProgressServiceServer(srv, services.Progress)
+	projectv1.RegisterDecisionServiceServer(srv, services.Decisions)
+	projectv1.RegisterAcceptanceCompletionServiceServer(srv, services.Completions)
+	projectv1.RegisterAcceptanceReportServiceServer(srv, services.AcceptanceReports)
+	projectv1.RegisterReportScheduleServiceServer(srv, services.ReportSchedules)
 	projectv1.RegisterScenarioServiceServer(srv, services.Scenarios)
 	projectv1.RegisterRunPresetServiceServer(srv, services.RunPresets)
 	projectv1.RegisterScheduledRunServiceServer(srv, services.ScheduledRuns)
@@ -79,7 +90,8 @@ func rpcErrors(next middleware.Handler) middleware.Handler {
 		case biz.EmailTaken, biz.RoleNameTaken, biz.AuthProfileNameTaken, biz.MCPServerNameTaken, biz.SkillNameTaken,
 			biz.ProjectSlugTaken, biz.ProjectMemberExists, biz.GitCredentialNameTaken, biz.TrackedRepositoryNameTaken,
 			biz.TargetEnvironmentNameTaken, biz.EnvironmentSecretKeyTaken, biz.AssetPathTaken, biz.RunPresetNameTaken,
-			biz.ScheduledRunNameTaken, biz.BrowserAuthStateLabelTaken:
+			biz.ScheduledRunNameTaken, biz.BrowserAuthStateLabelTaken,
+			biz.BusinessAreaNameTaken, biz.RequirementReferenceTaken, biz.ReportScheduleExists, biz.ResponsibilityAssigned:
 			code = codes.AlreadyExists
 		}
 		s := status.New(code, p.Message)

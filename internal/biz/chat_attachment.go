@@ -22,6 +22,10 @@ type ChatAttachment struct {
 	Data      []byte `json:"-"`
 }
 
+// maxAttachmentText bounds the text of the attachments of one request, in
+// bytes, as it is or as OfficeText extracts it.
+const maxAttachmentText = 128 << 10
+
 func validateAttachments(files []ChatAttachment) error {
 	invalid := func(reason string) error {
 		return &InvalidField{Code: InvalidChatRequest, Field: "attachments", Reason: reason}
@@ -56,12 +60,21 @@ func validateAttachments(files []ChatAttachment) error {
 			}
 		case ".txt", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".yaml", ".yml", ".html", ".css", ".js", ".ts", ".sql", ".py", ".go", ".vue", ".jsx", ".tsx", ".java", ".sh", ".feature":
 			text += f.Size
-			if text > 128<<10 || !utf8.Valid(f.Data) || bytes.IndexByte(f.Data, 0) >= 0 {
+			if text > maxAttachmentText || !utf8.Valid(f.Data) || bytes.IndexByte(f.Data, 0) >= 0 {
 				return invalid("Use UTF-8 text files totaling up to 128 KiB")
 			}
 			f.MediaType = "text/plain"
+		case ".docx", ".xlsx":
+			f.MediaType = docxMediaType
+			if strings.EqualFold(path.Ext(f.Name), ".xlsx") {
+				f.MediaType = xlsxMediaType
+			}
+			extracted, _, err := OfficeText(*f)
+			if text += len(extracted); err != nil || text > maxAttachmentText {
+				return invalid("Use a valid DOCX or XLSX with up to 128 KiB of text")
+			}
 		default:
-			return invalid("Choose a PNG, JPEG, GIF, PDF or supported text file")
+			return invalid("Choose a PNG, JPEG, GIF, PDF, DOCX, XLSX or supported text file")
 		}
 	}
 	return nil

@@ -21,9 +21,8 @@ async function toggleVideo(id: string) {
   }
 }
 function watched(id: string, event: Event) {
-  const video = event.currentTarget as HTMLVideoElement
-  const played = video.played
-  if (played.length === 1 && played.start(0) < 0.25 && played.end(0) >= video.duration - 0.25) {
+  const video = event.currentTarget
+  if (video instanceof HTMLVideoElement && hasPlayedThrough(video.played, video.duration)) {
     selection.value.reviewedVideos = selection.value.videos.filter(
       (value) => value === id || selection.value.reviewedVideos.includes(value),
     )
@@ -101,33 +100,9 @@ async function toggle(id: string) {
     loading.value = false
   }
 }
-let start: { x: number; y: number } | undefined
-function point(e: PointerEvent) {
-  const img = e.currentTarget as HTMLImageElement
-  const r = img.getBoundingClientRect()
-  return {
-    x: Math.max(0, Math.min(img.naturalWidth, ((e.clientX - r.left) * img.naturalWidth) / r.width)),
-    y: Math.max(
-      0,
-      Math.min(img.naturalHeight, ((e.clientY - r.top) * img.naturalHeight) / r.height),
-    ),
-  }
-}
-function begin(e: PointerEvent) {
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  start = point(e)
-}
-function redactRegion(id: string, e: PointerEvent) {
-  if (!start) return
-  const end = point(e)
-  const x = Math.floor(Math.min(start.x, end.x)),
-    y = Math.floor(Math.min(start.y, end.y))
-  const width = Math.ceil(Math.max(start.x, end.x)) - x,
-    height = Math.ceil(Math.max(start.y, end.y)) - y
-  start = undefined
-  const img = e.currentTarget as HTMLImageElement
+function redactRegion(id: string, { x, y, width, height }: ScreenshotMask, img: HTMLImageElement) {
   const item = selection.value.images?.find((i) => i.id === id)
-  if (!item || !width || !height) return
+  if (!item) return
   const canvas = document.createElement('canvas')
   canvas.width = img.naturalWidth
   canvas.height = img.naturalHeight
@@ -167,14 +142,10 @@ function redactRegion(id: string, e: PointerEvent) {
       >
       <template v-if="previews[file.id]">
         <p>Drag over sensitive areas to black them out. Deselect to reset.</p>
-        <img
-          class="w-full touch-none cursor-crosshair"
-          draggable="false"
-          :src="previews[file.id]"
+        <ScreenshotRedactor
+          :src="previews[file.id] ?? ''"
           alt="Screenshot for redaction"
-          @pointerdown="begin"
-          @pointerup="redactRegion(file.id, $event)"
-          @pointercancel="start = undefined"
+          @redact="(mask, image) => redactRegion(file.id, mask, image)"
         />
       </template>
     </div>

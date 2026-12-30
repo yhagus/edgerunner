@@ -15,7 +15,7 @@ const emit = defineEmits<{ created: [thread: ChatThread] }>()
 const { projectId, createThread, sendPrompt, readTurn } = useChatThreads()
 const { profile } = useSession()
 const draftId = props.thread?.id ?? `new-${projectId}-${profile.value?.id}`
-const prompt = useState(`chat-prompt-${draftId}`, () => '')
+const prompt = useChatPrompt(draftId)
 const settings = useTurnSettings(
   () => props.thread,
   () => props.turns,
@@ -199,7 +199,7 @@ function detailsOf(error: unknown): string[] {
         <UButton
           icon="i-lucide-paperclip"
           aria-label="Attach files"
-          title="Attach images, PDFs or text files (up to 5 files, 2 MiB total)"
+          title="Attach images, PDFs, DOCX, XLSX or text files (up to 5 files, 2 MiB total)"
           color="neutral"
           variant="ghost"
           square

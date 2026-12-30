@@ -25,6 +25,7 @@ var readOnlyPermissions = []string{
 	"test_runs:read",
 	"browser_auth_states:read",
 	"qa_findings:read",
+	"user_acceptance:read",
 }
 
 // ownerPermissions manage a Project and the infrastructure it tests. A role
@@ -35,6 +36,8 @@ var ownerPermissions = []string{
 	// target_environments:update also covers Branch Mappings.
 	"target_environments:create", "target_environments:update", "target_environments:delete",
 	"environment_secrets:create", "environment_secrets:update", "environment_secrets:delete",
+	// user_acceptance:assign covers who is responsible for an Acceptance Review.
+	"user_acceptance:assign",
 }
 
 // ProjectOwnerRequirements returns the permissions that the roles of a user have
@@ -64,6 +67,8 @@ var engineeringPermissions = []string{
 	"interactive_takeover:claim",
 	"browser_auth_states:create", "browser_auth_states:delete",
 	"qa_findings:create", "qa_findings:update", "qa_findings:delete",
+	// user_acceptance:create and update cover the requirement library.
+	"user_acceptance:create", "user_acceptance:update",
 	"runner_settings:read",
 	// usage:read covers the turns of every user in the Projects that the holder
 	// may access, and the cost of a turn in its Chat Thread.

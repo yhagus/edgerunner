@@ -254,6 +254,9 @@ func (s *Store) DeleteProject(ctx context.Context, id, ownerID string) ([]string
 		if err := expireTestRunArtifacts(tx, id); err != nil {
 			return err
 		}
+		if err := expireReportEditionArtifacts(tx, id); err != nil {
+			return err
+		}
 		return tx.Where("id = ?", id).Delete(&project{}).Error
 	})
 	return repositoryIDs, err

@@ -1,0 +1,421 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// VerificationService records delivery and criterion evidence of an
+// Acceptance Review, without any Test Run, and derives each requirement's
+// outcome. Nothing it records is ever changed or removed: a mistake is
+// corrected by a further record. Everything below another Project is
+// NOT_FOUND.
+//
+// Recording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).
+// VERIFICATION_OUTDATED answers an agreement_revision that is not the current
+// one, and the confirmation of a check of wording that a Scope Change has since
+// revised or removed.
+//
+// All texts come from users. They are plain text: escape them.
+service VerificationService {
+  // GetVerification returns the current position of a review with its whole
+  // history. For a draft it shows the scope and the prior evidence for it.
+  rpc GetVerification(GetVerificationRequest) returns (Verification) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // RecordDeliveryUpdate records how much of a requirement is available. It is
+  // independent of verification.
+  rpc RecordDeliveryUpdate(RecordDeliveryUpdateRequest) returns (DeliveryUpdate) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/delivery-updates" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // RecordVerificationAttempt records one check of one criterion. It changes no
+  // outcome until ConfirmVerificationAttempts.
+  rpc RecordVerificationAttempt(RecordVerificationAttemptRequest) returns (VerificationAttempt) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // ConfirmVerificationAttempts confirms results as QA's, all or none.
+  // VERIFICATION_CONFIRMED answers one that is confirmed already. An incomplete
+  // check has no result to confirm. VERIFICATION_REJECTED answers a rejected
+  // one, and VERIFICATION_OUTDATED one that is stale.
+  rpc ConfirmVerificationAttempts(ConfirmVerificationAttemptsRequest) returns (ConfirmVerificationAttemptsResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/confirm" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // RejectVerificationAttempts refuses proposed results, all or none. They stay
+  // in the history and never count. VERIFICATION_CONFIRMED answers one that is
+  // confirmed, VERIFICATION_REJECTED one that is rejected already.
+  rpc RejectVerificationAttempts(RejectVerificationAttemptsRequest) returns (RejectVerificationAttemptsResponse) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reject" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // ReconfirmEvidence records that an earlier confirmed success still applies,
+  // as a new attempt that is confirmed at once. The source is one of the
+  // reusable prior_evidence of the criterion.
+  rpc ReconfirmEvidence(ReconfirmEvidenceRequest) returns (VerificationAttempt) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reconfirm" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // RequireReverification withdraws the evidence of a criterion with a
+  // confirmed success or failure: it is reverification_required until a check
+  // recorded afterwards is confirmed. Attempts are kept. Confirming one from
+  // before is VERIFICATION_OUTDATED.
+  rpc RequireReverification(RequireReverificationRequest) returns (Reverification) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/reverifications" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // GetVerificationFile returns a supporting document or screenshot.
+  rpc GetVerificationFile(GetVerificationFileRequest) returns (VerificationFile) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/{attempt_id}/files/{file_id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+}
+
+message Verification {
+  // The revision of the agreement assessed; 0 for a draft.
+  int32 agreement_revision = 1;
+  // The requirements in scope now, in its order.
+  repeated RequirementVerification requirements = 2;
+  // Oldest first, including those of requirements no longer in scope.
+  repeated DeliveryUpdate delivery_updates = 3;
+  // Every attempt of the review, oldest first.
+  repeated VerificationAttempt attempts = 4;
+  // Confirmed attempts on the criteria in scope that do not count here: of
+  // other reviews, or of an earlier wording.
+  repeated PriorEvidence prior_evidence = 5;
+  // Every Reverification of the review, oldest first.
+  repeated Reverification reverifications = 6;
+  // The criteria in scope that have failed, here or in an earlier delivery.
+  repeated FailureHistory failures = 7;
+}
+
+// FailureHistory is every confirmed failure of one agreed wording of a
+// criterion, in this delivery and those before it in its sequence.
+message FailureHistory {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  // essential, important or desirable.
+  string priority = 4;
+  string criterion_id = 5;
+  string criterion_text = 6;
+  bool mandatory = 7;
+  // previously_working while a Regression is confirmed here, recurring_issue
+  // when it is not the first one, restored once recovery is confirmed here;
+  // empty otherwise, as for a failure that is no Regression.
+  string status = 8;
+  // Oldest first; only the last one can be without recovery.
+  repeated FailureEpisode failures = 9;
+}
+
+// FailureEpisode lasts from a confirmed failure until a confirmed success.
+message FailureEpisode {
+  // regression after a success; new_expectation for a first failure of an
+  // expectation agreed by a Scope Change; previously_undetected for any other
+  // first failure.
+  string kind = 1;
+  // The success that a regression lost; null for the other kinds.
+  EvidenceRecord prior_success = 2;
+  // The confirmed failures, oldest first.
+  repeated EvidenceRecord failed = 3;
+  // The success that ended it; null while none is confirmed.
+  EvidenceRecord recovery = 4;
+}
+
+// EvidenceRecord is an attempt with the delivery it checked, whose ID is
+// attempt.review_id.
+message EvidenceRecord {
+  VerificationAttempt attempt = 1;
+  string review_name = 2;
+}
+
+message RequirementVerification {
+  string requirement_id = 1;
+  string business_area_id = 2;
+  string business_area_name = 3;
+  string reference = 4;
+  string title = 5;
+  // essential, important or desirable.
+  string priority = 6;
+  // awaiting_delivery, partially_delivered or delivered.
+  string delivery_status = 7;
+  // changes_required, reverification_required, meets_expectations,
+  // unable_to_verify, in_review or awaiting_verification.
+  string outcome = 8;
+  repeated CriterionVerification criteria = 9;
+}
+
+message CriterionVerification {
+  string criterion_id = 1;
+  string text = 2;
+  bool mandatory = 3;
+  int32 wording_revision = 4;
+  // met, failed, reverification_required, blocked, in_review or
+  // awaiting_verification.
+  string state = 5;
+  // The confirmed attempt that gives the state; empty for none.
+  string current_attempt_id = 6;
+  // The Reverification that gives the state; empty for none.
+  string reverification_id = 7;
+}
+
+message DeliveryUpdate {
+  string id = 1;
+  string review_id = 2;
+  string requirement_id = 3;
+  // awaiting_delivery, partially_delivered or delivered.
+  string status = 4;
+  // The Delivery Representative who reported it.
+  string representative = 5;
+  // YYYY-MM-DD.
+  string reported_on = 6;
+  string note = 7;
+  api.common.v1.UserRef recorded_by = 8;
+  google.protobuf.Timestamp recorded_at = 9;
+}
+
+message VerificationAttempt {
+  string id = 1;
+  string review_id = 2;
+  string requirement_id = 3;
+  string criterion_id = 4;
+  // The wording checked.
+  string criterion_text = 5;
+  int32 wording_revision = 6;
+  int32 agreement_revision = 7;
+  // The Delivery Status of the requirement when the attempt was recorded.
+  string delivery_status = 8;
+  // met, failed, blocked or incomplete.
+  string result = 9;
+  // Who checked.
+  string observer = 10;
+  // YYYY-MM-DD.
+  string observed_on = 11;
+  string observation = 12;
+  repeated VerificationFileInfo files = 13;
+  // The attempt that this one corrects; empty for none.
+  string corrects_attempt_id = 14;
+  // The earlier attempt that this one reconfirms; empty for none.
+  string source_attempt_id = 15;
+  api.common.v1.UserRef recorded_by = 16;
+  google.protobuf.Timestamp recorded_at = 17;
+  // Null while the result is only proposed.
+  VerificationConfirmation confirmation = 18;
+  // What a failure costs the business; empty for none.
+  string business_impact = 19;
+  // manual, or agent for a proposal of the agent of a chat.
+  string origin = 20;
+  // proposed, confirmed, rejected, or stale: an unconfirmed result whose
+  // criterion was since revised, removed or sent to Reverification. Only a
+  // proposed one can be confirmed.
+  string state = 21;
+  // Null unless rejected.
+  VerificationRejection rejection = 22;
+  // The Test Runs, Test Artifacts and QA Findings cited as evidence.
+  repeated EvidenceReference references = 23;
+}
+
+// EvidenceReference is something in the Project that supports a result. What it
+// was when it was cited stays, also after it expired or was deleted.
+message EvidenceReference {
+  // test_run, test_artifact or qa_finding.
+  string kind = 1;
+  string id = 2;
+  // The mode of a Test Run, the file name of an artifact or the title of a QA
+  // Finding.
+  string name = 3;
+  // The status of a Test Run or QA Finding, the kind of an artifact.
+  string status = 4;
+  // The Test Run of an artifact or a run itself; empty for a QA Finding.
+  string test_run_id = 5;
+  // False when it expired or was deleted.
+  bool available = 6;
+}
+
+message VerificationRejection {
+  api.common.v1.UserRef rejected_by = 1;
+  google.protobuf.Timestamp rejected_at = 2;
+  string reason = 3;
+}
+
+message RejectVerificationAttemptsRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  repeated string attempt_ids = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  string reason = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+}
+
+message RejectVerificationAttemptsResponse {
+  repeated VerificationAttempt items = 1;
+}
+
+message Reverification {
+  string id = 1;
+  string review_id = 2;
+  string requirement_id = 3;
+  string criterion_id = 4;
+  // The wording that needs fresh evidence.
+  string criterion_text = 5;
+  int32 wording_revision = 6;
+  int32 agreement_revision = 7;
+  string reason = 8;
+  api.common.v1.UserRef recorded_by = 9;
+  google.protobuf.Timestamp recorded_at = 10;
+}
+
+message RequireReverificationRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string requirement_id = 4 [(buf.validate.field).string.uuid = true];
+  string criterion_id = 5 [(buf.validate.field).string.uuid = true];
+  // Why the earlier evidence no longer applies.
+  string reason = 6 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+}
+
+message VerificationConfirmation {
+  api.common.v1.UserRef confirmed_by = 1;
+  google.protobuf.Timestamp confirmed_at = 2;
+}
+
+message PriorEvidence {
+  VerificationAttempt attempt = 1;
+  string review_name = 2;
+  // A success for the wording in scope, which ReconfirmEvidence accepts.
+  bool reusable = 3;
+}
+
+message VerificationFileInfo {
+  string id = 1;
+  string name = 2;
+  string media_type = 3;
+  int32 size = 4;
+}
+
+message VerificationFile {
+  string name = 1;
+  string media_type = 2;
+  bytes data = 3;
+}
+
+message VerificationFileUpload {
+  string name = 1 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+  bytes data = 2 [(buf.validate.field).bytes.min_len = 1];
+}
+
+message GetVerificationRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message RecordDeliveryUpdateRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string requirement_id = 3 [(buf.validate.field).string.uuid = true];
+  string status = 4 [(buf.validate.field).string = {in: ["awaiting_delivery", "partially_delivered", "delivered"]}];
+  string representative = 5 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string reported_on = 6 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+  string note = 7 [(buf.validate.field).string.max_len = 2000];
+}
+
+message RecordVerificationAttemptRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string requirement_id = 4 [(buf.validate.field).string.uuid = true];
+  string criterion_id = 5 [(buf.validate.field).string.uuid = true];
+  string result = 6 [(buf.validate.field).string = {in: ["met", "failed", "blocked", "incomplete"]}];
+  string observer = 7 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string observed_on = 8 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+  // What was observed, the supporting evidence of the result.
+  string observation = 9 [(buf.validate.field).string = {min_len: 1 max_len: 10000}];
+  // Up to 5 images, PDFs, DOCX, XLSX or text files of 2 MiB together.
+  repeated VerificationFileUpload files = 10 [(buf.validate.field).repeated.max_items = 5];
+  // An earlier attempt on the same criterion that was recorded wrongly. It
+  // stops counting once this one is confirmed.
+  string corrects_attempt_id = 11 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE
+    string: {uuid: true}
+  }];
+  // What the failure costs the business, in plain language. Only for the
+  // result failed.
+  string business_impact = 12 [(buf.validate.field).string.max_len = 2000];
+  // Finished Test Runs of the Project. Needs test_runs:read, as artifact_ids do.
+  repeated string test_run_ids = 13 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Test Artifacts of Test Runs of the Project that have not expired.
+  repeated string artifact_ids = 14 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // QA Findings of the Project. Needs qa_findings:read.
+  repeated string finding_ids = 15 [(buf.validate.field).repeated = {
+    max_items: 20
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+message ConfirmVerificationAttemptsRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  repeated string attempt_ids = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+message ConfirmVerificationAttemptsResponse {
+  repeated VerificationAttempt items = 1;
+}
+
+message ReconfirmEvidenceRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string requirement_id = 4 [(buf.validate.field).string.uuid = true];
+  string criterion_id = 5 [(buf.validate.field).string.uuid = true];
+  string source_attempt_id = 6 [(buf.validate.field).string.uuid = true];
+  // Why the earlier evidence still applies.
+  string observation = 7 [(buf.validate.field).string = {min_len: 1 max_len: 10000}];
+}
+
+message GetVerificationFileRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string attempt_id = 3 [(buf.validate.field).string.uuid = true];
+  string file_id = 4 [(buf.validate.field).string.uuid = true];
+}

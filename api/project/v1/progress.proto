@@ -1,0 +1,475 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "api/project/v1/verification.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ProgressService shows how far an Acceptance Review is against its agreement
+// and whether the business can use the delivery. Every figure counts each
+// agreed requirement once and derives from records that never change, so an
+// earlier date keeps its figures. Everything below another Project is
+// NOT_FOUND.
+//
+// All texts come from users. They are plain text: escape them.
+service ProgressService {
+  // GetProgress returns the position now, or at an earlier time.
+  rpc GetProgress(GetProgressRequest) returns (Progress) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/progress"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // GetOverview compares the Acceptance Reviews of a Project and measures the
+  // selected deliveries, each requirement once. A delivery line is the reviews
+  // of one delivery sequence (ignoring case; empty is the main one). Within a
+  // line the applicable delivery of a requirement is the confirmed review with
+  // the highest Delivery Order that has it in scope. An unknown review_ids is
+  // VALIDATION_FAILED. None of the figures is the completion of the Project.
+  // With at, the reviews, results, advice and decisions are those of that
+  // time, and a review created later is left out.
+  rpc GetOverview(GetOverviewRequest) returns (ProgressOverview) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-overview"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // ListDeliveryPlans returns the target date and Planned Checkpoints of a
+  // review, with every earlier version of them.
+  rpc ListDeliveryPlans(ListDeliveryPlansRequest) returns (DeliveryPlans) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // RecordDeliveryPlan replaces the plan of a review. Earlier versions are
+  // kept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,
+  // and VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned
+  // twice.
+  rpc RecordDeliveryPlan(RecordDeliveryPlanRequest) returns (DeliveryPlan) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // GetTrend compares the dated measures of a review with its plan and
+  // explains the movement in the period after from until to. Without from the
+  // period starts with the review; without to it ends now. It uses only what
+  // was recorded until to, so the same to gives the same answer later, and it
+  // forecasts nothing.
+  rpc GetTrend(GetTrendRequest) returns (Trend) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/trend"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // RecordReadinessRecommendation records QA's advice, which is not a
+  // stakeholder's decision. A status that the evidence cannot support is
+  // VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
+  // never ready while evidence is missing. VERIFICATION_OUTDATED answers an
+  // agreement_revision that is not the current one, and
+  // ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft.
+  rpc RecordReadinessRecommendation(RecordReadinessRecommendationRequest) returns (ReadinessRecommendation) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/readiness-recommendations" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
+}
+
+message GetProgressRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  // An RFC 3339 time; empty for now.
+  string at = 3 [(buf.validate.field).string.max_len = 40];
+}
+
+message GetOverviewRequest {
+  string project_id = 1;
+  // Selects the delivery lines of these reviews, each through the highest
+  // Delivery Order named in it; empty selects every line through its latest.
+  // Name an earlier review for an earlier comparison, and one of two reviews
+  // with the same order to choose between them.
+  repeated string review_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // An RFC 3339 time; empty for now.
+  string at = 3 [(buf.validate.field).string.max_len = 40];
+}
+
+message ProgressOverview {
+  // Every review, by delivery sequence and order, whatever is selected.
+  repeated OverviewReview reviews = 1;
+  // The selected lines that have a confirmed review, each on its own.
+  repeated DeliveryLine lines = 2;
+  // The selected lines together.
+  ScopeFigures combined = 3;
+  google.protobuf.Timestamp effective_at = 4;
+}
+
+message OverviewReview {
+  string id = 1;
+  string name = 2;
+  string release_version = 3;
+  string phase = 4;
+  string delivery_sequence = 5;
+  int32 delivery_order = 6;
+  // draft or confirmed. A draft has no requirements in its figures.
+  string status = 7;
+  int32 agreement_revision = 8;
+  ProgressMeasures measures = 9;
+  Readiness readiness = 10;
+  // QA's latest advice; null for none.
+  ReadinessRecommendation recommendation = 11;
+  // The Overall Decision, as in DecisionService; empty while no decision is
+  // recorded.
+  string decision_status = 12;
+  // When the review was completed; null if it was not by effective_at.
+  google.protobuf.Timestamp completed_at = 13;
+}
+
+message DeliveryLine {
+  string delivery_sequence = 1;
+  // The highest Delivery Order that counts.
+  int32 through_order = 2;
+  ScopeFigures figures = 3;
+}
+
+// ScopeFigures counts each requirement of the selected deliveries once. While
+// there are conflicts, which only a narrower selection resolves, there are no
+// figures: measures is null, and areas and priorities are empty.
+message ScopeFigures {
+  // The reviews that are the applicable delivery of a requirement.
+  repeated string review_ids = 1;
+  // null while there are conflicts.
+  ProgressMeasures measures = 2;
+  repeated AreaProgress areas = 3;
+  // essential, important and desirable.
+  repeated PriorityProgress priorities = 4;
+  // The requirements with one applicable delivery, by reference. In combined
+  // figures with conflicts these are the ones the lines count, so a
+  // requirement can be listed once for each line: identify a row by
+  // requirement_id and review_id.
+  repeated OverviewRequirement requirements = 5;
+  // The requirements with several, by reference: reviews of one line with the
+  // same order, or parallel lines.
+  repeated DeliveryConflict conflicts = 6;
+}
+
+message OverviewRequirement {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  string priority = 4;
+  string business_area_id = 5;
+  string business_area_name = 6;
+  // The applicable delivery, whose status and outcome these are.
+  string review_id = 7;
+  string delivery_status = 8;
+  string outcome = 9;
+}
+
+message DeliveryConflict {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  repeated string review_ids = 4;
+}
+
+message Progress {
+  string review_id = 1;
+  google.protobuf.Timestamp effective_at = 2;
+  // The revision of the agreement in effect then; 0 before the Agreed Scope,
+  // when every total is 0.
+  int32 agreement_revision = 3;
+  ProgressMeasures overall = 4;
+  // The Business Areas in scope.
+  repeated AreaProgress areas = 5;
+  // essential, important and desirable.
+  repeated PriorityProgress priorities = 6;
+  // What the evidence supports.
+  Readiness readiness = 7;
+  // QA's latest advice; null for none.
+  ReadinessRecommendation recommendation = 8;
+  // All of QA's advice until effective_at, oldest first.
+  repeated ReadinessRecommendation recommendations = 9;
+  // The dated measurements, oldest first: one per agreement and per change of
+  // a measure.
+  repeated Measurement history = 10;
+  // The criteria in scope then that had failed, with every occurrence.
+  repeated FailureHistory failures = 11;
+  RegressionSummary regressions = 12;
+}
+
+// RegressionSummary names the requirements in scope that have had a Regression
+// of a mandatory criterion, each once per list, in the order of the scope. A
+// requirement can be in several lists.
+message RegressionSummary {
+  // A Regression is confirmed in this delivery.
+  repeated string outstanding_requirement_ids = 1;
+  // Recovery is confirmed, and no Regression is left without one.
+  repeated string restored_requirement_ids = 2;
+  // A problem has returned at least once.
+  repeated string recurring_requirement_ids = 3;
+  // Essential requirements that have had a Regression.
+  repeated string affected_essential_requirement_ids = 4;
+}
+
+message ProgressMeasures {
+  // The requirements agreed: the denominator of the three measures.
+  int32 total = 1;
+  // Delivery Status delivered.
+  ProgressMeasure delivered = 2;
+  // Outcome meets_expectations or changes_required.
+  ProgressMeasure verified = 3;
+  // Every mandatory criterion currently satisfied.
+  ProgressMeasure met = 4;
+}
+
+message ProgressMeasure {
+  int32 count = 1;
+  // With one decimal; null when the total is 0.
+  google.protobuf.DoubleValue percent = 2;
+}
+
+message AreaProgress {
+  string business_area_id = 1;
+  string business_area_name = 2;
+  ProgressMeasures measures = 3;
+}
+
+message PriorityProgress {
+  string priority = 1;
+  ProgressMeasures measures = 2;
+}
+
+message Readiness {
+  // ready, ready_with_conditions, not_ready or insufficient_evidence.
+  string status = 1;
+  // What is not met, Essential requirements first.
+  repeated ReadinessReason reasons = 2;
+}
+
+message ReadinessReason {
+  // changes_required, reverification_required, unable_to_verify, in_review,
+  // awaiting_verification, no_mandatory_criterion or no_agreed_scope.
+  string code = 1;
+  // The requirement fields are empty for no_agreed_scope.
+  string requirement_id = 2;
+  string reference = 3;
+  string title = 4;
+  string priority = 5;
+  string next_action = 6;
+}
+
+message ReadinessRecommendation {
+  string id = 1;
+  int32 agreement_revision = 2;
+  // ready, ready_with_conditions, not_ready or insufficient_evidence.
+  string status = 3;
+  // The reasons and risks.
+  string summary = 4;
+  repeated string next_actions = 5;
+  api.common.v1.UserRef recorded_by = 6;
+  google.protobuf.Timestamp recorded_at = 7;
+  // A result or the scope changed after it was recorded.
+  bool outdated = 8;
+}
+
+message Measurement {
+  google.protobuf.Timestamp at = 1;
+  int32 agreement_revision = 2;
+  ProgressMeasures measures = 3;
+  repeated MeasurementCause causes = 4;
+  repeated MeasureChange changes = 5;
+}
+
+message MeasurementCause {
+  // agreement_confirmed, scope_change_approved, delivery_update,
+  // result_confirmed or reverification_required.
+  string kind = 1;
+  // Empty for a change of the agreement.
+  string requirement_id = 2;
+  string reference = 3;
+  // The Delivery Status, the Verification Result or the reason of a
+  // Reverification.
+  string detail = 4;
+}
+
+message MeasureChange {
+  string requirement_id = 1;
+  string reference = 2;
+  // scope, delivered, verified or met.
+  string measure = 3;
+  // Whether the requirement entered the measure or left it.
+  bool added = 4;
+}
+
+message RecordReadinessRecommendationRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string status = 4 [(buf.validate.field).string = {in: ["ready", "ready_with_conditions", "not_ready", "insufficient_evidence"]}];
+  string summary = 5 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+  repeated string next_actions = 6 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {min_len: 1 max_len: 500}
+    }
+  }];
+}
+
+message ListDeliveryPlansRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message DeliveryPlans {
+  // The latest version; null while none is recorded.
+  DeliveryPlan current = 1;
+  // Every version, oldest first.
+  repeated DeliveryPlan history = 2;
+}
+
+// DeliveryPlan is what was agreed to be reached by when. It is not a forecast.
+message DeliveryPlan {
+  int32 version = 1;
+  // YYYY-MM-DD; empty for none.
+  string target_date = 2;
+  // By date.
+  repeated PlannedCheckpoint checkpoints = 3;
+  api.common.v1.UserRef recorded_by = 4;
+  google.protobuf.Timestamp recorded_at = 5;
+}
+
+// PlannedCheckpoint is what was agreed for the end of a date, as percentages of
+// the requirements agreed then.
+message PlannedCheckpoint {
+  // YYYY-MM-DD, in UTC.
+  string date = 1 [(buf.validate.field).string.max_len = 10];
+  int32 delivered = 2 [(buf.validate.field).int32 = {gte: 0 lte: 100}];
+  int32 verified = 3 [(buf.validate.field).int32 = {gte: 0 lte: 100}];
+  int32 met = 4 [(buf.validate.field).int32 = {gte: 0 lte: 100}];
+}
+
+message RecordDeliveryPlanRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  // The version that this one replaces; 0 for the first.
+  int32 version = 3 [(buf.validate.field).int32.gte = 0];
+  // YYYY-MM-DD; empty for none.
+  string target_date = 4 [(buf.validate.field).string.max_len = 10];
+  repeated PlannedCheckpoint checkpoints = 5 [(buf.validate.field).repeated.max_items = 50];
+}
+
+message GetTrendRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  // RFC 3339 times; empty as said for GetTrend.
+  string from = 3 [(buf.validate.field).string.max_len = 40];
+  string to = 4 [(buf.validate.field).string.max_len = 40];
+}
+
+message Trend {
+  string review_id = 1;
+  // null without a from.
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+  // The plan as it was at to; null while none was recorded.
+  DeliveryPlan plan = 4;
+  // The actual measures over the period, oldest first: at from, after each
+  // change, and at to.
+  repeated TrendPoint points = 5;
+  // Each Planned Checkpoint of the plan beside what was reached, by date.
+  repeated CheckpointResult checkpoints = 6;
+  Movement movement = 7;
+}
+
+message TrendPoint {
+  google.protobuf.Timestamp at = 1;
+  // 0 before the Agreed Scope.
+  int32 agreement_revision = 2;
+  ProgressMeasures measures = 3;
+}
+
+message CheckpointResult {
+  PlannedCheckpoint planned = 1;
+  // At the end of the date in UTC, or at to when that is earlier; null while
+  // the date is after to.
+  ProgressMeasures actual = 2;
+}
+
+// Movement explains how the period changed the measures. Each event is listed
+// every time it happened; the summary counts each requirement once.
+message Movement {
+  ProgressMeasures start = 1;
+  ProgressMeasures end = 2;
+  // What entered or left a measure between start and end.
+  repeated MeasureChange changes = 3;
+  // The approved Scope Changes.
+  repeated ScopeMovement scope_changes = 4;
+  // Reverifications that QA required: not a confirmed failure.
+  repeated CriterionEvent withdrawn_evidence = 5;
+  // Confirmed losses of what worked before.
+  repeated CriterionEvent regressions = 6;
+  // Confirmed successes that ended a Regression.
+  repeated CriterionEvent recoveries = 7;
+  // Confirmed failures that are not Regressions.
+  repeated CriterionEvent new_failures = 8;
+  // The Regressions still open at to.
+  repeated OpenProblem problems = 9;
+  // As RegressionSummary at to, but restored are only those with a recovery in
+  // the period.
+  RegressionSummary summary = 10;
+}
+
+message ScopeMovement {
+  google.protobuf.Timestamp at = 1;
+  int32 agreement_revision = 2;
+  repeated RequirementRef added = 3;
+  repeated RequirementRef removed = 4;
+  // Title, description, priority or criteria differ.
+  repeated RequirementRef revised = 5;
+}
+
+message RequirementRef {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  string priority = 4;
+}
+
+message CriterionEvent {
+  google.protobuf.Timestamp at = 1;
+  string requirement_id = 2;
+  string reference = 3;
+  string title = 4;
+  string priority = 5;
+  string criterion_id = 6;
+  string criterion_text = 7;
+  bool mandatory = 8;
+  // For a failure or recovery: regression, new_expectation or
+  // previously_undetected. Empty for withdrawn evidence.
+  string kind = 9;
+  // Why evidence was withdrawn; empty otherwise.
+  string reason = 10;
+  // What a failure costs the business; empty when not said, and otherwise.
+  string business_impact = 11;
+}
+
+message OpenProblem {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  string priority = 4;
+  string criterion_id = 5;
+  string criterion_text = 6;
+  bool mandatory = 7;
+  // previously_working or recurring_issue.
+  string status = 8;
+  string business_impact = 9;
+  // When this Regression was confirmed.
+  google.protobuf.Timestamp since = 10;
+  // How often the criterion has regressed.
+  int32 regressions = 11;
+}

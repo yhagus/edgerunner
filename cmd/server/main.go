@@ -136,9 +136,18 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	schedules := newScheduledRunFeature(cfg, logger, store, secrets, testRuns.service.Runs, audit)
 	defer schedules.close()
 	findings := newQAFindingService(cfg, store, artifacts, git, audit, secrets, testRuns.service.Runs, auth.Auth)
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn)
+	imports := biz.AcceptanceImportUsecase{Repo: store, Reviews: store, Library: store, Audit: audit}
+	assets := &biz.AssetIndex{Assets: git.assetStore}
+	assistance := biz.AcceptanceAssistanceUsecase{Repo: store, Reviews: store, Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit},
+		Commitments: store, Index: assets, Audit: audit}
+	reports := newReportService(store, audit, assistance, artifacts, secrets)
+	reportSchedules, reportDispatch := newReportSchedules(store, audit, reports.Reports)
+	impacts := biz.ChangeImpactUsecase{Repo: store, Assistance: assistance, Code: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
+		Runs: testRuns.service.Runs, Evidence: store, Audit: audit}
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn, impacts.ForTurn, reports.Reports.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
+	acceptance := newAcceptanceFeature(store, audit)
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
 		SharedAuthProfiles: sharedAuthProfiles, PersonalAuthProfiles: personalAuthProfiles,
 		MCPCatalog: newMCPCatalogService(store, audit), AgentProfile: newAgentProfileService(store, secrets, audit),
@@ -151,8 +160,16 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 
 		ChatThreads:    chat.threads,
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
-		QAFindings: findings,
-		Scenarios:  &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
+		QAFindings:           findings,
+		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
+		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
+		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
+		AcceptanceReports:    reports,
+		ReportSchedules:      reportSchedules,
+		ChangeImpacts:        &service.ChangeImpactService{Impacts: impacts},
+		AcceptanceReviews:    acceptance.reviews, Verification: acceptance.verification, Progress: acceptance.progress,
+		Decisions: acceptance.decisions, Completions: acceptance.completions,
+		Scenarios:  &service.ScenarioService{Index: assets},
 		RunPresets: schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
 			server.ChatRoutes(chat.threads.Chats))}
@@ -163,7 +180,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if role != roleAPI {
 		runners.warnUnavailable(context.Background(), logger)
 		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover, lostAccess.StopJob()},
-			runners.sweep, chat.jobs, schedules.jobs)
+			runners.sweep, chat.jobs, schedules.jobs, []biz.PeriodicJob{reportDispatch})
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)
 		defer cleanup()
 		servers = append(servers, worker, git.worker, testRuns.worker, chat.worker, schedules.webhooks)

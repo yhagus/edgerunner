@@ -31,6 +31,15 @@ func turnInput(turn biz.AgentTurn) ([]byte, error) {
 			blocks = append(blocks, block{Type: "text", Text: label + ":\n" + string(file.Data)})
 			continue
 		}
+		// The model reads no Office document, only its text.
+		text, office, err := biz.OfficeText(file)
+		if err != nil {
+			return nil, fmt.Errorf("attachment %q: %w", file.Name, err)
+		}
+		if office {
+			blocks = append(blocks, block{Type: "text", Text: label + ":\n" + text})
+			continue
+		}
 		kind := "image"
 		if file.MediaType == "application/pdf" {
 			kind = "document"
