@@ -12,10 +12,6 @@ const {
   error,
   refresh,
 } = useAsyncData(`progress-${projectId}-${props.reviewId}`, () => readProgress(props.reviewId))
-
-function priorityLabel(priority: string): string {
-  return isBusinessPriority(priority) ? businessPriorities[priority].label : priority
-}
 </script>
 
 <template>
@@ -48,24 +44,12 @@ function priorityLabel(priority: string): string {
     <ProgressBreakdown
       caption="By Business Area"
       group-label="Business Area"
-      :rows="
-        progress.areas.map(({ businessAreaId, businessAreaName, measures }) => ({
-          key: businessAreaId,
-          name: businessAreaName,
-          measures,
-        }))
-      "
+      :rows="areaRows(progress.areas)"
     />
     <ProgressBreakdown
       caption="By priority"
       group-label="Priority"
-      :rows="
-        progress.priorities.map(({ priority, measures }) => ({
-          key: priority,
-          name: priorityLabel(priority),
-          measures,
-        }))
-      "
+      :rows="priorityRows(progress.priorities)"
     />
     <ProgressHistory :history="progress.history" />
   </div>
