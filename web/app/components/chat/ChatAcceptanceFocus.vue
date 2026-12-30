@@ -49,6 +49,11 @@ const guidedActions = computed(() =>
           icon: 'i-lucide-list-checks',
           run: () => addRequest(assessCoverageRequest),
         },
+        {
+          label: 'Assess recent changes',
+          icon: 'i-lucide-git-compare',
+          run: () => addRequest(assessChangesRequest),
+        },
         ...(['outstanding', 'issues'] as const).map((mode) => ({
           label: checkModes[mode].label,
           icon: checkModes[mode].icon,
