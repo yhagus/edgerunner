@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"edgerunner/internal/biz"
 )
@@ -23,6 +24,8 @@ type acceptanceReport struct {
 	Translations              []biz.ReportTranslation `gorm:"serializer:json"`
 	PreviousReportID          *string
 	EffectiveAt               time.Time
+	ScheduleID                *string
+	ScheduledFor              *time.Time
 	Version                   int
 	CreatedBy                 *string
 	CreatedByName             string
@@ -30,7 +33,11 @@ type acceptanceReport struct {
 }
 
 func (row acceptanceReport) report() biz.AcceptanceReport {
-	return biz.AcceptanceReport{ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, Type: row.Type,
+	var scheduledFor time.Time
+	if row.ScheduledFor != nil {
+		scheduledFor = *row.ScheduledFor
+	}
+	return biz.AcceptanceReport{ScheduleID: value(row.ScheduleID), ScheduledFor: scheduledFor, ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, Type: row.Type,
 		Template: row.Template, Title: row.Title, Commentary: row.Commentary, Suggestions: row.Suggestions,
 		EvidenceIDs: row.EvidenceIDs, CandidateIDs: row.CandidateIDs, Snapshot: []byte(row.Snapshot), Media: row.Media,
 		Language: row.Language, Translations: row.Translations,
@@ -40,12 +47,34 @@ func (row acceptanceReport) report() biz.AcceptanceReport {
 
 // InsertAcceptanceReport implements biz.AcceptanceReportRepo.
 func (s *Store) InsertAcceptanceReport(ctx context.Context, r biz.AcceptanceReport) error {
-	return s.db.WithContext(ctx).Create(&acceptanceReport{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID,
+	row := acceptanceReport{ID: r.ID, ProjectID: r.ProjectID, ReviewID: r.ReviewID,
 		Type: r.Type, Template: r.Template, Title: r.Title, Commentary: r.Commentary, Suggestions: r.Suggestions,
 		EvidenceIDs: r.EvidenceIDs, CandidateIDs: r.CandidateIDs, Snapshot: string(r.Snapshot), Media: r.Media,
 		Language: r.Language, Translations: r.Translations,
 		PreviousReportID: optional(r.PreviousID), EffectiveAt: r.EffectiveAt, Version: r.Version,
-		CreatedBy: optional(r.CreatedBy.ID), CreatedByName: r.CreatedBy.Name, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}).Error
+		CreatedBy: optional(r.CreatedBy.ID), CreatedByName: r.CreatedBy.Name, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	if r.ScheduleID == "" {
+		return s.db.WithContext(ctx).Create(&row).Error
+	}
+	row.ScheduleID, row.ScheduledFor = &r.ScheduleID, &r.ScheduledFor
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Disabling the schedule and removing its owner drop what is pending, and
+		// wait for this lock.
+		var pending reportSchedule
+		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("id").
+			Where("id = ? AND pending_report_id = ?", r.ScheduleID, r.ID).Take(&pending).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return biz.NotFound
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.Create(&row).Error; errors.Is(err, gorm.ErrDuplicatedKey) {
+			return biz.ReportOccurrencePrepared
+		} else {
+			return err
+		}
+	})
 }
 
 // AcceptanceReport implements biz.AcceptanceReportRepo.

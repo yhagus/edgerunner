@@ -218,6 +218,12 @@ const (
 	InvalidRunPreset Failure = "INVALID_RUN_PRESET"
 	// RunPresetInUse stops deleting a Run Preset that has Scheduled Runs.
 	RunPresetInUse Failure = "RUN_PRESET_IN_USE"
+	// ReportScheduleExists rejects a second report schedule of a review with the
+	// same template.
+	ReportScheduleExists Failure = "REPORT_SCHEDULE_EXISTS"
+	// ReportOccurrencePrepared says that a due time has its draft already. No
+	// request can cause it.
+	ReportOccurrencePrepared Failure = "REPORT_OCCURRENCE_PREPARED"
 	// ScheduledRunNameTaken rejects a name another Scheduled Run of the Project
 	// has.
 	ScheduledRunNameTaken Failure = "SCHEDULED_RUN_NAME_TAKEN"

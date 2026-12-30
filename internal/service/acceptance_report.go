@@ -99,7 +99,11 @@ func commentaryView(c biz.ReportCommentary) *v1.ReportCommentary {
 
 // reportHeader is r without its figures.
 func reportHeader(r biz.AcceptanceReport) *v1.AcceptanceReport {
-	return &v1.AcceptanceReport{Id: r.ID, ReviewId: r.ReviewID, Type: string(r.Type), Template: string(r.Template),
+	var scheduledFor *timestamppb.Timestamp
+	if !r.ScheduledFor.IsZero() {
+		scheduledFor = timestamppb.New(r.ScheduledFor)
+	}
+	return &v1.AcceptanceReport{ScheduleId: r.ScheduleID, ScheduledFor: scheduledFor, Id: r.ID, ReviewId: r.ReviewID, Type: string(r.Type), Template: string(r.Template),
 		Title: r.Title, Commentary: commentaryView(r.Commentary), Suggestions: commentaryView(r.Suggestions),
 		EvidenceIds: r.EvidenceIDs, Media: reportMediaViews(r.Media), Version: int32(r.Version), PreviousReportId: r.PreviousID,
 		Language: string(r.Language), EffectiveAt: timestamppb.New(r.EffectiveAt), CreatedBy: userRef(r.CreatedBy),

@@ -1,15 +1,29 @@
 <script setup lang="ts">
 /** The detail behind the figures, as much of it as the audience is shown. */
-const props = defineProps<{ content: ReportContent; isShown: (section: string) => boolean }>()
+const props = defineProps<{
+  content: ReportContent
+  language: string
+  isShown: (section: string) => boolean
+}>()
 
-const scopeChanges = computed(() => props.content.scopeChanges.map(scopeItem))
+const words = computed(() => reportWords(props.language))
+const scopeChanges = computed(() =>
+  props.content.scopeChanges.map((change) => scopeItem(change, words.value.movement)),
+)
+/** The rows are named after priorities in the language of the report. */
+const priorities = computed(() =>
+  priorityRows(props.content.priorities).map((row) => ({
+    ...row,
+    name: wordFor(words.value.priorities, row.key),
+  })),
+)
 </script>
 
 <template>
   <div class="space-y-10">
     <section v-if="scopeChanges.length > 0" class="space-y-2">
-      <h3 class="font-semibold text-highlighted">Approved Scope Changes</h3>
-      <ul aria-label="Approved Scope Changes" class="space-y-2 text-sm">
+      <h3 class="font-semibold text-highlighted">{{ words.text.approvedChanges }}</h3>
+      <ul :aria-label="words.text.approvedChanges" class="space-y-2 text-sm">
         <li v-for="item in scopeChanges" :key="item.key" class="wrap-anywhere">
           <p>{{ item.text }}</p>
           <p v-if="item.detail">{{ item.detail }}</p>
@@ -19,20 +33,22 @@ const scopeChanges = computed(() => props.content.scopeChanges.map(scopeItem))
 
     <section v-if="isShown('areas')" class="space-y-4">
       <ProgressBreakdown
-        caption="By Business Area"
-        group-label="Business Area"
+        :caption="words.text.byArea"
+        :group-label="words.text.area"
+        :language="language"
         :rows="areaRows(content.areas)"
       />
       <ProgressBreakdown
-        caption="By priority"
-        group-label="Priority"
-        :rows="priorityRows(content.priorities)"
+        :caption="words.text.byPriority"
+        :group-label="words.text.priority"
+        :language="language"
+        :rows="priorities"
       />
     </section>
 
     <section v-if="isShown('requirements')" class="space-y-3">
-      <h3 class="font-semibold text-highlighted">Current scope</h3>
-      <ul aria-label="Current scope" class="space-y-3">
+      <h3 class="font-semibold text-highlighted">{{ words.text.currentScope }}</h3>
+      <ul :aria-label="words.text.currentScope" class="space-y-3">
         <li
           v-for="requirement in content.requirements"
           :key="requirement.requirementId"
@@ -41,7 +57,7 @@ const scopeChanges = computed(() => props.content.scopeChanges.map(scopeItem))
           <p class="wrap-anywhere text-highlighted">
             <span class="font-mono">{{ requirement.reference }}</span> {{ requirement.title }}
           </p>
-          <VerificationBadge :labels="requirementOutcomes" :value="requirement.outcome" />
+          <VerificationBadge :labels="words.badges.outcomes" :value="requirement.outcome" />
           <p class="wrap-anywhere whitespace-pre-wrap text-muted">{{ requirement.description }}</p>
           <ul v-if="isShown('criteria')" class="list-disc pl-5">
             <li
@@ -49,20 +65,20 @@ const scopeChanges = computed(() => props.content.scopeChanges.map(scopeItem))
               :key="criterion.criterionId"
               class="wrap-anywhere"
             >
-              {{ criterion.text }}: {{ criterionStateLabel(criterion.state) }}
-              <template v-if="!criterion.mandatory">(optional)</template>
+              {{ criterion.text }}: {{ badgeLabel(words.badges.criteria, criterion.state) }}
+              <template v-if="!criterion.mandatory">({{ words.text.optional }})</template>
             </li>
           </ul>
         </li>
       </ul>
       <p v-for="exclusion in content.exclusions" :key="exclusion" class="text-sm wrap-anywhere">
-        Excluded: {{ exclusion }}
+        {{ words.text.excluded }}: {{ exclusion }}
       </p>
     </section>
 
     <section v-if="isShown('original_scope')" class="space-y-2">
-      <h3 class="font-semibold text-highlighted">Original scope</h3>
-      <ul aria-label="Original scope" class="list-disc pl-5 text-sm">
+      <h3 class="font-semibold text-highlighted">{{ words.text.originalScope }}</h3>
+      <ul :aria-label="words.text.originalScope" class="list-disc pl-5 text-sm">
         <li
           v-for="requirement in content.originalScope"
           :key="requirement.requirementId"
@@ -76,20 +92,21 @@ const scopeChanges = computed(() => props.content.scopeChanges.map(scopeItem))
         :key="exclusion"
         class="text-sm wrap-anywhere"
       >
-        Excluded: {{ exclusion }}
+        {{ words.text.excluded }}: {{ exclusion }}
       </p>
     </section>
 
     <section v-if="isShown('evidence')" class="space-y-2">
-      <h3 class="font-semibold text-highlighted">Selected evidence</h3>
+      <h3 class="font-semibold text-highlighted">{{ words.text.evidenceTitle }}</h3>
       <p v-if="content.evidence.length === 0" class="text-sm text-muted">
-        No evidence was selected.
+        {{ words.text.noEvidence }}
       </p>
-      <ul v-else aria-label="Selected evidence" class="space-y-2 text-sm">
+      <ul v-else :aria-label="words.text.evidenceTitle" class="space-y-2 text-sm">
         <li v-for="evidence in content.evidence" :key="evidence.id" class="wrap-anywhere">
           <p>
             <span class="font-mono">{{ evidence.reference }}</span> {{ evidence.criterionText }}:
-            {{ attemptResultLabel(evidence.result) }} on {{ evidence.observedOn }}
+            {{ badgeLabel(words.badges.results, evidence.result) }} {{ words.text.observedOn }}
+            <AcceptanceReportDate :date="evidence.observedOn" :locale="words.locale" />
           </p>
           <p class="whitespace-pre-wrap text-muted">{{ evidence.observation }}</p>
         </li>

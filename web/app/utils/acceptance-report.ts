@@ -1,4 +1,6 @@
 import type { Schemas } from '~/api/api-client'
+import type { ReportLanguage } from './report-language'
+import { translateReportRequest } from './report-translation'
 import { dayEndInstant } from './trend'
 import { attemptResults, criterionStates } from './verification'
 
@@ -9,7 +11,13 @@ export type ReportCommentary = Schemas['ReportCommentary']
 /** What a report shows to an audience, without what only its editor sees. */
 export type ReportDocumentData = Pick<
   AcceptanceReport,
-  'type' | 'template' | 'title' | 'commentary' | 'content' | 'omittedSections'
+  | 'type'
+  | 'template'
+  | 'language'
+  | 'localizedTitle'
+  | 'localizedCommentary'
+  | 'content'
+  | 'omittedSections'
 >
 
 export const reportTypes = {
@@ -91,6 +99,7 @@ export function newReportLink(
 
 export interface PrepareReportInput {
   type: ReportType
+  language: ReportLanguage
   /** Empty for the usual one of the type. */
   template: string
   /** A date as `YYYY-MM-DD`; empty for now. */
@@ -100,12 +109,13 @@ export interface PrepareReportInput {
 }
 
 export function prepareReportBody(
-  { type, template, date, sinceReportId, title }: PrepareReportInput,
+  { type, language, template, date, sinceReportId, title }: PrepareReportInput,
   now = new Date(),
 ): Schemas['AcceptanceReportServicePrepareReportBody'] {
   const at = dayEndInstant(date, now)
   return {
     type,
+    language,
     ...(template ? { template } : {}),
     ...(at ? { at } : {}),
     ...(sinceReportId ? { sinceReportId } : {}),
@@ -144,6 +154,7 @@ export function withSuggestion(current: string, suggestion: string): string {
 }
 
 /** What the agent is asked after a draft was prepared from a chat. */
-export function explainReportRequest({ id }: { id: string }): string {
-  return `Read report draft ${id} with get_acceptance_report and suggest explanations of its recorded figures with suggest_report_explanations.`
+export function explainReportRequest({ id, language }: { id: string; language: string }): string {
+  const explain = `Read report draft ${id} with get_acceptance_report and suggest explanations of its recorded figures with suggest_report_explanations.`
+  return language === 'id' ? `${explain} ${translateReportRequest(id, language)}` : explain
 }

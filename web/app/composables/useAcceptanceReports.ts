@@ -12,9 +12,9 @@ export function useAcceptanceReports() {
     projectId,
     listReports: (query: { reviewId?: string; page: number; limit: number }) =>
       unwrap(api.GET(base, { params: { path: { projectId }, query } })),
-    /** Without `template`, as the audience that the draft is for. */
-    readReport: (id: string, template?: string) =>
-      unwrap(api.GET(`${base}/{id}`, { params: { path: pathOf(id), query: { template } } })),
+    /** Without a `view`, for the audience and in the language of the draft. */
+    readReport: (id: string, view: { template?: string; language?: ReportLanguage } = {}) =>
+      unwrap(api.GET(`${base}/{id}`, { params: { path: pathOf(id), query: view } })),
     prepareReport: (reviewId: string, body: Schemas['AcceptanceReportServicePrepareReportBody']) =>
       unwrap(
         api.POST('/api/v1/projects/{projectId}/acceptance-reviews/{id}/reports', {

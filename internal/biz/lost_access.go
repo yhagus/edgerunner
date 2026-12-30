@@ -29,8 +29,8 @@ type ActiveWork struct {
 // nor are members of. Work without a user, because the account was deleted, does
 // not count.
 type OutsiderWorkRepo interface {
-	// SuspendOutsiderSchedules suspends the enabled Scheduled Runs of the user in
-	// the Project with SuspendedOwnerRemoved.
+	// SuspendOutsiderSchedules suspends the enabled Scheduled Runs and report
+	// schedules of the user in the Project with SuspendedOwnerRemoved.
 	SuspendOutsiderSchedules(ctx context.Context, projectID, userID string) error
 	// OutsiderWork returns the turns and Test Runs that have not ended. An empty
 	// projectID or userID stands for all.

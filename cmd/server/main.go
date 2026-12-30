@@ -141,6 +141,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	assistance := biz.AcceptanceAssistanceUsecase{Repo: store, Reviews: store, Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit},
 		Decisions: store, Index: assets, Audit: audit}
 	reports := newReportService(store, audit, assistance, artifacts, secrets)
+	reportSchedules, reportDispatch := newReportSchedules(store, audit, reports.Reports)
 	impacts := biz.ChangeImpactUsecase{Repo: store, Assistance: assistance, Code: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
 		Runs: testRuns.service.Runs, Evidence: store, Audit: audit}
 	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn, impacts.ForTurn, reports.Reports.ForTurn)
@@ -164,6 +165,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
 		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
 		AcceptanceReports:    reports,
+		ReportSchedules:      reportSchedules,
 		ChangeImpacts:        &service.ChangeImpactService{Impacts: impacts},
 		AcceptanceReviews:    acceptance.reviews, Verification: acceptance.verification, Progress: acceptance.progress,
 		Decisions: acceptance.decisions, Completions: acceptance.completions,
@@ -178,7 +180,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if role != roleAPI {
 		runners.warnUnavailable(context.Background(), logger)
 		periodic := slices.Concat([]biz.PeriodicJob{artifacts.RetentionJob(), git.syncDue, runners.workspaces.CleanUpJob(), testRuns.recover, lostAccess.StopJob()},
-			runners.sweep, chat.jobs, schedules.jobs)
+			runners.sweep, chat.jobs, schedules.jobs, []biz.PeriodicJob{reportDispatch})
 		worker, cleanup := newWorker(cfg, logger, store, outbox, tel.Metrics, periodic)
 		defer cleanup()
 		servers = append(servers, worker, git.worker, testRuns.worker, chat.worker, schedules.webhooks)

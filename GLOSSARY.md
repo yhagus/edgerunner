@@ -84,6 +84,9 @@ _Avoid_: Preset script, profile, job config
 A recurring schedule attached to a Run Preset for automated regression testing. The user who last saved the schedule owns it.
 _Avoid_: Cron job, nightly build
 
+**Report Schedule**:
+A recurring schedule that prepares private Progress Report drafts of an Acceptance Review. It runs no tests and publishes nothing. The user who last saved the schedule owns it.
+
 **Test Run**:
 A single execution of QA Assets or an exploratory automation session against a Target Environment. Each Test Run has one owner and produces immutable reports, traces, recordings, and logs.
 _Avoid_: Job, build, run log

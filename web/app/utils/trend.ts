@@ -116,48 +116,76 @@ type Explained = Pick<
   'scopeChanges' | 'withdrawnEvidence' | 'regressions' | 'newFailures' | 'recoveries' | 'problems'
 >
 
+interface SectionWords {
+  title: string
+  empty: string
+}
+
+/** The words of a language for the causes of a movement. */
+export interface MovementWords {
+  sections: Record<'scope' | 'broke' | 'restored' | 'withdrawn' | 'open', SectionWords>
+  breakage: typeof breakageText
+  recovery: typeof recoveryText
+  withdrawn: typeof withdrawnText
+  problem: typeof problemText
+  impact: typeof impactText
+  withdrawalReason: (reason: string) => string
+  scopeChange: (movement: ScopeMovement) => string
+}
+
+export const englishMovement: MovementWords = {
+  sections: {
+    scope: { title: 'Changes to the Agreed Scope', empty: 'No Scope Change was approved.' },
+    broke: { title: 'What broke', empty: 'No failure was confirmed.' },
+    restored: { title: 'What was restored', empty: 'Nothing was restored.' },
+    withdrawn: { title: 'Evidence QA withdrew', empty: 'No evidence was withdrawn.' },
+    open: {
+      title: 'Still not working at the end of the period',
+      empty: 'No Regression is outstanding.',
+    },
+  },
+  breakage: breakageText,
+  recovery: recoveryText,
+  withdrawn: withdrawnText,
+  problem: problemText,
+  impact: impactText,
+  withdrawalReason: (reason) => `Why: ${reason}. This is not a confirmed failure.`,
+  scopeChange: scopeChangeText,
+}
+
 /** The causes of a period's movement, each kind on its own. */
-export function movementSections(movement: Explained) {
+export function movementSections(movement: Explained, words = englishMovement) {
   const broken = [...movement.regressions, ...movement.newFailures].toSorted((a, b) =>
     a.at.localeCompare(b.at),
   )
   return [
     {
-      title: 'Changes to the Agreed Scope',
-      empty: 'No Scope Change was approved.',
-      items: movement.scopeChanges.map(scopeItem),
+      ...words.sections.scope,
+      items: movement.scopeChanges.map((change) => scopeItem(change, words)),
     },
     {
-      title: 'What broke',
-      empty: 'No failure was confirmed.',
+      ...words.sections.broke,
       items: broken.map((event) =>
-        eventItem(event, breakageText(event), impactText(event.businessImpact)),
+        eventItem(event, words.breakage(event), words.impact(event.businessImpact)),
       ),
     },
     {
-      title: 'What was restored',
-      empty: 'Nothing was restored.',
-      items: movement.recoveries.map((event) => eventItem(event, recoveryText(event))),
+      ...words.sections.restored,
+      items: movement.recoveries.map((event) => eventItem(event, words.recovery(event))),
     },
     {
-      title: 'Evidence QA withdrew',
-      empty: 'No evidence was withdrawn.',
+      ...words.sections.withdrawn,
       items: movement.withdrawnEvidence.map((event) =>
-        eventItem(
-          event,
-          withdrawnText(event),
-          `Why: ${event.reason}. This is not a confirmed failure.`,
-        ),
+        eventItem(event, words.withdrawn(event), words.withdrawalReason(event.reason)),
       ),
     },
     {
-      title: 'Still not working at the end of the period',
-      empty: 'No Regression is outstanding.',
+      ...words.sections.open,
       items: movement.problems.map((problem) => ({
         key: `${problem.requirementId}-${problem.criterionId}`,
         at: problem.since,
-        text: problemText(problem),
-        detail: impactText(problem.businessImpact),
+        text: words.problem(problem),
+        detail: words.impact(problem.businessImpact),
       })),
     },
   ]
@@ -171,19 +199,17 @@ export function impactText(impact: string): string | undefined {
   return impact ? `What it costs the business: ${impact}` : undefined
 }
 
-export function scopeItem({
-  at,
-  agreementRevision,
-  added,
-  removed,
-  revised,
-}: ScopeMovement): MovementItem {
+export function scopeItem(movement: ScopeMovement, words = englishMovement): MovementItem {
+  const { at, agreementRevision } = movement
+  return { key: String(agreementRevision), at, text: words.scopeChange(movement) }
+}
+
+function scopeChangeText({ agreementRevision, added, removed, revised }: ScopeMovement): string {
   const changes = Object.entries({ added, removed, revised })
     .filter(([, requirements]) => requirements.length > 0)
     .map(([verb, requirements]) => {
       const names = requirements.map(({ reference, title }) => `${reference} ${title}`)
       return `${verb} ${names.join(', ')}`
     })
-  const text = `Revision ${agreementRevision} ${changes.join('; ') || 'changed no requirement'}.`
-  return { key: String(agreementRevision), at, text }
+  return `Revision ${agreementRevision} ${changes.join('; ') || 'changed no requirement'}.`
 }

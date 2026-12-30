@@ -135,6 +135,11 @@ message AcceptanceReport {
   ReportPublication publication = 22;
   // The screenshots and recordings selected from the shown evidence.
   repeated ReportMedia media = 23;
+  // The report schedule that prepared the draft; empty when a user did, and
+  // after the schedule was deleted.
+  string schedule_id = 30;
+  // The due time that the draft was prepared for; null when a user did.
+  google.protobuf.Timestamp scheduled_for = 31;
 }
 
 // ReportMedia is a screenshot or recording of the evidence selected for a draft.

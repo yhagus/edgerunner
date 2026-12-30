@@ -27,6 +27,7 @@ const columns: TableColumn<AcceptanceReport>[] = [
   { accessorKey: 'title', header: 'Report', meta: { class: { td: 'w-full whitespace-normal' } } },
   { accessorKey: 'type', header: 'Type' },
   { accessorKey: 'template', header: 'Audience' },
+  { accessorKey: 'language', header: 'Language' },
   { accessorKey: 'reviewId', header: 'Review' },
   { accessorKey: 'effectiveAt', header: 'Figures of' },
 ]
@@ -36,14 +37,23 @@ const columns: TableColumn<AcceptanceReport>[] = [
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm text-muted">Private drafts. Nothing here is published or shared.</p>
-      <div v-if="can('user_acceptance:create')" class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2">
         <UButton
-          v-for="(entry, type) in reportTypes"
-          :key="type"
-          :label="`Prepare ${entry.label}`"
-          icon="i-lucide-file-plus"
-          :to="newReportLink(projectId, { reviewId, type })"
+          label="Report schedules"
+          icon="i-lucide-calendar-clock"
+          color="neutral"
+          variant="outline"
+          :to="reportSchedulesLink(projectId)"
         />
+        <template v-if="can('user_acceptance:create')">
+          <UButton
+            v-for="(entry, type) in reportTypes"
+            :key="type"
+            :label="`Prepare ${entry.label}`"
+            icon="i-lucide-file-plus"
+            :to="newReportLink(projectId, { reviewId, type })"
+          />
+        </template>
       </div>
     </div>
     <UButton
@@ -93,6 +103,9 @@ const columns: TableColumn<AcceptanceReport>[] = [
         </template>
         <template #template-cell="{ row: { original: report } }">
           {{ reportTemplateLabel(report.template) }}
+        </template>
+        <template #language-cell="{ row: { original: report } }">
+          {{ reportLanguageLabel(report.language) }}
         </template>
         <template #reviewId-cell="{ row: { original: report } }">
           <ULink :to="reviewLink(projectId, report.reviewId)" class="underline">

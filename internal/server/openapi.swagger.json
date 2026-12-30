@@ -121,16 +121,20 @@
       "description": "QaFindingService manages the QA Findings of a Project: defects and edge\ncases with the Test Run, Test Artifacts and lines of code that show them.\nEverything below another Project is NOT_FOUND.\n\nAll texts come from users, a model and product code. They are plain text:\nescape them, and don't render them as Markdown.\n\nA finding keeps what it says about its environment, Test Run, Test\nArtifacts and code when those are deleted, expire or change. `available`\ntells whether a link to them still works."
     },
     {
+      "name": "ScheduledRunService",
+      "description": "ScheduledRunService manages the cron schedules of Run Presets. A Project can\nhave 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is\nSCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.\n\nRules of a schedule:\n\n  - Its runs are ui_headless, or api_only when the preset is, and record\n    traces, videos and screenshots, whatever the preset says.\n  - A time at which the previous run has not ended is skipped.\n  - However many times passed without a worker, one run makes up for them.\n  - When the clocks change, a time that is skipped runs once, right after the\n    change, and one that is repeated runs the first time. A schedule with *\n    for the hour goes by elapsed time.\n  - The runs act for the owner, who is the user that saved the schedule last.\n    While the account is deactivated or may not launch Test Runs, no run is\n    created and last_due says why. The schedule stays enabled.\n  - Removing the owner from the Project suspends the schedule: it is disabled,\n    and suspension says why. It stays so when the user is invited again, until\n    somebody enables it."
+    },
+    {
+      "name": "ReportScheduleService",
+      "description": "ReportScheduleService manages the cron schedules that prepare Progress Report\ndrafts of confirmed Acceptance Reviews. They are apart from Scheduled Runs,\nwhich run Run Presets. A review has at most one schedule for each template;\none more is a conflict, REPORT_SCHEDULE_EXISTS. Everything below another\nProject is NOT_FOUND.\n\nRules of a schedule:\n\n  - At each due time it prepares one private draft, with the figures at the\n    time of preparation and the changes since the report before it. The first\n    report of a review has no changes. Nothing is published or shared.\n  - However many times passed without a worker, one draft makes up for them.\n  - When the clocks change, it goes as a Scheduled Run does.\n  - Drafts are prepared for the owner, who is the user that saved the schedule\n    last. While the account is deactivated or may not prepare reports, no\n    draft is prepared and last_due says why. The schedule stays enabled.\n  - Removing the owner from the Project suspends the schedule: it is disabled,\n    and suspension says why. It stays so when the user is invited again, until\n    somebody enables it."
+    },
+    {
       "name": "RunPresetService",
       "description": "RunPresetService manages saved Test Run configurations of a Project, and\nlaunches them. A Project can have 100; one more is a conflict,\nRUN_PRESET_LIMIT_REACHED. A name in use is RUN_PRESET_NAME_TAKEN. Everything\nbelow another Project is NOT_FOUND."
     },
     {
       "name": "ScenarioService",
       "description": "ScenarioService shows what the QA Assets of a Project test: its Scenarios\nwith their cases, and its Test Specs with their tags. The answers always come\nfrom the latest commit, whoever made it, and name it.\n\nTitles and tags are untrusted plain text. A file that cannot be read\ncompletely is listed all the same, and its `problems` say what is missing:\n\n  no_title: the Scenario has no heading; its title is the file name\n  unclassified_cases: a case names no known classification\n  no_tests: no test was found in the Test Spec\n  computed_titles, computed_tags: the code computes titles or tags, which\n    only running it could tell. Tags in them are missing here, but a Test Run\n    still selects by them\n  unusable_tags: a tag has characters that a Test Run does not accept\n  truncated: there are more cases or tests than the 200 that are listed\n  unreadable: the file is binary, over 1 MiB, or beyond the first 64 MiB of\n    the Project"
-    },
-    {
-      "name": "ScheduledRunService",
-      "description": "ScheduledRunService manages the cron schedules of Run Presets. A Project can\nhave 50; one more is a conflict, SCHEDULED_RUN_LIMIT_REACHED. A name in use is\nSCHEDULED_RUN_NAME_TAKEN. Everything below another Project is NOT_FOUND.\n\nRules of a schedule:\n\n  - Its runs are ui_headless, or api_only when the preset is, and record\n    traces, videos and screenshots, whatever the preset says.\n  - A time at which the previous run has not ended is skipped.\n  - However many times passed without a worker, one run makes up for them.\n  - When the clocks change, a time that is skipped runs once, right after the\n    change, and one that is repeated runs the first time. A schedule with *\n    for the hour goes by elapsed time.\n  - The runs act for the owner, who is the user that saved the schedule last.\n    While the account is deactivated or may not launch Test Runs, no run is\n    created and last_due says why. The schedule stays enabled.\n  - Removing the owner from the Project suspends the schedule: it is disabled,\n    and suspension says why. It stays so when the user is invited again, until\n    somebody enables it."
     },
     {
       "name": "TargetEnvironmentService",
@@ -6138,6 +6142,195 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/report-schedules": {
+      "get": {
+        "summary": "ListReportSchedules returns the schedules of a Project or of one review, by\nreview name and template.",
+        "operationId": "ReportScheduleService_ListReportSchedules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportSchedulesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "description": "Empty for all reviews.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ReportScheduleService"
+        ]
+      },
+      "post": {
+        "summary": "CreateReportSchedule answers ACCEPTANCE_REVIEW_NOT_CONFIRMED for a draft\nreview.",
+        "operationId": "ReportScheduleService_CreateReportSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportSchedule"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReportScheduleServiceCreateReportScheduleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReportScheduleService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/report-schedules/{id}": {
+      "get": {
+        "operationId": "ReportScheduleService_GetReportSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportSchedule"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ReportScheduleService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteReportSchedule keeps the drafts of the schedule.",
+        "operationId": "ReportScheduleService_DeleteReportSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteReportScheduleResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ReportScheduleService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateReportSchedule changes the fields that are present and makes the\ncaller the owner, which needs user_acceptance:create too. Only disabling\nthe schedule does neither.",
+        "operationId": "ReportScheduleService_UpdateReportSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportSchedule"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReportScheduleServiceUpdateReportScheduleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReportScheduleService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/run-presets": {
       "get": {
         "summary": "ListRunPresets orders the presets by name.",
@@ -10751,6 +10944,48 @@
         }
       }
     },
+    "ReportScheduleServiceCreateReportScheduleBody": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string",
+          "description": "Empty for executive_summary."
+        },
+        "cron": {
+          "type": "string",
+          "description": "Five fields: minute, hour, day of the month, month and day of the week."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA name, such as Asia/Jakarta or UTC."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        }
+      }
+    },
+    "ReportScheduleServiceUpdateReportScheduleBody": {
+      "type": "object",
+      "properties": {
+        "template": {
+          "type": "string"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enabling starts with the next time from now on."
+        }
+      }
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -11866,6 +12101,15 @@
             "$ref": "#/definitions/v1ReportMedia"
           },
           "description": "The screenshots and recordings selected from the shown evidence."
+        },
+        "scheduleId": {
+          "type": "string",
+          "description": "The report schedule that prepared the draft; empty when a user did, and\nafter the schedule was deleted."
+        },
+        "scheduledFor": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The due time that the draft was prepared for; null when a user did."
         }
       },
       "description": "AcceptanceReport is a private draft."
@@ -13643,6 +13887,9 @@
     "v1DeleteRemoteMcpServerResponse": {
       "type": "object"
     },
+    "v1DeleteReportScheduleResponse": {
+      "type": "object"
+    },
     "v1DeleteRoleResponse": {
       "type": "object"
     },
@@ -14795,6 +15042,18 @@
         "limit": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "v1ListReportSchedulesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportSchedule"
+          }
         }
       }
     },
@@ -17217,6 +17476,65 @@
             "type": "object",
             "$ref": "#/definitions/v1ReportCriterion"
           }
+        }
+      }
+    },
+    "v1ReportSchedule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string",
+          "description": "executive_summary, business_acceptance or detailed_verification."
+        },
+        "cron": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "owner": {
+          "$ref": "#/definitions/v1UserRef",
+          "description": "The user drafts are prepared for; null after the account was deleted."
+        },
+        "nextRunAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null while the schedule is disabled."
+        },
+        "lastDue": {
+          "$ref": "#/definitions/v1DueTimeResult",
+          "description": "What came of the latest due time; null before the first one. outcome is\nprepared or failed (no draft could be prepared), and code then\nOWNER_DELETED, OWNER_DEACTIVATED, OWNER_NOT_PERMITTED, or INTERNAL, which\nis tried again for an hour."
+        },
+        "latestReportId": {
+          "type": "string",
+          "description": "The latest draft of the schedule; empty before the first one."
+        },
+        "suspension": {
+          "$ref": "#/definitions/v1ScheduleSuspension",
+          "description": "Why the platform disabled the schedule; null while it is enabled, and when a\nuser paused it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },

@@ -6,51 +6,63 @@
 const props = defineProps<{ report: ReportDocumentData }>()
 
 const content = computed(() => props.report.content)
-const filtered = computed(() => omittedText(props.report.omittedSections))
+const words = computed(() => reportWords(props.report.language))
+const filtered = computed(() => words.value.omitted(props.report.omittedSections))
 const isShown = (section: string) => !props.report.omittedSections.includes(section)
 const commentaryOf = computed(() =>
-  commentaryFields.filter(({ key }) => props.report.commentary[key].trim() !== ''),
+  commentaryFields.filter(({ key }) => props.report.localizedCommentary[key].trim() !== ''),
 )
 </script>
 
 <template>
-  <article class="space-y-10">
+  <article :lang="report.language" class="space-y-10">
     <header class="space-y-2">
       <p class="text-sm text-muted">
-        {{ reportTypeLabel(report.type) }} · {{ reportTemplateLabel(report.template) }}
+        {{ wordFor(words.types, report.type) }} · {{ wordFor(words.templates, report.template) }}
       </p>
-      <h3 class="text-xl font-semibold wrap-anywhere text-highlighted">{{ report.title }}</h3>
+      <h3 class="text-xl font-semibold wrap-anywhere text-highlighted">
+        {{ report.localizedTitle }}
+      </h3>
       <p class="text-sm wrap-anywhere">
         {{ content.reviewName }}
-        <template v-if="content.releaseVersion">, version {{ content.releaseVersion }}</template>
-        <template v-if="content.phase">, phase {{ content.phase }}</template>
-        , Delivery Order {{ deliveryText(content) }}
+        <template v-if="content.releaseVersion">
+          , {{ words.text.version }} {{ content.releaseVersion }}
+        </template>
+        <template v-if="content.phase">, {{ words.text.phase }} {{ content.phase }}</template>
+        , {{ words.text.deliveryOrder }} {{ content.deliverySequence || words.text.mainSequence }},
+        {{ content.deliveryOrder }}
       </p>
       <p class="text-sm text-muted">
-        Agreed Scope revision {{ content.agreementRevision }}, as recorded on
-        <NuxtTime :datetime="content.effectiveAt" date-style="medium" time-style="short" />.
+        {{ words.text.agreedScopeRevision }} {{ content.agreementRevision }},
+        {{ words.text.asRecordedOn }}
+        <NuxtTime
+          :datetime="content.effectiveAt"
+          :locale="words.locale"
+          date-style="medium"
+          time-style="short"
+        />.
       </p>
       <p v-if="filtered" class="text-sm text-muted">{{ filtered }}</p>
     </header>
 
-    <section v-for="{ key, label } in commentaryOf" :key="key" class="space-y-2">
-      <h3 class="font-semibold text-highlighted">{{ label }}</h3>
-      <p class="wrap-anywhere whitespace-pre-wrap">{{ report.commentary[key] }}</p>
+    <section v-for="{ key } in commentaryOf" :key="key" class="space-y-2">
+      <h3 class="font-semibold text-highlighted">{{ words.commentary[key] }}</h3>
+      <p class="wrap-anywhere whitespace-pre-wrap">{{ report.localizedCommentary[key] }}</p>
     </section>
 
-    <section aria-label="Scope and progress" class="space-y-3">
-      <h3 class="font-semibold text-highlighted">Scope and progress</h3>
+    <section :aria-label="words.text.scopeAndProgress" class="space-y-3">
+      <h3 class="font-semibold text-highlighted">{{ words.text.scopeAndProgress }}</h3>
       <p class="text-sm">
-        {{ scopeGrowthText(content.originalTotal, content.overall.total) }} Compared with what was
-        first agreed.
+        {{ words.scopeGrowth(content.originalTotal, content.overall.total) }}
+        {{ words.text.comparedWithFirst }}
       </p>
-      <ProgressMeasureCards :measures="content.overall" />
+      <ProgressMeasureCards :measures="content.overall" :language="report.language" />
     </section>
 
-    <ProgressReadiness :readiness="content.readiness" />
-    <AcceptanceReportImpact :content="content" />
-    <AcceptanceReportChanges :changes="content.changes" />
-    <AcceptanceReportDecision :content="content" />
-    <AcceptanceReportScope :content="content" :is-shown="isShown" />
+    <ProgressReadiness :readiness="content.readiness" :language="report.language" />
+    <AcceptanceReportImpact :content="content" :language="report.language" />
+    <AcceptanceReportChanges :changes="content.changes" :language="report.language" />
+    <AcceptanceReportDecision :content="content" :language="report.language" />
+    <AcceptanceReportScope :content="content" :language="report.language" :is-shown="isShown" />
   </article>
 </template>

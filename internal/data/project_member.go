@@ -85,13 +85,13 @@ func (s *Store) RemoveProjectMember(ctx context.Context, projectID, ownerID, use
 		if err := revokeCheckRules(tx, projectID, userID); err != nil {
 			return err
 		}
-		return suspendScheduledRuns(tx, projectID, userID)
+		return suspendSchedules(tx, projectID, userID)
 	})
 }
 
 // SuspendOutsiderSchedules implements biz.OutsiderWorkRepo.
 func (s *Store) SuspendOutsiderSchedules(ctx context.Context, projectID, userID string) error {
-	return suspendScheduledRuns(s.db.WithContext(ctx), projectID, userID)
+	return suspendSchedules(s.db.WithContext(ctx), projectID, userID)
 }
 
 // OutsiderWork implements biz.OutsiderWorkRepo.
