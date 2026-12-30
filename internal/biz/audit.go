@@ -107,6 +107,11 @@ const (
 	AuditQAFindingUpdate AuditAction = "qa_finding.update"
 	AuditQAFindingDelete AuditAction = "qa_finding.delete"
 
+	AuditBusinessAreaCreate        AuditAction = "business_area.create"
+	AuditBusinessAreaUpdate        AuditAction = "business_area.update"
+	AuditBusinessRequirementCreate AuditAction = "business_requirement.create"
+	AuditBusinessRequirementUpdate AuditAction = "business_requirement.update"
+
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
 	AuditChatThreadDelete AuditAction = "chat_thread.delete"
@@ -151,6 +156,9 @@ const (
 	TargetScheduledRun = "scheduled_run"
 
 	TargetQAFinding = "qa_finding"
+
+	TargetBusinessArea        = "business_area"
+	TargetBusinessRequirement = "business_requirement"
 
 	// TargetRunnerSettings has no ID: there is one set of them.
 	TargetRunnerSettings = "runner_settings"

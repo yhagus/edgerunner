@@ -266,6 +266,15 @@ const (
 	// QAFindingLimitReached stops the agent from drafting more QA Findings in
 	// one turn.
 	QAFindingLimitReached Failure = "QA_FINDING_LIMIT_REACHED"
+	// InvalidBusinessRequirement rejects a value of a Business Area or Business
+	// Requirement.
+	InvalidBusinessRequirement Failure = "INVALID_BUSINESS_REQUIREMENT"
+	// BusinessAreaNameTaken rejects a name another Business Area of the Project
+	// has.
+	BusinessAreaNameTaken Failure = "BUSINESS_AREA_NAME_TAKEN"
+	// RequirementReferenceTaken rejects a Requirement Reference that the
+	// Project already has.
+	RequirementReferenceTaken Failure = "REQUIREMENT_REFERENCE_TAKEN"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

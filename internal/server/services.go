@@ -39,7 +39,8 @@ type Services struct {
 	InteractiveTakeovers *service.InteractiveTakeoverService
 	BrowserAuthStates    *service.BrowserAuthStateService
 
-	QAFindings *service.QAFindingService
+	QAFindings           *service.QAFindingService
+	BusinessRequirements *service.BusinessRequirementService
 
 	Scenarios  *service.ScenarioService
 	RunPresets *service.RunPresetService

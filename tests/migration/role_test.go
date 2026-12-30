@@ -193,8 +193,9 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		InteractiveTakeovers: &service.InteractiveTakeoverService{},
 		BrowserAuthStates:    &service.BrowserAuthStateService{},
 
-		ChatThreads: &service.ChatThreadService{},
-		QAFindings:  &service.QAFindingService{},
+		ChatThreads:          &service.ChatThreadService{},
+		QAFindings:           &service.QAFindingService{},
+		BusinessRequirements: &service.BusinessRequirementService{},
 
 		Scenarios:  &service.ScenarioService{},
 		RunPresets: &service.RunPresetService{},
