@@ -7,12 +7,17 @@ export interface ResourcePermissions {
   actions: string[]
 }
 
+/** Actions whose name alone does not say what they allow. */
+const actionLabels: Record<string, string> = {
+  'user_acceptance:assign': 'assign responsibilities',
+}
+
 /** Groups permission names by what they apply to, in the given order. */
 export function groupPermissions(permissions: string[]): ResourcePermissions[] {
   const byResource = Map.groupBy(permissions, (name) => name.split(':')[0] ?? name)
   return [...byResource].map(([resource, names]) => ({
     resource: sentenceCase(resource),
-    actions: names.map((name) => name.slice(resource.length + 1)),
+    actions: names.map((name) => actionLabels[name] ?? name.slice(resource.length + 1)),
   }))
 }
 
