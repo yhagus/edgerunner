@@ -64,5 +64,6 @@ const commentaryOf = computed(() =>
     <AcceptanceReportChanges :changes="content.changes" :language="report.language" />
     <AcceptanceReportDecision :content="content" :language="report.language" />
     <AcceptanceReportScope :content="content" :language="report.language" :is-shown="isShown" />
+    <slot />
   </article>
 </template>

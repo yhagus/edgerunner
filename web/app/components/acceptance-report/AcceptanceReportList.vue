@@ -39,6 +39,13 @@ const columns: TableColumn<AcceptanceReport>[] = [
       <p class="text-sm text-muted">Private drafts. Nothing here is published or shared.</p>
       <div class="flex flex-wrap gap-2">
         <UButton
+          label="Issued editions"
+          icon="i-lucide-file-check"
+          color="neutral"
+          variant="outline"
+          :to="editionsLink(projectId, reviewId)"
+        />
+        <UButton
           label="Report schedules"
           icon="i-lucide-calendar-clock"
           color="neutral"

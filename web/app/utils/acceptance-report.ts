@@ -44,12 +44,13 @@ export const commentaryFields = [
 ] as const
 
 /** The API's limits, see api/project/v1/acceptance_report.proto. */
-export const reportLimits = { title: 250, commentary: 4000, evidence: 100 } as const
+export const reportLimits = { title: 250, commentary: 4000, evidence: 100, reason: 1000 } as const
 
 export const reportErrorMessages = {
   ACCEPTANCE_REVIEW_NOT_CONFIRMED: 'Confirm the Agreed Scope of the review first.',
   ACCEPTANCE_REPORT_CHANGED:
     'Somebody else changed this draft. Copy your text, then reload the page.',
+  ACCEPTANCE_REPORT_ISSUED: 'The latest edition already has this content.',
 }
 
 export function isReportType(value: string): value is ReportType {
@@ -87,6 +88,15 @@ export function reportsLink(projectId: string): string {
 
 export function reportLink(projectId: string, reportId: string): string {
   return `${reportsLink(projectId)}/${reportId}`
+}
+
+export function editionsLink(projectId: string, reviewId?: string): string {
+  const query = reviewId ? `?${new URLSearchParams({ reviewId }).toString()}` : ''
+  return `${reportsLink(projectId)}/editions${query}`
+}
+
+export function editionLink(projectId: string, editionId: string): string {
+  return `${reportsLink(projectId)}/editions/${editionId}`
 }
 
 export function newReportLink(
