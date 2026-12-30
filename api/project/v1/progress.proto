@@ -4,6 +4,7 @@ package api.project.v1;
 
 import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
+import "api/project/v1/verification.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -64,6 +65,23 @@ message Progress {
   // The dated measurements, oldest first: one per agreement and per change of
   // a measure.
   repeated Measurement history = 10;
+  // The criteria in scope then that had failed, with every occurrence.
+  repeated FailureHistory failures = 11;
+  RegressionSummary regressions = 12;
+}
+
+// RegressionSummary names the requirements in scope that have had a Regression
+// of a mandatory criterion, each once per list, in the order of the scope. A
+// requirement can be in several lists.
+message RegressionSummary {
+  // A Regression is confirmed in this delivery.
+  repeated string outstanding_requirement_ids = 1;
+  // Recovery is confirmed, and no Regression is left without one.
+  repeated string restored_requirement_ids = 2;
+  // A problem has returned at least once.
+  repeated string recurring_requirement_ids = 3;
+  // Essential requirements that have had a Regression.
+  repeated string affected_essential_requirement_ids = 4;
 }
 
 message ProgressMeasures {

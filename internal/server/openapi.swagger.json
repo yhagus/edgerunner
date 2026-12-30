@@ -70,6 +70,10 @@
       "description": "InteractiveTakeoverService gives one user at a time control of the browser of\na live Test Run, ui_live or exploratory. The automation stops before its next\naction, and the keyboard and pointer of the holder's live preview count. Only\nthe Test Run Owner can have control: everybody else gets AUTH_FORBIDDEN, and\ngoes on watching.\n\nControl belongs to a user in one tab: to the takeover_id that only the claim\nreturns, and to the preview of its viewer_id. It lasts as long as that preview\nis connected. TAKEOVER_LOCK_TTL after the last sign of life it expires, and\nTAKEOVER_RECONNECT_GRACE after the preview closed, unless RenewTakeover names\nanother one before. See \"Interactive Takeover\" in the README.\n\nThe event takeover {holder, automation, ended} of the run has the fields of\nTakeoverView but the last two, and comes with every change."
     },
     {
+      "name": "VerificationService",
+      "description": "VerificationService records delivery and criterion evidence of an\nAcceptance Review, without any Test Run, and derives each requirement's\noutcome. Nothing it records is ever changed or removed: a mistake is\ncorrected by a further record. Everything below another Project is\nNOT_FOUND.\n\nRecording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).\nVERIFICATION_OUTDATED answers an agreement_revision that is not the current\none, and the confirmation of a check of wording that a Scope Change has since\nrevised or removed.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
       "name": "ProgressService",
       "description": "ProgressService shows how far an Acceptance Review is against its agreement\nand whether the business can use the delivery. Every figure counts each\nagreed requirement once and derives from records that never change, so an\nearlier date keeps its figures. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
@@ -114,10 +118,6 @@
     },
     {
       "name": "TrackedRepositoryService"
-    },
-    {
-      "name": "VerificationService",
-      "description": "VerificationService records delivery and criterion evidence of an\nAcceptance Review, without any Test Run, and derives each requirement's\noutcome. Nothing it records is ever changed or removed: a mistake is\ncorrected by a further record. Everything below another Project is\nNOT_FOUND.\n\nRecording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).\nVERIFICATION_OUTDATED answers an agreement_revision that is not the current\none, and the confirmation of a check of wording that a Scope Change has since\nrevised or removed.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
       "name": "RoleService"
@@ -9470,6 +9470,10 @@
         "correctsAttemptId": {
           "type": "string",
           "description": "An earlier attempt on the same criterion that was recorded wrongly. It\nstops counting once this one is confirmed."
+        },
+        "businessImpact": {
+          "type": "string",
+          "description": "What the failure costs the business, in plain language. Only for the\nresult failed."
         }
       }
     },
@@ -11016,6 +11020,18 @@
         }
       }
     },
+    "v1EvidenceRecord": {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "$ref": "#/definitions/v1VerificationAttempt"
+        },
+        "reviewName": {
+          "type": "string"
+        }
+      },
+      "description": "EvidenceRecord is an attempt with the delivery it checked, whose ID is\nattempt.review_id."
+    },
     "v1ExportQaFindingResponse": {
       "type": "object",
       "properties": {
@@ -11027,6 +11043,72 @@
           "type": "string"
         }
       }
+    },
+    "v1FailureEpisode": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "regression after a success; new_expectation for a first failure of an\nexpectation agreed by a Scope Change; previously_undetected for any other\nfirst failure."
+        },
+        "priorSuccess": {
+          "$ref": "#/definitions/v1EvidenceRecord",
+          "description": "The success that a regression lost; null for the other kinds."
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EvidenceRecord"
+          },
+          "description": "The confirmed failures, oldest first."
+        },
+        "recovery": {
+          "$ref": "#/definitions/v1EvidenceRecord",
+          "description": "The success that ended it; null while none is confirmed."
+        }
+      },
+      "description": "FailureEpisode lasts from a confirmed failure until a confirmed success."
+    },
+    "v1FailureHistory": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "description": "previously_working while a Regression is confirmed here, recurring_issue\nwhen it is not the first one, restored once recovery is confirmed here;\nempty otherwise, as for a failure that is no Regression."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FailureEpisode"
+          },
+          "description": "Oldest first; only the last one can be without recovery."
+        }
+      },
+      "description": "FailureHistory is every confirmed failure of one agreed wording of a\ncriterion, in this delivery and those before it in its sequence."
     },
     "v1FindingPublicationDraft": {
       "type": "object",
@@ -12450,6 +12532,17 @@
             "$ref": "#/definitions/v1Measurement"
           },
           "description": "The dated measurements, oldest first: one per agreement and per change of\na measure."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FailureHistory"
+          },
+          "description": "The criteria in scope then that had failed, with every occurrence."
+        },
+        "regressions": {
+          "$ref": "#/definitions/v1RegressionSummary"
         }
       }
     },
@@ -13042,6 +13135,40 @@
           "type": "string"
         }
       }
+    },
+    "v1RegressionSummary": {
+      "type": "object",
+      "properties": {
+        "outstandingRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A Regression is confirmed in this delivery."
+        },
+        "restoredRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Recovery is confirmed, and no Regression is left without one."
+        },
+        "recurringRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A problem has returned at least once."
+        },
+        "affectedEssentialRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Essential requirements that have had a Regression."
+        }
+      },
+      "description": "RegressionSummary names the requirements in scope that have had a Regression\nof a mandatory criterion, each once per list, in the order of the scope. A\nrequirement can be in several lists."
     },
     "v1ReleaseTakeoverResponse": {
       "type": "object"
@@ -15259,6 +15386,14 @@
             "$ref": "#/definitions/v1Reverification"
           },
           "description": "Every Reverification of the review, oldest first."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FailureHistory"
+          },
+          "description": "The criteria in scope that have failed, here or in an earlier delivery."
         }
       }
     },
@@ -15333,6 +15468,10 @@
         "confirmation": {
           "$ref": "#/definitions/v1VerificationConfirmation",
           "description": "Null while the result is only proposed."
+        },
+        "businessImpact": {
+          "type": "string",
+          "description": "What a failure costs the business; empty for none."
         }
       }
     },

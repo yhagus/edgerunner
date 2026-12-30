@@ -21,6 +21,8 @@ const (
 	maxConfirmedAttempts = 200
 	// maxReverificationReason is repeated by verification.proto.
 	maxReverificationReason = 2000 // characters
+	// maxBusinessImpact is repeated by verification.proto.
+	maxBusinessImpact = 2000 // characters
 )
 
 // RequirementDeliveryStatus says how much of a requirement is available to check.
@@ -77,6 +79,8 @@ type VerificationAttempt struct {
 	// ObservedOn is a date, at midnight UTC.
 	ObservedOn  time.Time
 	Observation string
+	// BusinessImpact is what a failure costs the business; empty for none.
+	BusinessImpact string
 	// Files are the supporting documents. Their Data is loaded only by
 	// VerificationRepo.EvidenceFile.
 	Files []EvidenceFile
@@ -299,6 +303,7 @@ type Verification struct {
 	Attempts        []VerificationAttempt
 	Reverifications []Reverification
 	PriorEvidence   []PriorEvidence
+	Failures        []FailureHistory
 }
 
 // PriorEvidence is a confirmed attempt on a criterion in scope that does not
@@ -327,6 +332,7 @@ type VerificationRepo interface {
 	// ConfirmedAttempts returns those of all reviews of a Project on the
 	// requirements, oldest first.
 	ConfirmedAttempts(ctx context.Context, projectID string, requirementIDs []string) ([]ConfirmedAttempt, error)
+	DeliveryHistory
 	// InsertAttempt stores a, its files and any confirmation. It returns
 	// VerificationOutdated, and stores nothing, when the review's agreement is
 	// not at a.AgreementRevision any more.
@@ -390,7 +396,27 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 			}
 		}
 	}
+	if v.Failures, err = uc.failures(ctx, r, v); err != nil {
+		return Verification{}, err
+	}
 	return v, nil
+}
+
+// failures traces what has failed among the requirements assessed in v.
+func (uc VerificationUsecase) failures(ctx context.Context, r AcceptanceReview, v Verification) ([]FailureHistory, error) {
+	if !r.Confirmed() {
+		return nil, nil
+	}
+	earlier, err := uc.Repo.EarlierDeliveries(ctx, r.ProjectID, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	agreements, err := uc.Reviews.AcceptanceAgreements(ctx, r.ProjectID, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	current := DeliveryRecord{ReviewID: r.ID, ReviewName: r.Name, Order: r.Order, Agreements: agreements, Attempts: v.Attempts}
+	return traceFailures(v.Requirements, append(earlier, current)), nil
 }
 
 // deliveryStatus is that of the latest update of a requirement.
@@ -479,6 +505,13 @@ func (uc VerificationUsecase) Record(ctx context.Context, a VerificationAttempt,
 			return VerificationAttempt{}, invalidVerification("correctsAttemptId", "Must be an attempt on this criterion")
 		}
 	}
+	a.BusinessImpact = strings.TrimSpace(cleanText(a.BusinessImpact))
+	switch {
+	case utf8.RuneCountInString(a.BusinessImpact) > maxBusinessImpact:
+		return VerificationAttempt{}, invalidVerification("businessImpact", fmt.Sprintf("Must have at most %d characters", maxBusinessImpact))
+	case a.BusinessImpact != "" && a.Result != ResultFailed:
+		return VerificationAttempt{}, invalidVerification("businessImpact", "Only a failure has a business impact")
+	}
 	a.CriterionText, a.WordingRevision = criterion.Text, criterion.WordingRevision
 	a.SourceID, a.Confirmation = "", nil
 	err = uc.insert(ctx, &a)
@@ -509,7 +542,7 @@ func (uc VerificationUsecase) Reconfirm(ctx context.Context, a VerificationAttem
 		return VerificationAttempt{}, invalidVerification("sourceAttemptId", "Must be an earlier confirmed success for this wording")
 	}
 	a.CriterionText, a.WordingRevision = criterion.Text, criterion.WordingRevision
-	a.Result, a.Observer, a.CorrectsID, a.Files = ResultMet, a.RecordedBy.Name, "", nil
+	a.Result, a.Observer, a.CorrectsID, a.Files, a.BusinessImpact = ResultMet, a.RecordedBy.Name, "", nil, ""
 	a.RecordedAt = databaseNow()
 	a.ObservedOn = a.RecordedAt.Truncate(24 * time.Hour)
 	a.Confirmation = &Confirmation{By: a.RecordedBy, At: a.RecordedAt}
