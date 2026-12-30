@@ -42,6 +42,10 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
+      "name": "AcceptanceAssistanceService",
+      "description": "AcceptanceAssistanceService keeps the agent on an Acceptance Review.\n\nA user selects a review, a Business Area and a testing focus for a Chat\nThread of their own. The selection is as private as the thread: for everybody\nelse it is NOT_FOUND. The agent reads the agreed scope of the selection with\nthe tool get_acceptance_context at each request and proposes with\nrecord_coverage_assessment which Scenarios and Test Specs cover each\ncriterion. A proposal is seen by the user who sent the prompt only, until\nthey confirm it. Neither a tag such as @uat nor a passed Test Run covers a\ncriterion, and coverage records no result.\n\nAll texts come from users or the agent. They are plain text: escape them."
+    },
+    {
       "name": "BusinessRequirementService",
       "description": "BusinessRequirementService manages the library of Business Requirements of a\nProject, grouped by Business Area, for User Acceptance. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
@@ -2918,6 +2922,131 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/coverage": {
+      "get": {
+        "summary": "GetAcceptanceCoverage returns every criterion of the current agreement\nwith its confirmed coverage, and the caller's own proposals and risks.",
+        "operationId": "AcceptanceAssistanceService_GetAcceptanceCoverage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceCoverage"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/coverage/confirm": {
+      "post": {
+        "summary": "ConfirmAcceptanceCoverage makes proposals of the caller the coverage of\ntheir criteria, all or none. It fails with COVERAGE_OUTDATED when one is\nnot about the current wording of an agreed criterion.",
+        "operationId": "AcceptanceAssistanceService_ConfirmAcceptanceCoverage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceCoverage"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceAssistanceServiceConfirmAcceptanceCoverageBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/coverage/proposals/{id}": {
+      "delete": {
+        "summary": "DismissAcceptanceProposal removes a proposal or a risk of the caller.",
+        "operationId": "AcceptanceAssistanceService_DismissAcceptanceProposal",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DismissAcceptanceProposalResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/business-areas": {
       "get": {
         "summary": "ListBusinessAreas returns the areas by name.",
@@ -3493,6 +3622,120 @@
         ],
         "tags": [
           "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{threadId}/acceptance-focus": {
+      "get": {
+        "summary": "GetAcceptanceFocus returns the selection of a thread of the caller.",
+        "operationId": "AcceptanceAssistanceService_GetAcceptanceFocus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceFocusView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      },
+      "delete": {
+        "operationId": "AcceptanceAssistanceService_ClearAcceptanceFocus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ClearAcceptanceFocusResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      },
+      "put": {
+        "summary": "SetAcceptanceFocus selects a confirmed review, else it fails with\nACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.",
+        "operationId": "AcceptanceAssistanceService_SetAcceptanceFocus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceFocusView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceAssistanceServiceSetAcceptanceFocusBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
         ]
       }
     },
@@ -8294,6 +8537,32 @@
     }
   },
   "definitions": {
+    "AcceptanceAssistanceServiceConfirmAcceptanceCoverageBody": {
+      "type": "object",
+      "properties": {
+        "entryIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "AcceptanceAssistanceServiceSetAcceptanceFocusBody": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty selects all Business Areas."
+        },
+        "testingFocus": {
+          "type": "string"
+        }
+      }
+    },
     "AcceptanceImportServiceApplyAcceptanceImportBody": {
       "type": "object",
       "properties": {
@@ -9787,6 +10056,31 @@
         }
       }
     },
+    "v1AcceptanceCoverage": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the current agreement; 0 for a draft."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CoveredRequirement"
+          }
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceRisk"
+          },
+          "description": "What the agent suggested to the caller beyond the agreement. It is not part\nof the scope; a Scope Change is how it gets there."
+        }
+      }
+    },
     "v1AcceptanceCriteria": {
       "type": "object",
       "properties": {
@@ -9875,6 +10169,49 @@
         "recordedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1AcceptanceFocus": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the current agreement."
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty when all Business Areas are selected."
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "businessAreaInScope": {
+          "type": "boolean",
+          "description": "False when the current agreement has nothing left in the selected area."
+        },
+        "testingFocus": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1AcceptanceFocusView": {
+      "type": "object",
+      "properties": {
+        "focus": {
+          "$ref": "#/definitions/v1AcceptanceFocus",
+          "description": "Null when nothing is selected."
         }
       }
     },
@@ -10058,6 +10395,24 @@
         }
       },
       "description": "AcceptanceReviewSummary is an AcceptanceReview without its scope."
+    },
+    "v1AcceptanceRisk": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "proposedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1AcceptanceScope": {
       "type": "object",
@@ -10917,6 +11272,9 @@
         }
       }
     },
+    "v1ClearAcceptanceFocusResponse": {
+      "type": "object"
+    },
     "v1CompareRefsResponse": {
       "type": "object",
       "properties": {
@@ -10943,6 +11301,113 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1VerificationAttempt"
+          }
+        }
+      }
+    },
+    "v1CoverageAsset": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "exists": {
+          "type": "boolean",
+          "description": "False when there is no such file any more."
+        }
+      },
+      "description": "CoverageAsset is a Scenario or Test Spec in the QA Assets."
+    },
+    "v1CoverageEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "coverage": {
+          "type": "string",
+          "description": "covered, partial, missing or manual, as assessed."
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CoverageAsset"
+          }
+        },
+        "note": {
+          "type": "string"
+        },
+        "proposedByName": {
+          "type": "string"
+        },
+        "proposedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmedByName": {
+          "type": "string",
+          "description": "Empty and null while proposed."
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1CoveredCriterion": {
+      "type": "object",
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string",
+          "description": "From the confirmed coverage and the files that exist now: unassessed,\ncovered, partial, missing or manual (needs manual work)."
+        },
+        "confirmed": {
+          "$ref": "#/definitions/v1CoverageEntry",
+          "description": "Null until a proposal is confirmed."
+        },
+        "proposal": {
+          "$ref": "#/definitions/v1CoverageEntry",
+          "description": "The caller's own unconfirmed proposal, or null."
+        }
+      }
+    },
+    "v1CoveredRequirement": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CoveredCriterion"
           }
         }
       }
@@ -11312,6 +11777,9 @@
           "format": "date-time"
         }
       }
+    },
+    "v1DismissAcceptanceProposalResponse": {
+      "type": "object"
     },
     "v1DueTimeResult": {
       "type": "object",
