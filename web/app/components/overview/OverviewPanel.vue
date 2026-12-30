@@ -1,21 +1,29 @@
 <script setup lang="ts">
 /**
  * The Progress Overview across the deliveries of a Project. The address holds
- * the selected reviews, so that a comparison can be shared and returned to.
+ * the selected reviews and the date, so that a comparison can be shared and
+ * returned to.
  */
 const route = useRoute()
 const { projectId, readOverview } = useProgress()
 const { latest, change } = useQueryChanges()
 
 const selectedIds = computed(() => queryTexts(route.query.reviewId))
+const asOf = computed(() => calendarDate(queryText(route.query.at)) ?? '')
 const {
   data: overview,
   error,
   status,
   refresh,
-} = useAsyncData(`acceptance-overview-${projectId}`, () => readOverview(selectedIds.value), {
-  watch: [selectedIds],
-})
+} = useAsyncData(
+  `acceptance-overview-${projectId}`,
+  () => readOverview(selectedIds.value, dayEndInstant(asOf.value)),
+  { watch: [selectedIds, asOf] },
+)
+
+function handleDate(date: string) {
+  change({ at: date || undefined })
+}
 
 function handleSelect(reviewId: string, isSelected: boolean) {
   const others = queryTexts(latest().reviewId).filter((id) => id !== reviewId)
@@ -29,8 +37,17 @@ function handleClear() {
 
 <template>
   <div class="space-y-8">
-    <div v-if="selectedIds.length > 0" class="flex justify-end">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <UFormField label="As of" help="The position at the end of that day (UTC). Empty is now.">
+        <UInput
+          :model-value="asOf"
+          type="date"
+          class="w-44"
+          @update:model-value="(date) => handleDate(String(date))"
+        />
+      </UFormField>
       <UButton
+        v-if="selectedIds.length > 0"
         label="Show the latest deliveries"
         color="neutral"
         variant="outline"
