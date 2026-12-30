@@ -242,8 +242,10 @@ type OverviewReview struct {
 	// The Overall Decision, as in DecisionService; empty while no decision is
 	// recorded.
 	DecisionStatus string `protobuf:"bytes,12,opt,name=decision_status,json=decisionStatus,proto3" json:"decision_status,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// When the review was completed; null if it was not by effective_at.
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OverviewReview) Reset() {
@@ -360,6 +362,13 @@ func (x *OverviewReview) GetDecisionStatus() string {
 	return ""
 }
 
+func (x *OverviewReview) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
 type DeliveryLine struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	DeliverySequence string                 `protobuf:"bytes,1,opt,name=delivery_sequence,json=deliverySequence,proto3" json:"delivery_sequence,omitempty"`
@@ -433,7 +442,10 @@ type ScopeFigures struct {
 	Areas    []*AreaProgress   `protobuf:"bytes,3,rep,name=areas,proto3" json:"areas,omitempty"`
 	// essential, important and desirable.
 	Priorities []*PriorityProgress `protobuf:"bytes,4,rep,name=priorities,proto3" json:"priorities,omitempty"`
-	// The requirements with one applicable delivery, by reference.
+	// The requirements with one applicable delivery, by reference. In combined
+	// figures with conflicts these are the ones the lines count, so a
+	// requirement can be listed once for each line: identify a row by
+	// requirement_id and review_id.
 	Requirements []*OverviewRequirement `protobuf:"bytes,5,rep,name=requirements,proto3" json:"requirements,omitempty"`
 	// The requirements with several, by reference: reviews of one line with the
 	// same order, or parallel lines.
@@ -2854,7 +2866,7 @@ const file_api_project_v1_progress_proto_rawDesc = "" +
 	"\areviews\x18\x01 \x03(\v2\x1e.api.project.v1.OverviewReviewR\areviews\x122\n" +
 	"\x05lines\x18\x02 \x03(\v2\x1c.api.project.v1.DeliveryLineR\x05lines\x128\n" +
 	"\bcombined\x18\x03 \x01(\v2\x1c.api.project.v1.ScopeFiguresR\bcombined\x12=\n" +
-	"\feffective_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\veffectiveAt\"\xff\x03\n" +
+	"\feffective_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\veffectiveAt\"\xbe\x04\n" +
 	"\x0eOverviewReview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -2868,7 +2880,8 @@ const file_api_project_v1_progress_proto_rawDesc = "" +
 	"\treadiness\x18\n" +
 	" \x01(\v2\x19.api.project.v1.ReadinessR\treadiness\x12O\n" +
 	"\x0erecommendation\x18\v \x01(\v2'.api.project.v1.ReadinessRecommendationR\x0erecommendation\x12'\n" +
-	"\x0fdecision_status\x18\f \x01(\tR\x0edecisionStatus\"\x98\x01\n" +
+	"\x0fdecision_status\x18\f \x01(\tR\x0edecisionStatus\x12=\n" +
+	"\fcompleted_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"\x98\x01\n" +
 	"\fDeliveryLine\x12+\n" +
 	"\x11delivery_sequence\x18\x01 \x01(\tR\x10deliverySequence\x12#\n" +
 	"\rthrough_order\x18\x02 \x01(\x05R\fthroughOrder\x126\n" +
@@ -3156,84 +3169,85 @@ var file_api_project_v1_progress_proto_depIdxs = []int32{
 	10, // 4: api.project.v1.OverviewReview.measures:type_name -> api.project.v1.ProgressMeasures
 	14, // 5: api.project.v1.OverviewReview.readiness:type_name -> api.project.v1.Readiness
 	16, // 6: api.project.v1.OverviewReview.recommendation:type_name -> api.project.v1.ReadinessRecommendation
-	5,  // 7: api.project.v1.DeliveryLine.figures:type_name -> api.project.v1.ScopeFigures
-	10, // 8: api.project.v1.ScopeFigures.measures:type_name -> api.project.v1.ProgressMeasures
-	12, // 9: api.project.v1.ScopeFigures.areas:type_name -> api.project.v1.AreaProgress
-	13, // 10: api.project.v1.ScopeFigures.priorities:type_name -> api.project.v1.PriorityProgress
-	6,  // 11: api.project.v1.ScopeFigures.requirements:type_name -> api.project.v1.OverviewRequirement
-	7,  // 12: api.project.v1.ScopeFigures.conflicts:type_name -> api.project.v1.DeliveryConflict
-	35, // 13: api.project.v1.Progress.effective_at:type_name -> google.protobuf.Timestamp
-	10, // 14: api.project.v1.Progress.overall:type_name -> api.project.v1.ProgressMeasures
-	12, // 15: api.project.v1.Progress.areas:type_name -> api.project.v1.AreaProgress
-	13, // 16: api.project.v1.Progress.priorities:type_name -> api.project.v1.PriorityProgress
-	14, // 17: api.project.v1.Progress.readiness:type_name -> api.project.v1.Readiness
-	16, // 18: api.project.v1.Progress.recommendation:type_name -> api.project.v1.ReadinessRecommendation
-	16, // 19: api.project.v1.Progress.recommendations:type_name -> api.project.v1.ReadinessRecommendation
-	17, // 20: api.project.v1.Progress.history:type_name -> api.project.v1.Measurement
-	36, // 21: api.project.v1.Progress.failures:type_name -> api.project.v1.FailureHistory
-	9,  // 22: api.project.v1.Progress.regressions:type_name -> api.project.v1.RegressionSummary
-	11, // 23: api.project.v1.ProgressMeasures.delivered:type_name -> api.project.v1.ProgressMeasure
-	11, // 24: api.project.v1.ProgressMeasures.verified:type_name -> api.project.v1.ProgressMeasure
-	11, // 25: api.project.v1.ProgressMeasures.met:type_name -> api.project.v1.ProgressMeasure
-	37, // 26: api.project.v1.ProgressMeasure.percent:type_name -> google.protobuf.DoubleValue
-	10, // 27: api.project.v1.AreaProgress.measures:type_name -> api.project.v1.ProgressMeasures
-	10, // 28: api.project.v1.PriorityProgress.measures:type_name -> api.project.v1.ProgressMeasures
-	15, // 29: api.project.v1.Readiness.reasons:type_name -> api.project.v1.ReadinessReason
-	38, // 30: api.project.v1.ReadinessRecommendation.recorded_by:type_name -> api.common.v1.UserRef
-	35, // 31: api.project.v1.ReadinessRecommendation.recorded_at:type_name -> google.protobuf.Timestamp
-	35, // 32: api.project.v1.Measurement.at:type_name -> google.protobuf.Timestamp
-	10, // 33: api.project.v1.Measurement.measures:type_name -> api.project.v1.ProgressMeasures
-	18, // 34: api.project.v1.Measurement.causes:type_name -> api.project.v1.MeasurementCause
-	19, // 35: api.project.v1.Measurement.changes:type_name -> api.project.v1.MeasureChange
-	23, // 36: api.project.v1.DeliveryPlans.current:type_name -> api.project.v1.DeliveryPlan
-	23, // 37: api.project.v1.DeliveryPlans.history:type_name -> api.project.v1.DeliveryPlan
-	24, // 38: api.project.v1.DeliveryPlan.checkpoints:type_name -> api.project.v1.PlannedCheckpoint
-	38, // 39: api.project.v1.DeliveryPlan.recorded_by:type_name -> api.common.v1.UserRef
-	35, // 40: api.project.v1.DeliveryPlan.recorded_at:type_name -> google.protobuf.Timestamp
-	24, // 41: api.project.v1.RecordDeliveryPlanRequest.checkpoints:type_name -> api.project.v1.PlannedCheckpoint
-	35, // 42: api.project.v1.Trend.from:type_name -> google.protobuf.Timestamp
-	35, // 43: api.project.v1.Trend.to:type_name -> google.protobuf.Timestamp
-	23, // 44: api.project.v1.Trend.plan:type_name -> api.project.v1.DeliveryPlan
-	28, // 45: api.project.v1.Trend.points:type_name -> api.project.v1.TrendPoint
-	29, // 46: api.project.v1.Trend.checkpoints:type_name -> api.project.v1.CheckpointResult
-	30, // 47: api.project.v1.Trend.movement:type_name -> api.project.v1.Movement
-	35, // 48: api.project.v1.TrendPoint.at:type_name -> google.protobuf.Timestamp
-	10, // 49: api.project.v1.TrendPoint.measures:type_name -> api.project.v1.ProgressMeasures
-	24, // 50: api.project.v1.CheckpointResult.planned:type_name -> api.project.v1.PlannedCheckpoint
-	10, // 51: api.project.v1.CheckpointResult.actual:type_name -> api.project.v1.ProgressMeasures
-	10, // 52: api.project.v1.Movement.start:type_name -> api.project.v1.ProgressMeasures
-	10, // 53: api.project.v1.Movement.end:type_name -> api.project.v1.ProgressMeasures
-	19, // 54: api.project.v1.Movement.changes:type_name -> api.project.v1.MeasureChange
-	31, // 55: api.project.v1.Movement.scope_changes:type_name -> api.project.v1.ScopeMovement
-	33, // 56: api.project.v1.Movement.withdrawn_evidence:type_name -> api.project.v1.CriterionEvent
-	33, // 57: api.project.v1.Movement.regressions:type_name -> api.project.v1.CriterionEvent
-	33, // 58: api.project.v1.Movement.recoveries:type_name -> api.project.v1.CriterionEvent
-	33, // 59: api.project.v1.Movement.new_failures:type_name -> api.project.v1.CriterionEvent
-	34, // 60: api.project.v1.Movement.problems:type_name -> api.project.v1.OpenProblem
-	9,  // 61: api.project.v1.Movement.summary:type_name -> api.project.v1.RegressionSummary
-	35, // 62: api.project.v1.ScopeMovement.at:type_name -> google.protobuf.Timestamp
-	32, // 63: api.project.v1.ScopeMovement.added:type_name -> api.project.v1.RequirementRef
-	32, // 64: api.project.v1.ScopeMovement.removed:type_name -> api.project.v1.RequirementRef
-	32, // 65: api.project.v1.ScopeMovement.revised:type_name -> api.project.v1.RequirementRef
-	35, // 66: api.project.v1.CriterionEvent.at:type_name -> google.protobuf.Timestamp
-	35, // 67: api.project.v1.OpenProblem.since:type_name -> google.protobuf.Timestamp
-	0,  // 68: api.project.v1.ProgressService.GetProgress:input_type -> api.project.v1.GetProgressRequest
-	1,  // 69: api.project.v1.ProgressService.GetOverview:input_type -> api.project.v1.GetOverviewRequest
-	21, // 70: api.project.v1.ProgressService.ListDeliveryPlans:input_type -> api.project.v1.ListDeliveryPlansRequest
-	25, // 71: api.project.v1.ProgressService.RecordDeliveryPlan:input_type -> api.project.v1.RecordDeliveryPlanRequest
-	26, // 72: api.project.v1.ProgressService.GetTrend:input_type -> api.project.v1.GetTrendRequest
-	20, // 73: api.project.v1.ProgressService.RecordReadinessRecommendation:input_type -> api.project.v1.RecordReadinessRecommendationRequest
-	8,  // 74: api.project.v1.ProgressService.GetProgress:output_type -> api.project.v1.Progress
-	2,  // 75: api.project.v1.ProgressService.GetOverview:output_type -> api.project.v1.ProgressOverview
-	22, // 76: api.project.v1.ProgressService.ListDeliveryPlans:output_type -> api.project.v1.DeliveryPlans
-	23, // 77: api.project.v1.ProgressService.RecordDeliveryPlan:output_type -> api.project.v1.DeliveryPlan
-	27, // 78: api.project.v1.ProgressService.GetTrend:output_type -> api.project.v1.Trend
-	16, // 79: api.project.v1.ProgressService.RecordReadinessRecommendation:output_type -> api.project.v1.ReadinessRecommendation
-	74, // [74:80] is the sub-list for method output_type
-	68, // [68:74] is the sub-list for method input_type
-	68, // [68:68] is the sub-list for extension type_name
-	68, // [68:68] is the sub-list for extension extendee
-	0,  // [0:68] is the sub-list for field type_name
+	35, // 7: api.project.v1.OverviewReview.completed_at:type_name -> google.protobuf.Timestamp
+	5,  // 8: api.project.v1.DeliveryLine.figures:type_name -> api.project.v1.ScopeFigures
+	10, // 9: api.project.v1.ScopeFigures.measures:type_name -> api.project.v1.ProgressMeasures
+	12, // 10: api.project.v1.ScopeFigures.areas:type_name -> api.project.v1.AreaProgress
+	13, // 11: api.project.v1.ScopeFigures.priorities:type_name -> api.project.v1.PriorityProgress
+	6,  // 12: api.project.v1.ScopeFigures.requirements:type_name -> api.project.v1.OverviewRequirement
+	7,  // 13: api.project.v1.ScopeFigures.conflicts:type_name -> api.project.v1.DeliveryConflict
+	35, // 14: api.project.v1.Progress.effective_at:type_name -> google.protobuf.Timestamp
+	10, // 15: api.project.v1.Progress.overall:type_name -> api.project.v1.ProgressMeasures
+	12, // 16: api.project.v1.Progress.areas:type_name -> api.project.v1.AreaProgress
+	13, // 17: api.project.v1.Progress.priorities:type_name -> api.project.v1.PriorityProgress
+	14, // 18: api.project.v1.Progress.readiness:type_name -> api.project.v1.Readiness
+	16, // 19: api.project.v1.Progress.recommendation:type_name -> api.project.v1.ReadinessRecommendation
+	16, // 20: api.project.v1.Progress.recommendations:type_name -> api.project.v1.ReadinessRecommendation
+	17, // 21: api.project.v1.Progress.history:type_name -> api.project.v1.Measurement
+	36, // 22: api.project.v1.Progress.failures:type_name -> api.project.v1.FailureHistory
+	9,  // 23: api.project.v1.Progress.regressions:type_name -> api.project.v1.RegressionSummary
+	11, // 24: api.project.v1.ProgressMeasures.delivered:type_name -> api.project.v1.ProgressMeasure
+	11, // 25: api.project.v1.ProgressMeasures.verified:type_name -> api.project.v1.ProgressMeasure
+	11, // 26: api.project.v1.ProgressMeasures.met:type_name -> api.project.v1.ProgressMeasure
+	37, // 27: api.project.v1.ProgressMeasure.percent:type_name -> google.protobuf.DoubleValue
+	10, // 28: api.project.v1.AreaProgress.measures:type_name -> api.project.v1.ProgressMeasures
+	10, // 29: api.project.v1.PriorityProgress.measures:type_name -> api.project.v1.ProgressMeasures
+	15, // 30: api.project.v1.Readiness.reasons:type_name -> api.project.v1.ReadinessReason
+	38, // 31: api.project.v1.ReadinessRecommendation.recorded_by:type_name -> api.common.v1.UserRef
+	35, // 32: api.project.v1.ReadinessRecommendation.recorded_at:type_name -> google.protobuf.Timestamp
+	35, // 33: api.project.v1.Measurement.at:type_name -> google.protobuf.Timestamp
+	10, // 34: api.project.v1.Measurement.measures:type_name -> api.project.v1.ProgressMeasures
+	18, // 35: api.project.v1.Measurement.causes:type_name -> api.project.v1.MeasurementCause
+	19, // 36: api.project.v1.Measurement.changes:type_name -> api.project.v1.MeasureChange
+	23, // 37: api.project.v1.DeliveryPlans.current:type_name -> api.project.v1.DeliveryPlan
+	23, // 38: api.project.v1.DeliveryPlans.history:type_name -> api.project.v1.DeliveryPlan
+	24, // 39: api.project.v1.DeliveryPlan.checkpoints:type_name -> api.project.v1.PlannedCheckpoint
+	38, // 40: api.project.v1.DeliveryPlan.recorded_by:type_name -> api.common.v1.UserRef
+	35, // 41: api.project.v1.DeliveryPlan.recorded_at:type_name -> google.protobuf.Timestamp
+	24, // 42: api.project.v1.RecordDeliveryPlanRequest.checkpoints:type_name -> api.project.v1.PlannedCheckpoint
+	35, // 43: api.project.v1.Trend.from:type_name -> google.protobuf.Timestamp
+	35, // 44: api.project.v1.Trend.to:type_name -> google.protobuf.Timestamp
+	23, // 45: api.project.v1.Trend.plan:type_name -> api.project.v1.DeliveryPlan
+	28, // 46: api.project.v1.Trend.points:type_name -> api.project.v1.TrendPoint
+	29, // 47: api.project.v1.Trend.checkpoints:type_name -> api.project.v1.CheckpointResult
+	30, // 48: api.project.v1.Trend.movement:type_name -> api.project.v1.Movement
+	35, // 49: api.project.v1.TrendPoint.at:type_name -> google.protobuf.Timestamp
+	10, // 50: api.project.v1.TrendPoint.measures:type_name -> api.project.v1.ProgressMeasures
+	24, // 51: api.project.v1.CheckpointResult.planned:type_name -> api.project.v1.PlannedCheckpoint
+	10, // 52: api.project.v1.CheckpointResult.actual:type_name -> api.project.v1.ProgressMeasures
+	10, // 53: api.project.v1.Movement.start:type_name -> api.project.v1.ProgressMeasures
+	10, // 54: api.project.v1.Movement.end:type_name -> api.project.v1.ProgressMeasures
+	19, // 55: api.project.v1.Movement.changes:type_name -> api.project.v1.MeasureChange
+	31, // 56: api.project.v1.Movement.scope_changes:type_name -> api.project.v1.ScopeMovement
+	33, // 57: api.project.v1.Movement.withdrawn_evidence:type_name -> api.project.v1.CriterionEvent
+	33, // 58: api.project.v1.Movement.regressions:type_name -> api.project.v1.CriterionEvent
+	33, // 59: api.project.v1.Movement.recoveries:type_name -> api.project.v1.CriterionEvent
+	33, // 60: api.project.v1.Movement.new_failures:type_name -> api.project.v1.CriterionEvent
+	34, // 61: api.project.v1.Movement.problems:type_name -> api.project.v1.OpenProblem
+	9,  // 62: api.project.v1.Movement.summary:type_name -> api.project.v1.RegressionSummary
+	35, // 63: api.project.v1.ScopeMovement.at:type_name -> google.protobuf.Timestamp
+	32, // 64: api.project.v1.ScopeMovement.added:type_name -> api.project.v1.RequirementRef
+	32, // 65: api.project.v1.ScopeMovement.removed:type_name -> api.project.v1.RequirementRef
+	32, // 66: api.project.v1.ScopeMovement.revised:type_name -> api.project.v1.RequirementRef
+	35, // 67: api.project.v1.CriterionEvent.at:type_name -> google.protobuf.Timestamp
+	35, // 68: api.project.v1.OpenProblem.since:type_name -> google.protobuf.Timestamp
+	0,  // 69: api.project.v1.ProgressService.GetProgress:input_type -> api.project.v1.GetProgressRequest
+	1,  // 70: api.project.v1.ProgressService.GetOverview:input_type -> api.project.v1.GetOverviewRequest
+	21, // 71: api.project.v1.ProgressService.ListDeliveryPlans:input_type -> api.project.v1.ListDeliveryPlansRequest
+	25, // 72: api.project.v1.ProgressService.RecordDeliveryPlan:input_type -> api.project.v1.RecordDeliveryPlanRequest
+	26, // 73: api.project.v1.ProgressService.GetTrend:input_type -> api.project.v1.GetTrendRequest
+	20, // 74: api.project.v1.ProgressService.RecordReadinessRecommendation:input_type -> api.project.v1.RecordReadinessRecommendationRequest
+	8,  // 75: api.project.v1.ProgressService.GetProgress:output_type -> api.project.v1.Progress
+	2,  // 76: api.project.v1.ProgressService.GetOverview:output_type -> api.project.v1.ProgressOverview
+	22, // 77: api.project.v1.ProgressService.ListDeliveryPlans:output_type -> api.project.v1.DeliveryPlans
+	23, // 78: api.project.v1.ProgressService.RecordDeliveryPlan:output_type -> api.project.v1.DeliveryPlan
+	27, // 79: api.project.v1.ProgressService.GetTrend:output_type -> api.project.v1.Trend
+	16, // 80: api.project.v1.ProgressService.RecordReadinessRecommendation:output_type -> api.project.v1.ReadinessRecommendation
+	75, // [75:81] is the sub-list for method output_type
+	69, // [69:75] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_progress_proto_init() }

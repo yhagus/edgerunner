@@ -32,7 +32,7 @@ type ProgressServiceHTTPServer interface {
 	// the highest Delivery Order that has it in scope. An unknown review_ids is
 	// VALIDATION_FAILED. None of the figures is the completion of the Project.
 	// With at, the reviews, results, advice and decisions are those of that
-	// time.
+	// time, and a review created later is left out.
 	GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error)
 	// GetProgress GetProgress returns the position now, or at an earlier time.
 	GetProgress(context.Context, *GetProgressRequest) (*Progress, error)
@@ -209,7 +209,7 @@ type ProgressServiceHTTPClient interface {
 	// the highest Delivery Order that has it in scope. An unknown review_ids is
 	// VALIDATION_FAILED. None of the figures is the completion of the Project.
 	// With at, the reviews, results, advice and decisions are those of that
-	// time.
+	// time, and a review created later is left out.
 	GetOverview(ctx context.Context, req *GetOverviewRequest, opts ...http.CallOption) (rsp *ProgressOverview, err error)
 	// GetProgress GetProgress returns the position now, or at an earlier time.
 	GetProgress(ctx context.Context, req *GetProgressRequest, opts ...http.CallOption) (rsp *Progress, err error)
@@ -251,7 +251,7 @@ func NewProgressServiceHTTPClient(client *http.Client) ProgressServiceHTTPClient
 // the highest Delivery Order that has it in scope. An unknown review_ids is
 // VALIDATION_FAILED. None of the figures is the completion of the Project.
 // With at, the reviews, results, advice and decisions are those of that
-// time.
+// time, and a review created later is left out.
 func (c *ProgressServiceHTTPClientImpl) GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...http.CallOption) (*ProgressOverview, error) {
 	var out ProgressOverview
 	pattern := "/api/v1/projects/{project_id}/acceptance-overview"

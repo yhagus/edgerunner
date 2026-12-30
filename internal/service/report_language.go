@@ -53,6 +53,12 @@ func localizeReport(out *v1.AcceptanceReport, r biz.AcceptanceReport, language b
 	out.Language = string(language)
 	out.Publication = &v1.ReportPublication{}
 	texts := map[string]string{}
+	// ownTitle is the default title in the language viewed, when the draft has
+	// the default one.
+	var ownTitle string
+	if biz.IsDefaultReportTitle(r.Title, out.Content.GetReviewName(), r.Type) {
+		ownTitle = biz.DefaultReportTitle(out.Content.GetReviewName(), r.Type, language)
+	}
 	localize := func(source string) string {
 		text, seen := texts[source]
 		if seen {
@@ -61,7 +67,13 @@ func localizeReport(out *v1.AcceptanceReport, r biz.AcceptanceReport, language b
 		entry := &v1.ReportTranslation{Id: biz.TranslationID(source), Source: source}
 		text = source
 		if t, ok := r.Translation(language, source); !ok {
-			out.Publication.Untranslated++
+			switch {
+			case source == r.Title && ownTitle != "":
+				text = ownTitle
+			// The records are kept in English.
+			case language != biz.ReportEnglish:
+				out.Publication.Untranslated++
+			}
 		} else {
 			text, entry.Text, entry.Origin, entry.ReviewRequired = t.Text, t.Text, string(t.Origin), t.ReviewRequired()
 			if !t.ReviewedAt.IsZero() {

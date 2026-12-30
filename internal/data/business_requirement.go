@@ -25,6 +25,8 @@ type businessRequirement struct {
 	Reference, Title, Description string
 	Priority                      biz.BusinessPriority
 	Criteria                      []acceptanceCriterion `gorm:"serializer:json"`
+	Source                        string
+	Basis                         biz.SuggestionBasis
 	CreatedAt, UpdatedAt          time.Time
 	Version                       int
 }
@@ -40,7 +42,7 @@ type acceptanceCriterion struct {
 func newBusinessRequirement(r biz.BusinessRequirement) businessRequirement {
 	row := businessRequirement{ID: r.ID, ProjectID: r.ProjectID, BusinessAreaID: r.Area.ID, Reference: r.Reference, Title: r.Title,
 		Description: r.Description, Priority: r.Priority, Criteria: make([]acceptanceCriterion, len(r.Criteria)),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Version: r.Version}
+		Source: r.Source, Basis: r.Basis, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Version: r.Version}
 	for i, c := range r.Criteria {
 		row.Criteria[i] = acceptanceCriterion(c)
 	}
@@ -59,7 +61,7 @@ func (read businessRequirementInArea) entity() biz.BusinessRequirement {
 	r := biz.BusinessRequirement{ID: row.ID, ProjectID: row.ProjectID,
 		Area:      biz.BusinessArea{ID: row.BusinessAreaID, ProjectID: row.ProjectID, Name: read.AreaName},
 		Reference: row.Reference, Title: row.Title, Description: row.Description, Priority: row.Priority,
-		Criteria: make([]biz.AcceptanceCriterion, len(row.Criteria)), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
+		Criteria: make([]biz.AcceptanceCriterion, len(row.Criteria)), Source: row.Source, Basis: row.Basis, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
 	for i, c := range row.Criteria {
 		r.Criteria[i] = biz.AcceptanceCriterion(c)
 	}

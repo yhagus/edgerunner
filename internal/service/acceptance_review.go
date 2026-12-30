@@ -122,7 +122,8 @@ func acceptanceAgreementView(a biz.AcceptanceAgreement) *v1.AcceptanceAgreement 
 
 func scopeRequirementView(q biz.ScopeRequirement) *v1.ScopeRequirement {
 	out := &v1.ScopeRequirement{RequirementId: q.RequirementID, BusinessAreaId: q.AreaID, BusinessAreaName: q.AreaName,
-		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: string(q.Priority)}
+		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: string(q.Priority),
+		Source: q.Source, Basis: string(q.Basis)}
 	for _, c := range q.Criteria {
 		out.Criteria = append(out.Criteria, &v1.AcceptanceCriterion{Id: c.ID, Text: c.Text, Mandatory: c.Mandatory,
 			WordingRevision: int32(c.WordingRevision)})

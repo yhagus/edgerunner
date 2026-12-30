@@ -364,7 +364,7 @@ func (uc AcceptanceImportUsecase) selectRequirements(ctx context.Context, i *Acc
 		if err != nil {
 			return err
 		}
-		r := BusinessRequirement{ID: id.String(), ProjectID: i.ProjectID, Reference: singleLine(in.Reference), CreatedAt: now, UpdatedAt: now, Version: 1}
+		r := BusinessRequirement{ID: id.String(), ProjectID: i.ProjectID, Reference: singleLine(in.Reference), Source: s.Source, Basis: s.Basis, CreatedAt: now, UpdatedAt: now, Version: 1}
 		if utf8.RuneCountInString(r.Reference) > maxRequirementReference {
 			return invalidImport(field+".reference", fmt.Sprintf("Must have at most %d characters", maxRequirementReference))
 		}

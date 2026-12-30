@@ -62,6 +62,8 @@ type scopeRequirement struct {
 	Description   string                `json:"description"`
 	Priority      biz.BusinessPriority  `json:"priority"`
 	Criteria      []acceptanceCriterion `json:"criteria"`
+	Source        string                `json:"source,omitempty"`
+	Basis         biz.SuggestionBasis   `json:"basis,omitempty"`
 }
 
 type scopeExclusion struct {
@@ -76,7 +78,8 @@ func newScopeRequirement(q biz.ScopeRequirement) scopeRequirement {
 		criteria[i] = acceptanceCriterion(c)
 	}
 	return scopeRequirement{RequirementID: q.RequirementID, AreaID: q.AreaID, AreaName: q.AreaName,
-		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria}
+		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria,
+		Source: q.Source, Basis: q.Basis}
 }
 
 func (q scopeRequirement) entity() biz.ScopeRequirement {
@@ -85,7 +88,8 @@ func (q scopeRequirement) entity() biz.ScopeRequirement {
 		criteria[i] = biz.AcceptanceCriterion(c)
 	}
 	return biz.ScopeRequirement{RequirementID: q.RequirementID, AreaID: q.AreaID, AreaName: q.AreaName,
-		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria}
+		Reference: q.Reference, Title: q.Title, Description: q.Description, Priority: q.Priority, Criteria: criteria,
+		Source: q.Source, Basis: q.Basis}
 }
 
 func newAcceptanceScope(s biz.AcceptanceScope) acceptanceScope {

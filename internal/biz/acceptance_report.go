@@ -1,8 +1,10 @@
 package biz
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -101,21 +103,46 @@ type ReportContent struct {
 	Recommendation *ReadinessRecommendation
 	Problems       []OpenProblem
 	Regressions    RegressionSummary
+	// Stability names the requirements of Regressions.
+	Stability ReportStability
 	// Decision is empty while nothing is assigned or decided.
 	Decision    DecisionOutcome
 	Decisions   []AcceptanceDecision
 	Commitments []AcceptanceCommitment
-	Position    ReportPosition
+	// Superseded has, by the ID of a decision in Decisions, the one that a
+	// Follow-up Review superseded it with.
+	Superseded map[string]Supersession
+	Position   ReportPosition
 	// Changes is nil without a previous report.
 	Changes *ReportChanges
+}
+
+// ReportStability is a RegressionSummary by requirement instead of by ID.
+type ReportStability struct {
+	Outstanding, Restored, Recurring, AffectedEssential []ScopeRequirement
+}
+
+// Supersession is a later decision on a Follow-up Review.
+type Supersession struct {
+	ReviewName string
+	Decision   AcceptanceDecision
 }
 
 // ReportPosition is where the requirements of a report stand by the latest
 // delivery of each, which can differ from what was accepted.
 type ReportPosition struct {
 	ReviewNames []string
-	Measures    Measures
-	Readiness   Readiness
+	// Measures and Readiness are nil while there are Conflicts.
+	Measures  *Measures
+	Readiness *Readiness
+	Conflicts []ReportConflict
+}
+
+// ReportConflict is a requirement that parallel reviews of the latest Delivery
+// Order both have, so that neither position applies.
+type ReportConflict struct {
+	RequirementID, Reference, Title string
+	ReviewNames                     []string
 }
 
 // ReportChanges is what moved since the previous report.
@@ -144,9 +171,10 @@ type AcceptanceReportRepo interface {
 	// review, without their Snapshot, the latest EffectiveAt first, with the
 	// number of all.
 	AcceptanceReports(ctx context.Context, projectID, reviewID string, offset, limit int) ([]AcceptanceReport, int, error)
-	// PrecedingReport returns the report of a review with the latest
-	// EffectiveAt before before, or NotFound.
-	PrecedingReport(ctx context.Context, projectID, reviewID string, before time.Time) (AcceptanceReport, error)
+	// PrecedingReport returns the report behind the latest issued edition of a
+	// review, or else its draft of kind with the latest EffectiveAt, both with
+	// an EffectiveAt before before; or NotFound.
+	PrecedingReport(ctx context.Context, projectID, reviewID string, kind ReportType, before time.Time) (AcceptanceReport, error)
 	// UpdateAcceptanceReport stores the title, template, commentary, evidence
 	// selection, media, language and translations of r as the version after r.Version. ok is false, and nothing
 	// stored, when that is not the current one.
@@ -188,8 +216,8 @@ type PrepareReport struct {
 	Template ReportTemplate
 	// At is an RFC 3339 time; empty for now.
 	At string
-	// SinceID names the report to count changes from; empty for the latest
-	// with an earlier effective date.
+	// SinceID names the report to count changes from; empty for the preceding
+	// one.
 	SinceID string
 	// Title is empty for one made from the review's name.
 	Title string
@@ -260,7 +288,6 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 	if r.Language == "" {
 		r.Language = ReportEnglish
 	}
-	kind := reportKinds[r.Language][r.Type]
 	if r.Template == "" {
 		r.Template = ExecutiveSummary
 		if r.Type == AcceptanceAccount {
@@ -268,7 +295,7 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 		}
 	}
 	if r.Title == "" {
-		r.Title = review.Name + " — " + kind
+		r.Title = DefaultReportTitle(review.Name, r.Type, r.Language)
 	}
 	for _, e := range evidence {
 		r.CandidateIDs = append(r.CandidateIDs, e.ID)
@@ -282,6 +309,22 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 	return r, nil
 }
 
+// DefaultReportTitle is the title of a draft that was given none.
+func DefaultReportTitle(reviewName string, kind ReportType, language ReportLanguage) string {
+	return reviewName + " — " + reportKinds[language][kind]
+}
+
+// IsDefaultReportTitle reports whether title is the DefaultReportTitle in any
+// language, so that it can be shown in the language viewed.
+func IsDefaultReportTitle(title, reviewName string, kind ReportType) bool {
+	for language := range reportKinds {
+		if title == DefaultReportTitle(reviewName, kind, language) {
+			return true
+		}
+	}
+	return false
+}
+
 // reportKinds name the report types in the default title.
 var reportKinds = map[ReportLanguage]map[ReportType]string{
 	ReportEnglish:    {ProgressReport: "Progress Report", AcceptanceAccount: "Acceptance Report"},
@@ -292,7 +335,7 @@ var reportKinds = map[ReportLanguage]map[ReportType]string{
 // nil.
 func (uc ReportUsecase) previous(ctx context.Context, in PrepareReport, at time.Time) (*AcceptanceReport, error) {
 	if in.SinceID == "" {
-		r, err := uc.Repo.PrecedingReport(ctx, in.ProjectID, in.ReviewID, at)
+		r, err := uc.Repo.PrecedingReport(ctx, in.ProjectID, in.ReviewID, in.Type, at)
 		if errors.Is(err, NotFound) {
 			return nil, nil
 		}
@@ -337,10 +380,17 @@ func (uc ReportUsecase) content(ctx context.Context, review AcceptanceReview, at
 	if n := len(progress.Recommendations); n > 0 {
 		c.Recommendation = &progress.Recommendations[n-1]
 	}
+	related, err := uc.related(ctx, review)
+	if err != nil {
+		return c, nil, err
+	}
 	if err := uc.decisions(ctx, &c, review, position.agreement); err != nil {
 		return c, nil, err
 	}
-	if c.Position, err = uc.position(ctx, review, position.requirements, at); err != nil {
+	if err := uc.supersessions(ctx, &c, review.ProjectID, related.followUps); err != nil {
+		return c, nil, err
+	}
+	if c.Position, err = uc.position(ctx, review, position.requirements, related.later, at); err != nil {
 		return c, nil, err
 	}
 	if previous != nil {
@@ -350,7 +400,10 @@ func (uc ReportUsecase) content(ctx context.Context, review AcceptanceReview, at
 			return c, nil, err
 		}
 		c.Changes = &ReportChanges{Since: previous.EffectiveAt, Movement: trend.Movement}
+		// Restored counts from the preceding report.
+		c.Regressions.Restored = trend.Movement.Summary.Restored
 	}
+	c.Stability = stabilityOf(c.Regressions, position.requirements)
 	return c, reportEvidence(position.requirements, records.attempts), nil
 }
 
@@ -383,13 +436,40 @@ func (uc ReportUsecase) decisions(ctx context.Context, c *ReportContent, review 
 	return nil
 }
 
-// position takes each requirement of scope from the latest delivery that has
-// it: review itself, a later one of its sequence, or a Follow-up Review.
-func (uc ReportUsecase) position(ctx context.Context, review AcceptanceReview, scope []RequirementAssessment, at time.Time) (ReportPosition, error) {
-	summaries, _, err := uc.Progress.Reviews.AcceptanceReviews(ctx, review.ProjectID, 0, 1<<31-1)
-	if err != nil {
-		return ReportPosition{}, err
+// stabilityOf names the requirements of s, all of which are in scope.
+func stabilityOf(s RegressionSummary, scope []RequirementAssessment) ReportStability {
+	named := func(ids []string) []ScopeRequirement {
+		var out []ScopeRequirement
+		for _, q := range scope {
+			if slices.Contains(ids, q.RequirementID) {
+				out = append(out, q.ScopeRequirement)
+			}
+		}
+		return out
 	}
+	return ReportStability{Outstanding: named(s.Outstanding), Restored: named(s.Restored),
+		Recurring: named(s.Recurring), AffectedEssential: named(s.AffectedEssential)}
+}
+
+// relatedReviews are those that come after a review.
+type relatedReviews struct {
+	// followUps follow up on it, directly or through another one.
+	followUps []AcceptanceReviewSummary
+	// later are followUps and the higher orders of its sequence, by order.
+	later []AcceptanceReviewSummary
+}
+
+func (uc ReportUsecase) related(ctx context.Context, review AcceptanceReview) (relatedReviews, error) {
+	summaries, _, err := uc.Progress.Reviews.AcceptanceReviews(ctx, review.ProjectID, 0, math.MaxInt32)
+	if err != nil {
+		return relatedReviews{}, err
+	}
+	return relatedTo(summaries, review), nil
+}
+
+// relatedTo picks out of the summaries of a Project those that come after
+// review.
+func relatedTo(summaries []AcceptanceReviewSummary, review AcceptanceReview) relatedReviews {
 	followUps := map[string]bool{review.ID: true}
 	for found := true; found; {
 		found = false
@@ -399,39 +479,88 @@ func (uc ReportUsecase) position(ctx context.Context, review AcceptanceReview, s
 			}
 		}
 	}
-	later := slices.DeleteFunc(summaries, func(s AcceptanceReviewSummary) bool {
+	slices.SortStableFunc(summaries, func(a, b AcceptanceReviewSummary) int { return cmp.Compare(a.Order, b.Order) })
+	var related relatedReviews
+	for _, s := range summaries {
 		sameLine := strings.EqualFold(s.Sequence, review.Sequence) && s.Order > review.Order
-		return s.ID == review.ID || !sameLine && !followUps[s.ID]
-	})
-	slices.SortStableFunc(later, func(a, b AcceptanceReviewSummary) int {
-		if a.Order != b.Order {
-			return a.Order - b.Order
+		switch {
+		case s.ID == review.ID:
+		case followUps[s.ID]:
+			related.followUps = append(related.followUps, s)
+			related.later = append(related.later, s)
+		case sameLine:
+			related.later = append(related.later, s)
 		}
-		return a.ConfirmedAt.Compare(b.ConfirmedAt)
-	})
-
-	latest := slices.Clone(scope)
-	names := make([]string, len(latest))
-	for i := range names {
-		names[i] = review.Name
 	}
-	for _, s := range later {
+	return related
+}
+
+// supersessions marks the decisions and commitments of c that a decision on one
+// of followUps had superseded by its effective date.
+func (uc ReportUsecase) supersessions(ctx context.Context, c *ReportContent, projectID string, followUps []AcceptanceReviewSummary) error {
+	latest := map[string]Supersession{}
+	for _, s := range followUps {
+		decisions, err := uc.Decisions.Repo.AcceptanceDecisions(ctx, projectID, s.ID)
+		if err != nil {
+			return err
+		}
+		for _, d := range decisions {
+			// IDs are in the order of the decisions.
+			if d.SupersedesPriorID != "" && !d.RecordedAt.After(c.EffectiveAt) && d.ID > latest[d.SupersedesPriorID].Decision.ID {
+				latest[d.SupersedesPriorID] = Supersession{ReviewName: s.Name, Decision: d}
+			}
+		}
+	}
+	c.Superseded = latest
+	for i, commitment := range c.Commitments {
+		c.Commitments[i].SupersededByID = latest[commitment.DecisionID].Decision.ID
+	}
+	return nil
+}
+
+// position takes each requirement of scope from the latest delivery that has
+// it: review itself, or the highest order of later. As in the Overview,
+// parallel reviews of that order are a conflict.
+func (uc ReportUsecase) position(ctx context.Context, review AcceptanceReview, scope []RequirementAssessment,
+	later []AcceptanceReviewSummary, at time.Time) (ReportPosition, error) {
+	line := make([]OverviewReview, len(later))
+	names := map[string]string{}
+	for i, s := range later {
 		agreements, records, err := uc.Progress.records(ctx, review.ProjectID, s.ID)
 		if err != nil {
 			return ReportPosition{}, err
 		}
 		_, position := replay(agreements, records, at)
-		for _, q := range position.requirements {
-			if i := slices.IndexFunc(latest, func(l RequirementAssessment) bool { return l.RequirementID == q.RequirementID }); i >= 0 {
-				latest[i], names[i] = q, s.Name
+		line[i] = OverviewReview{ID: s.ID, Delivery: s.Delivery, Requirements: position.requirements}
+		names[s.ID] = s.Name
+	}
+	applicable := applicableDeliveries(line, nil)
+
+	var p ReportPosition
+	latest := slices.Clone(scope)
+	for i, q := range latest {
+		candidates := applicable[q.RequirementID]
+		from := []string{review.Name}
+		if len(candidates) > 0 {
+			from = make([]string, len(candidates))
+			for j, candidate := range candidates {
+				from[j] = names[candidate.ReviewID]
+			}
+			latest[i] = candidates[0].RequirementAssessment
+		}
+		if len(candidates) > 1 {
+			p.Conflicts = append(p.Conflicts, ReportConflict{RequirementID: q.RequirementID, Reference: q.Reference,
+				Title: q.Title, ReviewNames: from})
+		}
+		for _, name := range from {
+			if !slices.Contains(p.ReviewNames, name) {
+				p.ReviewNames = append(p.ReviewNames, name)
 			}
 		}
 	}
-	p := ReportPosition{Measures: MeasureProgress(latest), Readiness: assessReadiness(latest)}
-	for _, name := range names {
-		if !slices.Contains(p.ReviewNames, name) {
-			p.ReviewNames = append(p.ReviewNames, name)
-		}
+	if len(p.Conflicts) == 0 {
+		measures, readiness := MeasureProgress(latest), assessReadiness(latest)
+		p.Measures, p.Readiness = &measures, &readiness
 	}
 	return p, nil
 }

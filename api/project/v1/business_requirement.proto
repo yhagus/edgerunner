@@ -91,6 +91,10 @@ message BusinessRequirement {
   repeated AcceptanceCriterion criteria = 9;
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp updated_at = 11;
+  // Where an imported requirement comes from; empty for one written by hand.
+  string source = 12;
+  // documented or inferred; empty for one written by hand.
+  string basis = 13;
 }
 
 message ListBusinessAreasRequest {

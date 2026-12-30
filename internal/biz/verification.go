@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -395,20 +396,21 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 	for i, q := range r.Scope.Requirements {
 		requirementIDs[i] = q.RequirementID
 	}
-	confirmed, err := uc.Repo.ConfirmedAttempts(ctx, projectID, requirementIDs)
+	confirmed, err := uc.priorAttempts(ctx, r, requirementIDs)
 	if err != nil {
 		return Verification{}, err
 	}
 	markStale(v.Attempts, r.Scope.Requirements, v.Reverifications)
 	v.Requirements = assessScope(r.Scope.Requirements,
 		verificationRecords{deliveryUpdates: v.DeliveryUpdates, attempts: v.Attempts, reverifications: v.Reverifications})
+	replaced := replacedByCorrection(confirmed)
 	for _, q := range r.Scope.Requirements {
 		for _, c := range q.Criteria {
 			for _, a := range confirmed {
 				counts := a.ReviewID == r.ID && a.WordingRevision == c.WordingRevision
 				if a.RequirementID == q.RequirementID && a.CriterionID == c.ID && !counts {
 					v.PriorEvidence = append(v.PriorEvidence, PriorEvidence{Attempt: a.VerificationAttempt, ReviewName: a.ReviewName,
-						Reusable: a.Result == ResultMet && a.CriterionText == c.Text})
+						Reusable: a.proves(c) && !replaced[a.ID]})
 				}
 			}
 		}
@@ -434,6 +436,41 @@ func (uc VerificationUsecase) failures(ctx context.Context, r AcceptanceReview, 
 	}
 	current := DeliveryRecord{ReviewID: r.ID, ReviewName: r.Name, Order: r.Order, Agreements: agreements, Attempts: v.Attempts}
 	return traceFailures(v.Requirements, append(earlier, current)), nil
+}
+
+// priorAttempts are the confirmed ones on requirementIDs of review and of the
+// deliveries that are not later than it.
+func (uc VerificationUsecase) priorAttempts(ctx context.Context, review AcceptanceReview, requirementIDs []string) ([]ConfirmedAttempt, error) {
+	confirmed, err := uc.Repo.ConfirmedAttempts(ctx, review.ProjectID, requirementIDs)
+	if err != nil {
+		return nil, err
+	}
+	summaries, _, err := uc.Reviews.AcceptanceReviews(ctx, review.ProjectID, 0, math.MaxInt32)
+	if err != nil {
+		return nil, err
+	}
+	later := map[string]bool{}
+	for _, s := range relatedTo(summaries, review).later {
+		later[s.ID] = true
+	}
+	return slices.DeleteFunc(confirmed, func(a ConfirmedAttempt) bool { return later[a.ReviewID] }), nil
+}
+
+// proves reports whether a is a success for the text of c.
+func (a ConfirmedAttempt) proves(c AcceptanceCriterion) bool {
+	return a.Result == ResultMet && a.CriterionText == c.Text
+}
+
+// replacedByCorrection has the IDs of the attempts that a confirmed correction
+// replaces.
+func replacedByCorrection(confirmed []ConfirmedAttempt) map[string]bool {
+	replaced := map[string]bool{}
+	for _, a := range confirmed {
+		if a.CorrectsID != "" {
+			replaced[a.CorrectsID] = true
+		}
+	}
+	return replaced
 }
 
 // deliveryStatus is that of the latest update of a requirement.
@@ -560,12 +597,17 @@ func (uc VerificationUsecase) Reconfirm(ctx context.Context, a VerificationAttem
 	if a.Observation, err = verificationText("observation", a.Observation, maxObservation); err != nil {
 		return VerificationAttempt{}, err
 	}
-	confirmed, err := uc.Repo.ConfirmedAttempts(ctx, a.ProjectID, []string{a.RequirementID})
+	r, err := uc.Reviews.AcceptanceReview(ctx, a.ProjectID, a.ReviewID)
 	if err != nil {
 		return VerificationAttempt{}, err
 	}
+	confirmed, err := uc.priorAttempts(ctx, r, []string{a.RequirementID})
+	if err != nil {
+		return VerificationAttempt{}, err
+	}
+	replaced := replacedByCorrection(confirmed)
 	reusable := slices.ContainsFunc(confirmed, func(o ConfirmedAttempt) bool {
-		return o.ID == a.SourceID && o.CriterionID == a.CriterionID && o.Result == ResultMet && o.CriterionText == criterion.Text &&
+		return o.ID == a.SourceID && o.CriterionID == a.CriterionID && o.proves(criterion) && !replaced[o.ID] &&
 			(o.ReviewID != a.ReviewID || o.WordingRevision != criterion.WordingRevision)
 	})
 	if !reusable {

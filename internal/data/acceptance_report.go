@@ -83,10 +83,19 @@ func (s *Store) AcceptanceReport(ctx context.Context, projectID, id string) (biz
 }
 
 // PrecedingReport implements biz.AcceptanceReportRepo.
-func (s *Store) PrecedingReport(ctx context.Context, projectID, reviewID string, before time.Time) (biz.AcceptanceReport, error) {
-	return takeReport(s.db.WithContext(ctx).
-		Where("project_id = ? AND review_id = ? AND effective_at < ?", projectID, reviewID, before).
-		Order("effective_at DESC, id DESC"))
+func (s *Store) PrecedingReport(ctx context.Context, projectID, reviewID string, kind biz.ReportType, before time.Time) (biz.AcceptanceReport, error) {
+	earlier := func() *gorm.DB {
+		return s.db.WithContext(ctx).
+			Where("acceptance_reports.project_id = ? AND acceptance_reports.review_id = ?", projectID, reviewID).
+			Where("acceptance_reports.effective_at < ?", before)
+	}
+	issued, err := takeReport(earlier().
+		Joins("JOIN acceptance_report_editions e ON e.report_id = acceptance_reports.id").
+		Order("e.issued_at DESC, e.id DESC"))
+	if !errors.Is(err, biz.NotFound) {
+		return issued, err
+	}
+	return takeReport(earlier().Where("type = ?", kind).Order("effective_at DESC, id DESC"))
 }
 
 func takeReport(query *gorm.DB) (biz.AcceptanceReport, error) {

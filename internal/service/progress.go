@@ -68,6 +68,9 @@ func (s *ProgressService) GetOverview(ctx context.Context, in *v1.GetOverviewReq
 		item := &v1.OverviewReview{Id: r.ID, Name: r.Name, ReleaseVersion: r.ReleaseVersion, Phase: r.Phase,
 			DeliverySequence: r.Sequence, DeliveryOrder: int32(r.Order), Status: status, AgreementRevision: int32(r.Revision),
 			Measures: measuresView(r.Measures), Readiness: readinessView(r.Readiness), DecisionStatus: string(r.DecisionStatus)}
+		if !r.CompletedAt.IsZero() {
+			item.CompletedAt = timestamppb.New(r.CompletedAt)
+		}
 		if r.Recommendation != nil {
 			item.Recommendation = recommendationView(*r.Recommendation)
 		}

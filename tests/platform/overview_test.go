@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"edgerunner/internal/biz"
 	"edgerunner/tests/support"
@@ -43,6 +44,7 @@ type overview struct {
 		Measures                                                                  measures
 		Readiness                                                                 struct{ Status string }
 		Recommendation                                                            *recommendation
+		CompletedAt                                                               *string
 	}
 	Lines []struct {
 		DeliverySequence string
@@ -162,6 +164,18 @@ func TestOverviewNeverResolvesParallelDeliveriesByItself(t *testing.T) {
 		!slices.Equal(got.Combined.Conflicts[0].ReviewIDs, []string{shop.review.ID, till.review.ID}) {
 		t.Errorf("overlap = %+v", got.Combined)
 	}
+	// The requirements listed are those that the lines count.
+	var listed []string
+	for _, q := range got.Combined.Requirements {
+		listed = append(listed, q.ReviewID)
+	}
+	counted := 0
+	for _, line := range got.Lines {
+		counted += len(line.Figures.Requirements)
+	}
+	if len(listed) != counted || !slices.Contains(listed, till.review.ID) || !slices.Contains(listed, shop.review.ID) {
+		t.Errorf("listed %d of %d counted: %v", len(listed), counted, listed)
+	}
 	// Each parallel release is selected on its own.
 	for name, want := range map[string]struct {
 		selected []ledger
@@ -211,4 +225,31 @@ func TestOverviewWithoutScopeAndAcrossProjects(t *testing.T) {
 	srv.Do(t, "GET", overviewPath(empty)+"?reviewIds="+theirs.review.ID, qa.AccessToken, nil).Want(t, 400, nil)
 	outsider := srv.NewAccount(t, biz.RoleQAEngineer)
 	srv.Do(t, "GET", overviewPath(other), outsider.AccessToken, nil).Want(t, 404, nil)
+}
+
+func TestOverviewAtADateHasOnlyWhatExistedThen(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	p := createProject(t, srv, qa, "as-of")
+	ids := requirements(t, srv, qa, p, "Payments", "essential", 1)
+	first := deliveryLedger(t, srv, qa, p, "", 1, ids...)
+	between := time.Now().UTC().Format(time.RFC3339Nano)
+	srv.Do(t, "POST", first.path("/complete"), qa.AccessToken,
+		map[string]any{"agreementRevision": first.review.AgreementRevision}).Want(t, 200, nil)
+	deliveryLedger(t, srv, qa, p, "", 2, ids...)
+
+	read := func(query string) overview {
+		t.Helper()
+		var got overview
+		srv.Do(t, "GET", overviewPath(p)+query, qa.AccessToken, nil).Want(t, 200, &got)
+		return got
+	}
+	if got := read(""); len(got.Reviews) != 2 || got.Reviews[0].CompletedAt == nil || got.Reviews[1].CompletedAt != nil {
+		t.Errorf("now = %+v", got.Reviews)
+	}
+	if got := read("?" + url.Values{"at": {between}}.Encode()); len(got.Reviews) != 1 || got.Reviews[0].ID != first.review.ID ||
+		got.Reviews[0].CompletedAt != nil {
+		t.Errorf("then = %+v", got.Reviews)
+	}
 }

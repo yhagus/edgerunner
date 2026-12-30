@@ -1839,7 +1839,7 @@ type RecordVerificationAttemptRequest struct {
 	ObservedOn        string                 `protobuf:"bytes,8,opt,name=observed_on,json=observedOn,proto3" json:"observed_on,omitempty"`
 	// What was observed, the supporting evidence of the result.
 	Observation string `protobuf:"bytes,9,opt,name=observation,proto3" json:"observation,omitempty"`
-	// Up to 5 images, PDFs or text files of 2 MiB together.
+	// Up to 5 images, PDFs, DOCX, XLSX or text files of 2 MiB together.
 	Files []*VerificationFileUpload `protobuf:"bytes,10,rep,name=files,proto3" json:"files,omitempty"`
 	// An earlier attempt on the same criterion that was recorded wrongly. It
 	// stops counting once this one is confirmed.

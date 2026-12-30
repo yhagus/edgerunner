@@ -1990,7 +1990,7 @@
     },
     "/api/v1/projects/{projectId}/acceptance-overview": {
       "get": {
-        "summary": "GetOverview compares the Acceptance Reviews of a Project and measures the\nselected deliveries, each requirement once. A delivery line is the reviews\nof one delivery sequence (ignoring case; empty is the main one). Within a\nline the applicable delivery of a requirement is the confirmed review with\nthe highest Delivery Order that has it in scope. An unknown review_ids is\nVALIDATION_FAILED. None of the figures is the completion of the Project.\nWith at, the reviews, results, advice and decisions are those of that\ntime.",
+        "summary": "GetOverview compares the Acceptance Reviews of a Project and measures the\nselected deliveries, each requirement once. A delivery line is the reviews\nof one delivery sequence (ignoring case; empty is the main one). Within a\nline the applicable delivery of a requirement is the confirmed review with\nthe highest Delivery Order that has it in scope. An unknown review_ids is\nVALIDATION_FAILED. None of the figures is the completion of the Project.\nWith at, the reviews, results, advice and decisions are those of that\ntime, and a review created later is left out.",
         "operationId": "ProgressService_GetOverview",
         "responses": {
           "200": {
@@ -11559,7 +11559,7 @@
             "type": "object",
             "$ref": "#/definitions/v1VerificationFileUpload"
           },
-          "description": "Up to 5 images, PDFs or text files of 2 MiB together."
+          "description": "Up to 5 images, PDFs, DOCX, XLSX or text files of 2 MiB together."
         },
         "correctsAttemptId": {
           "type": "string",
@@ -12704,6 +12704,14 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "source": {
+          "type": "string",
+          "description": "Where an imported requirement comes from; empty for one written by hand."
+        },
+        "basis": {
+          "type": "string",
+          "description": "documented or inferred; empty for one written by hand."
         }
       }
     },
@@ -15817,6 +15825,11 @@
         "decisionStatus": {
           "type": "string",
           "description": "The Overall Decision, as in DecisionService; empty while no decision is\nrecorded."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the review was completed; null if it was not by effective_at."
         }
       }
     },
@@ -16898,6 +16911,26 @@
         }
       }
     },
+    "v1ReportConflict": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "reviewNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "v1ReportContent": {
       "type": "object",
       "properties": {
@@ -17034,6 +17067,10 @@
             "$ref": "#/definitions/v1ReportEvidence"
           },
           "description": "The selected evidence."
+        },
+        "stability": {
+          "$ref": "#/definitions/v1ReportStability",
+          "description": "The requirements behind regressions, by name."
         }
       }
     },
@@ -17089,6 +17126,10 @@
         "decidedOn": {
           "type": "string",
           "description": "YYYY-MM-DD."
+        },
+        "supersededBy": {
+          "$ref": "#/definitions/v1ReportSupersession",
+          "description": "The decision on a Follow-up Review that superseded this one by effective_at;\nnull if none did. Its conditions name it in commitments."
         }
       }
     },
@@ -17348,10 +17389,19 @@
           "description": "The reviews that are the latest delivery of a requirement."
         },
         "measures": {
-          "$ref": "#/definitions/v1ProgressMeasures"
+          "$ref": "#/definitions/v1ProgressMeasures",
+          "description": "Both are null while there are conflicts."
         },
         "readiness": {
           "$ref": "#/definitions/v1Readiness"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportConflict"
+          },
+          "description": "The requirements that parallel reviews of one Delivery Order disagree about."
         }
       }
     },
@@ -17436,7 +17486,7 @@
         "untranslated": {
           "type": "integer",
           "format": "int32",
-          "description": "Texts shown as originally written. They do not block publication: they may\nalready be in the language of the report."
+          "description": "Texts shown as originally written. They do not block publication: they may\nalready be in the language of the report. 0 in English, the language the\nrecords are kept in."
         }
       }
     },
@@ -17535,6 +17585,62 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1ReportStability": {
+      "type": "object",
+      "properties": {
+        "outstanding": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "recurring": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "affectedEssential": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        }
+      },
+      "description": "ReportStability names each requirement once per list. Restored has only what\nrecovered since the preceding report, when there is one."
+    },
+    "v1ReportSupersession": {
+      "type": "object",
+      "properties": {
+        "reviewName": {
+          "type": "string",
+          "description": "The Follow-up Review it was recorded on."
+        },
+        "decisionMaker": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "decidedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "reason": {
+          "type": "string"
         }
       }
     },
@@ -18343,7 +18449,7 @@
             "type": "object",
             "$ref": "#/definitions/v1OverviewRequirement"
           },
-          "description": "The requirements with one applicable delivery, by reference."
+          "description": "The requirements with one applicable delivery, by reference. In combined\nfigures with conflicts these are the ones the lines count, so a\nrequirement can be listed once for each line: identify a row by\nrequirement_id and review_id."
         },
         "conflicts": {
           "type": "array",
@@ -18424,6 +18530,13 @@
             "type": "object",
             "$ref": "#/definitions/v1AcceptanceCriterion"
           }
+        },
+        "source": {
+          "type": "string",
+          "description": "Where an imported requirement comes from, and documented or inferred; both\nempty for one written by hand. Read only."
+        },
+        "basis": {
+          "type": "string"
         }
       },
       "description": "ScopeRequirement is the copy of a Business Requirement that a review holds.\nEdits to the library leave it as it is."

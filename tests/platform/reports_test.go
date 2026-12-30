@@ -44,13 +44,24 @@ type reportContent struct {
 	Problems []struct{ Reference, BusinessImpact string }
 	Decision struct {
 		Status    string
-		Decisions []struct{ DecisionMaker, Outcome string }
+		Decisions []struct {
+			DecisionMaker, Outcome string
+			SupersededBy           *struct{ ReviewName, DecisionMaker, Outcome, DecidedOn, Reason string }
+		}
 	}
-	Commitments     []struct{ Commitment, Owner string }
+	Commitments []struct{ Commitment, Owner, SupersededByDecisionID string }
+	Regressions struct{ RestoredRequirementIds []string }
+	Stability   struct {
+		Outstanding, Restored, Recurring, AffectedEssential []struct{ Reference, Title string }
+	}
 	CurrentPosition struct {
 		ReviewNames []string
-		Measures    measures
-		Readiness   struct{ Status string }
+		Measures    *measures
+		Readiness   *struct{ Status string }
+		Conflicts   []struct {
+			Reference, Title string
+			ReviewNames      []string
+		}
 	}
 	Changes *struct {
 		Since    string
@@ -261,5 +272,121 @@ func TestTheAgentSuggestsExplanationsWithoutChangingTheReport(t *testing.T) {
 	if got.Suggestions.Summary != "Nothing is verified yet" || got.Commentary.Summary != "" || got.Version != 1 ||
 		got.Content.Overall.figures() != draft.Content.Overall.figures() {
 		t.Errorf("report = %+v", got)
+	}
+}
+
+// stability counts the requirements that are outstanding, restored, recurring
+// and affected Essential ones, each named by reference and title.
+func (r report) stability(t *testing.T) [4]int {
+	t.Helper()
+	s := r.Content.Stability
+	for _, list := range [][]struct{ Reference, Title string }{s.Outstanding, s.Restored, s.Recurring, s.AffectedEssential} {
+		for _, q := range list {
+			if q.Reference == "" || q.Title == "" {
+				t.Errorf("unnamed requirement in %+v", s)
+			}
+		}
+	}
+	return [4]int{len(s.Outstanding), len(s.Restored), len(s.Recurring), len(s.AffectedEssential)}
+}
+
+func TestReportStabilityCountsWhatWasRestoredSinceThePrecedingReport(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	c := newCheckout(t, srv, qa, "stability", true)
+	for _, i := range []int{0, 1} {
+		c.check(i, "met", nil)
+		c.check(i, "failed", nil)
+		c.check(i, "met", nil)
+	}
+	progress := map[string]any{"type": "progress"}
+	first := prepared(t, c, progress)
+	if got := first.stability(t); got != [4]int{0, 1, 0, 1} {
+		t.Errorf("first report = %v", got)
+	}
+	second := prepared(t, c, progress)
+	if got := second.stability(t); got != [4]int{0, 0, 0, 1} || len(second.Content.Regressions.RestoredRequirementIds) != 0 {
+		t.Errorf("nothing restored since = %v %+v", got, second.Content.Regressions)
+	}
+	c.check(0, "failed", nil)
+	c.check(1, "failed", nil)
+	if got := prepared(t, c, progress).stability(t); got != [4]int{1, 0, 1, 1} {
+		t.Errorf("recurrence = %v", got)
+	}
+}
+
+func TestPrecedingReportIsTheLatestIssuedEdition(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	c := newCheckout(t, srv, qa, "preceding", true)
+
+	progress := map[string]any{"type": "progress"}
+	draft := prepared(t, c, progress)
+	// A draft of another type is no preceding report.
+	if got := prepared(t, c, map[string]any{"type": "acceptance"}); got.PreviousReportID != "" {
+		t.Errorf("acceptance after a progress draft = %q", got.PreviousReportID)
+	}
+	d := draftUnderTest{c, reportPath(c.p, draft.ID)}
+	d.issued("First issue")
+	later := prepared(t, c, progress)
+	for _, kind := range []string{"progress", "acceptance"} {
+		if got := prepared(t, c, map[string]any{"type": kind}); got.PreviousReportID != draft.ID {
+			t.Errorf("%s: previous = %q, want the issued %q, not the draft %q", kind, got.PreviousReportID, draft.ID, later.ID)
+		}
+	}
+}
+
+func TestAcceptanceReportShowsLaterSupersedingDecisions(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	owner := srv.SignIn(t, biz.RoleQAEngineer)
+	p := createProject(t, srv, owner, "superseded-report")
+	s := newSignOff(t, srv, owner, p, signOffRequirements(t, srv, owner, p))
+	c := checkout{t, srv, owner, p, s.review}
+	accepted := s.decide(s.assigned("Dana", "decision_maker", ""), "accepted_with_conditions")
+	s.complete().Want(t, 200, nil)
+	var draft acceptanceReview
+	srv.Do(t, "POST", s.path("/follow-ups"), owner.AccessToken, map[string]any{"name": "Duplicate charge", "deliveryOrder": 2}).
+		Want(t, 201, &draft)
+	f := signOff{t: t, srv: srv, by: owner, p: p, review: confirmReview(t, srv, owner, p, draft)}
+	acceptance := map[string]any{"type": "acceptance"}
+	before := prepared(t, c, acceptance)
+
+	input := f.decision(f.assigned("Dana", "decision_maker", ""), "changes_required")
+	input["supersedesDecisionId"], input["reason"] = accepted.ID, "Customers are charged twice"
+	var superseding acceptanceDecision
+	f.record(input).Want(t, 201, &superseding)
+
+	after := prepared(t, c, acceptance)
+	decisions, commitments := after.Content.Decision.Decisions, after.Content.Commitments
+	if len(decisions) != 1 || decisions[0].Outcome != "accepted_with_conditions" || decisions[0].SupersededBy == nil ||
+		decisions[0].SupersededBy.Outcome != "changes_required" || decisions[0].SupersededBy.ReviewName != "Duplicate charge" ||
+		decisions[0].SupersededBy.Reason != "Customers are charged twice" {
+		t.Errorf("decisions = %+v", decisions)
+	}
+	if len(commitments) != 1 || commitments[0].SupersededByDecisionID != superseding.ID {
+		t.Errorf("commitments = %+v", commitments)
+	}
+	var earlier report
+	srv.Do(t, "GET", reportPath(p, before.ID), owner.AccessToken, nil).Want(t, 200, &earlier)
+	if got := earlier.Content.Decision.Decisions; len(got) != 1 || got[0].SupersededBy != nil {
+		t.Errorf("earlier report = %+v", got)
+	}
+}
+
+func TestReportPositionNamesParallelDeliveriesThatDisagree(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	c := newCheckout(t, srv, qa, "tie", true)
+	c.nextDelivery("1.1 web", 2, "").check(0, "met", nil)
+	c.nextDelivery("1.1 mobile", 2, "").check(0, "failed", nil)
+
+	got := prepared(t, c, map[string]any{"type": "progress"}).Content.CurrentPosition
+	if got.Measures != nil || got.Readiness != nil || len(got.Conflicts) != 1 || got.Conflicts[0].Reference == "" ||
+		!slices.Equal(got.Conflicts[0].ReviewNames, []string{"1.1 web", "1.1 mobile"}) {
+		t.Errorf("position = %+v", got)
 	}
 }
