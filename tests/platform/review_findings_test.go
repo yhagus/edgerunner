@@ -144,3 +144,32 @@ func TestDuplicatesAreAlreadyExistsOverGRPC(t *testing.T) {
 		t.Errorf("second assignment: %v", err)
 	}
 }
+
+func TestPriorEvidenceComesFromEarlierDeliveriesOnly(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	first := newCheckout(t, srv, qa, "prior-later", true)
+	second := first.nextDelivery("1.1", 2, "")
+	later := second.check(0, "met", nil)
+
+	if got := first.read().PriorEvidence; len(got) != 0 {
+		t.Errorf("evidence of a later delivery = %+v", got)
+	}
+	srv.Do(t, "POST", first.path("/verification-attempts/reconfirm"), qa.AccessToken, map[string]any{
+		"agreementRevision": first.review.AgreementRevision, "requirementId": first.requirement().RequirementID,
+		"criterionId": first.requirement().Criteria[0].ID, "sourceAttemptId": later.ID, "observation": "Unchanged"}).
+		WantError(t, 400, "VALIDATION_FAILED")
+
+	// A follow-up is later whatever its order.
+	srv.Do(t, "POST", first.path("/complete"), qa.AccessToken,
+		map[string]any{"agreementRevision": first.review.AgreementRevision}).Want(t, 200, nil)
+	var draft acceptanceReview
+	srv.Do(t, "POST", first.path("/follow-ups"), qa.AccessToken, map[string]any{"name": "Later", "deliveryOrder": 1}).
+		Want(t, 201, &draft)
+	followUp := checkout{t, srv, qa, first.p, confirmReview(t, srv, qa, first.p, draft)}
+	followUp.check(0, "met", nil)
+	if got := first.read().PriorEvidence; len(got) != 0 {
+		t.Errorf("evidence of a follow-up = %+v", got)
+	}
+}

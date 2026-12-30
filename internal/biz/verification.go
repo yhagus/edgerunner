@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -395,7 +396,7 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 	for i, q := range r.Scope.Requirements {
 		requirementIDs[i] = q.RequirementID
 	}
-	confirmed, err := uc.Repo.ConfirmedAttempts(ctx, projectID, requirementIDs)
+	confirmed, err := uc.priorAttempts(ctx, r, requirementIDs)
 	if err != nil {
 		return Verification{}, err
 	}
@@ -435,6 +436,24 @@ func (uc VerificationUsecase) failures(ctx context.Context, r AcceptanceReview, 
 	}
 	current := DeliveryRecord{ReviewID: r.ID, ReviewName: r.Name, Order: r.Order, Agreements: agreements, Attempts: v.Attempts}
 	return traceFailures(v.Requirements, append(earlier, current)), nil
+}
+
+// priorAttempts are the confirmed ones on requirementIDs of review and of the
+// deliveries that are not later than it.
+func (uc VerificationUsecase) priorAttempts(ctx context.Context, review AcceptanceReview, requirementIDs []string) ([]ConfirmedAttempt, error) {
+	confirmed, err := uc.Repo.ConfirmedAttempts(ctx, review.ProjectID, requirementIDs)
+	if err != nil {
+		return nil, err
+	}
+	summaries, _, err := uc.Reviews.AcceptanceReviews(ctx, review.ProjectID, 0, math.MaxInt32)
+	if err != nil {
+		return nil, err
+	}
+	later := map[string]bool{}
+	for _, s := range relatedTo(summaries, review).later {
+		later[s.ID] = true
+	}
+	return slices.DeleteFunc(confirmed, func(a ConfirmedAttempt) bool { return later[a.ReviewID] }), nil
 }
 
 // proves reports whether a is a success for the text of c.
@@ -578,7 +597,11 @@ func (uc VerificationUsecase) Reconfirm(ctx context.Context, a VerificationAttem
 	if a.Observation, err = verificationText("observation", a.Observation, maxObservation); err != nil {
 		return VerificationAttempt{}, err
 	}
-	confirmed, err := uc.Repo.ConfirmedAttempts(ctx, a.ProjectID, []string{a.RequirementID})
+	r, err := uc.Reviews.AcceptanceReview(ctx, a.ProjectID, a.ReviewID)
+	if err != nil {
+		return VerificationAttempt{}, err
+	}
+	confirmed, err := uc.priorAttempts(ctx, r, []string{a.RequirementID})
 	if err != nil {
 		return VerificationAttempt{}, err
 	}
