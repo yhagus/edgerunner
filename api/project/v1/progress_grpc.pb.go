@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	ProgressService_GetProgress_FullMethodName                   = "/api.project.v1.ProgressService/GetProgress"
+	ProgressService_GetOverview_FullMethodName                   = "/api.project.v1.ProgressService/GetOverview"
 	ProgressService_RecordReadinessRecommendation_FullMethodName = "/api.project.v1.ProgressService/RecordReadinessRecommendation"
 )
 
@@ -37,6 +38,13 @@ const (
 type ProgressServiceClient interface {
 	// GetProgress returns the position now, or at an earlier time.
 	GetProgress(ctx context.Context, in *GetProgressRequest, opts ...grpc.CallOption) (*Progress, error)
+	// GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...grpc.CallOption) (*ProgressOverview, error)
 	// RecordReadinessRecommendation records QA's advice, which is not a
 	// stakeholder's decision. A status that the evidence cannot support is
 	// VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
@@ -58,6 +66,16 @@ func (c *progressServiceClient) GetProgress(ctx context.Context, in *GetProgress
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Progress)
 	err := c.cc.Invoke(ctx, ProgressService_GetProgress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *progressServiceClient) GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...grpc.CallOption) (*ProgressOverview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProgressOverview)
+	err := c.cc.Invoke(ctx, ProgressService_GetOverview_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +106,13 @@ func (c *progressServiceClient) RecordReadinessRecommendation(ctx context.Contex
 type ProgressServiceServer interface {
 	// GetProgress returns the position now, or at an earlier time.
 	GetProgress(context.Context, *GetProgressRequest) (*Progress, error)
+	// GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error)
 	// RecordReadinessRecommendation records QA's advice, which is not a
 	// stakeholder's decision. A status that the evidence cannot support is
 	// VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
@@ -107,6 +132,9 @@ type UnimplementedProgressServiceServer struct{}
 
 func (UnimplementedProgressServiceServer) GetProgress(context.Context, *GetProgressRequest) (*Progress, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetProgress not implemented")
+}
+func (UnimplementedProgressServiceServer) GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetOverview not implemented")
 }
 func (UnimplementedProgressServiceServer) RecordReadinessRecommendation(context.Context, *RecordReadinessRecommendationRequest) (*ReadinessRecommendation, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordReadinessRecommendation not implemented")
@@ -150,6 +178,24 @@ func _ProgressService_GetProgress_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProgressService_GetOverview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetOverviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProgressServiceServer).GetOverview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProgressService_GetOverview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProgressServiceServer).GetOverview(ctx, req.(*GetOverviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProgressService_RecordReadinessRecommendation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RecordReadinessRecommendationRequest)
 	if err := dec(in); err != nil {
@@ -178,6 +224,10 @@ var ProgressService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetProgress",
 			Handler:    _ProgressService_GetProgress_Handler,
+		},
+		{
+			MethodName: "GetOverview",
+			Handler:    _ProgressService_GetOverview_Handler,
 		},
 		{
 			MethodName: "RecordReadinessRecommendation",

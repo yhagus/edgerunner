@@ -4,6 +4,7 @@ package api.project.v1;
 
 import "api/common/v1/common.proto";
 import "api/policy/v1/policy.proto";
+import "api/project/v1/verification.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -22,6 +23,16 @@ service ProgressService {
   // GetProgress returns the position now, or at an earlier time.
   rpc GetProgress(GetProgressRequest) returns (Progress) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/progress"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // GetOverview compares the Acceptance Reviews of a Project and measures the
+  // selected deliveries, each requirement once. A delivery line is the reviews
+  // of one delivery sequence (ignoring case; empty is the main one). Within a
+  // line the applicable delivery of a requirement is the confirmed review with
+  // the highest Delivery Order that has it in scope. An unknown review_ids is
+  // VALIDATION_FAILED. None of the figures is the completion of the Project.
+  rpc GetOverview(GetOverviewRequest) returns (ProgressOverview) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-overview"};
     option (api.policy.v1.access) = {permission: "user_acceptance:read"};
   }
   // RecordReadinessRecommendation records QA's advice, which is not a
@@ -44,6 +55,92 @@ message GetProgressRequest {
   string at = 3 [(buf.validate.field).string.max_len = 40];
 }
 
+message GetOverviewRequest {
+  string project_id = 1;
+  // Selects the delivery lines of these reviews, each through the highest
+  // Delivery Order named in it; empty selects every line through its latest.
+  // Name an earlier review for an earlier comparison, and one of two reviews
+  // with the same order to choose between them.
+  repeated string review_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+message ProgressOverview {
+  // Every review, by delivery sequence and order, whatever is selected.
+  repeated OverviewReview reviews = 1;
+  // The selected lines that have a confirmed review, each on its own.
+  repeated DeliveryLine lines = 2;
+  // The selected lines together.
+  ScopeFigures combined = 3;
+}
+
+message OverviewReview {
+  string id = 1;
+  string name = 2;
+  string release_version = 3;
+  string phase = 4;
+  string delivery_sequence = 5;
+  int32 delivery_order = 6;
+  // draft or confirmed. A draft has no requirements in its figures.
+  string status = 7;
+  int32 agreement_revision = 8;
+  ProgressMeasures measures = 9;
+  Readiness readiness = 10;
+  // QA's latest advice; null for none.
+  ReadinessRecommendation recommendation = 11;
+  // The Overall Decision, as in DecisionService; empty while no decision is
+  // recorded.
+  string decision_status = 12;
+}
+
+message DeliveryLine {
+  string delivery_sequence = 1;
+  // The highest Delivery Order that counts.
+  int32 through_order = 2;
+  ScopeFigures figures = 3;
+}
+
+// ScopeFigures counts each requirement of the selected deliveries once. While
+// there are conflicts, which only a narrower selection resolves, there are no
+// figures: measures is null, and areas and priorities are empty.
+message ScopeFigures {
+  // The reviews that are the applicable delivery of a requirement.
+  repeated string review_ids = 1;
+  ProgressMeasures measures = 2;
+  repeated AreaProgress areas = 3;
+  // essential, important and desirable.
+  repeated PriorityProgress priorities = 4;
+  // The requirements with one applicable delivery, by reference.
+  repeated OverviewRequirement requirements = 5;
+  // The requirements with several, by reference: reviews of one line with the
+  // same order, or parallel lines.
+  repeated DeliveryConflict conflicts = 6;
+}
+
+message OverviewRequirement {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  string priority = 4;
+  string business_area_id = 5;
+  string business_area_name = 6;
+  // The applicable delivery, whose status and outcome these are.
+  string review_id = 7;
+  string delivery_status = 8;
+  string outcome = 9;
+}
+
+message DeliveryConflict {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  repeated string review_ids = 4;
+}
+
 message Progress {
   string review_id = 1;
   google.protobuf.Timestamp effective_at = 2;
@@ -64,6 +161,23 @@ message Progress {
   // The dated measurements, oldest first: one per agreement and per change of
   // a measure.
   repeated Measurement history = 10;
+  // The criteria in scope then that had failed, with every occurrence.
+  repeated FailureHistory failures = 11;
+  RegressionSummary regressions = 12;
+}
+
+// RegressionSummary names the requirements in scope that have had a Regression
+// of a mandatory criterion, each once per list, in the order of the scope. A
+// requirement can be in several lists.
+message RegressionSummary {
+  // A Regression is confirmed in this delivery.
+  repeated string outstanding_requirement_ids = 1;
+  // Recovery is confirmed, and no Regression is left without one.
+  repeated string restored_requirement_ids = 2;
+  // A problem has returned at least once.
+  repeated string recurring_requirement_ids = 3;
+  // Essential requirements that have had a Regression.
+  repeated string affected_essential_requirement_ids = 4;
 }
 
 message ProgressMeasures {

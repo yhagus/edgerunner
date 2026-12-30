@@ -17,10 +17,18 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationProgressServiceGetOverview = "/api.project.v1.ProgressService/GetOverview"
 const OperationProgressServiceGetProgress = "/api.project.v1.ProgressService/GetProgress"
 const OperationProgressServiceRecordReadinessRecommendation = "/api.project.v1.ProgressService/RecordReadinessRecommendation"
 
 type ProgressServiceHTTPServer interface {
+	// GetOverview GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error)
 	// GetProgress GetProgress returns the position now, or at an earlier time.
 	GetProgress(context.Context, *GetProgressRequest) (*Progress, error)
 	// RecordReadinessRecommendation RecordReadinessRecommendation records QA's advice, which is not a
@@ -35,6 +43,7 @@ type ProgressServiceHTTPServer interface {
 func RegisterProgressServiceHTTPServer(s *http.Server, srv ProgressServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/progress", _ProgressService_GetProgress0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-overview", _ProgressService_GetOverview0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/readiness-recommendations", _ProgressService_RecordReadinessRecommendation0_HTTP_Handler(srv))
 }
 
@@ -56,6 +65,28 @@ func _ProgressService_GetProgress0_HTTP_Handler(srv ProgressServiceHTTPServer) f
 			return err
 		}
 		reply := out.(*Progress)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProgressService_GetOverview0_HTTP_Handler(srv ProgressServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetOverviewRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProgressServiceGetOverview)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetOverview(ctx, req.(*GetOverviewRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ProgressOverview)
 		return ctx.Result(200, reply)
 	}
 }
@@ -83,6 +114,13 @@ func _ProgressService_RecordReadinessRecommendation0_HTTP_Handler(srv ProgressSe
 }
 
 type ProgressServiceHTTPClient interface {
+	// GetOverview GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	GetOverview(ctx context.Context, req *GetOverviewRequest, opts ...http.CallOption) (rsp *ProgressOverview, err error)
 	// GetProgress GetProgress returns the position now, or at an earlier time.
 	GetProgress(ctx context.Context, req *GetProgressRequest, opts ...http.CallOption) (rsp *Progress, err error)
 	// RecordReadinessRecommendation RecordReadinessRecommendation records QA's advice, which is not a
@@ -100,6 +138,28 @@ type ProgressServiceHTTPClientImpl struct {
 
 func NewProgressServiceHTTPClient(client *http.Client) ProgressServiceHTTPClient {
 	return &ProgressServiceHTTPClientImpl{client}
+}
+
+// GetOverview GetOverview compares the Acceptance Reviews of a Project and measures the
+// selected deliveries, each requirement once. A delivery line is the reviews
+// of one delivery sequence (ignoring case; empty is the main one). Within a
+// line the applicable delivery of a requirement is the confirmed review with
+// the highest Delivery Order that has it in scope. An unknown review_ids is
+// VALIDATION_FAILED. None of the figures is the completion of the Project.
+func (c *ProgressServiceHTTPClientImpl) GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...http.CallOption) (*ProgressOverview, error) {
+	var out ProgressOverview
+	pattern := "/api/v1/projects/{project_id}/acceptance-overview"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProgressServiceGetOverview),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // GetProgress GetProgress returns the position now, or at an earlier time.

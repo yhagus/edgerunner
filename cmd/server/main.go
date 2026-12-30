@@ -161,10 +161,14 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
 		AcceptanceReviews:    &service.AcceptanceReviewService{Reviews: biz.AcceptanceReviewUsecase{Repo: store, Library: store, Audit: audit}},
 		Verification:         &service.VerificationService{Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit}},
-		Progress:             &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit}},
-		Decisions:            &service.DecisionService{Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
-		Scenarios:            &service.ScenarioService{Index: assets},
-		RunPresets:           schedules.presets, ScheduledRuns: schedules.service,
+		Progress: &service.ProgressService{
+			Progress: biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit},
+			Overview: biz.OverviewUsecase{Progress: biz.ProgressUsecase{Repo: store, Reviews: store, Audit: audit},
+				Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
+		},
+		Decisions:  &service.DecisionService{Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
+		Scenarios:  &service.ScenarioService{Index: assets},
+		RunPresets: schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
 			server.ChatRoutes(chat.threads.Chats))}
 	var servers []transport.Server

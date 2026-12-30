@@ -55,7 +55,7 @@ func (uc AcceptanceAssistanceUsecase) ForTurn(scope TurnScope) []AgentTool {
 	return []AgentTool{{
 		Name: "get_acceptance_context",
 		Description: "Get the Acceptance Review that the user selected for this chat: the agreed requirements with priorities, criteria, exclusions, " +
-			"evidence, outstanding issues, coverage and open conditions. Call it before any work on User Acceptance, again in every turn, " +
+			"evidence, outstanding issues, Regressions, coverage and open conditions. Call it before any work on User Acceptance, again in every turn, " +
 			"because the agreement and the selection change. Only what it lists is agreed.",
 		InputSchema: objectSchema(map[string]toolProperty{
 			"offset": {"type": "integer", "minimum": 0, "description": "nextOffset of the previous answer, when there was one."},
@@ -132,6 +132,14 @@ type contextAnswer struct {
 	NextOffset     int                  `json:"nextOffset,omitempty"`
 	Exclusions     []string             `json:"exclusions"`
 	OpenConditions []contextCondition   `json:"openConditions"`
+	Regressions    []contextRegression  `json:"regressions"`
+}
+
+// contextRegression is a confirmed Regression, or its recovery, in the delivery.
+type contextRegression struct {
+	Reference   string           `json:"reference"`
+	CriterionID string           `json:"criterionId"`
+	Status      RegressionStatus `json:"status"`
 }
 
 type contextRequirement struct {
@@ -208,6 +216,12 @@ func (uc AcceptanceAssistanceUsecase) contextForAgent(ctx context.Context, scope
 		return "", err
 	}
 	all := agentRequirements(f.AreaID, verification, coverage)
+	out.Regressions = []contextRegression{}
+	for _, h := range verification.Failures {
+		if h.Status != "" && slices.ContainsFunc(all, func(q contextRequirement) bool { return q.RequirementID == h.RequirementID }) {
+			out.Regressions = append(out.Regressions, contextRegression{Reference: h.Reference, CriterionID: h.CriterionID, Status: h.Status})
+		}
+	}
 	size := 0
 	for i := min(max(offset, 0), len(all)); i < len(all); i++ {
 		encoded, err := json.Marshal(all[i])

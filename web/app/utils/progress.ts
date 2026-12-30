@@ -1,4 +1,5 @@
 import type { Schemas } from '~/api/api-client'
+import { businessPriorities, isBusinessPriority } from './business-requirement'
 import { attemptResults, deliveryStatusLabel, requirementOutcomes } from './verification'
 
 export type Progress = Schemas['Progress']
@@ -32,6 +33,24 @@ export const readinessReasonCodes = {
 
 export function measureText({ count, percent }: ProgressMeasure, total: number): string {
   return percent === null ? 'None agreed' : `${count} of ${total} (${percent}%)`
+}
+
+/** The Business Areas as rows of `ProgressBreakdown`. */
+export function areaRows(areas: Schemas['AreaProgress'][]) {
+  return areas.map(({ businessAreaId, businessAreaName, measures }) => ({
+    key: businessAreaId,
+    name: businessAreaName,
+    measures,
+  }))
+}
+
+/** The priorities as rows of `ProgressBreakdown`. */
+export function priorityRows(priorities: Schemas['PriorityProgress'][]) {
+  return priorities.map(({ priority, measures }) => ({
+    key: priority,
+    name: isBusinessPriority(priority) ? businessPriorities[priority].label : priority,
+    measures,
+  }))
 }
 
 export function causeText({ kind, reference, detail }: MeasurementCause): string {

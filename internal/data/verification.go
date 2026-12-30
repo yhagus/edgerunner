@@ -36,7 +36,7 @@ type acceptanceVerificationAttempt struct {
 	Result                                                             biz.VerificationResult
 	Observer                                                           string
 	ObservedOn                                                         time.Time
-	Observation                                                        string
+	Observation, BusinessImpact                                        string
 	Files                                                              []evidenceFile `gorm:"serializer:json"`
 	CorrectsID, SourceID, RecordedBy                                   *string
 	RecordedByName                                                     string
@@ -80,7 +80,7 @@ func newVerificationAttempt(a biz.VerificationAttempt) acceptanceVerificationAtt
 	return acceptanceVerificationAttempt{ID: a.ID, ProjectID: a.ProjectID, ReviewID: a.ReviewID, RequirementID: a.RequirementID,
 		CriterionID: a.CriterionID, CriterionText: a.CriterionText, WordingRevision: a.WordingRevision,
 		AgreementRevision: a.AgreementRevision, DeliveryStatus: a.DeliveryStatus, Result: a.Result, Observer: a.Observer,
-		ObservedOn: a.ObservedOn, Observation: a.Observation, Files: files, CorrectsID: optional(a.CorrectsID),
+		ObservedOn: a.ObservedOn, Observation: a.Observation, BusinessImpact: a.BusinessImpact, Files: files, CorrectsID: optional(a.CorrectsID),
 		SourceID: optional(a.SourceID), RecordedBy: optional(a.RecordedBy.ID), RecordedByName: a.RecordedBy.Name, RecordedAt: a.RecordedAt}
 }
 
@@ -92,7 +92,7 @@ func (row acceptanceVerificationAttempt) entity() biz.VerificationAttempt {
 	return biz.VerificationAttempt{ID: row.ID, ProjectID: row.ProjectID, ReviewID: row.ReviewID, RequirementID: row.RequirementID,
 		CriterionID: row.CriterionID, CriterionText: row.CriterionText, WordingRevision: row.WordingRevision,
 		AgreementRevision: row.AgreementRevision, DeliveryStatus: row.DeliveryStatus, Result: row.Result, Observer: row.Observer,
-		ObservedOn: row.ObservedOn, Observation: row.Observation, Files: files, CorrectsID: value(row.CorrectsID),
+		ObservedOn: row.ObservedOn, Observation: row.Observation, BusinessImpact: row.BusinessImpact, Files: files, CorrectsID: value(row.CorrectsID),
 		SourceID: value(row.SourceID), RecordedBy: biz.UserRef{ID: value(row.RecordedBy), Name: row.RecordedByName}, RecordedAt: row.RecordedAt}
 }
 
@@ -151,6 +151,53 @@ func (s *Store) ConfirmedAttempts(ctx context.Context, projectID string, require
 		confirmed[i] = biz.ConfirmedAttempt{VerificationAttempt: a, ReviewName: names[a.ReviewID]}
 	}
 	return confirmed, nil
+}
+
+// EarlierDeliveries implements biz.DeliveryHistory.
+func (s *Store) EarlierDeliveries(ctx context.Context, projectID, reviewID string) ([]biz.DeliveryRecord, error) {
+	db := s.db.WithContext(ctx)
+	var current acceptanceReview
+	err := db.Select("delivery_sequence", "delivery_order").Where("project_id = ? AND id = ?", projectID, reviewID).Take(&current).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, biz.NotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var reviews []acceptanceReview
+	err = db.Select("id", "name", "delivery_order").
+		Where("project_id = ? AND id <> ?", projectID, reviewID).
+		Where("LOWER(delivery_sequence) = LOWER(?) AND delivery_order <= ?", current.DeliverySequence, current.DeliveryOrder).
+		Order("delivery_order, id").Find(&reviews).Error
+	if err != nil || len(reviews) == 0 {
+		return nil, err
+	}
+	ids := make([]string, len(reviews))
+	for i, r := range reviews {
+		ids[i] = r.ID
+	}
+	var agreements []acceptanceAgreement
+	err = db.Where("project_id = ? AND review_id IN ?", projectID, ids).Order("revision").Find(&agreements).Error
+	if err != nil {
+		return nil, err
+	}
+	attempts, err := verificationAttempts(db, db.Where("project_id = ? AND review_id IN ?", projectID, ids))
+	if err != nil {
+		return nil, err
+	}
+	deliveries := make([]biz.DeliveryRecord, len(reviews))
+	byID := make(map[string]*biz.DeliveryRecord, len(reviews))
+	for i, r := range reviews {
+		deliveries[i] = biz.DeliveryRecord{ReviewID: r.ID, ReviewName: r.Name, Order: r.DeliveryOrder}
+		byID[r.ID] = &deliveries[i]
+	}
+	for _, row := range agreements {
+		byID[row.ReviewID].Agreements = append(byID[row.ReviewID].Agreements, row.entity())
+	}
+	for _, a := range attempts {
+		byID[a.ReviewID].Attempts = append(byID[a.ReviewID].Attempts, a)
+	}
+	return deliveries, nil
 }
 
 // verificationAttempts returns the attempts that query selects, oldest first,

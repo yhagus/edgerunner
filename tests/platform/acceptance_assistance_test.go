@@ -63,6 +63,7 @@ type agentContext struct {
 	}
 	Exclusions     []string
 	OpenConditions []struct{ Commitment, Owner, DueOn string }
+	Regressions    []struct{ Reference, Status string }
 }
 
 // assistance is a chat stage with a confirmed review of PAY-001 and PAY-002,
@@ -214,6 +215,7 @@ func TestContextCarriesEvidenceAndOpenConditions(t *testing.T) {
 	t.Parallel()
 	a := newAssistance(t)
 	c := checkout{t: t, srv: a.srv, by: a.account, p: a.project, review: a.review}
+	c.check(0, "met", nil)
 	c.check(0, "failed", map[string]any{"observation": "Charged twice"})
 	var assigned struct{ ID string }
 	a.srv.Do(t, "POST", c.path("/responsibilities"), a.account.AccessToken,
@@ -228,6 +230,9 @@ func TestContextCarriesEvidenceAndOpenConditions(t *testing.T) {
 	first := read.Requirements[0]
 	if first.Outcome != "changes_required" || first.Criteria[0].LatestEvidence == nil || first.Criteria[0].LatestEvidence.Observation != "Charged twice" {
 		t.Errorf("first = %+v", first)
+	}
+	if len(read.Regressions) != 1 || read.Regressions[0].Reference != "PAY-001" || read.Regressions[0].Status != "previously_working" {
+		t.Errorf("regressions = %+v", read.Regressions)
 	}
 	if len(read.OpenConditions) != 1 || read.OpenConditions[0].Commitment != "Send receipts" || read.OpenConditions[0].DueOn != "2026-04-01" {
 		t.Errorf("conditions = %+v", read.OpenConditions)
