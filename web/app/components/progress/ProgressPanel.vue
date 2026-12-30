@@ -38,6 +38,7 @@ function priorityLabel(priority: string): string {
     </p>
     <ProgressMeasureCards :measures="progress.overall" />
     <ProgressReadiness :readiness="progress.readiness" />
+    <RegressionSection :summary="progress.regressions" :failures="progress.failures" />
     <ProgressRecommendations
       :review-id="reviewId"
       :agreement-revision="progress.agreementRevision"

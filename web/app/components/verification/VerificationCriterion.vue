@@ -9,6 +9,8 @@ const props = defineProps<{
   requirementId: string
   criterion: CriterionVerification
   history: CriterionHistory
+  /** Absent while the criterion has never failed. */
+  failure?: FailureHistory
   confirm: (attemptIds: string[]) => Promise<void>
 }>()
 const selected = defineModel<string[]>('selected', { required: true })
@@ -61,6 +63,11 @@ async function handleConfirm(attemptId: string) {
             :labels="criterionStates"
             :value="criterion.state"
           />
+          <VerificationBadge
+            v-if="failure?.status"
+            :labels="regressionStatuses"
+            :value="failure.status"
+          />
         </p>
       </div>
       <div v-if="isConfirmed" class="flex flex-wrap gap-2">
@@ -84,6 +91,8 @@ async function handleConfirm(attemptId: string) {
         />
       </div>
     </div>
+
+    <RegressionHistory v-if="failure" :history="failure" />
 
     <ul v-if="history.reverifications.length > 0" aria-label="Reverifications" class="space-y-1">
       <li

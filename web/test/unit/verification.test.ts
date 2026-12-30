@@ -24,6 +24,7 @@ function attempt(over: Partial<VerificationAttempt> & { id: string }): Verificat
     recordedBy: sam,
     recordedAt: '2026-01-05T10:00:00Z',
     confirmation: null,
+    businessImpact: '',
     ...over,
   }
 }
@@ -58,6 +59,7 @@ function verification(over: Partial<Verification>): Verification {
     attempts: [],
     priorEvidence: [],
     reverifications: [],
+    failures: [],
     ...over,
   }
 }
