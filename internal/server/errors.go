@@ -68,6 +68,7 @@ func describe(err error) problem {
 		biz.RunPresetNameTaken, biz.RunPresetLimitReached, biz.RunPresetEnvironmentMissing, biz.RunPresetAuthStateMissing, biz.RunPresetInUse,
 		biz.ScheduledRunNameTaken, biz.ScheduledRunLimitReached,
 		biz.BusinessAreaNameTaken, biz.RequirementReferenceTaken,
+		biz.AcceptanceReviewChanged, biz.AcceptanceReviewConfirmed,
 		biz.ChatThreadBusy, biz.ChatThreadIdle,
 		biz.TestRunNotLive, biz.TakeoverHeld, biz.TakeoverLost, biz.BrowserNotOpen,
 		biz.BrowserAuthStateLabelTaken, biz.BrowserAuthStateEmpty, biz.BrowserAuthStateTooLarge:

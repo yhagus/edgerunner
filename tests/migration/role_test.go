@@ -196,6 +196,7 @@ func testMissingPolicy(t *testing.T, cfg *conf.Config, token string) {
 		ChatThreads:          &service.ChatThreadService{},
 		QAFindings:           &service.QAFindingService{},
 		BusinessRequirements: &service.BusinessRequirementService{},
+		AcceptanceReviews:    &service.AcceptanceReviewService{},
 
 		Scenarios:  &service.ScenarioService{},
 		RunPresets: &service.RunPresetService{},

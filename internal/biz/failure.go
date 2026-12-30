@@ -275,6 +275,13 @@ const (
 	// RequirementReferenceTaken rejects a Requirement Reference that the
 	// Project already has.
 	RequirementReferenceTaken Failure = "REQUIREMENT_REFERENCE_TAKEN"
+	// InvalidAcceptanceReview rejects a value of an Acceptance Review.
+	InvalidAcceptanceReview Failure = "INVALID_ACCEPTANCE_REVIEW"
+	// AcceptanceReviewChanged rejects a change that starts from an outdated
+	// draft.
+	AcceptanceReviewChanged Failure = "ACCEPTANCE_REVIEW_CHANGED"
+	// AcceptanceReviewConfirmed stops editing an Agreed Scope as a draft.
+	AcceptanceReviewConfirmed Failure = "ACCEPTANCE_REVIEW_CONFIRMED"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

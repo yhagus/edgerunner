@@ -162,6 +162,19 @@ func (s *Store) BusinessRequirement(ctx context.Context, projectID, id string) (
 	return rows[0].entity(), nil
 }
 
+// BusinessRequirementsByID implements biz.RequirementSource.
+func (s *Store) BusinessRequirementsByID(ctx context.Context, projectID string, ids []string) ([]biz.BusinessRequirement, error) {
+	var rows []businessRequirementInArea
+	if err := s.requirements(ctx, projectID).Where("r.id IN ?", ids).Select("r.*, a.name AS area_name").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	requirements := make([]biz.BusinessRequirement, len(rows))
+	for i, row := range rows {
+		requirements[i] = row.entity()
+	}
+	return requirements, nil
+}
+
 // InsertBusinessRequirement implements biz.BusinessRequirementRepo.
 func (s *Store) InsertBusinessRequirement(ctx context.Context, r biz.BusinessRequirement) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

@@ -25,6 +25,7 @@ test('prepares a requirement, finds it again by its reference and edits it', asy
     .getByRole('navigation', { name: 'Project' })
     .getByRole('link', { name: 'User Acceptance' })
     .click()
+  await page.getByRole('link', { name: 'Requirement library' }).click()
 
   await page.getByRole('button', { name: 'New Business Area' }).click()
   const dialog = page.getByRole('dialog', { name: 'New Business Area' })
@@ -84,8 +85,7 @@ test('a viewer reads the library but changes nothing', async ({ adminApi, signIn
   const { id } = await created.json()
 
   const library = `/projects/${project.id}/user-acceptance/requirements`
-  const page = await signIn('viewer', `/projects/${project.id}/user-acceptance`)
-  await expect(page).toHaveURL(new RegExp(`${library}$`))
+  const page = await signIn('viewer', library)
   await expect(row(page, 'Issue invoices')).toContainText('Important')
   for (const name of ['New requirement', 'New Business Area', 'Rename Billing']) {
     await expect(page.getByLabel(name).or(page.getByText(name, { exact: true }))).toHaveCount(0)

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 /** Edits the Acceptance Criteria of a requirement, in order. */
 const criteria = defineModel<AcceptanceCriterion[]>({ required: true })
+const props = withDefaults(
+  defineProps<{
+    /** Where the criteria are in the state of the form, which places their errors. */
+    name?: string
+  }>(),
+  { name: 'criteria' },
+)
 
 /** The API's limit, see api/project/v1/business_requirement.proto. */
 const maxCriteria = 50
@@ -48,7 +55,7 @@ function remove(index: number) {
         {{ index + 1 }}.
       </span>
       <div class="min-w-0 flex-1 space-y-1">
-        <UFormField :name="`criteria.${index}.text`">
+        <UFormField :name="`${props.name}.${index}.text`">
           <UTextarea
             :model-value="criterion.text"
             :aria-label="`Criterion ${index + 1}`"
@@ -81,7 +88,7 @@ function remove(index: number) {
         @click="remove(index)"
       />
     </div>
-    <UFormField name="criteria">
+    <UFormField :name="props.name">
       <UButton
         label="Add criterion"
         icon="i-lucide-plus"
