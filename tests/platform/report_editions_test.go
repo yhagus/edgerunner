@@ -243,8 +243,9 @@ func TestIssuedEditionsKeepWhatWasReviewed(t *testing.T) {
 	srv.Do(t, "GET", editionPath(c.p, first.ID), "", nil).Want(t, 401, nil)
 }
 
-func TestSecretsAndUnavailableEvidenceKeepAnEditionFromBeingIssued(t *testing.T) {
-	t.Parallel()
+// draftWithRunScreenshot is a draft that shows a screenshot of a Test Run.
+func draftWithRunScreenshot(t *testing.T) (*support.Stack, checkout, draftUnderTest, biz.Artifact) {
+	t.Helper()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -270,6 +271,12 @@ func TestSecretsAndUnavailableEvidenceKeepAnEditionFromBeingIssued(t *testing.T)
 		"media":            map[string]any{"items": []map[string]any{{"evidenceId": cited.ID, "id": shot.ID}}},
 		"reviewedMediaIds": []string{shot.ID}}).Want(t, 200, nil)
 
+	return stack, c, d, shot
+}
+
+func TestSecretsAndUnavailableEvidenceKeepAnEditionFromBeingIssued(t *testing.T) {
+	t.Parallel()
+	stack, _, d, shot := draftWithRunScreenshot(t)
 	d.patch(map[string]any{"commentary": map[string]any{"summary": "Sign in with zq7!pin"}}).Want(t, 200, nil)
 	blocked := d.preview()
 	if blocked.Ready || !slices.Equal(blocked.TextIssues, []textIssue{{"commentary.summary", true}}) {
@@ -283,7 +290,7 @@ func TestSecretsAndUnavailableEvidenceKeepAnEditionFromBeingIssued(t *testing.T)
 	}
 	wantFieldError(t, d.issue(warned, "First issue"), "acknowledgedWarnings")
 
-	if err = stack.Artifacts(t).Delete(t.Context(), shot.ID); err != nil {
+	if err := stack.Artifacts(t).Delete(t.Context(), shot.ID); err != nil {
 		t.Fatal(err)
 	}
 	gone := d.preview()
@@ -295,6 +302,20 @@ func TestSecretsAndUnavailableEvidenceKeepAnEditionFromBeingIssued(t *testing.T)
 	if e := d.issued("Without the expired screenshot"); len(e.Media) != 0 {
 		t.Errorf("edition = %+v", e)
 	}
+}
+
+func TestIssuingMediaOfTestRunsNeedsTheirPermission(t *testing.T) {
+	t.Parallel()
+	_, c, d, _ := draftWithRunScreenshot(t)
+	admin := c.srv.SignIn(t, biz.RoleAdmin)
+	preview := d.preview()
+	grant := func(permissions []string) {
+		t.Helper()
+		c.srv.Do(t, "PATCH", "/api/v1/roles/"+roleIDs(t, c.srv, admin)["qa_engineer"], admin.AccessToken,
+			map[string]any{"name": "qa_engineer", "description": "QA", "permissions": permissions}).Want(t, 200, nil)
+	}
+	grant([]string{"projects:read", "user_acceptance:read", "user_acceptance:create", "user_acceptance:update"})
+	d.issue(preview, "First issue").WantError(t, 403, "AUTH_FORBIDDEN")
 }
 
 func TestEditedTranslationsNeedANewApproval(t *testing.T) {

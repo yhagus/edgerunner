@@ -46,7 +46,8 @@ func (s *ReportService) GetReportMedia(ctx context.Context, in *v1.GetReportMedi
 
 func (s *ReportService) IssueReportEdition(ctx context.Context, in *v1.IssueReportEditionRequest) (*v1.ReportEdition, error) {
 	e, err := s.Reports.Issue(ctx, biz.IssueReport{ProjectID: in.ProjectId, ReportID: in.Id, Version: int(in.Version),
-		Digest: in.Digest, Reason: in.Reason, AcknowledgedWarnings: in.AcknowledgedWarnings, By: Current(ctx).Profile.Ref()})
+		Digest: in.Digest, Reason: in.Reason, AcknowledgedWarnings: in.AcknowledgedWarnings, By: Current(ctx).Profile.Ref(),
+		TestArtifacts: Current(ctx).Profile.May("test_runs:read")})
 	if err != nil {
 		return nil, err
 	}

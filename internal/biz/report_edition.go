@@ -180,10 +180,13 @@ type IssueReport struct {
 	// reviewed.
 	AcknowledgedWarnings []string
 	By                   UserRef
+	// TestArtifacts is whether By may read Test Runs, whose media the edition
+	// would copy.
+	TestArtifacts bool
 }
 
 // Issue keeps the approved content of a draft as an edition, with copies of its
-// media.
+// media. It returns Forbidden for media of a Test Run without TestArtifacts.
 func (uc ReportUsecase) Issue(ctx context.Context, in IssueReport) (_ ReportEdition, err error) {
 	defer func() {
 		uc.Audit.Result(ctx, projectEvent(AuditAcceptanceReportIssue, TargetAcceptanceReport, in.ProjectID, in.ReportID), err)
@@ -221,7 +224,7 @@ func (uc ReportUsecase) Issue(ctx context.Context, in IssueReport) (_ ReportEdit
 		}
 	}()
 	for _, m := range p.Media {
-		copied, err := uc.copyMedia(ctx, p, m, e.ID)
+		copied, err := uc.copyMedia(ctx, p, m, e.ID, in.TestArtifacts)
 		if err != nil {
 			return ReportEdition{}, err
 		}
@@ -234,8 +237,11 @@ func (uc ReportUsecase) Issue(ctx context.Context, in IssueReport) (_ ReportEdit
 	return issued, nil
 }
 
-func (uc ReportUsecase) copyMedia(ctx context.Context, p ReportPreview, m ReportMedia, editionID string) (EditionMedia, error) {
+func (uc ReportUsecase) copyMedia(ctx context.Context, p ReportPreview, m ReportMedia, editionID string, testArtifacts bool) (EditionMedia, error) {
 	c, _ := candidateOf(p.Candidates, m)
+	if c.TestArtifact && !testArtifacts {
+		return EditionMedia{}, Forbidden
+	}
 	file, err := uc.renderMedia(ctx, p.Report, c, m)
 	if errors.Is(err, NotFound) {
 		return EditionMedia{}, invalidReport("media", "Replace or omit the media that is no longer available")
