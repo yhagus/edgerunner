@@ -24,7 +24,7 @@ test('owner sets Project sharing limits and reloads them', async ({ apiAs, signI
   await page.getByLabel('Report footer').fill('A footer')
   await page.getByLabel('Confidentiality notice').fill('Confidential')
   await page.getByRole('button', { name: 'Save settings' }).click()
-  await expect(page.getByText('Sharing settings saved')).toBeVisible()
+  await expect(page.getByText('Sharing settings saved', { exact: true })).toBeVisible()
   await page.reload()
   await expect(enabled).toBeChecked()
   await expect(page.getByLabel('Require passwords')).toBeChecked()

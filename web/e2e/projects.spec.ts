@@ -22,8 +22,16 @@ test('creates a Project, opens it and changes it', async ({ signIn }) => {
   await form.getByLabel('Description').fill('Licences and royalties')
   await form.getByRole('button', { name: 'Create' }).click()
 
-  await page.getByRole('searchbox', { name: 'Search Projects' }).fill(`rights-engine-${id}`)
-  const card = projectCard(page, `rights-engine-${id}`)
+  // The new card may already be in the unfiltered list. A pending search
+  // replaces that list and closes any menu opened on the old card.
+  const slug = `rights-engine-${id}`
+  const search = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/projects' && url.searchParams.get('search') === slug
+  })
+  await page.getByRole('searchbox', { name: 'Search Projects' }).fill(slug)
+  expect((await search).status()).toBe(200)
+  const card = projectCard(page, slug)
   await expect(card).toContainText('Licences and royalties')
 
   await chooseAction(page, `Rights Engine ${id}`, 'Edit')

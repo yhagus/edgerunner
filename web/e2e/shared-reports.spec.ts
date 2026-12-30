@@ -314,7 +314,12 @@ test('discloses genuinely truncated results in the recipient report', async ({
     ...Array.from({ length: 5001 }, (_, i) => testEnded({ title: `Test ${i}` }, 'passed')),
   ])
   const run = await stage.launch()
-  await stage.waitUntilOver(run.id)
+  // The counts arrive before the worker has finished storing all the results.
+  // Wait for this large fixture to finish before opening the publication form.
+  const path = `/api/v1/projects/${stage.project.id}/test-runs/${run.id}`
+  await expect
+    .poll(async () => (await adminApi.get(path)).json(), { timeout: 30_000 })
+    .toMatchObject({ status: 'passed', counts: { passed: 5001 }, resultsTruncated: true })
   const page = await signIn('admin', run.path)
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share Test Run' })
