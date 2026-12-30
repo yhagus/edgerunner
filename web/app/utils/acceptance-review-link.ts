@@ -5,3 +5,7 @@ export function reviewsLink(projectId: string): string {
 export function reviewLink(projectId: string, reviewId: string): string {
   return `${reviewsLink(projectId)}/${reviewId}`
 }
+
+export function overviewLink(projectId: string): string {
+  return `/projects/${projectId}/user-acceptance/overview`
+}
