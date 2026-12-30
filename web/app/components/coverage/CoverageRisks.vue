@@ -2,7 +2,7 @@
 /** Checks the agent suggested beyond the agreement. They are not part of the scope. */
 defineProps<{
   reviewId: string
-  risks: AcceptanceRisk[]
+  risks: Pick<AcceptanceRisk, 'id' | 'description' | 'reason'>[]
   mayDecide: boolean
   isSaving: boolean
 }>()

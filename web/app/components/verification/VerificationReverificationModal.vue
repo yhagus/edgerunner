@@ -4,7 +4,7 @@ const props = defineProps<{
   reviewId: string
   agreementRevision: number
   requirementId: string
-  criterion: CriterionVerification
+  criterion: Pick<CriterionVerification, 'criterionId' | 'text'>
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
