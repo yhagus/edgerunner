@@ -185,8 +185,13 @@ func TestChangeImpactSuggestionsKeepConfirmedResults(t *testing.T) {
 	}
 
 	// A completed review takes no new rule and starts nothing under an old one.
+	if status, output := d.call(t, d.thread, impactTool, d.impact(0, "app/pay.txt")); status != "succeeded" {
+		t.Fatalf("%s = %s %s", impactTool, status, output)
+	}
+	kept := d.report(t).Impacts[0].ID
 	d.rule(t, d.criterion(0))
 	d.do(t, "POST", "/complete", map[string]any{"agreementRevision": d.review.AgreementRevision}).Want(t, 200, nil)
+	d.do(t, "DELETE", "/change-impact/"+kept, nil).WantError(t, 409, "ACCEPTANCE_REVIEW_COMPLETED")
 	d.do(t, "POST", "/check-rules", map[string]any{"environmentId": d.dev.id, "criterionIds": []string{d.criterion(0)}}).
 		WantError(t, 409, "ACCEPTANCE_REVIEW_COMPLETED")
 	d.do(t, "POST", "/automatic-checks", map[string]any{"criterionIds": []string{d.criterion(0)}}).

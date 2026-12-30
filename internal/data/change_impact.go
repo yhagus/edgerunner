@@ -80,12 +80,17 @@ func (s *Store) SaveChangeImpacts(ctx context.Context, projectID, reviewID strin
 
 // DismissChangeImpact implements biz.ImpactRepo.
 func (s *Store) DismissChangeImpact(ctx context.Context, projectID, reviewID, userID, id string) error {
-	result := s.db.WithContext(ctx).Where("project_id = ? AND review_id = ? AND proposed_by = ? AND id = ?", projectID, reviewID, userID, id).
-		Delete(&acceptanceChangeImpact{})
-	if result.Error == nil && result.RowsAffected == 0 {
-		return biz.NotFound
-	}
-	return result.Error
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, projectID, reviewID); err != nil {
+			return err
+		}
+		result := tx.Where("project_id = ? AND review_id = ? AND proposed_by = ? AND id = ?", projectID, reviewID, userID, id).
+			Delete(&acceptanceChangeImpact{})
+		if result.Error == nil && result.RowsAffected == 0 {
+			return biz.NotFound
+		}
+		return result.Error
+	})
 }
 
 // CheckRules implements biz.ImpactRepo.
