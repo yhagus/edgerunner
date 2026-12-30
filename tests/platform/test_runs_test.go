@@ -423,6 +423,7 @@ func TestTestRunReportPreviewForEmptySkippedAndTruncated(t *testing.T) {
 }
 
 func TestPublicationDraftCanBeSavedAndResumed(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "draft")
@@ -474,6 +475,7 @@ func TestPublicationDraftCanBeSavedAndResumed(t *testing.T) {
 }
 
 func TestPublicationTextReview(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "sensitive")

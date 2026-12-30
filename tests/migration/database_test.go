@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -25,6 +24,13 @@ import (
 	tc "github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
+
+var serverBinary support.ServerBinary
+
+func TestMain(m *testing.M) {
+	defer serverBinary.Remove()
+	m.Run()
+}
 
 func TestDatabase(t *testing.T) {
 	ctx := t.Context()
@@ -212,15 +218,12 @@ func testCache(t *testing.T, cache biz.Cache) {
 	check("", false)
 }
 
-// startServer builds and runs the server with the test environment plus env,
+// startServer runs the server with the test environment plus env,
 // waits until it is live, and stops it when the test ends. stop ends the
 // process early and returns its combined output.
 func startServer(t *testing.T, env ...string) (addr, rpcAddr string, stop func() string) {
 	t.Helper()
-	binary := filepath.Join(t.TempDir(), "server.exe")
-	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
+	binary := serverBinary.Path(t)
 	addr, rpcAddr = freeAddr(t), freeAddr(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, binary)

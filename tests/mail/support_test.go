@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +23,13 @@ import (
 	"edgerunner/internal/data"
 	"edgerunner/tests/support"
 )
+
+var serverBinary support.ServerBinary
+
+func TestMain(m *testing.M) {
+	defer serverBinary.Remove()
+	m.Run()
+}
 
 // waitTimeout is how long something the servers do in the background may take.
 // It only matters on a busy machine: every wait ends as soon as it can.
@@ -95,10 +101,7 @@ func setup(t *testing.T) *suite {
 	if out, err := exec.CommandContext(ctx, "make", "db-migrate").CombinedOutput(); err != nil {
 		t.Fatalf("migrate: %v %s", err, out)
 	}
-	binary := filepath.Join(t.TempDir(), "server.exe")
-	if out, err := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
+	binary := serverBinary.Path(t)
 	cfg, err := conf.Load()
 	if err != nil {
 		t.Fatal(err)

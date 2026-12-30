@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/support/global-setup.ts',
   fullyParallel: true,
-  workers: 3,
+  workers: 5,
   forbidOnly: Boolean(process.env.CI),
   timeout: 20_000,
   expect: { timeout: 5_000 },

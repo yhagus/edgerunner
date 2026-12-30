@@ -19,6 +19,7 @@ import (
 )
 
 func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "share-storage")
@@ -79,6 +80,7 @@ func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
 }
 
 func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "publish")
@@ -216,6 +218,7 @@ func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
 }
 
 func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "remove-publisher")
@@ -309,6 +312,7 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 }
 
 func TestPublicationRejectsMissingResultSelectionWithoutReplacingSnapshot(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "stale-selection")
@@ -333,6 +337,7 @@ func TestPublicationRejectsMissingResultSelectionWithoutReplacingSnapshot(t *tes
 }
 
 func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "password-protection")
@@ -453,6 +458,7 @@ func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
 }
 
 func TestFindingShareWithdrawsWhenOriginalRunIsDeleted(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "finding-source-removal")
@@ -507,6 +513,7 @@ func publishFindingForLifecycle(t *testing.T, tr tracker, publisher support.Acco
 }
 
 func TestFindingAndProjectDeletionWithdrawOnlyAssociatedReports(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -565,6 +572,7 @@ func TestFindingAndProjectDeletionWithdrawOnlyAssociatedReports(t *testing.T) {
 }
 
 func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -611,6 +619,7 @@ func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing
 }
 
 func TestRepublishFindingRequiresIndependentReview(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -647,6 +656,7 @@ func TestRepublishFindingRequiresIndependentReview(t *testing.T) {
 }
 
 func TestShareScreenshot(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "gallery")
