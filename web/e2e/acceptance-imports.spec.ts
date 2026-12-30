@@ -35,8 +35,10 @@ test('reviews what the agent suggests from a document and a spreadsheet', async 
   await adminApi.post(`${base}/acceptance-reviews`, {
     data: { name: 'Summer release', deliveryOrder: 1 },
   })
+  // The leading digits of time-ordered IDs also occur in unrelated chat prompts.
+  const focus = `Project ${project.id}`
   await scriptRunner(stack.runnerDirectory, {
-    match: project.id.slice(0, 8),
+    match: focus,
     turn: [
       {
         tool: {
@@ -75,7 +77,7 @@ test('reviews what the agent suggests from a document and a spreadsheet', async 
       buffer: Buffer.from(content),
     })),
   )
-  await page.getByLabel('What to focus on').fill(`Project ${project.id.slice(0, 8)}`)
+  await page.getByLabel('What to focus on').fill(focus)
   await page.getByRole('button', { name: 'Prepare' }).click()
 
   await page.getByRole('link', { name: 'Review suggestions' }).click()

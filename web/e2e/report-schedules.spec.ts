@@ -47,7 +47,7 @@ test('schedules report drafts, resumes one, and switches the schedule off', asyn
   await expect(page.getByText('Prepared on schedule')).toBeVisible()
   await page.getByRole('textbox', { name: 'Summary' }).fill('Invoicing is on track.')
   await page.getByRole('button', { name: 'Save draft' }).click()
-  await expect(page.getByText('Saved the draft')).toBeVisible()
+  await expect(page.getByText('Saved the draft', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'All reports' }).click()
   await page.getByRole('link', { name: 'Report schedules' }).click()
   await latest.click()

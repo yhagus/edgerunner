@@ -143,7 +143,7 @@ test('reads a draft in both languages and publishes no unreviewed machine transl
   await reviewed.click()
   await field(summary).fill('Penagihan berfungsi.')
   await page.getByRole('button', { name: 'Save translations' }).click()
-  await expect(page.getByText('Saved the translations')).toBeVisible()
+  await expect(page.getByText('Saved the translations', { exact: true })).toBeVisible()
   await expect(title).toContainText('Reviewed by')
   await expect(page.getByRole('tabpanel')).toContainText(
     'No translation in Bahasa Indonesia awaits review.',
