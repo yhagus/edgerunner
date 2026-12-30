@@ -39,8 +39,10 @@ type Verification struct {
 	// Confirmed attempts on the criteria in scope that do not count here: of
 	// other reviews, or of an earlier wording.
 	PriorEvidence []*PriorEvidence `protobuf:"bytes,5,rep,name=prior_evidence,json=priorEvidence,proto3" json:"prior_evidence,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Every Reverification of the review, oldest first.
+	Reverifications []*Reverification `protobuf:"bytes,6,rep,name=reverifications,proto3" json:"reverifications,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Verification) Reset() {
@@ -104,6 +106,13 @@ func (x *Verification) GetAttempts() []*VerificationAttempt {
 func (x *Verification) GetPriorEvidence() []*PriorEvidence {
 	if x != nil {
 		return x.PriorEvidence
+	}
+	return nil
+}
+
+func (x *Verification) GetReverifications() []*Reverification {
+	if x != nil {
+		return x.Reverifications
 	}
 	return nil
 }
@@ -231,6 +240,8 @@ type CriterionVerification struct {
 	State string `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
 	// The confirmed attempt that gives the state; empty for none.
 	CurrentAttemptId string `protobuf:"bytes,6,opt,name=current_attempt_id,json=currentAttemptId,proto3" json:"current_attempt_id,omitempty"`
+	// The Reverification that gives the state; empty for none.
+	ReverificationId string `protobuf:"bytes,7,opt,name=reverification_id,json=reverificationId,proto3" json:"reverification_id,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -303,6 +314,13 @@ func (x *CriterionVerification) GetState() string {
 func (x *CriterionVerification) GetCurrentAttemptId() string {
 	if x != nil {
 		return x.CurrentAttemptId
+	}
+	return ""
+}
+
+func (x *CriterionVerification) GetReverificationId() string {
+	if x != nil {
+		return x.ReverificationId
 	}
 	return ""
 }
@@ -606,6 +624,208 @@ func (x *VerificationAttempt) GetConfirmation() *VerificationConfirmation {
 	return nil
 }
 
+type Reverification struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ReviewId      string                 `protobuf:"bytes,2,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	RequirementId string                 `protobuf:"bytes,3,opt,name=requirement_id,json=requirementId,proto3" json:"requirement_id,omitempty"`
+	CriterionId   string                 `protobuf:"bytes,4,opt,name=criterion_id,json=criterionId,proto3" json:"criterion_id,omitempty"`
+	// The wording that needs fresh evidence.
+	CriterionText     string                 `protobuf:"bytes,5,opt,name=criterion_text,json=criterionText,proto3" json:"criterion_text,omitempty"`
+	WordingRevision   int32                  `protobuf:"varint,6,opt,name=wording_revision,json=wordingRevision,proto3" json:"wording_revision,omitempty"`
+	AgreementRevision int32                  `protobuf:"varint,7,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	Reason            string                 `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
+	RecordedBy        *v1.UserRef            `protobuf:"bytes,9,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	RecordedAt        *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *Reverification) Reset() {
+	*x = Reverification{}
+	mi := &file_api_project_v1_verification_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Reverification) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Reverification) ProtoMessage() {}
+
+func (x *Reverification) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_verification_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Reverification.ProtoReflect.Descriptor instead.
+func (*Reverification) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Reverification) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Reverification) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *Reverification) GetRequirementId() string {
+	if x != nil {
+		return x.RequirementId
+	}
+	return ""
+}
+
+func (x *Reverification) GetCriterionId() string {
+	if x != nil {
+		return x.CriterionId
+	}
+	return ""
+}
+
+func (x *Reverification) GetCriterionText() string {
+	if x != nil {
+		return x.CriterionText
+	}
+	return ""
+}
+
+func (x *Reverification) GetWordingRevision() int32 {
+	if x != nil {
+		return x.WordingRevision
+	}
+	return 0
+}
+
+func (x *Reverification) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *Reverification) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Reverification) GetRecordedBy() *v1.UserRef {
+	if x != nil {
+		return x.RecordedBy
+	}
+	return nil
+}
+
+func (x *Reverification) GetRecordedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecordedAt
+	}
+	return nil
+}
+
+type RequireReverificationRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId         string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id                string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	AgreementRevision int32                  `protobuf:"varint,3,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	RequirementId     string                 `protobuf:"bytes,4,opt,name=requirement_id,json=requirementId,proto3" json:"requirement_id,omitempty"`
+	CriterionId       string                 `protobuf:"bytes,5,opt,name=criterion_id,json=criterionId,proto3" json:"criterion_id,omitempty"`
+	// Why the earlier evidence no longer applies.
+	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequireReverificationRequest) Reset() {
+	*x = RequireReverificationRequest{}
+	mi := &file_api_project_v1_verification_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequireReverificationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequireReverificationRequest) ProtoMessage() {}
+
+func (x *RequireReverificationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_verification_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequireReverificationRequest.ProtoReflect.Descriptor instead.
+func (*RequireReverificationRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RequireReverificationRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *RequireReverificationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RequireReverificationRequest) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *RequireReverificationRequest) GetRequirementId() string {
+	if x != nil {
+		return x.RequirementId
+	}
+	return ""
+}
+
+func (x *RequireReverificationRequest) GetCriterionId() string {
+	if x != nil {
+		return x.CriterionId
+	}
+	return ""
+}
+
+func (x *RequireReverificationRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type VerificationConfirmation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ConfirmedBy   *v1.UserRef            `protobuf:"bytes,1,opt,name=confirmed_by,json=confirmedBy,proto3" json:"confirmed_by,omitempty"`
@@ -616,7 +836,7 @@ type VerificationConfirmation struct {
 
 func (x *VerificationConfirmation) Reset() {
 	*x = VerificationConfirmation{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[5]
+	mi := &file_api_project_v1_verification_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -628,7 +848,7 @@ func (x *VerificationConfirmation) String() string {
 func (*VerificationConfirmation) ProtoMessage() {}
 
 func (x *VerificationConfirmation) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[5]
+	mi := &file_api_project_v1_verification_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -641,7 +861,7 @@ func (x *VerificationConfirmation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerificationConfirmation.ProtoReflect.Descriptor instead.
 func (*VerificationConfirmation) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *VerificationConfirmation) GetConfirmedBy() *v1.UserRef {
@@ -670,7 +890,7 @@ type PriorEvidence struct {
 
 func (x *PriorEvidence) Reset() {
 	*x = PriorEvidence{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[6]
+	mi := &file_api_project_v1_verification_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +902,7 @@ func (x *PriorEvidence) String() string {
 func (*PriorEvidence) ProtoMessage() {}
 
 func (x *PriorEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[6]
+	mi := &file_api_project_v1_verification_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -695,7 +915,7 @@ func (x *PriorEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriorEvidence.ProtoReflect.Descriptor instead.
 func (*PriorEvidence) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PriorEvidence) GetAttempt() *VerificationAttempt {
@@ -731,7 +951,7 @@ type VerificationFileInfo struct {
 
 func (x *VerificationFileInfo) Reset() {
 	*x = VerificationFileInfo{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[7]
+	mi := &file_api_project_v1_verification_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +963,7 @@ func (x *VerificationFileInfo) String() string {
 func (*VerificationFileInfo) ProtoMessage() {}
 
 func (x *VerificationFileInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[7]
+	mi := &file_api_project_v1_verification_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +976,7 @@ func (x *VerificationFileInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerificationFileInfo.ProtoReflect.Descriptor instead.
 func (*VerificationFileInfo) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *VerificationFileInfo) GetId() string {
@@ -798,7 +1018,7 @@ type VerificationFile struct {
 
 func (x *VerificationFile) Reset() {
 	*x = VerificationFile{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[8]
+	mi := &file_api_project_v1_verification_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +1030,7 @@ func (x *VerificationFile) String() string {
 func (*VerificationFile) ProtoMessage() {}
 
 func (x *VerificationFile) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[8]
+	mi := &file_api_project_v1_verification_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +1043,7 @@ func (x *VerificationFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerificationFile.ProtoReflect.Descriptor instead.
 func (*VerificationFile) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *VerificationFile) GetName() string {
@@ -857,7 +1077,7 @@ type VerificationFileUpload struct {
 
 func (x *VerificationFileUpload) Reset() {
 	*x = VerificationFileUpload{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[9]
+	mi := &file_api_project_v1_verification_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +1089,7 @@ func (x *VerificationFileUpload) String() string {
 func (*VerificationFileUpload) ProtoMessage() {}
 
 func (x *VerificationFileUpload) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[9]
+	mi := &file_api_project_v1_verification_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +1102,7 @@ func (x *VerificationFileUpload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerificationFileUpload.ProtoReflect.Descriptor instead.
 func (*VerificationFileUpload) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *VerificationFileUpload) GetName() string {
@@ -909,7 +1129,7 @@ type GetVerificationRequest struct {
 
 func (x *GetVerificationRequest) Reset() {
 	*x = GetVerificationRequest{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[10]
+	mi := &file_api_project_v1_verification_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -921,7 +1141,7 @@ func (x *GetVerificationRequest) String() string {
 func (*GetVerificationRequest) ProtoMessage() {}
 
 func (x *GetVerificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[10]
+	mi := &file_api_project_v1_verification_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -934,7 +1154,7 @@ func (x *GetVerificationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVerificationRequest.ProtoReflect.Descriptor instead.
 func (*GetVerificationRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{10}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetVerificationRequest) GetProjectId() string {
@@ -966,7 +1186,7 @@ type RecordDeliveryUpdateRequest struct {
 
 func (x *RecordDeliveryUpdateRequest) Reset() {
 	*x = RecordDeliveryUpdateRequest{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[11]
+	mi := &file_api_project_v1_verification_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +1198,7 @@ func (x *RecordDeliveryUpdateRequest) String() string {
 func (*RecordDeliveryUpdateRequest) ProtoMessage() {}
 
 func (x *RecordDeliveryUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[11]
+	mi := &file_api_project_v1_verification_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +1211,7 @@ func (x *RecordDeliveryUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordDeliveryUpdateRequest.ProtoReflect.Descriptor instead.
 func (*RecordDeliveryUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{11}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RecordDeliveryUpdateRequest) GetProjectId() string {
@@ -1066,7 +1286,7 @@ type RecordVerificationAttemptRequest struct {
 
 func (x *RecordVerificationAttemptRequest) Reset() {
 	*x = RecordVerificationAttemptRequest{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[12]
+	mi := &file_api_project_v1_verification_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1298,7 @@ func (x *RecordVerificationAttemptRequest) String() string {
 func (*RecordVerificationAttemptRequest) ProtoMessage() {}
 
 func (x *RecordVerificationAttemptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[12]
+	mi := &file_api_project_v1_verification_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +1311,7 @@ func (x *RecordVerificationAttemptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordVerificationAttemptRequest.ProtoReflect.Descriptor instead.
 func (*RecordVerificationAttemptRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{12}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecordVerificationAttemptRequest) GetProjectId() string {
@@ -1183,7 +1403,7 @@ type ConfirmVerificationAttemptsRequest struct {
 
 func (x *ConfirmVerificationAttemptsRequest) Reset() {
 	*x = ConfirmVerificationAttemptsRequest{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[13]
+	mi := &file_api_project_v1_verification_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +1415,7 @@ func (x *ConfirmVerificationAttemptsRequest) String() string {
 func (*ConfirmVerificationAttemptsRequest) ProtoMessage() {}
 
 func (x *ConfirmVerificationAttemptsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[13]
+	mi := &file_api_project_v1_verification_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +1428,7 @@ func (x *ConfirmVerificationAttemptsRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ConfirmVerificationAttemptsRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmVerificationAttemptsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{13}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ConfirmVerificationAttemptsRequest) GetProjectId() string {
@@ -1248,7 +1468,7 @@ type ConfirmVerificationAttemptsResponse struct {
 
 func (x *ConfirmVerificationAttemptsResponse) Reset() {
 	*x = ConfirmVerificationAttemptsResponse{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[14]
+	mi := &file_api_project_v1_verification_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1480,7 @@ func (x *ConfirmVerificationAttemptsResponse) String() string {
 func (*ConfirmVerificationAttemptsResponse) ProtoMessage() {}
 
 func (x *ConfirmVerificationAttemptsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[14]
+	mi := &file_api_project_v1_verification_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1493,7 @@ func (x *ConfirmVerificationAttemptsResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ConfirmVerificationAttemptsResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmVerificationAttemptsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{14}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ConfirmVerificationAttemptsResponse) GetItems() []*VerificationAttempt {
@@ -1299,7 +1519,7 @@ type ReconfirmEvidenceRequest struct {
 
 func (x *ReconfirmEvidenceRequest) Reset() {
 	*x = ReconfirmEvidenceRequest{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[15]
+	mi := &file_api_project_v1_verification_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +1531,7 @@ func (x *ReconfirmEvidenceRequest) String() string {
 func (*ReconfirmEvidenceRequest) ProtoMessage() {}
 
 func (x *ReconfirmEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[15]
+	mi := &file_api_project_v1_verification_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +1544,7 @@ func (x *ReconfirmEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconfirmEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*ReconfirmEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReconfirmEvidenceRequest) GetProjectId() string {
@@ -1388,7 +1608,7 @@ type GetVerificationFileRequest struct {
 
 func (x *GetVerificationFileRequest) Reset() {
 	*x = GetVerificationFileRequest{}
-	mi := &file_api_project_v1_verification_proto_msgTypes[16]
+	mi := &file_api_project_v1_verification_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1400,7 +1620,7 @@ func (x *GetVerificationFileRequest) String() string {
 func (*GetVerificationFileRequest) ProtoMessage() {}
 
 func (x *GetVerificationFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_verification_proto_msgTypes[16]
+	mi := &file_api_project_v1_verification_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1413,7 +1633,7 @@ func (x *GetVerificationFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVerificationFileRequest.ProtoReflect.Descriptor instead.
 func (*GetVerificationFileRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_verification_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetVerificationFileRequest) GetProjectId() string {
@@ -1448,13 +1668,14 @@ var File_api_project_v1_verification_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_verification_proto_rawDesc = "" +
 	"\n" +
-	"!api/project/v1/verification.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x02\n" +
+	"!api/project/v1/verification.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x03\n" +
 	"\fVerification\x12-\n" +
 	"\x12agreement_revision\x18\x01 \x01(\x05R\x11agreementRevision\x12K\n" +
 	"\frequirements\x18\x02 \x03(\v2'.api.project.v1.RequirementVerificationR\frequirements\x12I\n" +
 	"\x10delivery_updates\x18\x03 \x03(\v2\x1e.api.project.v1.DeliveryUpdateR\x0fdeliveryUpdates\x12?\n" +
 	"\battempts\x18\x04 \x03(\v2#.api.project.v1.VerificationAttemptR\battempts\x12D\n" +
-	"\x0eprior_evidence\x18\x05 \x03(\v2\x1d.api.project.v1.PriorEvidenceR\rpriorEvidence\"\xee\x02\n" +
+	"\x0eprior_evidence\x18\x05 \x03(\v2\x1d.api.project.v1.PriorEvidenceR\rpriorEvidence\x12H\n" +
+	"\x0freverifications\x18\x06 \x03(\v2\x1e.api.project.v1.ReverificationR\x0freverifications\"\xee\x02\n" +
 	"\x17RequirementVerification\x12%\n" +
 	"\x0erequirement_id\x18\x01 \x01(\tR\rrequirementId\x12(\n" +
 	"\x10business_area_id\x18\x02 \x01(\tR\x0ebusinessAreaId\x12,\n" +
@@ -1464,14 +1685,15 @@ const file_api_project_v1_verification_proto_rawDesc = "" +
 	"\bpriority\x18\x06 \x01(\tR\bpriority\x12'\n" +
 	"\x0fdelivery_status\x18\a \x01(\tR\x0edeliveryStatus\x12\x18\n" +
 	"\aoutcome\x18\b \x01(\tR\aoutcome\x12A\n" +
-	"\bcriteria\x18\t \x03(\v2%.api.project.v1.CriterionVerificationR\bcriteria\"\xdb\x01\n" +
+	"\bcriteria\x18\t \x03(\v2%.api.project.v1.CriterionVerificationR\bcriteria\"\x88\x02\n" +
 	"\x15CriterionVerification\x12!\n" +
 	"\fcriterion_id\x18\x01 \x01(\tR\vcriterionId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1c\n" +
 	"\tmandatory\x18\x03 \x01(\bR\tmandatory\x12)\n" +
 	"\x10wording_revision\x18\x04 \x01(\x05R\x0fwordingRevision\x12\x14\n" +
 	"\x05state\x18\x05 \x01(\tR\x05state\x12,\n" +
-	"\x12current_attempt_id\x18\x06 \x01(\tR\x10currentAttemptId\"\xcf\x02\n" +
+	"\x12current_attempt_id\x18\x06 \x01(\tR\x10currentAttemptId\x12+\n" +
+	"\x11reverification_id\x18\a \x01(\tR\x10reverificationId\"\xcf\x02\n" +
 	"\x0eDeliveryUpdate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\treview_id\x18\x02 \x01(\tR\breviewId\x12%\n" +
@@ -1507,7 +1729,30 @@ const file_api_project_v1_verification_proto_rawDesc = "" +
 	"recordedBy\x12;\n" +
 	"\vrecorded_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"recordedAt\x12L\n" +
-	"\fconfirmation\x18\x12 \x01(\v2(.api.project.v1.VerificationConfirmationR\fconfirmation\"\x94\x01\n" +
+	"\fconfirmation\x18\x12 \x01(\v2(.api.project.v1.VerificationConfirmationR\fconfirmation\"\x96\x03\n" +
+	"\x0eReverification\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\treview_id\x18\x02 \x01(\tR\breviewId\x12%\n" +
+	"\x0erequirement_id\x18\x03 \x01(\tR\rrequirementId\x12!\n" +
+	"\fcriterion_id\x18\x04 \x01(\tR\vcriterionId\x12%\n" +
+	"\x0ecriterion_text\x18\x05 \x01(\tR\rcriterionText\x12)\n" +
+	"\x10wording_revision\x18\x06 \x01(\x05R\x0fwordingRevision\x12-\n" +
+	"\x12agreement_revision\x18\a \x01(\x05R\x11agreementRevision\x12\x16\n" +
+	"\x06reason\x18\b \x01(\tR\x06reason\x127\n" +
+	"\vrecorded_by\x18\t \x01(\v2\x16.api.common.v1.UserRefR\n" +
+	"recordedBy\x12;\n" +
+	"\vrecorded_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"recordedAt\"\x91\x02\n" +
+	"\x1cRequireReverificationRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x126\n" +
+	"\x12agreement_revision\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\x11agreementRevision\x12/\n" +
+	"\x0erequirement_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\rrequirementId\x12+\n" +
+	"\fcriterion_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vcriterionId\x12\"\n" +
+	"\x06reason\x18\x06 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xd0\x0fR\x06reason\"\x94\x01\n" +
 	"\x18VerificationConfirmation\x129\n" +
 	"\fconfirmed_by\x18\x01 \x01(\v2\x16.api.common.v1.UserRefR\vconfirmedBy\x12=\n" +
 	"\fconfirmed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vconfirmedAt\"\x8b\x01\n" +
@@ -1589,14 +1834,14 @@ const file_api_project_v1_verification_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12'\n" +
 	"\n" +
 	"attempt_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\tattemptId\x12!\n" +
-	"\afile_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06fileId2\xfe\n" +
-	"\n" +
+	"\afile_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06fileId2\xd9\f\n" +
 	"\x13VerificationService\x12\xbd\x01\n" +
 	"\x0fGetVerification\x12&.api.project.v1.GetVerificationRequest\x1a\x1c.api.project.v1.Verification\"d\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02D\x12B/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification\x12\xd7\x01\n" +
 	"\x14RecordDeliveryUpdate\x12+.api.project.v1.RecordDeliveryUpdateRequest\x1a\x1e.api.project.v1.DeliveryUpdate\"r\xca\xf3\x18\x18\x1a\x16user_acceptance:create\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02K:\x01*\"F/api/v1/projects/{project_id}/acceptance-reviews/{id}/delivery-updates\x12\xeb\x01\n" +
 	"\x19RecordVerificationAttempt\x120.api.project.v1.RecordVerificationAttemptRequest\x1a#.api.project.v1.VerificationAttempt\"w\xca\xf3\x18\x18\x1a\x16user_acceptance:create\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02P:\x01*\"K/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts\x12\x82\x02\n" +
 	"\x1bConfirmVerificationAttempts\x122.api.project.v1.ConfirmVerificationAttemptsRequest\x1a3.api.project.v1.ConfirmVerificationAttemptsResponse\"z\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02X:\x01*\"S/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/confirm\x12\xe6\x01\n" +
-	"\x11ReconfirmEvidence\x12(.api.project.v1.ReconfirmEvidenceRequest\x1a#.api.project.v1.VerificationAttempt\"\x81\x01\xca\xf3\x18\x18\x1a\x16user_acceptance:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02Z:\x01*\"U/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reconfirm\x12\xf0\x01\n" +
+	"\x11ReconfirmEvidence\x12(.api.project.v1.ReconfirmEvidenceRequest\x1a#.api.project.v1.VerificationAttempt\"\x81\x01\xca\xf3\x18\x18\x1a\x16user_acceptance:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02Z:\x01*\"U/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/reconfirm\x12\xd8\x01\n" +
+	"\x15RequireReverification\x12,.api.project.v1.RequireReverificationRequest\x1a\x1e.api.project.v1.Reverification\"q\xca\xf3\x18\x18\x1a\x16user_acceptance:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02J:\x01*\"E/api/v1/projects/{project_id}/acceptance-reviews/{id}/reverifications\x12\xf0\x01\n" +
 	"\x13GetVerificationFile\x12*.api.project.v1.GetVerificationFileRequest\x1a .api.project.v1.VerificationFile\"\x8a\x01\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02j\x12h/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/{attempt_id}/files/{file_id}B\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
@@ -1611,62 +1856,69 @@ func file_api_project_v1_verification_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_verification_proto_rawDescData
 }
 
-var file_api_project_v1_verification_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_project_v1_verification_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_api_project_v1_verification_proto_goTypes = []any{
 	(*Verification)(nil),                        // 0: api.project.v1.Verification
 	(*RequirementVerification)(nil),             // 1: api.project.v1.RequirementVerification
 	(*CriterionVerification)(nil),               // 2: api.project.v1.CriterionVerification
 	(*DeliveryUpdate)(nil),                      // 3: api.project.v1.DeliveryUpdate
 	(*VerificationAttempt)(nil),                 // 4: api.project.v1.VerificationAttempt
-	(*VerificationConfirmation)(nil),            // 5: api.project.v1.VerificationConfirmation
-	(*PriorEvidence)(nil),                       // 6: api.project.v1.PriorEvidence
-	(*VerificationFileInfo)(nil),                // 7: api.project.v1.VerificationFileInfo
-	(*VerificationFile)(nil),                    // 8: api.project.v1.VerificationFile
-	(*VerificationFileUpload)(nil),              // 9: api.project.v1.VerificationFileUpload
-	(*GetVerificationRequest)(nil),              // 10: api.project.v1.GetVerificationRequest
-	(*RecordDeliveryUpdateRequest)(nil),         // 11: api.project.v1.RecordDeliveryUpdateRequest
-	(*RecordVerificationAttemptRequest)(nil),    // 12: api.project.v1.RecordVerificationAttemptRequest
-	(*ConfirmVerificationAttemptsRequest)(nil),  // 13: api.project.v1.ConfirmVerificationAttemptsRequest
-	(*ConfirmVerificationAttemptsResponse)(nil), // 14: api.project.v1.ConfirmVerificationAttemptsResponse
-	(*ReconfirmEvidenceRequest)(nil),            // 15: api.project.v1.ReconfirmEvidenceRequest
-	(*GetVerificationFileRequest)(nil),          // 16: api.project.v1.GetVerificationFileRequest
-	(*v1.UserRef)(nil),                          // 17: api.common.v1.UserRef
-	(*timestamppb.Timestamp)(nil),               // 18: google.protobuf.Timestamp
+	(*Reverification)(nil),                      // 5: api.project.v1.Reverification
+	(*RequireReverificationRequest)(nil),        // 6: api.project.v1.RequireReverificationRequest
+	(*VerificationConfirmation)(nil),            // 7: api.project.v1.VerificationConfirmation
+	(*PriorEvidence)(nil),                       // 8: api.project.v1.PriorEvidence
+	(*VerificationFileInfo)(nil),                // 9: api.project.v1.VerificationFileInfo
+	(*VerificationFile)(nil),                    // 10: api.project.v1.VerificationFile
+	(*VerificationFileUpload)(nil),              // 11: api.project.v1.VerificationFileUpload
+	(*GetVerificationRequest)(nil),              // 12: api.project.v1.GetVerificationRequest
+	(*RecordDeliveryUpdateRequest)(nil),         // 13: api.project.v1.RecordDeliveryUpdateRequest
+	(*RecordVerificationAttemptRequest)(nil),    // 14: api.project.v1.RecordVerificationAttemptRequest
+	(*ConfirmVerificationAttemptsRequest)(nil),  // 15: api.project.v1.ConfirmVerificationAttemptsRequest
+	(*ConfirmVerificationAttemptsResponse)(nil), // 16: api.project.v1.ConfirmVerificationAttemptsResponse
+	(*ReconfirmEvidenceRequest)(nil),            // 17: api.project.v1.ReconfirmEvidenceRequest
+	(*GetVerificationFileRequest)(nil),          // 18: api.project.v1.GetVerificationFileRequest
+	(*v1.UserRef)(nil),                          // 19: api.common.v1.UserRef
+	(*timestamppb.Timestamp)(nil),               // 20: google.protobuf.Timestamp
 }
 var file_api_project_v1_verification_proto_depIdxs = []int32{
 	1,  // 0: api.project.v1.Verification.requirements:type_name -> api.project.v1.RequirementVerification
 	3,  // 1: api.project.v1.Verification.delivery_updates:type_name -> api.project.v1.DeliveryUpdate
 	4,  // 2: api.project.v1.Verification.attempts:type_name -> api.project.v1.VerificationAttempt
-	6,  // 3: api.project.v1.Verification.prior_evidence:type_name -> api.project.v1.PriorEvidence
-	2,  // 4: api.project.v1.RequirementVerification.criteria:type_name -> api.project.v1.CriterionVerification
-	17, // 5: api.project.v1.DeliveryUpdate.recorded_by:type_name -> api.common.v1.UserRef
-	18, // 6: api.project.v1.DeliveryUpdate.recorded_at:type_name -> google.protobuf.Timestamp
-	7,  // 7: api.project.v1.VerificationAttempt.files:type_name -> api.project.v1.VerificationFileInfo
-	17, // 8: api.project.v1.VerificationAttempt.recorded_by:type_name -> api.common.v1.UserRef
-	18, // 9: api.project.v1.VerificationAttempt.recorded_at:type_name -> google.protobuf.Timestamp
-	5,  // 10: api.project.v1.VerificationAttempt.confirmation:type_name -> api.project.v1.VerificationConfirmation
-	17, // 11: api.project.v1.VerificationConfirmation.confirmed_by:type_name -> api.common.v1.UserRef
-	18, // 12: api.project.v1.VerificationConfirmation.confirmed_at:type_name -> google.protobuf.Timestamp
-	4,  // 13: api.project.v1.PriorEvidence.attempt:type_name -> api.project.v1.VerificationAttempt
-	9,  // 14: api.project.v1.RecordVerificationAttemptRequest.files:type_name -> api.project.v1.VerificationFileUpload
-	4,  // 15: api.project.v1.ConfirmVerificationAttemptsResponse.items:type_name -> api.project.v1.VerificationAttempt
-	10, // 16: api.project.v1.VerificationService.GetVerification:input_type -> api.project.v1.GetVerificationRequest
-	11, // 17: api.project.v1.VerificationService.RecordDeliveryUpdate:input_type -> api.project.v1.RecordDeliveryUpdateRequest
-	12, // 18: api.project.v1.VerificationService.RecordVerificationAttempt:input_type -> api.project.v1.RecordVerificationAttemptRequest
-	13, // 19: api.project.v1.VerificationService.ConfirmVerificationAttempts:input_type -> api.project.v1.ConfirmVerificationAttemptsRequest
-	15, // 20: api.project.v1.VerificationService.ReconfirmEvidence:input_type -> api.project.v1.ReconfirmEvidenceRequest
-	16, // 21: api.project.v1.VerificationService.GetVerificationFile:input_type -> api.project.v1.GetVerificationFileRequest
-	0,  // 22: api.project.v1.VerificationService.GetVerification:output_type -> api.project.v1.Verification
-	3,  // 23: api.project.v1.VerificationService.RecordDeliveryUpdate:output_type -> api.project.v1.DeliveryUpdate
-	4,  // 24: api.project.v1.VerificationService.RecordVerificationAttempt:output_type -> api.project.v1.VerificationAttempt
-	14, // 25: api.project.v1.VerificationService.ConfirmVerificationAttempts:output_type -> api.project.v1.ConfirmVerificationAttemptsResponse
-	4,  // 26: api.project.v1.VerificationService.ReconfirmEvidence:output_type -> api.project.v1.VerificationAttempt
-	8,  // 27: api.project.v1.VerificationService.GetVerificationFile:output_type -> api.project.v1.VerificationFile
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	8,  // 3: api.project.v1.Verification.prior_evidence:type_name -> api.project.v1.PriorEvidence
+	5,  // 4: api.project.v1.Verification.reverifications:type_name -> api.project.v1.Reverification
+	2,  // 5: api.project.v1.RequirementVerification.criteria:type_name -> api.project.v1.CriterionVerification
+	19, // 6: api.project.v1.DeliveryUpdate.recorded_by:type_name -> api.common.v1.UserRef
+	20, // 7: api.project.v1.DeliveryUpdate.recorded_at:type_name -> google.protobuf.Timestamp
+	9,  // 8: api.project.v1.VerificationAttempt.files:type_name -> api.project.v1.VerificationFileInfo
+	19, // 9: api.project.v1.VerificationAttempt.recorded_by:type_name -> api.common.v1.UserRef
+	20, // 10: api.project.v1.VerificationAttempt.recorded_at:type_name -> google.protobuf.Timestamp
+	7,  // 11: api.project.v1.VerificationAttempt.confirmation:type_name -> api.project.v1.VerificationConfirmation
+	19, // 12: api.project.v1.Reverification.recorded_by:type_name -> api.common.v1.UserRef
+	20, // 13: api.project.v1.Reverification.recorded_at:type_name -> google.protobuf.Timestamp
+	19, // 14: api.project.v1.VerificationConfirmation.confirmed_by:type_name -> api.common.v1.UserRef
+	20, // 15: api.project.v1.VerificationConfirmation.confirmed_at:type_name -> google.protobuf.Timestamp
+	4,  // 16: api.project.v1.PriorEvidence.attempt:type_name -> api.project.v1.VerificationAttempt
+	11, // 17: api.project.v1.RecordVerificationAttemptRequest.files:type_name -> api.project.v1.VerificationFileUpload
+	4,  // 18: api.project.v1.ConfirmVerificationAttemptsResponse.items:type_name -> api.project.v1.VerificationAttempt
+	12, // 19: api.project.v1.VerificationService.GetVerification:input_type -> api.project.v1.GetVerificationRequest
+	13, // 20: api.project.v1.VerificationService.RecordDeliveryUpdate:input_type -> api.project.v1.RecordDeliveryUpdateRequest
+	14, // 21: api.project.v1.VerificationService.RecordVerificationAttempt:input_type -> api.project.v1.RecordVerificationAttemptRequest
+	15, // 22: api.project.v1.VerificationService.ConfirmVerificationAttempts:input_type -> api.project.v1.ConfirmVerificationAttemptsRequest
+	17, // 23: api.project.v1.VerificationService.ReconfirmEvidence:input_type -> api.project.v1.ReconfirmEvidenceRequest
+	6,  // 24: api.project.v1.VerificationService.RequireReverification:input_type -> api.project.v1.RequireReverificationRequest
+	18, // 25: api.project.v1.VerificationService.GetVerificationFile:input_type -> api.project.v1.GetVerificationFileRequest
+	0,  // 26: api.project.v1.VerificationService.GetVerification:output_type -> api.project.v1.Verification
+	3,  // 27: api.project.v1.VerificationService.RecordDeliveryUpdate:output_type -> api.project.v1.DeliveryUpdate
+	4,  // 28: api.project.v1.VerificationService.RecordVerificationAttempt:output_type -> api.project.v1.VerificationAttempt
+	16, // 29: api.project.v1.VerificationService.ConfirmVerificationAttempts:output_type -> api.project.v1.ConfirmVerificationAttemptsResponse
+	4,  // 30: api.project.v1.VerificationService.ReconfirmEvidence:output_type -> api.project.v1.VerificationAttempt
+	5,  // 31: api.project.v1.VerificationService.RequireReverification:output_type -> api.project.v1.Reverification
+	10, // 32: api.project.v1.VerificationService.GetVerificationFile:output_type -> api.project.v1.VerificationFile
+	26, // [26:33] is the sub-list for method output_type
+	19, // [19:26] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_verification_proto_init() }
@@ -1680,7 +1932,7 @@ func file_api_project_v1_verification_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_verification_proto_rawDesc), len(file_api_project_v1_verification_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

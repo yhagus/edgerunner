@@ -27,7 +27,8 @@ func (s *VerificationService) GetVerification(ctx context.Context, in *v1.GetVer
 			Reference: q.Reference, Title: q.Title, Priority: string(q.Priority), DeliveryStatus: string(q.DeliveryStatus), Outcome: string(q.Outcome)}
 		for _, c := range q.Criteria {
 			item.Criteria = append(item.Criteria, &v1.CriterionVerification{CriterionId: c.ID, Text: c.Text, Mandatory: c.Mandatory,
-				WordingRevision: int32(c.WordingRevision), State: string(c.State), CurrentAttemptId: c.CurrentAttemptID})
+				WordingRevision: int32(c.WordingRevision), State: string(c.State), CurrentAttemptId: c.CurrentAttemptID,
+				ReverificationId: c.ReverificationID})
 		}
 		out.Requirements = append(out.Requirements, item)
 	}
@@ -36,6 +37,9 @@ func (s *VerificationService) GetVerification(ctx context.Context, in *v1.GetVer
 	}
 	for _, a := range v.Attempts {
 		out.Attempts = append(out.Attempts, attemptView(a))
+	}
+	for _, r := range v.Reverifications {
+		out.Reverifications = append(out.Reverifications, reverificationView(r))
 	}
 	for _, e := range v.PriorEvidence {
 		out.PriorEvidence = append(out.PriorEvidence, &v1.PriorEvidence{Attempt: attemptView(e.Attempt), ReviewName: e.ReviewName,
@@ -91,6 +95,16 @@ func (s *VerificationService) ReconfirmEvidence(ctx context.Context, in *v1.Reco
 	return attemptView(a), nil
 }
 
+func (s *VerificationService) RequireReverification(ctx context.Context, in *v1.RequireReverificationRequest) (*v1.Reverification, error) {
+	r, err := s.Verification.RequireReverification(ctx, biz.Reverification{ProjectID: in.ProjectId, ReviewID: in.Id,
+		RequirementID: in.RequirementId, CriterionID: in.CriterionId, AgreementRevision: int(in.AgreementRevision),
+		Reason: in.Reason, RecordedBy: Current(ctx).Profile.Ref()})
+	if err != nil {
+		return nil, err
+	}
+	return reverificationView(r), nil
+}
+
 func (s *VerificationService) GetVerificationFile(ctx context.Context, in *v1.GetVerificationFileRequest) (*v1.VerificationFile, error) {
 	f, err := s.Verification.Repo.EvidenceFile(ctx, in.ProjectId, in.Id, in.AttemptId, in.FileId)
 	if err != nil {
@@ -103,6 +117,12 @@ func deliveryUpdateView(u biz.DeliveryUpdate) *v1.DeliveryUpdate {
 	return &v1.DeliveryUpdate{Id: u.ID, ReviewId: u.ReviewID, RequirementId: u.RequirementID, Status: string(u.Status),
 		Representative: u.Representative, ReportedOn: u.ReportedOn.Format(time.DateOnly), Note: u.Note,
 		RecordedBy: userRef(u.RecordedBy), RecordedAt: timestamppb.New(u.RecordedAt)}
+}
+
+func reverificationView(r biz.Reverification) *v1.Reverification {
+	return &v1.Reverification{Id: r.ID, ReviewId: r.ReviewID, RequirementId: r.RequirementID, CriterionId: r.CriterionID,
+		CriterionText: r.CriterionText, WordingRevision: int32(r.WordingRevision), AgreementRevision: int32(r.AgreementRevision),
+		Reason: r.Reason, RecordedBy: userRef(r.RecordedBy), RecordedAt: timestamppb.New(r.RecordedAt)}
 }
 
 func attemptView(a biz.VerificationAttempt) *v1.VerificationAttempt {

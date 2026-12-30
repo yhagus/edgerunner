@@ -58,6 +58,15 @@ service VerificationService {
     option (api.policy.v1.access) = {permission: "user_acceptance:update"};
     option (api.policy.v1.success_status) = 201;
   }
+  // RequireReverification withdraws the evidence of a criterion with a
+  // confirmed success or failure: it is reverification_required until a check
+  // recorded afterwards is confirmed. Attempts are kept. Confirming one from
+  // before is VERIFICATION_OUTDATED.
+  rpc RequireReverification(RequireReverificationRequest) returns (Reverification) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/reverifications" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+    option (api.policy.v1.success_status) = 201;
+  }
   // GetVerificationFile returns a supporting document or screenshot.
   rpc GetVerificationFile(GetVerificationFileRequest) returns (VerificationFile) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/verification-attempts/{attempt_id}/files/{file_id}"};
@@ -77,6 +86,8 @@ message Verification {
   // Confirmed attempts on the criteria in scope that do not count here: of
   // other reviews, or of an earlier wording.
   repeated PriorEvidence prior_evidence = 5;
+  // Every Reverification of the review, oldest first.
+  repeated Reverification reverifications = 6;
 }
 
 message RequirementVerification {
@@ -105,6 +116,8 @@ message CriterionVerification {
   string state = 5;
   // The confirmed attempt that gives the state; empty for none.
   string current_attempt_id = 6;
+  // The Reverification that gives the state; empty for none.
+  string reverification_id = 7;
 }
 
 message DeliveryUpdate {
@@ -149,6 +162,30 @@ message VerificationAttempt {
   google.protobuf.Timestamp recorded_at = 17;
   // Null while the result is only proposed.
   VerificationConfirmation confirmation = 18;
+}
+
+message Reverification {
+  string id = 1;
+  string review_id = 2;
+  string requirement_id = 3;
+  string criterion_id = 4;
+  // The wording that needs fresh evidence.
+  string criterion_text = 5;
+  int32 wording_revision = 6;
+  int32 agreement_revision = 7;
+  string reason = 8;
+  api.common.v1.UserRef recorded_by = 9;
+  google.protobuf.Timestamp recorded_at = 10;
+}
+
+message RequireReverificationRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string requirement_id = 4 [(buf.validate.field).string.uuid = true];
+  string criterion_id = 5 [(buf.validate.field).string.uuid = true];
+  // Why the earlier evidence no longer applies.
+  string reason = 6 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
 }
 
 message VerificationConfirmation {

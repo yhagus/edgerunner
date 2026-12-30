@@ -43,6 +43,7 @@ type Services struct {
 	BusinessRequirements *service.BusinessRequirementService
 	AcceptanceReviews    *service.AcceptanceReviewService
 	Verification         *service.VerificationService
+	Progress             *service.ProgressService
 
 	Scenarios  *service.ScenarioService
 	RunPresets *service.RunPresetService

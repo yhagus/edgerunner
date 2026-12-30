@@ -19,6 +19,8 @@ const (
 	maxDeliveryNote      = 2000 // characters
 	maxObservation       = 10_000
 	maxConfirmedAttempts = 200
+	// maxReverificationReason is repeated by verification.proto.
+	maxReverificationReason = 2000 // characters
 )
 
 // RequirementDeliveryStatus says how much of a requirement is available to check.
@@ -100,6 +102,21 @@ type EvidenceFile struct {
 	ChatAttachment
 }
 
+// Reverification is QA withdrawing the evidence of a criterion: what was
+// checked before it no longer says whether the expectation is met. Attempts stay
+// as recorded.
+type Reverification struct {
+	ID, ProjectID, ReviewID, RequirementID, CriterionID string
+	// CriterionText and WordingRevision say which wording needs fresh evidence.
+	CriterionText   string
+	WordingRevision int
+	// AgreementRevision is that at the time of recording.
+	AgreementRevision int
+	Reason            string
+	RecordedBy        UserRef
+	RecordedAt        time.Time
+}
+
 // CriterionState is the current position of one criterion.
 type CriterionState string
 
@@ -133,6 +150,8 @@ type CriterionAssessment struct {
 	// CurrentAttemptID names the confirmed attempt that gives State, or is
 	// empty.
 	CurrentAttemptID string
+	// ReverificationID names the Reverification that gives State, or is empty.
+	ReverificationID string
 }
 
 // RequirementAssessment is a requirement in scope with its current position.
@@ -179,10 +198,15 @@ func outcomeOf(criteria []CriterionAssessment) RequirementOutcome {
 	return AwaitingVerification
 }
 
-// assessCriterion gives the position of c from the attempts on its current
-// wording, oldest first. The latest observed confirmed success or failure
-// counts, so that a blocked retry hides neither.
-func assessCriterion(c AcceptanceCriterion, attempts []VerificationAttempt) CriterionAssessment {
+// assessCriterion gives the position of c from the attempts and Reverifications
+// on its current wording, oldest first. The latest observed confirmed success or
+// failure counts, so that a blocked retry hides neither. After a
+// Reverification only what was recorded later counts.
+func assessCriterion(c AcceptanceCriterion, attempts []VerificationAttempt, reverifications []Reverification) CriterionAssessment {
+	var stale Reverification
+	if n := len(reverifications); n > 0 {
+		stale = reverifications[n-1]
+	}
 	corrected := map[string]bool{}
 	for _, a := range attempts {
 		if a.Confirmation != nil && a.CorrectsID != "" {
@@ -196,7 +220,7 @@ func assessCriterion(c AcceptanceCriterion, attempts []VerificationAttempt) Crit
 	for i := range attempts {
 		a := &attempts[i]
 		switch {
-		case a.Confirmation == nil || corrected[a.ID]:
+		case a.Confirmation == nil || corrected[a.ID] || !a.RecordedAt.After(stale.RecordedAt):
 		case a.Result == ResultBlocked:
 			if later(a, blocked) {
 				blocked = a
@@ -212,12 +236,58 @@ func assessCriterion(c AcceptanceCriterion, attempts []VerificationAttempt) Crit
 		if verdict.Result == ResultMet {
 			assessed.State = CriterionMet
 		}
+	case stale.ID != "":
+		assessed.State, assessed.ReverificationID = CriterionReverificationRequired, stale.ID
 	case blocked != nil:
 		assessed.State, assessed.CurrentAttemptID = CriterionBlocked, blocked.ID
 	case len(attempts) > 0:
 		assessed.State = CriterionInReview
 	}
 	return assessed
+}
+
+// checkKey is one wording of a criterion, which evidence is about.
+type checkKey struct {
+	requirementID, criterionID string
+	wordingRevision            int
+}
+
+// assessScope derives the position of each requirement in scope from the records
+// of its review.
+func assessScope(scope []ScopeRequirement, records verificationRecords) []RequirementAssessment {
+	attempts := map[checkKey][]VerificationAttempt{}
+	for _, a := range records.attempts {
+		key := checkKey{a.RequirementID, a.CriterionID, a.WordingRevision}
+		attempts[key] = append(attempts[key], a)
+	}
+	reverifications := map[checkKey][]Reverification{}
+	for _, r := range records.reverifications {
+		key := checkKey{r.RequirementID, r.CriterionID, r.WordingRevision}
+		reverifications[key] = append(reverifications[key], r)
+	}
+	delivery := map[string]RequirementDeliveryStatus{}
+	for _, u := range records.deliveryUpdates {
+		delivery[u.RequirementID] = u.Status
+	}
+	assessments := make([]RequirementAssessment, len(scope))
+	for i, q := range scope {
+		assessed := RequirementAssessment{ScopeRequirement: q, DeliveryStatus: cmp.Or(delivery[q.RequirementID], AwaitingDelivery)}
+		for _, c := range q.Criteria {
+			key := checkKey{q.RequirementID, c.ID, c.WordingRevision}
+			assessed.Criteria = append(assessed.Criteria, assessCriterion(c, attempts[key], reverifications[key]))
+		}
+		assessed.Outcome = outcomeOf(assessed.Criteria)
+		assessments[i] = assessed
+	}
+	return assessments
+}
+
+// verificationRecords is what the position of a review derives from, each kind
+// oldest first.
+type verificationRecords struct {
+	deliveryUpdates []DeliveryUpdate
+	attempts        []VerificationAttempt
+	reverifications []Reverification
 }
 
 // Verification is the current position of a review with its whole history.
@@ -227,6 +297,7 @@ type Verification struct {
 	Requirements    []RequirementAssessment
 	DeliveryUpdates []DeliveryUpdate
 	Attempts        []VerificationAttempt
+	Reverifications []Reverification
 	PriorEvidence   []PriorEvidence
 }
 
@@ -245,8 +316,8 @@ type ConfirmedAttempt struct {
 	ReviewName string
 }
 
-// VerificationRepo stores delivery updates and Verification Attempts, both
-// append-only. What belongs to another Project or review is NotFound.
+// VerificationRepo stores delivery updates, Verification Attempts and
+// Reverifications, all append-only. What belongs to another Project or review is NotFound.
 type VerificationRepo interface {
 	// DeliveryUpdates returns those of a review, oldest first.
 	DeliveryUpdates(ctx context.Context, projectID, reviewID string) ([]DeliveryUpdate, error)
@@ -264,6 +335,12 @@ type VerificationRepo interface {
 	// VerificationOutdated when the agreement is not at revision any more, and
 	// VerificationConfirmed when one is confirmed already.
 	ConfirmAttempts(ctx context.Context, projectID, reviewID string, revision int, ids []string, by Confirmation) error
+	// Reverifications returns those of a review, oldest first.
+	Reverifications(ctx context.Context, projectID, reviewID string) ([]Reverification, error)
+	// InsertReverification stores r. It returns VerificationOutdated, and
+	// stores nothing, when the review's agreement is not at
+	// r.AgreementRevision any more.
+	InsertReverification(ctx context.Context, r Reverification) error
 	// EvidenceFile returns a file of an attempt with its Data.
 	EvidenceFile(ctx context.Context, projectID, reviewID, attemptID, id string) (EvidenceFile, error)
 }
@@ -289,6 +366,9 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 	if v.Attempts, err = uc.Repo.VerificationAttempts(ctx, projectID, reviewID); err != nil {
 		return Verification{}, err
 	}
+	if v.Reverifications, err = uc.Repo.Reverifications(ctx, projectID, reviewID); err != nil {
+		return Verification{}, err
+	}
 	requirementIDs := make([]string, len(r.Scope.Requirements))
 	for i, q := range r.Scope.Requirements {
 		requirementIDs[i] = q.RequirementID
@@ -297,35 +377,20 @@ func (uc VerificationUsecase) Verification(ctx context.Context, projectID, revie
 	if err != nil {
 		return Verification{}, err
 	}
+	v.Requirements = assessScope(r.Scope.Requirements,
+		verificationRecords{deliveryUpdates: v.DeliveryUpdates, attempts: v.Attempts, reverifications: v.Reverifications})
 	for _, q := range r.Scope.Requirements {
-		assessed := RequirementAssessment{ScopeRequirement: q, DeliveryStatus: deliveryStatus(v.DeliveryUpdates, q.RequirementID)}
 		for _, c := range q.Criteria {
-			counts := func(a VerificationAttempt) bool {
-				return a.ReviewID == r.ID && a.RequirementID == q.RequirementID && a.CriterionID == c.ID &&
-					a.WordingRevision == c.WordingRevision
-			}
-			assessed.Criteria = append(assessed.Criteria, assessCriterion(c, filter(v.Attempts, counts)))
 			for _, a := range confirmed {
-				if a.RequirementID == q.RequirementID && a.CriterionID == c.ID && !counts(a.VerificationAttempt) {
+				counts := a.ReviewID == r.ID && a.WordingRevision == c.WordingRevision
+				if a.RequirementID == q.RequirementID && a.CriterionID == c.ID && !counts {
 					v.PriorEvidence = append(v.PriorEvidence, PriorEvidence{Attempt: a.VerificationAttempt, ReviewName: a.ReviewName,
 						Reusable: a.Result == ResultMet && a.CriterionText == c.Text})
 				}
 			}
 		}
-		assessed.Outcome = outcomeOf(assessed.Criteria)
-		v.Requirements = append(v.Requirements, assessed)
 	}
 	return v, nil
-}
-
-func filter[T any](all []T, keep func(T) bool) []T {
-	var kept []T
-	for _, v := range all {
-		if keep(v) {
-			kept = append(kept, v)
-		}
-	}
-	return kept
 }
 
 // deliveryStatus is that of the latest update of a requirement.
@@ -475,6 +540,10 @@ func (uc VerificationUsecase) Confirm(ctx context.Context, projectID, reviewID s
 	for _, a := range attempts {
 		byID[a.ID] = a
 	}
+	reverifications, err := uc.Repo.Reverifications(ctx, projectID, reviewID)
+	if err != nil {
+		return nil, err
+	}
 	requirements := scopeByID(r.Scope.Requirements)
 	confirmation := Confirmation{By: by, At: databaseNow()}
 	confirmed := make([]VerificationAttempt, len(ids))
@@ -486,8 +555,14 @@ func (uc VerificationUsecase) Confirm(ctx context.Context, projectID, reviewID s
 		current := slices.ContainsFunc(requirements[a.RequirementID].Criteria, func(c AcceptanceCriterion) bool {
 			return c.ID == a.CriterionID && c.WordingRevision == a.WordingRevision
 		})
+		// A check recorded before a Reverification is not the fresh one it
+		// asks for.
+		stale := slices.ContainsFunc(reverifications, func(o Reverification) bool {
+			return o.RequirementID == a.RequirementID && o.CriterionID == a.CriterionID && o.WordingRevision == a.WordingRevision &&
+				!a.RecordedAt.After(o.RecordedAt)
+		})
 		switch {
-		case r.Revision != revision || !current:
+		case r.Revision != revision || !current || stale && a.Confirmation == nil:
 			return nil, VerificationOutdated
 		case a.Confirmation != nil:
 			return nil, VerificationConfirmed
@@ -501,6 +576,47 @@ func (uc VerificationUsecase) Confirm(ctx context.Context, projectID, reviewID s
 		return nil, err
 	}
 	return confirmed, nil
+}
+
+// RequireReverification withdraws the confirmed result of a criterion. r has
+// the IDs, the revision the caller saw, the reason and who records it.
+func (uc VerificationUsecase) RequireReverification(ctx context.Context, r Reverification) (_ Reverification, err error) {
+	defer func() {
+		event := projectEvent(AuditReverificationRequire, TargetReverification, r.ProjectID, r.ID)
+		event.Details["review_id"] = r.ReviewID
+		uc.Audit.Result(ctx, event, err)
+	}()
+	criterion, err := uc.criterion(ctx, VerificationAttempt{ProjectID: r.ProjectID, ReviewID: r.ReviewID,
+		AgreementRevision: r.AgreementRevision, RequirementID: r.RequirementID, CriterionID: r.CriterionID})
+	if err != nil {
+		return Reverification{}, err
+	}
+	if r.Reason, err = verificationText("reason", r.Reason, maxReverificationReason); err != nil {
+		return Reverification{}, err
+	}
+	attempts, err := uc.Repo.VerificationAttempts(ctx, r.ProjectID, r.ReviewID)
+	if err != nil {
+		return Reverification{}, err
+	}
+	earlier, err := uc.Repo.Reverifications(ctx, r.ProjectID, r.ReviewID)
+	if err != nil {
+		return Reverification{}, err
+	}
+	assessed := assessScope([]ScopeRequirement{{RequirementID: r.RequirementID, Criteria: []AcceptanceCriterion{criterion}}},
+		verificationRecords{attempts: attempts, reverifications: earlier})
+	if state := assessed[0].Criteria[0].State; state != CriterionMet && state != CriterionFailed {
+		return Reverification{}, invalidVerification("criterionId", "Must have a confirmed success or failure")
+	}
+	r.CriterionText, r.WordingRevision, r.RecordedAt = criterion.Text, criterion.WordingRevision, databaseNow()
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Reverification{}, err
+	}
+	r.ID = id.String()
+	if err := uc.Repo.InsertReverification(ctx, r); err != nil {
+		return Reverification{}, err
+	}
+	return r, nil
 }
 
 func (uc VerificationUsecase) audit(ctx context.Context, action AuditAction, a VerificationAttempt, err error) {

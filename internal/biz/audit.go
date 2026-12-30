@@ -123,6 +123,8 @@ const (
 	AuditVerificationRecord    AuditAction = "verification.record"
 	AuditVerificationConfirm   AuditAction = "verification.confirm"
 	AuditVerificationReconfirm AuditAction = "verification.reconfirm"
+	AuditReverificationRequire AuditAction = "verification.require_reverification"
+	AuditReadinessRecommend    AuditAction = "readiness.recommend"
 
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
@@ -175,6 +177,9 @@ const (
 	TargetScopeChange         = "scope_change"
 	TargetDeliveryUpdate      = "delivery_update"
 	TargetVerificationAttempt = "verification_attempt"
+	TargetReverification      = "reverification"
+	// TargetReadinessRecommendation is a QA Business Readiness recommendation.
+	TargetReadinessRecommendation = "readiness_recommendation"
 
 	// TargetRunnerSettings has no ID: there is one set of them.
 	TargetRunnerSettings = "runner_settings"
