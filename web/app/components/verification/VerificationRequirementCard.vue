@@ -11,7 +11,7 @@ const props = defineProps<{
 const selected = defineModel<string[]>('selected', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 
 const isRecordingDelivery = ref(false)
 const headingId = useId()
@@ -47,7 +47,7 @@ const deliveries = computed(() =>
         />
         <VerificationBadge :labels="deliveryStatuses" :value="requirement.deliveryStatus" />
         <UButton
-          v-if="can('user_acceptance:create')"
+          v-if="canEdit('user_acceptance:create')"
           label="Record delivery"
           icon="i-lucide-truck"
           color="neutral"

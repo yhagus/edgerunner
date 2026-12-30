@@ -7,7 +7,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const { can } = useProjectPermissions()
+const { canEdit } = useReviewEditing()
 
 const headingId = useId()
 const isRecording = ref(false)
@@ -19,7 +19,7 @@ const newestFirst = computed(() => props.recommendations.toReversed())
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 :id="headingId" class="font-semibold text-highlighted">QA recommendation</h3>
       <UButton
-        v-if="can('user_acceptance:update')"
+        v-if="canEdit('user_acceptance:update')"
         label="Record recommendation"
         icon="i-lucide-message-square-plus"
         color="neutral"

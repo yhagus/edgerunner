@@ -5,6 +5,7 @@ export const decisionLimits = {
   person: 200,
   evidence: 10_000,
   commitment: 2_000,
+  reason: 2_000,
   conditions: 50,
 } as const
 
@@ -36,13 +37,25 @@ const conditionSchema = v.object({
   dueOn: v.pipe(v.string(), v.nonEmpty('Choose a due date')),
 })
 
+/** USelect takes no empty value. */
+export const noSupersession = 'none'
+
 const decisionFields = {
+  supersedesDecisionId: v.optional(v.string(), noSupersession),
+  reason: v.optional(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.maxLength(decisionLimits.reason, `Use at most ${decisionLimits.reason} characters`),
+    ),
+    '',
+  ),
   decidedOn: v.pipe(v.string(), v.nonEmpty('Choose a date')),
   evidence: requiredText(decisionLimits.evidence, 'Say what shows this decision'),
 }
 
 /** Only an acceptance with conditions keeps the conditions of the form. */
-export const acceptanceDecisionSchema = v.variant(
+const outcomeSchema = v.variant(
   'outcome',
   [
     v.object({
@@ -62,4 +75,27 @@ export const acceptanceDecisionSchema = v.variant(
   'Choose the decision',
 )
 
+export const acceptanceDecisionSchema = v.pipe(
+  outcomeSchema,
+  v.forward(
+    v.partialCheck(
+      [['supersedesDecisionId'], ['reason']],
+      ({ supersedesDecisionId, reason }) =>
+        supersedesDecisionId === noSupersession || reason !== '',
+      'Say why it is superseded',
+    ),
+    ['reason'],
+  ),
+)
+
 export type AcceptanceDecisionOutput = v.InferOutput<typeof acceptanceDecisionSchema>
+
+/** What the API takes about superseding. A reason goes only with a decision. */
+export function supersessionBody({
+  supersedesDecisionId,
+  reason,
+}: Pick<AcceptanceDecisionOutput, 'supersedesDecisionId' | 'reason'>) {
+  return supersedesDecisionId === noSupersession
+    ? { supersedesDecisionId: '', reason: '' }
+    : { supersedesDecisionId, reason }
+}

@@ -4,6 +4,11 @@ const props = defineProps<{ record: Decisions }>()
 
 const headingId = useId()
 const newestFirst = computed(() => props.record.decisions.toReversed())
+
+function priorReviewName(decisionId: string) {
+  return props.record.prior.find(({ decisions }) => decisions.some(({ id }) => id === decisionId))
+    ?.reviewName
+}
 </script>
 
 <template>
@@ -30,6 +35,11 @@ const newestFirst = computed(() => props.record.decisions.toReversed())
             {{ condition.commitment }} (owner {{ condition.owner }}, due {{ condition.dueOn }})
           </li>
         </ul>
+        <p v-if="decision.supersedesPriorId" class="wrap-anywhere whitespace-pre-wrap">
+          Supersedes a decision of
+          {{ priorReviewName(decision.supersedesPriorId) ?? 'an earlier review' }}:
+          {{ decision.reason }}
+        </p>
         <p class="text-muted">
           Decided on {{ decision.decidedOn }}, revision {{ decision.agreementRevision }}. Recorded
           by {{ decision.recordedBy.name }} on

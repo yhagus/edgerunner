@@ -31,6 +31,9 @@ const draft: AcceptanceReview = {
   agreementRevision: 0,
   scope: { requirements: [invoices], exclusions: [] },
   originalAgreement: null,
+  followUpOfReviewId: '',
+  completedAt: null,
+  completedBy: { id: '', name: '' },
   createdAt: '2026-12-30T10:00:00Z',
   updatedAt: '2026-12-30T10:00:00Z',
 }
