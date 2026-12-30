@@ -16,6 +16,9 @@ type acceptanceReview struct {
 	Draft                                                        acceptanceScope `gorm:"serializer:json"`
 	CreatedAt, UpdatedAt                                         time.Time
 	Version                                                      int
+	FollowUpOf                                                   *string
+	CompletedAt                                                  *time.Time
+	CompletedBy, CompletedByName                                 *string
 }
 
 type acceptanceAgreement struct {
@@ -111,7 +114,7 @@ func (stored acceptanceScope) entity() biz.AcceptanceScope {
 func newAcceptanceReview(r biz.AcceptanceReview) acceptanceReview {
 	return acceptanceReview{ID: r.ID, ProjectID: r.ProjectID, Name: r.Name, ReleaseVersion: r.ReleaseVersion, Phase: r.Phase,
 		DeliverySequence: r.Sequence, DeliveryOrder: r.Order, Draft: newAcceptanceScope(r.Scope),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Version: r.Version}
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Version: r.Version, FollowUpOf: optional(r.FollowUpOf)}
 }
 
 func (row acceptanceReview) delivery() biz.Delivery {
@@ -131,7 +134,7 @@ func (s *Store) AcceptanceReviews(ctx context.Context, projectID string, offset,
 		Requirements int
 		ConfirmedAt  *time.Time
 	}
-	err := db.Raw(`SELECT r.id, r.project_id, r.name, r.release_version, r.phase, r.delivery_sequence, r.delivery_order, r.created_at, r.updated_at,
+	err := db.Raw(`SELECT r.id, r.project_id, r.name, r.release_version, r.phase, r.delivery_sequence, r.delivery_order, r.created_at, r.updated_at, r.follow_up_of, r.completed_at,
 			jsonb_array_length(COALESCE(latest.scope, r.draft)->'requirements') AS requirements, original.confirmed_at
 		FROM acceptance_reviews r
 		LEFT JOIN acceptance_agreements original ON original.review_id = r.id AND original.revision = 1
@@ -149,6 +152,10 @@ func (s *Store) AcceptanceReviews(ctx context.Context, projectID string, offset,
 		if row.ConfirmedAt != nil {
 			reviews[i].ConfirmedAt = *row.ConfirmedAt
 		}
+		if row.Row.CompletedAt != nil {
+			reviews[i].CompletedAt = *row.Row.CompletedAt
+		}
+		reviews[i].FollowUpOf = value(row.Row.FollowUpOf)
 	}
 	return reviews, int(total), nil
 }
@@ -169,7 +176,10 @@ func (s *Store) AcceptanceReview(ctx context.Context, projectID, id string) (biz
 		return biz.AcceptanceReview{}, err
 	}
 	r := biz.AcceptanceReview{ID: row.ID, ProjectID: row.ProjectID, Delivery: row.delivery(), Scope: row.Draft.entity(),
-		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version}
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Version: row.Version, FollowUpOf: value(row.FollowUpOf)}
+	if row.CompletedAt != nil {
+		r.Completion = &biz.Completion{By: biz.UserRef{ID: value(row.CompletedBy), Name: value(row.CompletedByName)}, At: *row.CompletedAt}
+	}
 	if len(agreements) > 0 {
 		original, latest := agreements[0].entity(), agreements[len(agreements)-1]
 		r.Original, r.Scope, r.Revision = &original, latest.entity().Scope, latest.Revision

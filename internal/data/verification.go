@@ -131,13 +131,14 @@ func (s *Store) DeliveryUpdates(ctx context.Context, projectID, reviewID string)
 
 // InsertDeliveryUpdate implements biz.VerificationRepo.
 func (s *Store) InsertDeliveryUpdate(ctx context.Context, u biz.DeliveryUpdate) error {
-	err := s.db.WithContext(ctx).Create(&acceptanceDeliveryUpdate{ID: u.ID, ProjectID: u.ProjectID, ReviewID: u.ReviewID,
-		RequirementID: u.RequirementID, Status: u.Status, Representative: u.Representative, ReportedOn: u.ReportedOn, Note: u.Note,
-		RecordedBy: optional(u.RecordedBy.ID), RecordedByName: u.RecordedBy.Name, RecordedAt: u.RecordedAt}).Error
-	if errors.Is(err, gorm.ErrForeignKeyViolated) {
-		return biz.NotFound // The review is gone.
-	}
-	return err
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, u.ProjectID, u.ReviewID); err != nil {
+			return err
+		}
+		return tx.Create(&acceptanceDeliveryUpdate{ID: u.ID, ProjectID: u.ProjectID, ReviewID: u.ReviewID,
+			RequirementID: u.RequirementID, Status: u.Status, Representative: u.Representative, ReportedOn: u.ReportedOn, Note: u.Note,
+			RecordedBy: optional(u.RecordedBy.ID), RecordedByName: u.RecordedBy.Name, RecordedAt: u.RecordedAt}).Error
+	})
 }
 
 // VerificationAttempts implements biz.VerificationRepo.
@@ -460,21 +461,30 @@ func (s *Store) InsertReverification(ctx context.Context, r biz.Reverification) 
 	})
 }
 
-// holdAgreement keeps the agreement of a review at revision until the
-// transaction ends. The lock on the review blocks a new revision, whose foreign
-// key needs a share of it.
-func holdAgreement(tx *gorm.DB, projectID, reviewID string, revision int) error {
+// holdOpenReview keeps a review from being completed until the transaction
+// ends, or returns AcceptanceReviewCompleted. Every change to the records of a
+// review starts with it, which also lines the changes up.
+func holdOpenReview(tx *gorm.DB, projectID, reviewID string) error {
 	var review acceptanceReview
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "completed_at").
 		Where("project_id = ? AND id = ?", projectID, reviewID).Take(&review).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.NotFound
 	}
-	if err != nil {
+	if err == nil && review.CompletedAt != nil {
+		return biz.AcceptanceReviewCompleted
+	}
+	return err
+}
+
+// holdAgreement is holdOpenReview that also keeps the agreement at revision:
+// a new revision needs the same lock.
+func holdAgreement(tx *gorm.DB, projectID, reviewID string, revision int) error {
+	if err := holdOpenReview(tx, projectID, reviewID); err != nil {
 		return err
 	}
 	var latest int
-	err = tx.Model(&acceptanceAgreement{}).Where("project_id = ? AND review_id = ?", projectID, reviewID).
+	err := tx.Model(&acceptanceAgreement{}).Where("project_id = ? AND review_id = ?", projectID, reviewID).
 		Select("COALESCE(MAX(revision), 0)").Scan(&latest).Error
 	if err != nil {
 		return err

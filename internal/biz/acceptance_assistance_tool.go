@@ -86,6 +86,8 @@ func assistanceAnswer(answer string, err error) (string, error) {
 	switch {
 	case errors.Is(err, errNoFocus):
 		return "", &ToolError{Message: "No Acceptance Review is selected for this chat. Ask the user to select one."}
+	case errors.Is(err, AcceptanceReviewCompleted):
+		return "", &ToolError{Message: "The selected review is completed and takes no more records. Ask the user to select its Follow-up Review."}
 	case errors.Is(err, Forbidden):
 		return "", &ToolError{Message: "The user who sent the prompt may not do this in User Acceptance."}
 	case isInvalid:

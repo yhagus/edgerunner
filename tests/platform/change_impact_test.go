@@ -183,6 +183,17 @@ func TestChangeImpactSuggestionsKeepConfirmedResults(t *testing.T) {
 	if left := d.report(t); len(left.Impacts) != 0 {
 		t.Errorf("after dismissal = %+v", left)
 	}
+
+	// A completed review takes no new rule and starts nothing under an old one.
+	d.rule(t, d.criterion(0))
+	d.do(t, "POST", "/complete", map[string]any{"agreementRevision": d.review.AgreementRevision}).Want(t, 200, nil)
+	d.do(t, "POST", "/check-rules", map[string]any{"environmentId": d.dev.id, "criterionIds": []string{d.criterion(0)}}).
+		WantError(t, 409, "ACCEPTANCE_REVIEW_COMPLETED")
+	d.do(t, "POST", "/automatic-checks", map[string]any{"criterionIds": []string{d.criterion(0)}}).
+		WantError(t, 409, "ACCEPTANCE_REVIEW_COMPLETED")
+	if status, output := d.call(t, d.thread, impactTool, d.impact(0, "app/pay.txt")); status != "failed" || !strings.Contains(output, "completed") {
+		t.Errorf("record on a completed review = %s %s", status, output)
+	}
 }
 
 func TestAutomaticChecksStayWithinCurrentAuthorization(t *testing.T) {

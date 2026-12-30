@@ -23,10 +23,14 @@ func (s *DecisionService) GetDecisions(ctx context.Context, in *v1.GetDecisionsR
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.Decisions{ReviewId: in.Id, AgreementRevision: int32(record.Revision),
-		Overall: &v1.OverallDecision{Status: string(record.Overall.Status), AwaitingAssignmentIds: record.Overall.Awaiting}}
-	for _, area := range record.Overall.Uncovered {
-		out.Overall.UncoveredAreas = append(out.Overall.UncoveredAreas, &v1.UncoveredArea{Id: area.ID, Name: area.Name})
+	out := &v1.Decisions{ReviewId: in.Id, AgreementRevision: int32(record.Revision), Overall: overallView(record.Overall)}
+	for _, p := range record.Prior {
+		item := &v1.PriorAcceptance{ReviewId: p.ReviewID, ReviewName: p.ReviewName, CompletedAt: timestamppb.New(p.CompletedAt),
+			Overall: overallView(p.Overall)}
+		for _, d := range p.Decisions {
+			item.Decisions = append(item.Decisions, decisionView(d))
+		}
+		out.Prior = append(out.Prior, item)
 	}
 	for _, a := range record.Assignments {
 		out.Assignments = append(out.Assignments, assignmentView(record, a))
@@ -68,11 +72,19 @@ func (s *DecisionService) RecordDecision(ctx context.Context, in *v1.RecordDecis
 	}
 	d, err := s.Decisions.Record(ctx, biz.AcceptanceDecision{ProjectID: in.ProjectId, ReviewID: in.Id,
 		AssignmentID: in.AssignmentId, AgreementRevision: int(in.AgreementRevision), Outcome: biz.DecisionOutcome(in.Outcome),
-		Evidence: in.Evidence, RecordedBy: Current(ctx).Profile.Ref()}, in.DecidedOn, conditions)
+		Evidence: in.Evidence, SupersedesPriorID: in.SupersedesDecisionId, Reason: in.Reason, RecordedBy: Current(ctx).Profile.Ref()}, in.DecidedOn, conditions)
 	if err != nil {
 		return nil, err
 	}
 	return decisionView(d), nil
+}
+
+func overallView(o biz.OverallDecision) *v1.OverallDecision {
+	out := &v1.OverallDecision{Status: string(o.Status), AwaitingAssignmentIds: o.Awaiting}
+	for _, area := range o.Uncovered {
+		out.UncoveredAreas = append(out.UncoveredAreas, &v1.UncoveredArea{Id: area.ID, Name: area.Name})
+	}
+	return out
 }
 
 func assignmentView(record biz.DecisionRecord, a biz.ResponsibilityAssignment) *v1.ResponsibilityAssignment {
@@ -92,7 +104,7 @@ func decisionView(d biz.AcceptanceDecision) *v1.AcceptanceDecision {
 	out := &v1.AcceptanceDecision{Id: d.ID, AssignmentId: d.AssignmentID, DecisionMaker: d.DecisionMaker,
 		Responsibility: string(d.Responsibility), BusinessAreaId: d.AreaID, BusinessAreaName: d.AreaName,
 		AgreementRevision: int32(d.AgreementRevision), Outcome: string(d.Outcome), DecidedOn: d.DecidedOn.Format(time.DateOnly),
-		Evidence: d.Evidence, SupersedesId: d.SupersedesID, RecordedBy: userRef(d.RecordedBy),
+		Evidence: d.Evidence, SupersedesId: d.SupersedesID, SupersedesPriorId: d.SupersedesPriorID, Reason: d.Reason, RecordedBy: userRef(d.RecordedBy),
 		RecordedAt: timestamppb.New(d.RecordedAt)}
 	for _, c := range d.Conditions {
 		out.Conditions = append(out.Conditions, &v1.AcceptanceCondition{Id: c.ID, Commitment: c.Commitment, Owner: c.Owner,

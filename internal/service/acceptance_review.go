@@ -28,6 +28,10 @@ func (s *AcceptanceReviewService) ListAcceptanceReviews(ctx context.Context, in 
 		if !r.ConfirmedAt.IsZero() {
 			item.ConfirmedAt = timestamppb.New(r.ConfirmedAt)
 		}
+		if !r.CompletedAt.IsZero() {
+			item.CompletedAt = timestamppb.New(r.CompletedAt)
+		}
+		item.FollowUpOfReviewId = r.FollowUpOf
 		out.Items = append(out.Items, item)
 	}
 	return out, nil
@@ -103,6 +107,10 @@ func acceptanceReviewView(r biz.AcceptanceReview) *v1.AcceptanceReview {
 		AgreementRevision: int32(r.Revision), Scope: acceptanceScopeView(r.Scope), CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
 	if a := r.Original; a != nil {
 		out.OriginalAgreement = acceptanceAgreementView(*a)
+	}
+	out.FollowUpOfReviewId = r.FollowUpOf
+	if c := r.Completion; c != nil {
+		out.CompletedAt, out.CompletedBy = timestamppb.New(c.At), userRef(c.By)
 	}
 	return out
 }

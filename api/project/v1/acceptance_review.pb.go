@@ -52,8 +52,14 @@ type AcceptanceReview struct {
 	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The revision of the current agreement, which scope holds; 0 for a draft.
 	AgreementRevision int32 `protobuf:"varint,14,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The completed review that a Follow-up Review is linked to; empty otherwise.
+	FollowUpOfReviewId string `protobuf:"bytes,15,opt,name=follow_up_of_review_id,json=followUpOfReviewId,proto3" json:"follow_up_of_review_id,omitempty"`
+	// Both null until the review is completed. A completed review stays
+	// confirmed, and every change to its records is ACCEPTANCE_REVIEW_COMPLETED.
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	CompletedBy   *v1.UserRef            `protobuf:"bytes,17,opt,name=completed_by,json=completedBy,proto3" json:"completed_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AcceptanceReview) Reset() {
@@ -182,6 +188,27 @@ func (x *AcceptanceReview) GetAgreementRevision() int32 {
 		return x.AgreementRevision
 	}
 	return 0
+}
+
+func (x *AcceptanceReview) GetFollowUpOfReviewId() string {
+	if x != nil {
+		return x.FollowUpOfReviewId
+	}
+	return ""
+}
+
+func (x *AcceptanceReview) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+func (x *AcceptanceReview) GetCompletedBy() *v1.UserRef {
+	if x != nil {
+		return x.CompletedBy
+	}
+	return nil
 }
 
 // AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as
@@ -619,9 +646,13 @@ type AcceptanceReviewSummary struct {
 	// The number of requirements in scope now.
 	RequirementCount int32 `protobuf:"varint,9,opt,name=requirement_count,json=requirementCount,proto3" json:"requirement_count,omitempty"`
 	// Null while the review is a draft.
-	ConfirmedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=confirmed_at,json=confirmedAt,proto3" json:"confirmed_at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ConfirmedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=confirmed_at,json=confirmedAt,proto3" json:"confirmed_at,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Empty unless it is a Follow-up Review.
+	FollowUpOfReviewId string `protobuf:"bytes,13,opt,name=follow_up_of_review_id,json=followUpOfReviewId,proto3" json:"follow_up_of_review_id,omitempty"`
+	// Null until the review is completed.
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -736,6 +767,20 @@ func (x *AcceptanceReviewSummary) GetCreatedAt() *timestamppb.Timestamp {
 func (x *AcceptanceReviewSummary) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *AcceptanceReviewSummary) GetFollowUpOfReviewId() string {
+	if x != nil {
+		return x.FollowUpOfReviewId
+	}
+	return ""
+}
+
+func (x *AcceptanceReviewSummary) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
 	}
 	return nil
 }
@@ -2093,7 +2138,7 @@ var File_api_project_v1_acceptance_review_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\n" +
-	"&api/project/v1/acceptance_review.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a)api/project/v1/business_requirement.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd5\x04\n" +
+	"&api/project/v1/acceptance_review.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a)api/project/v1/business_requirement.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x83\x06\n" +
 	"\x10AcceptanceReview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2112,7 +2157,10 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12-\n" +
-	"\x12agreement_revision\x18\x0e \x01(\x05R\x11agreementRevision\"\xe2\x01\n" +
+	"\x12agreement_revision\x18\x0e \x01(\x05R\x11agreementRevision\x122\n" +
+	"\x16follow_up_of_review_id\x18\x0f \x01(\tR\x12followUpOfReviewId\x12=\n" +
+	"\fcompleted_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x129\n" +
+	"\fcompleted_by\x18\x11 \x01(\v2\x16.api.common.v1.UserRefR\vcompletedBy\"\xe2\x01\n" +
 	"\x13AcceptanceAgreement\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x125\n" +
 	"\x05scope\x18\x02 \x01(\v2\x1f.api.project.v1.AcceptanceScopeR\x05scope\x129\n" +
@@ -2147,7 +2195,7 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2'.api.project.v1.AcceptanceReviewSummaryR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xe9\x03\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xdc\x04\n" +
 	"\x17AcceptanceReviewSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2164,7 +2212,9 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"U\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x122\n" +
+	"\x16follow_up_of_review_id\x18\r \x01(\tR\x12followUpOfReviewId\x12=\n" +
+	"\fcompleted_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"U\n" +
 	"\x1aGetAcceptanceReviewRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
@@ -2363,57 +2413,60 @@ var file_api_project_v1_acceptance_review_proto_depIdxs = []int32{
 	1,  // 1: api.project.v1.AcceptanceReview.original_agreement:type_name -> api.project.v1.AcceptanceAgreement
 	26, // 2: api.project.v1.AcceptanceReview.created_at:type_name -> google.protobuf.Timestamp
 	26, // 3: api.project.v1.AcceptanceReview.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 4: api.project.v1.AcceptanceAgreement.scope:type_name -> api.project.v1.AcceptanceScope
-	27, // 5: api.project.v1.AcceptanceAgreement.confirmed_by:type_name -> api.common.v1.UserRef
-	26, // 6: api.project.v1.AcceptanceAgreement.confirmed_at:type_name -> google.protobuf.Timestamp
-	3,  // 7: api.project.v1.AcceptanceScope.requirements:type_name -> api.project.v1.ScopeRequirement
-	4,  // 8: api.project.v1.AcceptanceScope.exclusions:type_name -> api.project.v1.ScopeExclusion
-	28, // 9: api.project.v1.ScopeRequirement.criteria:type_name -> api.project.v1.AcceptanceCriterion
-	7,  // 10: api.project.v1.ListAcceptanceReviewsResponse.items:type_name -> api.project.v1.AcceptanceReviewSummary
-	26, // 11: api.project.v1.AcceptanceReviewSummary.confirmed_at:type_name -> google.protobuf.Timestamp
-	26, // 12: api.project.v1.AcceptanceReviewSummary.created_at:type_name -> google.protobuf.Timestamp
-	26, // 13: api.project.v1.AcceptanceReviewSummary.updated_at:type_name -> google.protobuf.Timestamp
-	11, // 14: api.project.v1.UpdateAcceptanceReviewRequest.requirements:type_name -> api.project.v1.ScopeRequirementEdits
-	13, // 15: api.project.v1.UpdateAcceptanceReviewRequest.exclusions:type_name -> api.project.v1.ScopeExclusionEdits
-	12, // 16: api.project.v1.ScopeRequirementEdits.values:type_name -> api.project.v1.ScopeRequirementEdit
-	28, // 17: api.project.v1.ScopeRequirementEdit.criteria:type_name -> api.project.v1.AcceptanceCriterion
-	14, // 18: api.project.v1.ScopeExclusionEdits.values:type_name -> api.project.v1.ScopeExclusionEdit
-	1,  // 19: api.project.v1.ListAcceptanceAgreementsResponse.items:type_name -> api.project.v1.AcceptanceAgreement
-	19, // 20: api.project.v1.ScopeChange.changes:type_name -> api.project.v1.ScopeDifference
-	27, // 21: api.project.v1.ScopeChange.proposed_by:type_name -> api.common.v1.UserRef
-	26, // 22: api.project.v1.ScopeChange.created_at:type_name -> google.protobuf.Timestamp
-	20, // 23: api.project.v1.ScopeChange.decision:type_name -> api.project.v1.ScopeDecision
-	3,  // 24: api.project.v1.ScopeDifference.before:type_name -> api.project.v1.ScopeRequirement
-	3,  // 25: api.project.v1.ScopeDifference.after:type_name -> api.project.v1.ScopeRequirement
-	27, // 26: api.project.v1.ScopeDecision.recorded_by:type_name -> api.common.v1.UserRef
-	26, // 27: api.project.v1.ScopeDecision.recorded_at:type_name -> google.protobuf.Timestamp
-	18, // 28: api.project.v1.ListScopeChangesResponse.items:type_name -> api.project.v1.ScopeChange
-	12, // 29: api.project.v1.ProposeScopeChangeRequest.revisions:type_name -> api.project.v1.ScopeRequirementEdit
-	5,  // 30: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:input_type -> api.project.v1.ListAcceptanceReviewsRequest
-	8,  // 31: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:input_type -> api.project.v1.GetAcceptanceReviewRequest
-	9,  // 32: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:input_type -> api.project.v1.CreateAcceptanceReviewRequest
-	10, // 33: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:input_type -> api.project.v1.UpdateAcceptanceReviewRequest
-	15, // 34: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:input_type -> api.project.v1.AddAcceptanceReviewRequirementsRequest
-	25, // 35: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:input_type -> api.project.v1.ConfirmAcceptanceReviewRequest
-	16, // 36: api.project.v1.AcceptanceReviewService.ListAcceptanceAgreements:input_type -> api.project.v1.ListAcceptanceAgreementsRequest
-	21, // 37: api.project.v1.AcceptanceReviewService.ListScopeChanges:input_type -> api.project.v1.ListScopeChangesRequest
-	23, // 38: api.project.v1.AcceptanceReviewService.ProposeScopeChange:input_type -> api.project.v1.ProposeScopeChangeRequest
-	24, // 39: api.project.v1.AcceptanceReviewService.DecideScopeChange:input_type -> api.project.v1.DecideScopeChangeRequest
-	6,  // 40: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:output_type -> api.project.v1.ListAcceptanceReviewsResponse
-	0,  // 41: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	0,  // 42: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	0,  // 43: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	0,  // 44: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:output_type -> api.project.v1.AcceptanceReview
-	0,  // 45: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	17, // 46: api.project.v1.AcceptanceReviewService.ListAcceptanceAgreements:output_type -> api.project.v1.ListAcceptanceAgreementsResponse
-	22, // 47: api.project.v1.AcceptanceReviewService.ListScopeChanges:output_type -> api.project.v1.ListScopeChangesResponse
-	18, // 48: api.project.v1.AcceptanceReviewService.ProposeScopeChange:output_type -> api.project.v1.ScopeChange
-	18, // 49: api.project.v1.AcceptanceReviewService.DecideScopeChange:output_type -> api.project.v1.ScopeChange
-	40, // [40:50] is the sub-list for method output_type
-	30, // [30:40] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	26, // 4: api.project.v1.AcceptanceReview.completed_at:type_name -> google.protobuf.Timestamp
+	27, // 5: api.project.v1.AcceptanceReview.completed_by:type_name -> api.common.v1.UserRef
+	2,  // 6: api.project.v1.AcceptanceAgreement.scope:type_name -> api.project.v1.AcceptanceScope
+	27, // 7: api.project.v1.AcceptanceAgreement.confirmed_by:type_name -> api.common.v1.UserRef
+	26, // 8: api.project.v1.AcceptanceAgreement.confirmed_at:type_name -> google.protobuf.Timestamp
+	3,  // 9: api.project.v1.AcceptanceScope.requirements:type_name -> api.project.v1.ScopeRequirement
+	4,  // 10: api.project.v1.AcceptanceScope.exclusions:type_name -> api.project.v1.ScopeExclusion
+	28, // 11: api.project.v1.ScopeRequirement.criteria:type_name -> api.project.v1.AcceptanceCriterion
+	7,  // 12: api.project.v1.ListAcceptanceReviewsResponse.items:type_name -> api.project.v1.AcceptanceReviewSummary
+	26, // 13: api.project.v1.AcceptanceReviewSummary.confirmed_at:type_name -> google.protobuf.Timestamp
+	26, // 14: api.project.v1.AcceptanceReviewSummary.created_at:type_name -> google.protobuf.Timestamp
+	26, // 15: api.project.v1.AcceptanceReviewSummary.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 16: api.project.v1.AcceptanceReviewSummary.completed_at:type_name -> google.protobuf.Timestamp
+	11, // 17: api.project.v1.UpdateAcceptanceReviewRequest.requirements:type_name -> api.project.v1.ScopeRequirementEdits
+	13, // 18: api.project.v1.UpdateAcceptanceReviewRequest.exclusions:type_name -> api.project.v1.ScopeExclusionEdits
+	12, // 19: api.project.v1.ScopeRequirementEdits.values:type_name -> api.project.v1.ScopeRequirementEdit
+	28, // 20: api.project.v1.ScopeRequirementEdit.criteria:type_name -> api.project.v1.AcceptanceCriterion
+	14, // 21: api.project.v1.ScopeExclusionEdits.values:type_name -> api.project.v1.ScopeExclusionEdit
+	1,  // 22: api.project.v1.ListAcceptanceAgreementsResponse.items:type_name -> api.project.v1.AcceptanceAgreement
+	19, // 23: api.project.v1.ScopeChange.changes:type_name -> api.project.v1.ScopeDifference
+	27, // 24: api.project.v1.ScopeChange.proposed_by:type_name -> api.common.v1.UserRef
+	26, // 25: api.project.v1.ScopeChange.created_at:type_name -> google.protobuf.Timestamp
+	20, // 26: api.project.v1.ScopeChange.decision:type_name -> api.project.v1.ScopeDecision
+	3,  // 27: api.project.v1.ScopeDifference.before:type_name -> api.project.v1.ScopeRequirement
+	3,  // 28: api.project.v1.ScopeDifference.after:type_name -> api.project.v1.ScopeRequirement
+	27, // 29: api.project.v1.ScopeDecision.recorded_by:type_name -> api.common.v1.UserRef
+	26, // 30: api.project.v1.ScopeDecision.recorded_at:type_name -> google.protobuf.Timestamp
+	18, // 31: api.project.v1.ListScopeChangesResponse.items:type_name -> api.project.v1.ScopeChange
+	12, // 32: api.project.v1.ProposeScopeChangeRequest.revisions:type_name -> api.project.v1.ScopeRequirementEdit
+	5,  // 33: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:input_type -> api.project.v1.ListAcceptanceReviewsRequest
+	8,  // 34: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:input_type -> api.project.v1.GetAcceptanceReviewRequest
+	9,  // 35: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:input_type -> api.project.v1.CreateAcceptanceReviewRequest
+	10, // 36: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:input_type -> api.project.v1.UpdateAcceptanceReviewRequest
+	15, // 37: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:input_type -> api.project.v1.AddAcceptanceReviewRequirementsRequest
+	25, // 38: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:input_type -> api.project.v1.ConfirmAcceptanceReviewRequest
+	16, // 39: api.project.v1.AcceptanceReviewService.ListAcceptanceAgreements:input_type -> api.project.v1.ListAcceptanceAgreementsRequest
+	21, // 40: api.project.v1.AcceptanceReviewService.ListScopeChanges:input_type -> api.project.v1.ListScopeChangesRequest
+	23, // 41: api.project.v1.AcceptanceReviewService.ProposeScopeChange:input_type -> api.project.v1.ProposeScopeChangeRequest
+	24, // 42: api.project.v1.AcceptanceReviewService.DecideScopeChange:input_type -> api.project.v1.DecideScopeChangeRequest
+	6,  // 43: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:output_type -> api.project.v1.ListAcceptanceReviewsResponse
+	0,  // 44: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	0,  // 45: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	0,  // 46: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	0,  // 47: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:output_type -> api.project.v1.AcceptanceReview
+	0,  // 48: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	17, // 49: api.project.v1.AcceptanceReviewService.ListAcceptanceAgreements:output_type -> api.project.v1.ListAcceptanceAgreementsResponse
+	22, // 50: api.project.v1.AcceptanceReviewService.ListScopeChanges:output_type -> api.project.v1.ListScopeChangesResponse
+	18, // 51: api.project.v1.AcceptanceReviewService.ProposeScopeChange:output_type -> api.project.v1.ScopeChange
+	18, // 52: api.project.v1.AcceptanceReviewService.DecideScopeChange:output_type -> api.project.v1.ScopeChange
+	43, // [43:53] is the sub-list for method output_type
+	33, // [33:43] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_acceptance_review_proto_init() }

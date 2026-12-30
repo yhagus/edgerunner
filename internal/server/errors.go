@@ -69,7 +69,7 @@ func describe(err error) problem {
 		biz.ScheduledRunNameTaken, biz.ScheduledRunLimitReached,
 		biz.BusinessAreaNameTaken, biz.RequirementReferenceTaken,
 		biz.AcceptanceReviewChanged, biz.AcceptanceReviewConfirmed,
-		biz.AcceptanceReviewNotConfirmed, biz.ScopeChangeDecided, biz.ScopeChangeOutdated,
+		biz.AcceptanceReviewNotConfirmed, biz.AcceptanceReviewCompleted, biz.AcceptanceReviewNotCompleted, biz.ScopeChangeDecided, biz.ScopeChangeOutdated,
 		biz.VerificationOutdated, biz.VerificationConfirmed, biz.VerificationRejected, biz.DeliveryPlanChanged,
 		biz.AcceptanceImportChanged, biz.ResponsibilityAssigned, biz.DecisionOutdated, biz.CoverageOutdated,
 		biz.ChatThreadBusy, biz.ChatThreadIdle,
