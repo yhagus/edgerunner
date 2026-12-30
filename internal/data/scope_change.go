@@ -107,7 +107,10 @@ func (s *Store) ScopeChange(ctx context.Context, projectID, reviewID, id string)
 
 // InsertScopeChange implements biz.AcceptanceReviewRepo.
 func (s *Store) InsertScopeChange(ctx context.Context, c biz.ScopeChange) error {
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, c.ProjectID, c.ReviewID); err != nil {
+			return err
+		}
 		if c.SupersedesID != "" {
 			if err := leavePending(tx, c.ProjectID, c.ReviewID, c.SupersedesID, map[string]any{"status": biz.ScopeChangeSuperseded}); err != nil {
 				return err
@@ -116,15 +119,14 @@ func (s *Store) InsertScopeChange(ctx context.Context, c biz.ScopeChange) error 
 		row := newScopeChange(c)
 		return tx.Create(&row).Error
 	})
-	if errors.Is(err, gorm.ErrForeignKeyViolated) {
-		return biz.NotFound // The review is gone.
-	}
-	return err
 }
 
 // DecideScopeChange implements biz.AcceptanceReviewRepo.
 func (s *Store) DecideScopeChange(ctx context.Context, c biz.ScopeChange, a *biz.AcceptanceAgreement) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := holdOpenReview(tx, c.ProjectID, c.ReviewID); err != nil {
+			return err
+		}
 		d := c.Decision
 		columns := map[string]any{"status": c.Status, "evidence": d.Evidence, "decided_on": d.DecidedOn,
 			"recorded_by": optional(d.RecordedBy.ID), "recorded_by_name": d.RecordedBy.Name, "recorded_at": d.RecordedAt}

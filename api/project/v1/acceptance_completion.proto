@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "api/project/v1/acceptance_review.proto";
+import "api/project/v1/decision.proto";
+import "api/project/v1/progress.proto";
+import "api/project/v1/verification.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// AcceptanceCompletionService closes Acceptance Reviews, keeps their summaries
+// and follows up on what is left. Completion cannot be undone: a later issue
+// gets a Follow-up Review. Summaries are private to the Project. Everything
+// below another Project is NOT_FOUND.
+//
+// All texts come from users. They are plain text: escape them.
+service AcceptanceCompletionService {
+  // CompleteReview freezes a confirmed review (ACCEPTANCE_REVIEW_NOT_CONFIRMED)
+  // whatever its outcomes and Overall Decision are, and returns its summary.
+  // ACCEPTANCE_REVIEW_CHANGED answers an agreement_revision that is not the
+  // current one, ACCEPTANCE_REVIEW_COMPLETED one that is completed already.
+  rpc CompleteReview(CompleteReviewRequest) returns (AcceptanceSummary) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/complete" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // GetSummary returns the summary of a review: as frozen for a completed one,
+  // and as it stands now before that.
+  rpc GetSummary(GetSummaryRequest) returns (AcceptanceSummary) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/summary"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // CreateFollowUpReview starts a draft linked to a completed review
+  // (ACCEPTANCE_REVIEW_NOT_COMPLETED), with all of its scope or the named
+  // requirements of it. The completed review stays as it is.
+  rpc CreateFollowUpReview(CreateFollowUpReviewRequest) returns (AcceptanceReview) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/follow-ups" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // ListCommitments returns the Acceptance Conditions of all completed reviews
+  // of the Project, the earliest due first.
+  rpc ListCommitments(ListCommitmentsRequest) returns (ListCommitmentsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-commitments"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+}
+
+// AcceptanceSummary tells a review as a whole. Once the review is completed it
+// never changes.
+message AcceptanceSummary {
+  // Delivery, current scope, original agreement and completion.
+  AcceptanceReview review = 1;
+  // Every revision of the Agreed Scope with its exclusions, the original first.
+  repeated AcceptanceAgreement agreements = 2;
+  repeated ScopeChange scope_changes = 3;
+  // Outcomes and the verification history with its evidence. prior_evidence is
+  // left out.
+  Verification verification = 4;
+  // Figures, unmet needs (readiness.reasons) and QA's recommendation.
+  Progress progress = 5;
+  // Stakeholder decisions.
+  Decisions decisions = 6;
+  // The conditions of the decisions that count, as at completion.
+  repeated AcceptanceCommitment outstanding_commitments = 7;
+}
+
+// AcceptanceCommitment is an Acceptance Condition of a decision that counts.
+message AcceptanceCommitment {
+  string condition_id = 1;
+  string review_id = 2;
+  string review_name = 3;
+  string decision_id = 4;
+  string decision_maker = 5;
+  // decision_maker or advisory_reviewer.
+  string responsibility = 6;
+  // Empty for the whole review.
+  string business_area_id = 7;
+  string business_area_name = 8;
+  string commitment = 9;
+  string owner = 10;
+  // YYYY-MM-DD.
+  string due_on = 11;
+  // Whether due_on has passed; in a frozen summary, at completion.
+  bool overdue = 12;
+  // A decision of a Follow-up Review that supersedes this one; empty for none.
+  string superseded_by_decision_id = 13;
+}
+
+message CompleteReviewRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  // The revision of the agreement that was reviewed.
+  int32 agreement_revision = 3;
+}
+
+message GetSummaryRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateFollowUpReviewRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string release_version = 4 [(buf.validate.field).string.max_len = 100];
+  string phase = 5 [(buf.validate.field).string.max_len = 100];
+  string delivery_sequence = 6 [(buf.validate.field).string.max_len = 100];
+  int32 delivery_order = 7 [(buf.validate.field).int32 = {gte: 1 lte: 10000}];
+  // Empty for the whole scope.
+  repeated string requirement_ids = 8 [(buf.validate.field).repeated = {
+    max_items: 500
+    items: {string: {uuid: true}}
+  }];
+}
+
+message ListCommitmentsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+
+message ListCommitmentsResponse {
+  repeated AcceptanceCommitment items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}

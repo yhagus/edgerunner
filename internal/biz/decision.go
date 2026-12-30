@@ -93,8 +93,11 @@ type AcceptanceDecision struct {
 	Conditions []AcceptanceCondition
 	// SupersedesID is the decision of the assignment before this one, or empty.
 	SupersedesID string
-	RecordedBy   UserRef
-	RecordedAt   time.Time
+	// SupersedesPriorID is the decision of an earlier, completed review that
+	// this one supersedes, and Reason says why; both empty otherwise.
+	SupersedesPriorID, Reason string
+	RecordedBy                UserRef
+	RecordedAt                time.Time
 }
 
 // AcceptanceCondition is a commitment of an accepted_with_conditions decision.
@@ -129,6 +132,18 @@ type DecisionRecord struct {
 	// Decisions are all of them, oldest first.
 	Decisions []AcceptanceDecision
 	Overall   OverallDecision
+	// Prior is what the completed reviews behind a Follow-up Review accepted,
+	// the nearest first.
+	Prior []PriorAcceptance
+}
+
+// PriorAcceptance is what was decided on a completed review.
+type PriorAcceptance struct {
+	ReviewID, ReviewName string
+	CompletedAt          time.Time
+	Overall              OverallDecision
+	// Decisions are those that counted at completion.
+	Decisions []AcceptanceDecision
 }
 
 // InScope reports whether a is for the whole review or an area in scope.
@@ -223,6 +238,19 @@ func (uc DecisionUsecase) Decisions(ctx context.Context, projectID, reviewID str
 	if err != nil {
 		return DecisionRecord{}, err
 	}
+	record, err := uc.record(ctx, review)
+	if err != nil {
+		return DecisionRecord{}, err
+	}
+	if record.Prior, err = uc.prior(ctx, review); err != nil {
+		return DecisionRecord{}, err
+	}
+	return record, nil
+}
+
+// record returns the decision record of review without its prior acceptances.
+func (uc DecisionUsecase) record(ctx context.Context, review AcceptanceReview) (_ DecisionRecord, err error) {
+	projectID, reviewID := review.ProjectID, review.ID
 	record := DecisionRecord{Revision: review.Revision, Areas: reviewAreas(review.Scope)}
 	if record.Assignments, err = uc.Repo.Assignments(ctx, projectID, reviewID); err != nil {
 		return DecisionRecord{}, err
@@ -232,6 +260,64 @@ func (uc DecisionUsecase) Decisions(ctx context.Context, projectID, reviewID str
 	}
 	record.Overall = record.overall()
 	return record, nil
+}
+
+// prior returns what the reviews that review follows up on accepted.
+func (uc DecisionUsecase) prior(ctx context.Context, review AcceptanceReview) ([]PriorAcceptance, error) {
+	var prior []PriorAcceptance
+	// A follow-up is only made of an existing review, so the links end.
+	for id := review.FollowUpOf; id != ""; {
+		earlier, err := uc.Reviews.AcceptanceReview(ctx, review.ProjectID, id)
+		if err != nil {
+			return nil, err
+		}
+		record, err := uc.record(ctx, earlier)
+		if err != nil {
+			return nil, err
+		}
+		p := PriorAcceptance{ReviewID: earlier.ID, ReviewName: earlier.Name, Overall: record.Overall}
+		if earlier.Completion != nil {
+			p.CompletedAt = earlier.Completion.At
+		}
+		for _, a := range record.Assignments {
+			if d, ok := record.Current(a.ID); ok && a.Revocation == nil {
+				p.Decisions = append(p.Decisions, d)
+			}
+		}
+		prior = append(prior, p)
+		id = earlier.FollowUpOf
+	}
+	return prior, nil
+}
+
+// checkSupersession validates what d, given under the assignment a, says about
+// a decision of a prior acceptance. Only somebody who holds the same
+// responsibility for at least the same area can supersede one.
+func (uc DecisionUsecase) checkSupersession(ctx context.Context, review AcceptanceReview, a ResponsibilityAssignment, d *AcceptanceDecision) (err error) {
+	if d.SupersedesPriorID == "" {
+		if strings.TrimSpace(d.Reason) != "" {
+			return invalidDecision("reason", "Is only for superseding a prior decision")
+		}
+		d.Reason = ""
+		return nil
+	}
+	prior, err := uc.prior(ctx, review)
+	if err != nil {
+		return err
+	}
+	for _, p := range prior {
+		for _, old := range p.Decisions {
+			if old.ID != d.SupersedesPriorID {
+				continue
+			}
+			if old.Responsibility != a.Responsibility || a.AreaID != "" && a.AreaID != old.AreaID {
+				return invalidDecision("assignmentId", "Must have the responsibility and cover the area of the superseded decision")
+			}
+			d.Reason, err = decisionText("reason", d.Reason, maxChangeReason)
+			return err
+		}
+	}
+	return invalidDecision("supersedesDecisionId", "Must be a decision that counted on a review this one follows up on")
 }
 
 // reviewAreas returns the Business Areas of the requirements in scope, by name.
@@ -325,6 +411,9 @@ func (uc DecisionUsecase) Record(ctx context.Context, d AcceptanceDecision, deci
 	}
 	a := assignments[i]
 	d.DecisionMaker, d.Responsibility, d.AreaID, d.AreaName = a.Participant, a.Responsibility, a.AreaID, a.AreaName
+	if err := uc.checkSupersession(ctx, review, a, &d); err != nil {
+		return AcceptanceDecision{}, err
+	}
 	if !slices.Contains(decisionOutcomes, d.Outcome) {
 		return AcceptanceDecision{}, invalidDecision("outcome", "Must be accepted, accepted_with_conditions, changes_required or decision_deferred")
 	}

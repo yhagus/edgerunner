@@ -116,6 +116,12 @@ message AcceptanceReview {
   google.protobuf.Timestamp updated_at = 13;
   // The revision of the current agreement, which scope holds; 0 for a draft.
   int32 agreement_revision = 14;
+  // The completed review that a Follow-up Review is linked to; empty otherwise.
+  string follow_up_of_review_id = 15;
+  // Both null until the review is completed. A completed review stays
+  // confirmed, and every change to its records is ACCEPTANCE_REVIEW_COMPLETED.
+  google.protobuf.Timestamp completed_at = 16;
+  api.common.v1.UserRef completed_by = 17;
 }
 
 // AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as
@@ -189,6 +195,10 @@ message AcceptanceReviewSummary {
   google.protobuf.Timestamp confirmed_at = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // Empty unless it is a Follow-up Review.
+  string follow_up_of_review_id = 13;
+  // Null until the review is completed.
+  google.protobuf.Timestamp completed_at = 14;
 }
 
 message GetAcceptanceReviewRequest {

@@ -38,6 +38,11 @@ type AcceptanceReview struct {
 	CreatedAt, UpdatedAt time.Time
 	// Version counts the changes.
 	Version int
+	// FollowUpOf is the completed review that a Follow-up Review is linked to,
+	// or empty.
+	FollowUpOf string
+	// Completion is nil until the review is completed, which freezes it.
+	Completion *Completion
 }
 
 // Confirmed reports whether the review has an Agreed Scope, which verification
@@ -111,9 +116,10 @@ type AcceptanceReviewSummary struct {
 	ID, ProjectID string
 	Delivery
 	Requirements int
-	// ConfirmedAt is zero for a draft.
-	ConfirmedAt          time.Time
-	CreatedAt, UpdatedAt time.Time
+	// ConfirmedAt is zero for a draft, CompletedAt until completion.
+	ConfirmedAt, CompletedAt time.Time
+	FollowUpOf               string
+	CreatedAt, UpdatedAt     time.Time
 }
 
 // AcceptanceReviewRepo stores the Acceptance Reviews of Projects. What belongs
@@ -161,10 +167,32 @@ type AcceptanceReviewUsecase struct {
 }
 
 // Create starts a draft review of a Project with the selected requirements.
-func (uc AcceptanceReviewUsecase) Create(ctx context.Context, projectID string, delivery Delivery, selection ScopeSelection) (_ AcceptanceReview, err error) {
-	r := AcceptanceReview{ProjectID: projectID, Version: 1}
+func (uc AcceptanceReviewUsecase) Create(ctx context.Context, projectID string, delivery Delivery, selection ScopeSelection) (AcceptanceReview, error) {
+	return uc.create(ctx, AcceptanceReview{ProjectID: projectID, Version: 1}, delivery, selection)
+}
+
+// FollowUp starts a draft linked to the completed review sourceID, with the
+// named requirements of its scope or else all of it.
+func (uc AcceptanceReviewUsecase) FollowUp(ctx context.Context, projectID, sourceID string, delivery Delivery, requirementIDs []string) (AcceptanceReview, error) {
+	source, err := uc.Repo.AcceptanceReview(ctx, projectID, sourceID)
+	if err != nil {
+		return AcceptanceReview{}, err
+	}
+	if source.Completion == nil {
+		return AcceptanceReview{}, AcceptanceReviewNotCompleted
+	}
+	return uc.create(ctx, AcceptanceReview{ProjectID: projectID, Version: 1, FollowUpOf: sourceID}, delivery,
+		ScopeSelection{SourceReviewID: sourceID, RequirementIDs: requirementIDs})
+}
+
+func (uc AcceptanceReviewUsecase) create(ctx context.Context, r AcceptanceReview, delivery Delivery, selection ScopeSelection) (_ AcceptanceReview, err error) {
+	projectID := r.ProjectID
 	defer func() {
-		uc.Audit.Result(ctx, projectEvent(AuditAcceptanceReviewCreate, TargetAcceptanceReview, projectID, r.ID), err)
+		event := projectEvent(AuditAcceptanceReviewCreate, TargetAcceptanceReview, projectID, r.ID)
+		if r.FollowUpOf != "" {
+			event.Details["follow_up_of_review_id"] = r.FollowUpOf
+		}
+		uc.Audit.Result(ctx, event, err)
 	}()
 	if r.Delivery, err = cleanDelivery(delivery); err != nil {
 		return AcceptanceReview{}, err
