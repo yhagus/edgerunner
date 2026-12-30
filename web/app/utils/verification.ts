@@ -6,9 +6,15 @@ export type CriterionVerification = Schemas['CriterionVerification']
 export type VerificationAttempt = Schemas['VerificationAttempt']
 export type PriorEvidence = Schemas['PriorEvidence']
 export type DeliveryUpdate = Schemas['DeliveryUpdate']
+export type Reverification = Schemas['Reverification']
 
 /** The API's limits, see api/project/v1/verification.proto. */
-export const verificationLimits = { person: 200, note: 2_000, observation: 10_000 } as const
+export const verificationLimits = {
+  person: 200,
+  note: 2_000,
+  observation: 10_000,
+  reason: 2_000,
+} as const
 
 export const deliveryStatuses = {
   awaiting_delivery: { label: 'Awaiting delivery', color: 'neutral' },
@@ -26,7 +32,10 @@ export const attemptResults = {
 export const criterionStates = {
   met: { label: 'Met', color: 'success' },
   failed: { label: 'Failed', color: 'error' },
-  reverification_required: { label: 'Reverification required', color: 'warning' },
+  reverification_required: {
+    label: 'Reverification required',
+    color: 'warning',
+  },
   blocked: { label: 'Blocked', color: 'warning' },
   in_review: { label: 'In review', color: 'info' },
   awaiting_verification: { label: 'Awaiting verification', color: 'neutral' },
@@ -34,7 +43,10 @@ export const criterionStates = {
 
 export const requirementOutcomes = {
   changes_required: { label: 'Changes required', color: 'error' },
-  reverification_required: { label: 'Reverification required', color: 'warning' },
+  reverification_required: {
+    label: 'Reverification required',
+    color: 'warning',
+  },
   meets_expectations: { label: 'Meets expectations', color: 'success' },
   unable_to_verify: { label: 'Unable to verify', color: 'warning' },
   in_review: { label: 'In review', color: 'info' },
@@ -63,11 +75,13 @@ export interface CriterionHistory {
   /** Oldest first. */
   attempts: HistoryAttempt[]
   prior: HistoryEvidence[]
+  /** Withdrawals of the evidence on the current wording, oldest first. */
+  reverifications: Reverification[]
 }
 
 /** What has been checked of one criterion in scope, here and before. */
 export function criterionHistory(
-  { attempts, priorEvidence }: Verification,
+  { attempts, priorEvidence, reverifications }: Verification,
   requirementId: string,
   criterion: CriterionVerification,
 ): CriterionHistory {
@@ -80,9 +94,20 @@ export function criterionHistory(
       .filter(({ confirmation }) => confirmation)
       .map(({ correctsAttemptId }) => correctsAttemptId),
   )
+  const withdrawn = reverifications.filter(
+    (reverification) =>
+      reverification.requirementId === requirementId &&
+      reverification.criterionId === criterion.criterionId &&
+      reverification.wordingRevision === criterion.wordingRevision,
+  )
+  const lastWithdrawal = withdrawn.at(-1)
+  /** A check from before a Reverification is not the fresh one it asks for. */
+  const isWithdrawn = ({ recordedAt }: VerificationAttempt) =>
+    lastWithdrawal !== undefined && Date.parse(recordedAt) <= Date.parse(lastWithdrawal.recordedAt)
   const reconfirmed = new Set(
     own
       .filter(({ wordingRevision }) => wordingRevision === criterion.wordingRevision)
+      .filter((attempt) => !isWithdrawn(attempt))
       .map(({ sourceAttemptId }) => sourceAttemptId),
   )
 
@@ -94,7 +119,11 @@ export function criterionHistory(
         isEarlierWording,
         isCorrected: corrected.has(attempt.id),
         isCurrent: attempt.id === criterion.currentAttemptId,
-        canConfirm: !isEarlierWording && !attempt.confirmation && attempt.result !== 'incomplete',
+        canConfirm:
+          !isEarlierWording &&
+          !isWithdrawn(attempt) &&
+          !attempt.confirmation &&
+          attempt.result !== 'incomplete',
       }
     }),
     prior: priorEvidence
@@ -105,6 +134,7 @@ export function criterionHistory(
         ...evidence,
         canReconfirm: evidence.reusable && !reconfirmed.has(evidence.attempt.id),
       })),
+    reverifications: withdrawn,
   }
 }
 

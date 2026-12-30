@@ -35,6 +35,7 @@ const criterion = {
   wordingRevision: 2,
   state: 'in_review',
   currentAttemptId: '',
+  reverificationId: '',
 }
 
 function verification(over: Partial<Verification>): Verification {
@@ -56,6 +57,7 @@ function verification(over: Partial<Verification>): Verification {
     deliveryUpdates: [],
     attempts: [],
     priorEvidence: [],
+    reverifications: [],
     ...over,
   }
 }
@@ -105,10 +107,55 @@ describe('criterionHistory', () => {
   })
 
   it('leaves evidence of an earlier wording that cannot be reused to the history', () => {
-    const earlier = attempt({ id: 'earlier', wordingRevision: 1, confirmation })
+    const earlier = attempt({
+      id: 'earlier',
+      wordingRevision: 1,
+      confirmation,
+    })
     const priorEvidence = [{ attempt: earlier, reviewName: 'This one', reusable: false }]
 
     expect(historyOf(verification({ attempts: [earlier], priorEvidence })).prior).toEqual([])
+  })
+})
+
+describe('criterionHistory after a Reverification', () => {
+  const reverification = {
+    id: 'rv1',
+    reviewId: 'v1',
+    requirementId: 'r1',
+    criterionId: 'c1',
+    criterionText: 'An invoice is emailed',
+    wordingRevision: 2,
+    agreementRevision: 2,
+    reason: 'The mail server was replaced',
+    recordedBy: sam,
+    recordedAt: '2026-01-07T10:00:00Z',
+  }
+  const reverifications = [reverification]
+
+  it('offers to confirm only the checks recorded afterwards', () => {
+    const attempts = [
+      attempt({ id: 'before' }),
+      attempt({ id: 'after', recordedAt: '2026-01-08T10:00:00Z' }),
+    ]
+
+    const history = historyOf(verification({ attempts, reverifications }))
+
+    expect(history.attempts.map(({ id, canConfirm }) => [id, canConfirm])).toEqual([
+      ['before', false],
+      ['after', true],
+    ])
+    expect(history.reverifications).toEqual(reverifications)
+  })
+
+  it('offers to reconfirm prior evidence again', () => {
+    const source = attempt({ id: 'old', reviewId: 'v0', confirmation })
+    const priorEvidence = [{ attempt: source, reviewName: 'Spring', reusable: true }]
+    const attempts = [attempt({ id: 'again', sourceAttemptId: 'old', confirmation })]
+
+    const history = historyOf(verification({ priorEvidence, attempts, reverifications }))
+
+    expect(history.prior[0]?.canReconfirm).toBe(true)
   })
 })
 

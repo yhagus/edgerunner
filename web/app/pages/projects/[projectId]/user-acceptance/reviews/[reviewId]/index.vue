@@ -40,6 +40,7 @@ const tabs = computed(() => [
     label: review.value?.originalAgreement ? 'Agreed Scope' : 'Draft scope',
   },
   { value: 'verification', slot: 'verification' as const, label: 'Verification' },
+  { value: 'progress', slot: 'progress' as const, label: 'Progress' },
   ...(isConfirmed.value
     ? [
         { value: 'original', slot: 'original' as const, label: 'Original agreement' },
@@ -167,6 +168,9 @@ async function handleConfirm() {
         </template>
         <template #verification>
           <VerificationPanel :review-id="review.id" :is-confirmed="isConfirmed" />
+        </template>
+        <template #progress>
+          <ProgressPanel :review-id="review.id" />
         </template>
         <template #original>
           <div v-if="review.originalAgreement" class="space-y-4">
