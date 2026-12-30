@@ -172,8 +172,10 @@ func EncodeReportSnapshot(c biz.ReportContent, evidence []biz.ReportEvidence) ([
 		Overall: measuresView(c.Overall), Areas: areaViews(c.Areas), Priorities: priorityViews(c.Priorities),
 		Readiness: readinessView(c.Readiness), Regressions: regressionSummaryView(c.Regressions),
 		Decision: &v1.ReportDecision{Status: string(c.Decision)},
-		CurrentPosition: &v1.ReportPosition{ReviewNames: c.Position.ReviewNames, Measures: measuresView(c.Position.Measures),
-			Readiness: readinessView(c.Position.Readiness)}}
+		Stability: &v1.ReportStability{Outstanding: requirementRefViews(c.Stability.Outstanding),
+			Restored: requirementRefViews(c.Stability.Restored), Recurring: requirementRefViews(c.Stability.Recurring),
+			AffectedEssential: requirementRefViews(c.Stability.AffectedEssential)},
+		CurrentPosition: positionView(c.Position)}
 	if !c.CompletedAt.IsZero() {
 		content.CompletedAt = timestamppb.New(c.CompletedAt)
 	}
@@ -192,9 +194,15 @@ func EncodeReportSnapshot(c biz.ReportContent, evidence []biz.ReportEvidence) ([
 		content.Recommendation.RecordedBy = nil
 	}
 	for _, d := range c.Decisions {
-		content.Decision.Decisions = append(content.Decision.Decisions, &v1.ReportDecisionEntry{DecisionMaker: d.DecisionMaker,
+		entry := &v1.ReportDecisionEntry{DecisionMaker: d.DecisionMaker,
 			Responsibility: string(d.Responsibility), BusinessAreaName: d.AreaName, Outcome: string(d.Outcome),
-			DecidedOn: d.DecidedOn.Format(time.DateOnly)})
+			DecidedOn: d.DecidedOn.Format(time.DateOnly)}
+		if later, ok := c.Superseded[d.ID]; ok {
+			entry.SupersededBy = &v1.ReportSupersession{ReviewName: later.ReviewName, DecisionMaker: later.Decision.DecisionMaker,
+				Outcome: string(later.Decision.Outcome), DecidedOn: later.Decision.DecidedOn.Format(time.DateOnly),
+				Reason: later.Decision.Reason}
+		}
+		content.Decision.Decisions = append(content.Decision.Decisions, entry)
 	}
 	for _, commitment := range c.Commitments {
 		content.Commitments = append(content.Commitments, commitmentView(commitment))
@@ -212,6 +220,21 @@ func EncodeReportSnapshot(c biz.ReportContent, evidence []biz.ReportEvidence) ([
 			Result: string(e.Result), ObservedOn: e.ObservedOn.Format(time.DateOnly), Observation: e.Observation})
 	}
 	return protojson.Marshal(snapshot)
+}
+
+func positionView(p biz.ReportPosition) *v1.ReportPosition {
+	out := &v1.ReportPosition{ReviewNames: p.ReviewNames}
+	if p.Measures != nil {
+		out.Measures = measuresView(*p.Measures)
+	}
+	if p.Readiness != nil {
+		out.Readiness = readinessView(*p.Readiness)
+	}
+	for _, c := range p.Conflicts {
+		out.Conflicts = append(out.Conflicts, &v1.ReportConflict{RequirementId: c.RequirementID, Reference: c.Reference,
+			Title: c.Title, ReviewNames: c.ReviewNames})
+	}
+	return out
 }
 
 func exclusionTexts(exclusions []biz.ScopeExclusion) []string {

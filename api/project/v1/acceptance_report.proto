@@ -242,6 +242,17 @@ message ReportContent {
   ReportChanges changes = 25;
   // The selected evidence.
   repeated ReportEvidence evidence = 26;
+  // The requirements behind regressions, by name.
+  ReportStability stability = 27;
+}
+
+// ReportStability names each requirement once per list. Restored has only what
+// recovered since the preceding report, when there is one.
+message ReportStability {
+  repeated RequirementRef outstanding = 1;
+  repeated RequirementRef restored = 2;
+  repeated RequirementRef recurring = 3;
+  repeated RequirementRef affected_essential = 4;
 }
 
 message ReportRequirement {
@@ -278,13 +289,36 @@ message ReportDecisionEntry {
   string outcome = 4;
   // YYYY-MM-DD.
   string decided_on = 5;
+  // The decision on a Follow-up Review that superseded this one by effective_at;
+  // null if none did. Its conditions name it in commitments.
+  ReportSupersession superseded_by = 6;
+}
+
+message ReportSupersession {
+  // The Follow-up Review it was recorded on.
+  string review_name = 1;
+  string decision_maker = 2;
+  string outcome = 3;
+  // YYYY-MM-DD.
+  string decided_on = 4;
+  string reason = 5;
 }
 
 message ReportPosition {
   // The reviews that are the latest delivery of a requirement.
   repeated string review_names = 1;
+  // Both are null while there are conflicts.
   ProgressMeasures measures = 2;
   Readiness readiness = 3;
+  // The requirements that parallel reviews of one Delivery Order disagree about.
+  repeated ReportConflict conflicts = 4;
+}
+
+message ReportConflict {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  repeated string review_names = 4;
 }
 
 message ReportChanges {

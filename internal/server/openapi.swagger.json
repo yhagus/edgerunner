@@ -16898,6 +16898,26 @@
         }
       }
     },
+    "v1ReportConflict": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "reviewNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "v1ReportContent": {
       "type": "object",
       "properties": {
@@ -17034,6 +17054,10 @@
             "$ref": "#/definitions/v1ReportEvidence"
           },
           "description": "The selected evidence."
+        },
+        "stability": {
+          "$ref": "#/definitions/v1ReportStability",
+          "description": "The requirements behind regressions, by name."
         }
       }
     },
@@ -17089,6 +17113,10 @@
         "decidedOn": {
           "type": "string",
           "description": "YYYY-MM-DD."
+        },
+        "supersededBy": {
+          "$ref": "#/definitions/v1ReportSupersession",
+          "description": "The decision on a Follow-up Review that superseded this one by effective_at;\nnull if none did. Its conditions name it in commitments."
         }
       }
     },
@@ -17348,10 +17376,19 @@
           "description": "The reviews that are the latest delivery of a requirement."
         },
         "measures": {
-          "$ref": "#/definitions/v1ProgressMeasures"
+          "$ref": "#/definitions/v1ProgressMeasures",
+          "description": "Both are null while there are conflicts."
         },
         "readiness": {
           "$ref": "#/definitions/v1Readiness"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportConflict"
+          },
+          "description": "The requirements that parallel reviews of one Delivery Order disagree about."
         }
       }
     },
@@ -17535,6 +17572,62 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1ReportStability": {
+      "type": "object",
+      "properties": {
+        "outstanding": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "recurring": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "affectedEssential": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        }
+      },
+      "description": "ReportStability names each requirement once per list. Restored has only what\nrecovered since the preceding report, when there is one."
+    },
+    "v1ReportSupersession": {
+      "type": "object",
+      "properties": {
+        "reviewName": {
+          "type": "string",
+          "description": "The Follow-up Review it was recorded on."
+        },
+        "decisionMaker": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "decidedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "reason": {
+          "type": "string"
         }
       }
     },
