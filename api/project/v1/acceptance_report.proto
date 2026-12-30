@@ -35,13 +35,14 @@ service AcceptanceReportService {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports"};
     option (api.policy.v1.access) = {permission: "user_acceptance:read"};
   }
-  // GetReport returns a draft, with the given template instead of its own when
-  // one is named.
+  // GetReport returns a draft, with the given template or language instead of
+  // its own when one is named.
   rpc GetReport(GetReportRequest) returns (AcceptanceReport) {
     option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reports/{id}"};
     option (api.policy.v1.access) = {permission: "user_acceptance:read"};
   }
-  // UpdateReport changes the texts, template and selected evidence of a draft.
+  // UpdateReport changes the texts, template, language, translations and
+  // selected evidence of a draft.
   // ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
   rpc UpdateReport(UpdateReportRequest) returns (AcceptanceReport) {
     option (google.api.http) = {patch: "/api/v1/projects/{project_id}/acceptance-reports/{id}" body: "*"};
@@ -81,11 +82,48 @@ message AcceptanceReport {
   api.common.v1.UserRef created_by = 15;
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
+  // en or id: the language of the report, independent of the dashboard's.
+  string language = 18;
+  // The business texts of content, title and commentary in this language, with
+  // their originals. Absent in lists. Absent ones of commentary are empty.
+  repeated ReportTranslation translations = 19;
+  // title and commentary in language; content is already translated.
+  string localized_title = 20;
+  ReportCommentary localized_commentary = 21;
+  // Whether this view can be published. Absent in lists.
+  ReportPublication publication = 22;
   // The report schedule that prepared the draft; empty when a user did, and
   // after the schedule was deleted.
   string schedule_id = 30;
   // The due time that the draft was prepared for; null when a user did.
   google.protobuf.Timestamp scheduled_for = 31;
+}
+
+// ReportTranslation is one business text of a report in its language.
+message ReportTranslation {
+  // Identifies the source text.
+  string id = 1;
+  // The original.
+  string source = 2;
+  // Empty while there is no translation; the original is then shown.
+  string text = 3;
+  // machine (suggested by the agent) or human (written by a user); empty
+  // without text. A machine translation stays machine when a user corrects it.
+  string origin = 4;
+  // A machine translation that no one has reviewed as it now reads.
+  bool review_required = 5;
+  // null until reviewed.
+  api.common.v1.UserRef reviewed_by = 6;
+  google.protobuf.Timestamp reviewed_at = 7;
+}
+
+message ReportPublication {
+  // No translation shown awaits review.
+  bool ready = 1;
+  repeated string pending_translation_ids = 2;
+  // Texts shown as originally written. They do not block publication: they may
+  // already be in the language of the report.
+  int32 untranslated = 3;
 }
 
 message ReportCommentary {
@@ -223,6 +261,8 @@ message PrepareReportRequest {
   string since_report_id = 6 [(buf.validate.field).string.max_len = 40];
   // Empty for one made from the review's name.
   string title = 7 [(buf.validate.field).string.max_len = 250];
+  // Empty for en.
+  string language = 8 [(buf.validate.field).string = {in: ["", "en", "id"]}];
 }
 
 message ListReportsRequest {
@@ -244,6 +284,7 @@ message GetReportRequest {
   string project_id = 1;
   string id = 2 [(buf.validate.field).string.uuid = true];
   string template = 3 [(buf.validate.field).string = {in: ["", "executive_summary", "business_acceptance", "detailed_verification"]}];
+  string language = 4 [(buf.validate.field).string = {in: ["", "en", "id"]}];
 }
 
 // UpdateReportRequest changes the fields that are present.
@@ -256,6 +297,26 @@ message UpdateReportRequest {
   // Replaces all four texts.
   ReportCommentary commentary = 6;
   ReportEvidenceSelection evidence = 7;
+  optional string language = 8 [(buf.validate.field).string = {in: ["en", "id"]}];
+  ReportTranslationPatch translations = 9;
+}
+
+// ReportTranslationPatch corrects and reviews the translations of one
+// language. The edits apply first, so a correction can be reviewed with it.
+message ReportTranslationPatch {
+  string language = 1 [(buf.validate.field).string = {in: ["en", "id"]}];
+  repeated ReportTranslationEdit edits = 2 [(buf.validate.field).repeated.max_items = 1000];
+  // The translations that the user has read and approves as they now read.
+  repeated string reviewed_ids = 3 [(buf.validate.field).repeated = {
+    max_items: 1000
+    unique: true
+  }];
+}
+
+message ReportTranslationEdit {
+  string id = 1 [(buf.validate.field).string.max_len = 64];
+  // Empty to remove the translation.
+  string text = 2 [(buf.validate.field).string.max_len = 8000];
 }
 
 message ReportEvidenceSelection {

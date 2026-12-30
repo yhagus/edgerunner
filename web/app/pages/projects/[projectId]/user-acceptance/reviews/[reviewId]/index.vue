@@ -135,6 +135,14 @@ async function handleComplete() {
               variant="outline"
             />
             <UButton
+              v-if="isConfirmed"
+              :to="`${reportsLink(projectId)}?reviewId=${review.id}`"
+              label="Reports"
+              icon="i-lucide-files"
+              color="neutral"
+              variant="outline"
+            />
+            <UButton
               v-if="isConfirmed && !isCompleted && can('user_acceptance:create')"
               :to="`${reviewLink(projectId, review.id)}/changes/new`"
               label="Propose change"

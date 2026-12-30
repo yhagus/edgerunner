@@ -2091,7 +2091,7 @@
     },
     "/api/v1/projects/{projectId}/acceptance-reports/{id}": {
       "get": {
-        "summary": "GetReport returns a draft, with the given template instead of its own when\none is named.",
+        "summary": "GetReport returns a draft, with the given template or language instead of\nits own when one is named.",
         "operationId": "AcceptanceReportService_GetReport",
         "responses": {
           "200": {
@@ -2125,6 +2125,12 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -2132,7 +2138,7 @@
         ]
       },
       "patch": {
-        "summary": "UpdateReport changes the texts, template and selected evidence of a draft.\nACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.",
+        "summary": "UpdateReport changes the texts, template, language, translations and\nselected evidence of a draft.\nACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.",
         "operationId": "AcceptanceReportService_UpdateReport",
         "responses": {
           "200": {
@@ -9759,6 +9765,10 @@
         "title": {
           "type": "string",
           "description": "Empty for one made from the review's name."
+        },
+        "language": {
+          "type": "string",
+          "description": "Empty for en."
         }
       }
     },
@@ -9781,6 +9791,12 @@
         },
         "evidence": {
           "$ref": "#/definitions/v1ReportEvidenceSelection"
+        },
+        "language": {
+          "type": "string"
+        },
+        "translations": {
+          "$ref": "#/definitions/v1ReportTranslationPatch"
         }
       },
       "description": "UpdateReportRequest changes the fields that are present."
@@ -11759,6 +11775,29 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "language": {
+          "type": "string",
+          "description": "en or id: the language of the report, independent of the dashboard's."
+        },
+        "translations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportTranslation"
+          },
+          "description": "The business texts of content, title and commentary in this language, with\ntheir originals. Absent in lists. Absent ones of commentary are empty."
+        },
+        "localizedTitle": {
+          "type": "string",
+          "description": "title and commentary in language; content is already translated."
+        },
+        "localizedCommentary": {
+          "$ref": "#/definitions/v1ReportCommentary"
+        },
+        "publication": {
+          "$ref": "#/definitions/v1ReportPublication",
+          "description": "Whether this view can be published. Absent in lists."
         },
         "scheduleId": {
           "type": "string",
@@ -16787,6 +16826,26 @@
         }
       }
     },
+    "v1ReportPublication": {
+      "type": "object",
+      "properties": {
+        "ready": {
+          "type": "boolean",
+          "description": "No translation shown awaits review."
+        },
+        "pendingTranslationIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "untranslated": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Texts shown as originally written. They do not block publication: they may\nalready be in the language of the report."
+        }
+      }
+    },
     "v1ReportRequirement": {
       "type": "object",
       "properties": {
@@ -16884,6 +16943,75 @@
           "format": "date-time"
         }
       }
+    },
+    "v1ReportTranslation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifies the source text."
+        },
+        "source": {
+          "type": "string",
+          "description": "The original."
+        },
+        "text": {
+          "type": "string",
+          "description": "Empty while there is no translation; the original is then shown."
+        },
+        "origin": {
+          "type": "string",
+          "description": "machine (suggested by the agent) or human (written by a user); empty\nwithout text. A machine translation stays machine when a user corrects it."
+        },
+        "reviewRequired": {
+          "type": "boolean",
+          "description": "A machine translation that no one has reviewed as it now reads."
+        },
+        "reviewedBy": {
+          "$ref": "#/definitions/v1UserRef",
+          "description": "null until reviewed."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "ReportTranslation is one business text of a report in its language."
+    },
+    "v1ReportTranslationEdit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "Empty to remove the translation."
+        }
+      }
+    },
+    "v1ReportTranslationPatch": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportTranslationEdit"
+          }
+        },
+        "reviewedIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The translations that the user has read and approves as they now read."
+        }
+      },
+      "description": "ReportTranslationPatch corrects and reviews the translations of one\nlanguage. The edits apply first, so a correction can be reviewed with it."
     },
     "v1RepositoryChange": {
       "type": "object",

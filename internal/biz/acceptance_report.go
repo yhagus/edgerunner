@@ -50,6 +50,10 @@ type AcceptanceReport struct {
 	// Snapshot is the official figures as ReportUsecase.Encode gave them. It
 	// never changes.
 	Snapshot []byte
+	// Language is the one the report is read in. Translations hold the
+	// business texts in other words, for any language.
+	Language     ReportLanguage
+	Translations []ReportTranslation
 	// PreviousID is the report that changes are counted from, or empty.
 	PreviousID  string
 	EffectiveAt time.Time
@@ -140,8 +144,8 @@ type AcceptanceReportRepo interface {
 	// PrecedingReport returns the report of a review with the latest
 	// EffectiveAt before before, or NotFound.
 	PrecedingReport(ctx context.Context, projectID, reviewID string, before time.Time) (AcceptanceReport, error)
-	// UpdateAcceptanceReport stores the title, template, commentary and evidence
-	// selection of r as the version after r.Version. ok is false, and nothing
+	// UpdateAcceptanceReport stores the title, template, commentary, evidence
+	// selection, language and translations of r as the version after r.Version. ok is false, and nothing
 	// stored, when that is not the current one.
 	UpdateAcceptanceReport(ctx context.Context, r AcceptanceReport) (ok bool, err error)
 	SuggestReportCommentary(ctx context.Context, projectID, id string, s ReportCommentary) error
@@ -156,6 +160,9 @@ type ReportUsecase struct {
 	Encode func(ReportContent, []ReportEvidence) ([]byte, error)
 	// Digest is the Snapshot without its per-requirement detail, as JSON.
 	Digest func(snapshot []byte) ([]byte, error)
+	// Texts lists the business texts of a report that can be translated: its
+	// title, commentary and the Snapshot with all its evidence.
+	Texts func(AcceptanceReport) ([]string, error)
 	// Assistance gives the agent tools the review selected for a chat.
 	Assistance AcceptanceAssistanceUsecase
 	Audit      *Auditor
@@ -174,7 +181,9 @@ type PrepareReport struct {
 	SinceID string
 	// Title is empty for one made from the review's name.
 	Title string
-	By    UserRef
+	// Language is empty for English.
+	Language ReportLanguage
+	By       UserRef
 	// Occurrence is nil for a report that a user asked for.
 	Occurrence *ReportOccurrence
 }
@@ -228,6 +237,7 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 
 	r := AcceptanceReport{ID: id.String(), ProjectID: in.ProjectID, ReviewID: review.ID, Type: in.Type, Template: in.Template,
 		Title: singleLine(in.Title), EvidenceIDs: []string{}, CandidateIDs: []string{}, EffectiveAt: at, Version: 1,
+		Language: in.Language, Translations: []ReportTranslation{},
 		CreatedBy: in.By, CreatedAt: now, UpdatedAt: now}
 	if previous != nil {
 		r.PreviousID = previous.ID
@@ -235,10 +245,10 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 	if o := in.Occurrence; o != nil {
 		r.ScheduleID, r.ScheduledFor = o.ScheduleID, o.DueAt
 	}
-	kind := "Progress Report"
-	if r.Type == AcceptanceAccount {
-		kind = "Acceptance Report"
+	if r.Language == "" {
+		r.Language = ReportEnglish
 	}
+	kind := reportKinds[r.Language][r.Type]
 	if r.Template == "" {
 		r.Template = ExecutiveSummary
 		if r.Type == AcceptanceAccount {
@@ -258,6 +268,12 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 		return AcceptanceReport{}, err
 	}
 	return r, nil
+}
+
+// reportKinds name the report types in the default title.
+var reportKinds = map[ReportLanguage]map[ReportType]string{
+	ReportEnglish:    {ProgressReport: "Progress Report", AcceptanceAccount: "Acceptance Report"},
+	ReportIndonesian: {ProgressReport: "Laporan Kemajuan", AcceptanceAccount: "Laporan Penerimaan Pengguna"},
 }
 
 // previous returns the report that a draft for at counts its changes from, or
@@ -451,6 +467,11 @@ type ReportPatch struct {
 	Template    *ReportTemplate
 	Commentary  *ReportCommentary
 	EvidenceIDs *[]string
+	Language    *ReportLanguage
+	// Translations applies to the texts as the other edits leave them.
+	Translations *TranslationPatch
+	// By approves the translations.
+	By UserRef
 }
 
 // Update edits a draft. Its figures stay as prepared.
@@ -484,7 +505,19 @@ func (uc ReportUsecase) Update(ctx context.Context, projectID, id string, patch 
 		}
 		r.EvidenceIDs = append([]string{}, *patch.EvidenceIDs...)
 	}
+	if patch.Language != nil {
+		r.Language = *patch.Language
+	}
 	r.UpdatedAt = databaseNow()
+	if patch.Translations != nil {
+		sources, _, err := uc.sources(r)
+		if err != nil {
+			return AcceptanceReport{}, err
+		}
+		if err := r.patchTranslations(*patch.Translations, sources, patch.By, r.UpdatedAt); err != nil {
+			return AcceptanceReport{}, err
+		}
+	}
 	ok, err := uc.Repo.UpdateAcceptanceReport(ctx, r)
 	if err != nil {
 		return AcceptanceReport{}, err
