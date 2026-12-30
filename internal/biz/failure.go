@@ -293,6 +293,13 @@ const (
 	AcceptanceImportChanged Failure = "ACCEPTANCE_IMPORT_CHANGED"
 	// AcceptanceImportFull stops the agent from proposing more in one turn.
 	AcceptanceImportFull Failure = "ACCEPTANCE_IMPORT_FULL"
+	// InvalidAcceptanceDecision rejects a value of a responsibility or
+	// Acceptance Decision.
+	InvalidAcceptanceDecision Failure = "INVALID_ACCEPTANCE_DECISION"
+	// ResponsibilityAssigned rejects assigning a responsibility twice.
+	ResponsibilityAssigned Failure = "RESPONSIBILITY_ASSIGNED"
+	// DecisionOutdated rejects a decision on an agreement that is not current.
+	DecisionOutdated Failure = "ACCEPTANCE_DECISION_OUTDATED"
 	// InvalidScopeChange rejects a value of a Scope Change.
 	InvalidScopeChange Failure = "INVALID_SCOPE_CHANGE"
 	// ScopeChangeDecided rejects a decision on, or replacement of, a Scope
