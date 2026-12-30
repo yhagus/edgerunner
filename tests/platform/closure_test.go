@@ -2,9 +2,12 @@ package platform_test
 
 import (
 	"net/url"
+	"reflect"
+	"strings"
 	"testing"
 
 	"edgerunner/internal/biz"
+	"edgerunner/internal/runner/fake"
 	"edgerunner/tests/support"
 )
 
@@ -166,5 +169,68 @@ func TestFollowUpReviewSupersedesWithoutChangingTheAcceptance(t *testing.T) {
 	}
 	if got := commitments(t, srv, owner, p); len(got) != 1 || got[0].SupersededByDecisionID != record.Decisions[0].ID {
 		t.Errorf("commitments = %+v", got)
+	}
+}
+
+// The writes of assessment and verification that could still change a review
+// after its completion, by QA and by the agent.
+func TestCompletionFreezesCoverageAndProposals(t *testing.T) {
+	t.Parallel()
+	a := newAssistance(t)
+	thread := a.thread(t)
+	c := checkout{t, a.srv, a.account, a.project, a.review}
+	q := a.review.Scope.Requirements[0]
+	a.selectFocus(t, thread.ID, map[string]any{"checkCriterionIds": []string{q.Criteria[0].ID, q.Criteria[1].ID}})
+	dev := environment{tracker: a.tracker, id: a.environment}
+	a.stack.ScriptRunner(t, fake.Script{Playwright: []fake.Step{writeStep("report.json", "{}")}})
+	run := dev.awaitRun(t, dev.launch(t, nil).ID, finished)
+
+	assess := func(i, j int) map[string]any {
+		return map[string]any{"criteria": []any{a.assessed(i, j, "manual")}}
+	}
+	status, output := a.call(t, thread.ID, coverageTool, map[string]any{
+		"criteria":   []any{a.assessed(0, 0, "manual"), a.assessed(1, 0, "missing")},
+		"outOfScope": []any{map[string]any{"description": "Gift cards can be refunded twice", "reason": "Seen in the code"}},
+	})
+	if status != "succeeded" {
+		t.Fatalf("%s = %s %s", coverageTool, status, output)
+	}
+	proposed := a.coverage(t, a.account)
+	pending := proposed.Requirements[1].Criteria[0].Proposal.ID
+	a.srv.Do(t, "POST", a.coveragePath()+"/confirm", a.account.AccessToken,
+		map[string]any{"entryIds": []string{proposed.Requirements[0].Criteria[0].Proposal.ID}}).Want(t, 200, nil)
+	unconfirmed := c.record(0, "met", nil)
+	c.check(1, "met", nil)
+
+	signOff{t: t, srv: a.srv, by: a.account, p: a.project, review: a.review}.complete().Want(t, 200, nil)
+	coverage := a.coverage(t, a.account)
+	attempts, _ := proposals(t, c)
+
+	const frozen = "ACCEPTANCE_REVIEW_COMPLETED"
+	a.srv.Do(t, "POST", a.coveragePath()+"/confirm", a.account.AccessToken, map[string]any{"entryIds": []string{pending}}).
+		WantError(t, 409, frozen)
+	for _, id := range []string{pending, coverage.Risks[0].ID} {
+		a.srv.Do(t, "DELETE", a.coveragePath()+"/proposals/"+id, a.account.AccessToken, nil).WantError(t, 409, frozen)
+	}
+	c.confirm(unconfirmed).WantError(t, 409, frozen)
+	c.reject("Too late", unconfirmed.ID).WantError(t, 409, frozen)
+	a.srv.Do(t, "POST", c.path("/reverifications"), a.account.AccessToken, map[string]any{"agreementRevision": 1,
+		"requirementId": q.RequirementID, "criterionId": q.Criteria[1].ID, "reason": "Changed"}).WantError(t, 409, frozen)
+
+	for name, input := range map[string]map[string]any{
+		coverageTool: assess(0, 1),
+		resultsTool: {"results": []any{map[string]any{"requirementId": q.RequirementID, "criterionId": q.Criteria[1].ID,
+			"result": "failed", "observation": "Charged twice", "testRunIds": []string{run.ID}}}},
+	} {
+		if status, output := a.call(t, thread.ID, name, input); status != "failed" || !strings.Contains(output, "completed") {
+			t.Errorf("%s after completion = %s %s", name, status, output)
+		}
+	}
+
+	if got := a.coverage(t, a.account); !reflect.DeepEqual(got, coverage) {
+		t.Errorf("coverage changed: %+v, was %+v", got, coverage)
+	}
+	if got, _ := proposals(t, c); !reflect.DeepEqual(got, attempts) {
+		t.Errorf("attempts changed: %+v, were %+v", got, attempts)
 	}
 }
