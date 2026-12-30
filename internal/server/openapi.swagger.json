@@ -74,6 +74,10 @@
       "description": "AcceptanceImportService reviews the suggestions that the agent extracted from\ndocuments and spreadsheets for User Acceptance. The agent records them with\nthe tool propose_acceptance_requirements in a Chat Thread, to which the\nsource material is attached. An import holds what one turn proposed. Only the\nuser who sent that prompt can see or decide it; for everybody else it is\nNOT_FOUND. Nothing in an import is part of the library or of a review until\nit is applied.\n\nAll texts come from users or the agent. They are plain text: escape them."
     },
     {
+      "name": "AcceptanceReportService",
+      "description": "AcceptanceReportService prepares Progress Reports and Acceptance Reports of\nan Acceptance Review as private drafts of the Project: nothing here publishes\nor shares them. A draft keeps the official figures it was prepared with;\nthey cannot be edited, and no template changes them. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users or the agent. They are plain text: escape them."
+    },
+    {
       "name": "BrowserAuthStateService",
       "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
     },
@@ -2029,6 +2033,144 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reports": {
+      "get": {
+        "summary": "ListReports returns the drafts of a Project or of one review, the latest\neffective date first.",
+        "operationId": "AcceptanceReportService_ListReports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "description": "Empty for all reviews.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reports/{id}": {
+      "get": {
+        "summary": "GetReport returns a draft, with the given template instead of its own when\none is named.",
+        "operationId": "AcceptanceReportService_GetReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateReport changes the texts, template and selected evidence of a draft.\nACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.",
+        "operationId": "AcceptanceReportService_UpdateReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReportServiceUpdateReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews": {
       "get": {
         "summary": "ListAcceptanceReviews returns the reviews by Delivery Sequence and then\nDelivery Order.",
@@ -2653,6 +2795,52 @@
         ],
         "tags": [
           "ProgressService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/reports": {
+      "post": {
+        "summary": "PrepareReport drafts a report of a confirmed review from what was recorded\nuntil at (ACCEPTANCE_REVIEW_NOT_CONFIRMED for a draft review).\nVALIDATION_FAILED answers an at that is in the future or before the Agreed\nScope, and a since_report_id that is not an earlier report of the review.",
+        "operationId": "AcceptanceReportService_PrepareReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "description": "The review.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReportServicePrepareReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReportService"
         ]
       }
     },
@@ -9357,6 +9545,53 @@
         }
       }
     },
+    "AcceptanceReportServicePrepareReportBody": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string",
+          "description": "Empty for executive_summary of a progress report and business_acceptance\nof an acceptance report."
+        },
+        "at": {
+          "type": "string",
+          "description": "An RFC 3339 time; empty for now."
+        },
+        "sinceReportId": {
+          "type": "string",
+          "description": "The report to count changes from; empty for the latest with an earlier\neffective date."
+        },
+        "title": {
+          "type": "string",
+          "description": "Empty for one made from the review's name."
+        }
+      }
+    },
+    "AcceptanceReportServiceUpdateReportBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "title": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "commentary": {
+          "$ref": "#/definitions/v1ReportCommentary",
+          "description": "Replaces all four texts."
+        },
+        "evidence": {
+          "$ref": "#/definitions/v1ReportEvidenceSelection"
+        }
+      },
+      "description": "UpdateReportRequest changes the fields that are present."
+    },
     "AcceptanceReviewServiceAddAcceptanceReviewRequirementsBody": {
       "type": "object",
       "properties": {
@@ -11211,6 +11446,87 @@
           "format": "date-time"
         }
       }
+    },
+    "v1AcceptanceReport": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "progress or acceptance."
+        },
+        "template": {
+          "type": "string",
+          "description": "executive_summary, business_acceptance or detailed_verification."
+        },
+        "title": {
+          "type": "string"
+        },
+        "commentary": {
+          "$ref": "#/definitions/v1ReportCommentary",
+          "description": "QA's editable texts."
+        },
+        "suggestions": {
+          "$ref": "#/definitions/v1ReportCommentary",
+          "description": "What the agent suggested; never part of the report until QA copies it into\ncommentary."
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The attempts whose evidence the report shows."
+        },
+        "evidenceCandidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportEvidence"
+          },
+          "description": "The confirmed results that evidence_ids can name. For the editor only:\nthey are not part of the report."
+        },
+        "content": {
+          "$ref": "#/definitions/v1ReportContent",
+          "description": "What a stakeholder is told, filtered by template. Absent in lists."
+        },
+        "omittedSections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The parts of content that the template leaves out: original_scope,\nrequirements, criteria, areas or evidence. Label them as filtered."
+        },
+        "version": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "previousReportId": {
+          "type": "string",
+          "description": "The report that changes are counted from; empty for none."
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the figures are of."
+        },
+        "createdBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "AcceptanceReport is a private draft."
     },
     "v1AcceptanceReview": {
       "type": "object",
@@ -14116,6 +14432,30 @@
         }
       }
     },
+    "v1ListReportsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceReport"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1ListRolesResponse": {
       "type": "object",
       "properties": {
@@ -15900,6 +16240,330 @@
         },
         "logoDataUrl": {
           "type": "string"
+        }
+      }
+    },
+    "v1ReportChanges": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "movement": {
+          "$ref": "#/definitions/v1Movement",
+          "description": "From since to effective_at."
+        }
+      }
+    },
+    "v1ReportCommentary": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "businessImpact": {
+          "type": "string"
+        },
+        "risks": {
+          "type": "string"
+        },
+        "nextActions": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ReportContent": {
+      "type": "object",
+      "properties": {
+        "reviewName": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the Agreed Scope in effect."
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the delivery was completed; null if it was not by effective_at."
+        },
+        "originalTotal": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of requirements first agreed; overall.total is the current one."
+        },
+        "originalScope": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "originalExclusions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportRequirement"
+          },
+          "description": "The current scope."
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scopeChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeMovement"
+          },
+          "description": "All approved Scope Changes until effective_at."
+        },
+        "overall": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AreaProgress"
+          }
+        },
+        "priorities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PriorityProgress"
+          }
+        },
+        "readiness": {
+          "$ref": "#/definitions/v1Readiness",
+          "description": "Its reasons are the outstanding checks, with next actions."
+        },
+        "recommendation": {
+          "$ref": "#/definitions/v1ReadinessRecommendation",
+          "description": "QA's advice; null for none. recorded_by is left out."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OpenProblem"
+          },
+          "description": "Open Regressions with their business impact."
+        },
+        "regressions": {
+          "$ref": "#/definitions/v1RegressionSummary"
+        },
+        "decision": {
+          "$ref": "#/definitions/v1ReportDecision",
+          "description": "The Overall Decision of this delivery on effective_at, historical once\nthe review is completed."
+        },
+        "commitments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCommitment"
+          },
+          "description": "The open Acceptance Conditions of the decisions that counted."
+        },
+        "currentPosition": {
+          "$ref": "#/definitions/v1ReportPosition",
+          "description": "Where the same requirements stand by the latest delivery of them, which\ncan differ from what was accepted."
+        },
+        "changes": {
+          "$ref": "#/definitions/v1ReportChanges",
+          "description": "What moved since the previous report; null without one."
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportEvidence"
+          },
+          "description": "The selected evidence."
+        }
+      }
+    },
+    "v1ReportCriterion": {
+      "type": "object",
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ReportDecision": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "As OverallDecision.status; empty when nothing was assigned or decided."
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportDecisionEntry"
+          }
+        }
+      }
+    },
+    "v1ReportDecisionEntry": {
+      "type": "object",
+      "properties": {
+        "decisionMaker": {
+          "type": "string"
+        },
+        "responsibility": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string",
+          "description": "Empty for the whole review."
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "decidedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        }
+      }
+    },
+    "v1ReportEvidence": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The Verification Attempt."
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string",
+          "description": "met, failed, blocked or incomplete."
+        },
+        "observedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "observation": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ReportEvidenceSelection": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1ReportPosition": {
+      "type": "object",
+      "properties": {
+        "reviewNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The reviews that are the latest delivery of a requirement."
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "readiness": {
+          "$ref": "#/definitions/v1Readiness"
+        }
+      }
+    },
+    "v1ReportRequirement": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "deliveryStatus": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportCriterion"
+          }
         }
       }
     },

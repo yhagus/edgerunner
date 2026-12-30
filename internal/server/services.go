@@ -49,6 +49,7 @@ type Services struct {
 	Progress             *service.ProgressService
 	Decisions            *service.DecisionService
 	Completions          *service.CompletionService
+	AcceptanceReports    *service.ReportService
 
 	Scenarios  *service.ScenarioService
 	RunPresets *service.RunPresetService

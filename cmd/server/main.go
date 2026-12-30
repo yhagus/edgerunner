@@ -140,9 +140,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	assets := &biz.AssetIndex{Assets: git.assetStore}
 	assistance := biz.AcceptanceAssistanceUsecase{Repo: store, Reviews: store, Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit},
 		Decisions: store, Index: assets, Audit: audit}
+	reports := newReportService(store, audit, assistance)
 	impacts := biz.ChangeImpactUsecase{Repo: store, Assistance: assistance, Code: biz.RepositoryExplorerUsecase{Repositories: store, Mirrors: git.mirrors},
 		Runs: testRuns.service.Runs, Evidence: store, Audit: audit}
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn, impacts.ForTurn)
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn, impacts.ForTurn, reports.Reports.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
 	acceptance := newAcceptanceFeature(store, audit)
@@ -162,6 +163,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
 		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
 		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
+		AcceptanceReports:    reports,
 		ChangeImpacts:        &service.ChangeImpactService{Impacts: impacts},
 		AcceptanceReviews:    acceptance.reviews, Verification: acceptance.verification, Progress: acceptance.progress,
 		Decisions: acceptance.decisions, Completions: acceptance.completions,
