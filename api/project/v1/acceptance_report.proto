@@ -92,6 +92,11 @@ message AcceptanceReport {
   ReportCommentary localized_commentary = 21;
   // Whether this view can be published. Absent in lists.
   ReportPublication publication = 22;
+  // The report schedule that prepared the draft; empty when a user did, and
+  // after the schedule was deleted.
+  string schedule_id = 30;
+  // The due time that the draft was prepared for; null when a user did.
+  google.protobuf.Timestamp scheduled_for = 31;
 }
 
 // ReportTranslation is one business text of a report in its language.

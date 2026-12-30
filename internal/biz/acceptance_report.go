@@ -57,6 +57,11 @@ type AcceptanceReport struct {
 	// PreviousID is the report that changes are counted from, or empty.
 	PreviousID  string
 	EffectiveAt time.Time
+	// ScheduleID and ScheduledFor name the report schedule and due time of a
+	// scheduled draft. Both are zero otherwise, and ScheduleID also after the
+	// schedule was deleted.
+	ScheduleID   string
+	ScheduledFor time.Time
 	// Version counts the edits.
 	Version              int
 	CreatedBy            UserRef
@@ -127,6 +132,9 @@ type ReportEvidence struct {
 // AcceptanceReportRepo stores report drafts. What belongs to another Project is
 // NotFound.
 type AcceptanceReportRepo interface {
+	// InsertAcceptanceReport returns ReportOccurrencePrepared when the schedule
+	// has a draft for that due time, and NotFound for a scheduled draft whose
+	// schedule no longer has it pending.
 	InsertAcceptanceReport(ctx context.Context, r AcceptanceReport) error
 	AcceptanceReport(ctx context.Context, projectID, id string) (AcceptanceReport, error)
 	// AcceptanceReports returns a page of the reports of a Project, or of one
@@ -176,6 +184,15 @@ type PrepareReport struct {
 	// Language is empty for English.
 	Language ReportLanguage
 	By       UserRef
+	// Occurrence is nil for a report that a user asked for.
+	Occurrence *ReportOccurrence
+}
+
+// ReportOccurrence is the due time of a report schedule that a draft is for.
+type ReportOccurrence struct {
+	// ReportID is the ID of the draft.
+	ReportID, ScheduleID string
+	DueAt                time.Time
 }
 
 // Prepare drafts a report from what was recorded until its effective date.
@@ -183,6 +200,11 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 	id, err := uuid.NewV7()
 	if err != nil {
 		return AcceptanceReport{}, err
+	}
+	if in.Occurrence != nil {
+		if id, err = uuid.Parse(in.Occurrence.ReportID); err != nil {
+			return AcceptanceReport{}, err
+		}
 	}
 	defer func() {
 		uc.Audit.Result(ctx, projectEvent(AuditAcceptanceReportPrepare, TargetAcceptanceReport, in.ProjectID, id.String()), err)
@@ -219,6 +241,9 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 		CreatedBy: in.By, CreatedAt: now, UpdatedAt: now}
 	if previous != nil {
 		r.PreviousID = previous.ID
+	}
+	if o := in.Occurrence; o != nil {
+		r.ScheduleID, r.ScheduledFor = o.ScheduleID, o.DueAt
 	}
 	if r.Language == "" {
 		r.Language = ReportEnglish

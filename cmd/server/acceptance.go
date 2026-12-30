@@ -38,3 +38,10 @@ func newReportService(store *data.Store, audit *biz.Auditor, assistance biz.Acce
 		Encode:    service.EncodeReportSnapshot, Digest: service.DigestReportSnapshot,
 		Texts: service.ReportTexts, Assistance: assistance, Audit: audit}}
 }
+
+// newReportSchedules returns the service of report schedules and the job that
+// prepares their drafts.
+func newReportSchedules(store *data.Store, audit *biz.Auditor, reports biz.ReportUsecase) (*service.ReportScheduleService, biz.PeriodicJob) {
+	schedules := biz.ReportScheduleUsecase{Repo: store, Reports: reports, Users: store, Audit: audit}
+	return &service.ReportScheduleService{Schedules: schedules}, schedules.DispatchJob()
+}

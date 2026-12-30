@@ -66,7 +66,7 @@ func describe(err error) problem {
 		biz.TrackedRepositoryNotSynced, biz.TestRunFinished, biz.TestRunHasNoPreview,
 		biz.DraftChanged, biz.AssetChanged, biz.AssetPathTaken, biz.AssetLimitReached, biz.AssetRevertConflict, biz.AssetNothingToRevert,
 		biz.RunPresetNameTaken, biz.RunPresetLimitReached, biz.RunPresetEnvironmentMissing, biz.RunPresetAuthStateMissing, biz.RunPresetInUse,
-		biz.ScheduledRunNameTaken, biz.ScheduledRunLimitReached,
+		biz.ScheduledRunNameTaken, biz.ScheduledRunLimitReached, biz.ReportScheduleExists,
 		biz.BusinessAreaNameTaken, biz.RequirementReferenceTaken,
 		biz.AcceptanceReviewChanged, biz.AcceptanceReviewConfirmed,
 		biz.AcceptanceReviewNotConfirmed, biz.AcceptanceReviewCompleted, biz.AcceptanceReviewNotCompleted, biz.ScopeChangeDecided, biz.ScopeChangeOutdated,
