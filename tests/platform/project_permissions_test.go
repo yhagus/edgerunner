@@ -19,6 +19,7 @@ var ownerGrants = []string{
 	"projects:delete", "projects:update",
 	"target_environments:create", "target_environments:delete", "target_environments:update",
 	"tracked_repositories:create", "tracked_repositories:delete", "tracked_repositories:sync", "tracked_repositories:update",
+	"user_acceptance:assign",
 }
 
 // Who may do something in a Project.

@@ -31,7 +31,7 @@ var (
 		"test_runs:cancel", "test_runs:create", "test_runs:read",
 		"tracked_repositories:create", "tracked_repositories:delete", "tracked_repositories:read", "tracked_repositories:sync", "tracked_repositories:update",
 		"usage:read",
-		"user_acceptance:create", "user_acceptance:read", "user_acceptance:update",
+		"user_acceptance:assign", "user_acceptance:create", "user_acceptance:read", "user_acceptance:update",
 	}
 	viewerGrants = []string{
 		"browser_auth_states:read",
