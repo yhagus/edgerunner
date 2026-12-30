@@ -27,6 +27,7 @@ const columns: TableColumn<AcceptanceReport>[] = [
   { accessorKey: 'title', header: 'Report', meta: { class: { td: 'w-full whitespace-normal' } } },
   { accessorKey: 'type', header: 'Type' },
   { accessorKey: 'template', header: 'Audience' },
+  { accessorKey: 'language', header: 'Language' },
   { accessorKey: 'reviewId', header: 'Review' },
   { accessorKey: 'effectiveAt', header: 'Figures of' },
 ]
@@ -93,6 +94,9 @@ const columns: TableColumn<AcceptanceReport>[] = [
         </template>
         <template #template-cell="{ row: { original: report } }">
           {{ reportTemplateLabel(report.template) }}
+        </template>
+        <template #language-cell="{ row: { original: report } }">
+          {{ reportLanguageLabel(report.language) }}
         </template>
         <template #reviewId-cell="{ row: { original: report } }">
           <ULink :to="reviewLink(projectId, report.reviewId)" class="underline">

@@ -1,29 +1,39 @@
 <script setup lang="ts">
 /** What moved since the previous report. Without one, no change is claimed. */
-const props = defineProps<{ changes: ReportContent['changes'] }>()
+const props = defineProps<{ changes: ReportContent['changes']; language: string }>()
+
+const words = computed(() => reportWords(props.language))
 
 const movement = computed(() => props.changes?.movement)
 const sections = computed(() =>
-  movement.value ? movementSections(movement.value).filter(({ items }) => items.length > 0) : [],
+  movement.value
+    ? movementSections(movement.value, words.value.movement).filter(({ items }) => items.length > 0)
+    : [],
 )
 </script>
 
 <template>
   <section class="space-y-3">
-    <h3 class="font-semibold text-highlighted">Changes since the previous report</h3>
+    <h3 class="font-semibold text-highlighted">{{ words.text.changesTitle }}</h3>
     <p v-if="!changes || !movement" class="text-sm text-muted">
-      There is no earlier report to compare with, so no change is shown.
+      {{ words.text.noEarlierReport }}
     </p>
     <template v-else>
       <p class="text-sm text-muted">
-        Since <NuxtTime :datetime="changes.since" date-style="medium" time-style="short" />.
+        {{ words.text.since }}
+        <NuxtTime
+          :datetime="changes.since"
+          :locale="words.locale"
+          date-style="medium"
+          time-style="short"
+        />.
       </p>
-      <ul aria-label="Changes since the previous report" class="space-y-1 text-sm">
-        <li>{{ scopeGrowthText(movement.start.total, movement.end.total) }}</li>
-        <li v-for="{ key, label } in progressMeasures" :key="key">
+      <ul :aria-label="words.text.changesTitle" class="space-y-1 text-sm">
+        <li>{{ words.scopeGrowth(movement.start.total, movement.end.total) }}</li>
+        <li v-for="{ key } in progressMeasures" :key="key">
           {{
-            measureMovementText(
-              label,
+            words.measureMovement(
+              words.measures[key],
               movement.start[key],
               movement.start.total,
               movement.end[key],

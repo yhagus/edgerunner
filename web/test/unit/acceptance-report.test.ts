@@ -7,12 +7,22 @@ import {
   withSuggestion,
 } from '../../app/utils/acceptance-report'
 
-const empty = { type: 'progress' as const, template: '', date: '', sinceReportId: '', title: '' }
+const empty = {
+  type: 'progress' as const,
+  language: 'en' as const,
+  template: '',
+  date: '',
+  sinceReportId: '',
+  title: '',
+}
 const now = new Date('2026-03-10T09:00:00Z')
 
 describe('preparing a report', () => {
   it('leaves what was not chosen to the server', () => {
-    expect(prepareReportBody({ ...empty, title: '  ' }, now)).toEqual({ type: 'progress' })
+    expect(prepareReportBody({ ...empty, title: '  ' }, now)).toEqual({
+      type: 'progress',
+      language: 'en',
+    })
   })
 
   it('takes the figures at the end of an earlier day', () => {
@@ -20,6 +30,7 @@ describe('preparing a report', () => {
 
     expect(body).toEqual({
       type: 'progress',
+      language: 'en',
       at: '2026-03-05T23:59:59.999999Z',
       sinceReportId: 'r1',
     })

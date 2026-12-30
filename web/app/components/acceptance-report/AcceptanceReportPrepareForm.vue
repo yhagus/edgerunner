@@ -20,9 +20,20 @@ const { projectId, listReports, prepareReport } = useAcceptanceReports()
 /** The selects have no empty value, so the defaults need one. */
 const usualTemplate = 'usual'
 const latestReport = 'latest'
-const input = reactive({
+const initialLanguage: ReportLanguage = 'en'
+const input = reactive<{
+  reviewId: string
+  type: ReportType
+  language: ReportLanguage
+  template: string
+  at: string
+  sinceReportId: string
+  title: string
+}>({
   reviewId: props.reviewId ?? '',
   type: props.type,
+  // A report's language has nothing to do with that of the dashboard.
+  language: initialLanguage,
   template: usualTemplate,
   at: '',
   sinceReportId: latestReport,
@@ -69,6 +80,10 @@ watch(sinceItems, (items) => {
 })
 
 const typeItems = Object.entries(reportTypes).map(([value, { label }]) => ({ value, label }))
+const languageItems = Object.entries(reportLanguages).map(([value, { label }]) => ({
+  value,
+  label,
+}))
 const templateItems = [
   { value: usualTemplate, label: 'Usual for the report type' },
   ...Object.entries(reportTemplates).map(([value, { label }]) => ({ value, label })),
@@ -80,6 +95,7 @@ async function handleSubmit() {
   await submit(async () => {
     const body = prepareReportBody({
       type: input.type,
+      language: input.language,
       date: input.at,
       title: input.title,
       template: input.template === usualTemplate ? '' : input.template,
@@ -117,6 +133,12 @@ async function handleSubmit() {
       />
     </UFormField>
     <URadioGroup v-model="input.type" legend="Report" :items="typeItems" />
+    <URadioGroup
+      v-model="input.language"
+      legend="Report language"
+      orientation="horizontal"
+      :items="languageItems"
+    />
     <UFormField label="Audience" name="template">
       <USelect v-model="input.template" :items="templateItems" class="w-full" />
     </UFormField>
