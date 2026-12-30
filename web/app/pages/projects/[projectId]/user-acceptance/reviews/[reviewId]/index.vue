@@ -41,6 +41,7 @@ const tabs = computed(() => [
   },
   { value: 'verification', slot: 'verification' as const, label: 'Verification' },
   { value: 'progress', slot: 'progress' as const, label: 'Progress' },
+  { value: 'trend', slot: 'trend' as const, label: 'Trend' },
   { value: 'decisions', slot: 'decisions' as const, label: 'Decisions' },
   ...(isConfirmed.value
     ? [
@@ -172,6 +173,9 @@ async function handleConfirm() {
         </template>
         <template #progress>
           <ProgressPanel :review-id="review.id" />
+        </template>
+        <template #trend>
+          <TrendPanel :review-id="review.id" />
         </template>
         <template #decisions>
           <DecisionPanel :review="review" />

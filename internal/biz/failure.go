@@ -321,6 +321,15 @@ const (
 	VerificationOutdated Failure = "VERIFICATION_OUTDATED"
 	// VerificationConfirmed rejects a second confirmation of an attempt.
 	VerificationConfirmed Failure = "VERIFICATION_CONFIRMED"
+	// InvalidDeliveryPlan rejects a target date or Planned Checkpoint.
+	InvalidDeliveryPlan Failure = "INVALID_DELIVERY_PLAN"
+	// DeliveryPlanChanged rejects a plan that replaces one that is not current.
+	DeliveryPlanChanged Failure = "DELIVERY_PLAN_CHANGED"
+	// InvalidCoverage rejects a value of an acceptance selection or coverage.
+	InvalidCoverage Failure = "INVALID_COVERAGE"
+	// CoverageOutdated rejects confirming coverage of wording that is not
+	// agreed now, or a proposal that was replaced.
+	CoverageOutdated Failure = "COVERAGE_OUTDATED"
 	// InvalidUsagePeriod rejects a time that no turn can have ended at.
 	InvalidUsagePeriod Failure = "INVALID_USAGE_PERIOD"
 	// RateLimited rejects a request over its throttle limit.

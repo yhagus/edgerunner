@@ -64,6 +64,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	projectv1.RegisterBusinessRequirementServiceHTTPServer(srv, services.BusinessRequirements)
 	projectv1.RegisterAcceptanceReviewServiceHTTPServer(srv, services.AcceptanceReviews)
 	projectv1.RegisterAcceptanceImportServiceHTTPServer(srv, services.AcceptanceImports)
+	projectv1.RegisterAcceptanceAssistanceServiceHTTPServer(srv, services.AcceptanceAssistance)
 	projectv1.RegisterVerificationServiceHTTPServer(srv, services.Verification)
 	projectv1.RegisterProgressServiceHTTPServer(srv, services.Progress)
 	projectv1.RegisterDecisionServiceHTTPServer(srv, services.Decisions)

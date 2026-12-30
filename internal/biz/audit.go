@@ -118,6 +118,11 @@ const (
 	AuditAcceptanceImportPropose  AuditAction = "acceptance_import.propose"
 	AuditAcceptanceImportApply    AuditAction = "acceptance_import.apply"
 	AuditAcceptanceImportReject   AuditAction = "acceptance_import.reject"
+	AuditAcceptanceFocusSet       AuditAction = "acceptance_focus.set"
+	AuditAcceptanceFocusClear     AuditAction = "acceptance_focus.clear"
+	AuditCoveragePropose          AuditAction = "acceptance_coverage.propose"
+	AuditCoverageConfirm          AuditAction = "acceptance_coverage.confirm"
+	AuditCoverageDismiss          AuditAction = "acceptance_coverage.dismiss"
 	AuditAcceptanceReviewCreate   AuditAction = "acceptance_review.create"
 	AuditAcceptanceReviewUpdate   AuditAction = "acceptance_review.update"
 	AuditAcceptanceReviewConfirm  AuditAction = "acceptance_review.confirm"
@@ -132,6 +137,7 @@ const (
 	AuditVerificationReconfirm AuditAction = "verification.reconfirm"
 	AuditReverificationRequire AuditAction = "verification.require_reverification"
 	AuditReadinessRecommend    AuditAction = "readiness.recommend"
+	AuditDeliveryPlanRecord    AuditAction = "delivery_plan.record"
 
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
@@ -190,6 +196,7 @@ const (
 	TargetReverification      = "reverification"
 	// TargetReadinessRecommendation is a QA Business Readiness recommendation.
 	TargetReadinessRecommendation = "readiness_recommendation"
+	TargetDeliveryPlan            = "delivery_plan"
 
 	// TargetRunnerSettings has no ID: there is one set of them.
 	TargetRunnerSettings = "runner_settings"

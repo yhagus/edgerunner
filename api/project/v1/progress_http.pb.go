@@ -17,12 +17,39 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationProgressServiceGetOverview = "/api.project.v1.ProgressService/GetOverview"
 const OperationProgressServiceGetProgress = "/api.project.v1.ProgressService/GetProgress"
+const OperationProgressServiceGetTrend = "/api.project.v1.ProgressService/GetTrend"
+const OperationProgressServiceListDeliveryPlans = "/api.project.v1.ProgressService/ListDeliveryPlans"
+const OperationProgressServiceRecordDeliveryPlan = "/api.project.v1.ProgressService/RecordDeliveryPlan"
 const OperationProgressServiceRecordReadinessRecommendation = "/api.project.v1.ProgressService/RecordReadinessRecommendation"
 
 type ProgressServiceHTTPServer interface {
+	// GetOverview GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	// With at, the reviews, results, advice and decisions are those of that
+	// time.
+	GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error)
 	// GetProgress GetProgress returns the position now, or at an earlier time.
 	GetProgress(context.Context, *GetProgressRequest) (*Progress, error)
+	// GetTrend GetTrend compares the dated measures of a review with its plan and
+	// explains the movement in the period after from until to. Without from the
+	// period starts with the review; without to it ends now. It uses only what
+	// was recorded until to, so the same to gives the same answer later, and it
+	// forecasts nothing.
+	GetTrend(context.Context, *GetTrendRequest) (*Trend, error)
+	// ListDeliveryPlans ListDeliveryPlans returns the target date and Planned Checkpoints of a
+	// review, with every earlier version of them.
+	ListDeliveryPlans(context.Context, *ListDeliveryPlansRequest) (*DeliveryPlans, error)
+	// RecordDeliveryPlan RecordDeliveryPlan replaces the plan of a review. Earlier versions are
+	// kept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,
+	// and VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned
+	// twice.
+	RecordDeliveryPlan(context.Context, *RecordDeliveryPlanRequest) (*DeliveryPlan, error)
 	// RecordReadinessRecommendation RecordReadinessRecommendation records QA's advice, which is not a
 	// stakeholder's decision. A status that the evidence cannot support is
 	// VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
@@ -35,6 +62,10 @@ type ProgressServiceHTTPServer interface {
 func RegisterProgressServiceHTTPServer(s *http.Server, srv ProgressServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/progress", _ProgressService_GetProgress0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-overview", _ProgressService_GetOverview0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan", _ProgressService_ListDeliveryPlans0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan", _ProgressService_RecordDeliveryPlan0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/trend", _ProgressService_GetTrend0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/readiness-recommendations", _ProgressService_RecordReadinessRecommendation0_HTTP_Handler(srv))
 }
 
@@ -56,6 +87,94 @@ func _ProgressService_GetProgress0_HTTP_Handler(srv ProgressServiceHTTPServer) f
 			return err
 		}
 		reply := out.(*Progress)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProgressService_GetOverview0_HTTP_Handler(srv ProgressServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetOverviewRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProgressServiceGetOverview)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetOverview(ctx, req.(*GetOverviewRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ProgressOverview)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProgressService_ListDeliveryPlans0_HTTP_Handler(srv ProgressServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListDeliveryPlansRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProgressServiceListDeliveryPlans)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListDeliveryPlans(ctx, req.(*ListDeliveryPlansRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*DeliveryPlans)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProgressService_RecordDeliveryPlan0_HTTP_Handler(srv ProgressServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RecordDeliveryPlanRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProgressServiceRecordDeliveryPlan)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RecordDeliveryPlan(ctx, req.(*RecordDeliveryPlanRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*DeliveryPlan)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProgressService_GetTrend0_HTTP_Handler(srv ProgressServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetTrendRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProgressServiceGetTrend)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetTrend(ctx, req.(*GetTrendRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*Trend)
 		return ctx.Result(200, reply)
 	}
 }
@@ -83,8 +202,31 @@ func _ProgressService_RecordReadinessRecommendation0_HTTP_Handler(srv ProgressSe
 }
 
 type ProgressServiceHTTPClient interface {
+	// GetOverview GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	// With at, the reviews, results, advice and decisions are those of that
+	// time.
+	GetOverview(ctx context.Context, req *GetOverviewRequest, opts ...http.CallOption) (rsp *ProgressOverview, err error)
 	// GetProgress GetProgress returns the position now, or at an earlier time.
 	GetProgress(ctx context.Context, req *GetProgressRequest, opts ...http.CallOption) (rsp *Progress, err error)
+	// GetTrend GetTrend compares the dated measures of a review with its plan and
+	// explains the movement in the period after from until to. Without from the
+	// period starts with the review; without to it ends now. It uses only what
+	// was recorded until to, so the same to gives the same answer later, and it
+	// forecasts nothing.
+	GetTrend(ctx context.Context, req *GetTrendRequest, opts ...http.CallOption) (rsp *Trend, err error)
+	// ListDeliveryPlans ListDeliveryPlans returns the target date and Planned Checkpoints of a
+	// review, with every earlier version of them.
+	ListDeliveryPlans(ctx context.Context, req *ListDeliveryPlansRequest, opts ...http.CallOption) (rsp *DeliveryPlans, err error)
+	// RecordDeliveryPlan RecordDeliveryPlan replaces the plan of a review. Earlier versions are
+	// kept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,
+	// and VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned
+	// twice.
+	RecordDeliveryPlan(ctx context.Context, req *RecordDeliveryPlanRequest, opts ...http.CallOption) (rsp *DeliveryPlan, err error)
 	// RecordReadinessRecommendation RecordReadinessRecommendation records QA's advice, which is not a
 	// stakeholder's decision. A status that the evidence cannot support is
 	// VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
@@ -102,6 +244,30 @@ func NewProgressServiceHTTPClient(client *http.Client) ProgressServiceHTTPClient
 	return &ProgressServiceHTTPClientImpl{client}
 }
 
+// GetOverview GetOverview compares the Acceptance Reviews of a Project and measures the
+// selected deliveries, each requirement once. A delivery line is the reviews
+// of one delivery sequence (ignoring case; empty is the main one). Within a
+// line the applicable delivery of a requirement is the confirmed review with
+// the highest Delivery Order that has it in scope. An unknown review_ids is
+// VALIDATION_FAILED. None of the figures is the completion of the Project.
+// With at, the reviews, results, advice and decisions are those of that
+// time.
+func (c *ProgressServiceHTTPClientImpl) GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...http.CallOption) (*ProgressOverview, error) {
+	var out ProgressOverview
+	pattern := "/api/v1/projects/{project_id}/acceptance-overview"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProgressServiceGetOverview),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // GetProgress GetProgress returns the position now, or at an earlier time.
 func (c *ProgressServiceHTTPClientImpl) GetProgress(ctx context.Context, in *GetProgressRequest, opts ...http.CallOption) (*Progress, error) {
 	var out Progress
@@ -113,6 +279,66 @@ func (c *ProgressServiceHTTPClientImpl) GetProgress(ctx context.Context, in *Get
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetTrend GetTrend compares the dated measures of a review with its plan and
+// explains the movement in the period after from until to. Without from the
+// period starts with the review; without to it ends now. It uses only what
+// was recorded until to, so the same to gives the same answer later, and it
+// forecasts nothing.
+func (c *ProgressServiceHTTPClientImpl) GetTrend(ctx context.Context, in *GetTrendRequest, opts ...http.CallOption) (*Trend, error) {
+	var out Trend
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/trend"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProgressServiceGetTrend),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListDeliveryPlans ListDeliveryPlans returns the target date and Planned Checkpoints of a
+// review, with every earlier version of them.
+func (c *ProgressServiceHTTPClientImpl) ListDeliveryPlans(ctx context.Context, in *ListDeliveryPlansRequest, opts ...http.CallOption) (*DeliveryPlans, error) {
+	var out DeliveryPlans
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationProgressServiceListDeliveryPlans),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RecordDeliveryPlan RecordDeliveryPlan replaces the plan of a review. Earlier versions are
+// kept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,
+// and VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned
+// twice.
+func (c *ProgressServiceHTTPClientImpl) RecordDeliveryPlan(ctx context.Context, in *RecordDeliveryPlanRequest, opts ...http.CallOption) (*DeliveryPlan, error) {
+	var out DeliveryPlan
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProgressServiceRecordDeliveryPlan),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

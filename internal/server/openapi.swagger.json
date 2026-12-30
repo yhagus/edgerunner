@@ -42,6 +42,10 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
+      "name": "AcceptanceAssistanceService",
+      "description": "AcceptanceAssistanceService keeps the agent on an Acceptance Review.\n\nA user selects a review, a Business Area and a testing focus for a Chat\nThread of their own. The selection is as private as the thread: for everybody\nelse it is NOT_FOUND. The agent reads the agreed scope of the selection with\nthe tool get_acceptance_context at each request and proposes with\nrecord_coverage_assessment which Scenarios and Test Specs cover each\ncriterion. A proposal is seen by the user who sent the prompt only, until\nthey confirm it. Neither a tag such as @uat nor a passed Test Run covers a\ncriterion, and coverage records no result.\n\nAll texts come from users or the agent. They are plain text: escape them."
+    },
+    {
       "name": "BusinessRequirementService",
       "description": "BusinessRequirementService manages the library of Business Requirements of a\nProject, grouped by Business Area, for User Acceptance. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
@@ -54,12 +58,12 @@
       "description": "DecisionService records who is responsible for an Acceptance Review and what\nthe Decision Makers said outside Edgerunner, and derives the Overall\nDecision. The people it names need no account, and naming them gives no\naccess to the Project. No decision is ever changed or removed: a later one of\nthe same assignment supersedes it. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
-      "name": "ProgressService",
-      "description": "ProgressService shows how far an Acceptance Review is against its agreement\nand whether the business can use the delivery. Every figure counts each\nagreed requirement once and derives from records that never change, so an\nearlier date keeps its figures. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
-    },
-    {
       "name": "VerificationService",
       "description": "VerificationService records delivery and criterion evidence of an\nAcceptance Review, without any Test Run, and derives each requirement's\noutcome. Nothing it records is ever changed or removed: a mistake is\ncorrected by a further record. Everything below another Project is\nNOT_FOUND.\n\nRecording needs a confirmed Agreed Scope (ACCEPTANCE_REVIEW_NOT_CONFIRMED).\nVERIFICATION_OUTDATED answers an agreement_revision that is not the current\none, and the confirmation of a check of wording that a Scope Change has since\nrevised or removed.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "ProgressService",
+      "description": "ProgressService shows how far an Acceptance Review is against its agreement\nand whether the business can use the delivery. Every figure counts each\nagreed requirement once and derives from records that never change, so an\nearlier date keeps its figures. Everything below another Project is\nNOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
       "name": "AcceptanceCompletionService",
@@ -1972,6 +1976,55 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-overview": {
+      "get": {
+        "summary": "GetOverview compares the Acceptance Reviews of a Project and measures the\nselected deliveries, each requirement once. A delivery line is the reviews\nof one delivery sequence (ignoring case; empty is the main one). Within a\nline the applicable delivery of a requirement is the confirmed review with\nthe highest Delivery Order that has it in scope. An unknown review_ids is\nVALIDATION_FAILED. None of the figures is the completion of the Project.\nWith at, the reviews, results, advice and decisions are those of that\ntime.",
+        "operationId": "ProgressService_GetOverview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProgressOverview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewIds",
+            "description": "Selects the delivery lines of these reviews, each through the highest\nDelivery Order named in it; empty selects every line through its latest.\nName an earlier review for an earlier comparison, and one of two reviews\nwith the same order to choose between them.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "at",
+            "description": "An RFC 3339 time; empty for now.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews": {
       "get": {
         "summary": "ListAcceptanceReviews returns the reviews by Delivery Sequence and then\nDelivery Order.",
@@ -2430,6 +2483,86 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/plan": {
+      "get": {
+        "summary": "ListDeliveryPlans returns the target date and Planned Checkpoints of a\nreview, with every earlier version of them.",
+        "operationId": "ProgressService_ListDeliveryPlans",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeliveryPlans"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      },
+      "post": {
+        "summary": "RecordDeliveryPlan replaces the plan of a review. Earlier versions are\nkept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,\nand VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned\ntwice.",
+        "operationId": "ProgressService_RecordDeliveryPlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeliveryPlan"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProgressServiceRecordDeliveryPlanBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/progress": {
       "get": {
         "summary": "GetProgress returns the position now, or at an earlier time.",
@@ -2873,6 +3006,56 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/trend": {
+      "get": {
+        "summary": "GetTrend compares the dated measures of a review with its plan and\nexplains the movement in the period after from until to. Without from the\nperiod starts with the review; without to it ends now. It uses only what\nwas recorded until to, so the same to gives the same answer later, and it\nforecasts nothing.",
+        "operationId": "ProgressService_GetTrend",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Trend"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "from",
+            "description": "RFC 3339 times; empty as said for GetTrend.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/verification": {
       "get": {
         "summary": "GetVerification returns the current position of a review with its whole\nhistory. For a draft it shows the scope and the prior evidence for it.",
@@ -3091,6 +3274,131 @@
         ],
         "tags": [
           "VerificationService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/coverage": {
+      "get": {
+        "summary": "GetAcceptanceCoverage returns every criterion of the current agreement\nwith its confirmed coverage, and the caller's own proposals and risks.",
+        "operationId": "AcceptanceAssistanceService_GetAcceptanceCoverage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceCoverage"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/coverage/confirm": {
+      "post": {
+        "summary": "ConfirmAcceptanceCoverage makes proposals of the caller the coverage of\ntheir criteria, all or none. It fails with COVERAGE_OUTDATED when one is\nnot about the current wording of an agreed criterion.",
+        "operationId": "AcceptanceAssistanceService_ConfirmAcceptanceCoverage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceCoverage"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceAssistanceServiceConfirmAcceptanceCoverageBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/coverage/proposals/{id}": {
+      "delete": {
+        "summary": "DismissAcceptanceProposal removes a proposal or a risk of the caller.",
+        "operationId": "AcceptanceAssistanceService_DismissAcceptanceProposal",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DismissAcceptanceProposalResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
         ]
       }
     },
@@ -3669,6 +3977,120 @@
         ],
         "tags": [
           "ChatThreadService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/chat-threads/{threadId}/acceptance-focus": {
+      "get": {
+        "summary": "GetAcceptanceFocus returns the selection of a thread of the caller.",
+        "operationId": "AcceptanceAssistanceService_GetAcceptanceFocus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceFocusView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      },
+      "delete": {
+        "operationId": "AcceptanceAssistanceService_ClearAcceptanceFocus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ClearAcceptanceFocusResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
+        ]
+      },
+      "put": {
+        "summary": "SetAcceptanceFocus selects a confirmed review, else it fails with\nACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.",
+        "operationId": "AcceptanceAssistanceService_SetAcceptanceFocus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceFocusView"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceAssistanceServiceSetAcceptanceFocusBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceAssistanceService"
         ]
       }
     },
@@ -8470,6 +8892,32 @@
     }
   },
   "definitions": {
+    "AcceptanceAssistanceServiceConfirmAcceptanceCoverageBody": {
+      "type": "object",
+      "properties": {
+        "entryIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "AcceptanceAssistanceServiceSetAcceptanceFocusBody": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty selects all Business Areas."
+        },
+        "testingFocus": {
+          "type": "string"
+        }
+      }
+    },
     "AcceptanceCompletionServiceCompleteReviewBody": {
       "type": "object",
       "properties": {
@@ -9054,6 +9502,27 @@
         },
         "enabled": {
           "type": "boolean"
+        }
+      }
+    },
+    "ProgressServiceRecordDeliveryPlanBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The version that this one replaces; 0 for the first."
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD; empty for none."
+        },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PlannedCheckpoint"
+          }
         }
       }
     },
@@ -9919,6 +10388,10 @@
         "correctsAttemptId": {
           "type": "string",
           "description": "An earlier attempt on the same criterion that was recorded wrongly. It\nstops counting once this one is confirmed."
+        },
+        "businessImpact": {
+          "type": "string",
+          "description": "What the failure costs the business, in plain language. Only for the\nresult failed."
         }
       }
     },
@@ -10059,6 +10532,31 @@
         }
       }
     },
+    "v1AcceptanceCoverage": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the current agreement; 0 for a draft."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CoveredRequirement"
+          }
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceRisk"
+          },
+          "description": "What the agent suggested to the caller beyond the agreement. It is not part\nof the scope; a Scope Change is how it gets there."
+        }
+      }
+    },
     "v1AcceptanceCriteria": {
       "type": "object",
       "properties": {
@@ -10154,6 +10652,49 @@
         },
         "reason": {
           "type": "string"
+        }
+      }
+    },
+    "v1AcceptanceFocus": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the current agreement."
+        },
+        "businessAreaId": {
+          "type": "string",
+          "description": "Empty when all Business Areas are selected."
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "businessAreaInScope": {
+          "type": "boolean",
+          "description": "False when the current agreement has nothing left in the selected area."
+        },
+        "testingFocus": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1AcceptanceFocusView": {
+      "type": "object",
+      "properties": {
+        "focus": {
+          "$ref": "#/definitions/v1AcceptanceFocus",
+          "description": "Null when nothing is selected."
         }
       }
     },
@@ -10358,6 +10899,24 @@
         }
       },
       "description": "AcceptanceReviewSummary is an AcceptanceReview without its scope."
+    },
+    "v1AcceptanceRisk": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "proposedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     },
     "v1AcceptanceScope": {
       "type": "object",
@@ -11262,6 +11821,21 @@
         }
       }
     },
+    "v1CheckpointResult": {
+      "type": "object",
+      "properties": {
+        "planned": {
+          "$ref": "#/definitions/v1PlannedCheckpoint"
+        },
+        "actual": {
+          "$ref": "#/definitions/v1ProgressMeasures",
+          "description": "At the end of the date in UTC, or at to when that is earlier; null while\nthe date is after to."
+        }
+      }
+    },
+    "v1ClearAcceptanceFocusResponse": {
+      "type": "object"
+    },
     "v1CompareRefsResponse": {
       "type": "object",
       "properties": {
@@ -11288,6 +11862,113 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1VerificationAttempt"
+          }
+        }
+      }
+    },
+    "v1CoverageAsset": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "exists": {
+          "type": "boolean",
+          "description": "False when there is no such file any more."
+        }
+      },
+      "description": "CoverageAsset is a Scenario or Test Spec in the QA Assets."
+    },
+    "v1CoverageEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "coverage": {
+          "type": "string",
+          "description": "covered, partial, missing or manual, as assessed."
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CoverageAsset"
+          }
+        },
+        "note": {
+          "type": "string"
+        },
+        "proposedByName": {
+          "type": "string"
+        },
+        "proposedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmedByName": {
+          "type": "string",
+          "description": "Empty and null while proposed."
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1CoveredCriterion": {
+      "type": "object",
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string",
+          "description": "From the confirmed coverage and the files that exist now: unassessed,\ncovered, partial, missing or manual (needs manual work)."
+        },
+        "confirmed": {
+          "$ref": "#/definitions/v1CoverageEntry",
+          "description": "Null until a proposal is confirmed."
+        },
+        "proposal": {
+          "$ref": "#/definitions/v1CoverageEntry",
+          "description": "The caller's own unconfirmed proposal, or null."
+        }
+      }
+    },
+    "v1CoveredRequirement": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CoveredCriterion"
           }
         }
       }
@@ -11506,6 +12187,48 @@
         }
       }
     },
+    "v1CriterionEvent": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string",
+          "description": "For a failure or recovery: regression, new_expectation or\npreviously_undetected. Empty for withdrawn evidence."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why evidence was withdrawn; empty otherwise."
+        },
+        "businessImpact": {
+          "type": "string",
+          "description": "What a failure costs the business; empty when not said, and otherwise."
+        }
+      }
+    },
     "v1CriterionVerification": {
       "type": "object",
       "properties": {
@@ -11630,6 +12353,88 @@
     "v1DeleteUserResponse": {
       "type": "object"
     },
+    "v1DeliveryConflict": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "reviewIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1DeliveryLine": {
+      "type": "object",
+      "properties": {
+        "deliverySequence": {
+          "type": "string"
+        },
+        "throughOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The highest Delivery Order that counts."
+        },
+        "figures": {
+          "$ref": "#/definitions/v1ScopeFigures"
+        }
+      }
+    },
+    "v1DeliveryPlan": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD; empty for none."
+        },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PlannedCheckpoint"
+          },
+          "description": "By date."
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "DeliveryPlan is what was agreed to be reached by when. It is not a forecast."
+    },
+    "v1DeliveryPlans": {
+      "type": "object",
+      "properties": {
+        "current": {
+          "$ref": "#/definitions/v1DeliveryPlan",
+          "description": "The latest version; null while none is recorded."
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeliveryPlan"
+          },
+          "description": "Every version, oldest first."
+        }
+      }
+    },
     "v1DeliveryUpdate": {
       "type": "object",
       "properties": {
@@ -11665,6 +12470,9 @@
           "format": "date-time"
         }
       }
+    },
+    "v1DismissAcceptanceProposalResponse": {
+      "type": "object"
     },
     "v1DueTimeResult": {
       "type": "object",
@@ -11704,6 +12512,18 @@
         }
       }
     },
+    "v1EvidenceRecord": {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "$ref": "#/definitions/v1VerificationAttempt"
+        },
+        "reviewName": {
+          "type": "string"
+        }
+      },
+      "description": "EvidenceRecord is an attempt with the delivery it checked, whose ID is\nattempt.review_id."
+    },
     "v1ExportQaFindingResponse": {
       "type": "object",
       "properties": {
@@ -11715,6 +12535,72 @@
           "type": "string"
         }
       }
+    },
+    "v1FailureEpisode": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "regression after a success; new_expectation for a first failure of an\nexpectation agreed by a Scope Change; previously_undetected for any other\nfirst failure."
+        },
+        "priorSuccess": {
+          "$ref": "#/definitions/v1EvidenceRecord",
+          "description": "The success that a regression lost; null for the other kinds."
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EvidenceRecord"
+          },
+          "description": "The confirmed failures, oldest first."
+        },
+        "recovery": {
+          "$ref": "#/definitions/v1EvidenceRecord",
+          "description": "The success that ended it; null while none is confirmed."
+        }
+      },
+      "description": "FailureEpisode lasts from a confirmed failure until a confirmed success."
+    },
+    "v1FailureHistory": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "description": "previously_working while a Regression is confirmed here, recurring_issue\nwhen it is not the first one, restored once recovery is confirmed here;\nempty otherwise, as for a failure that is no Regression."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FailureEpisode"
+          },
+          "description": "Oldest first; only the last one can be without recovery."
+        }
+      },
+      "description": "FailureHistory is every confirmed failure of one agreed wording of a\ncriterion, in this delivery and those before it in its sequence."
     },
     "v1FindingPublicationDraft": {
       "type": "object",
@@ -13008,6 +13894,78 @@
         }
       }
     },
+    "v1Movement": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "end": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MeasureChange"
+          },
+          "description": "What entered or left a measure between start and end."
+        },
+        "scopeChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeMovement"
+          },
+          "description": "The approved Scope Changes."
+        },
+        "withdrawnEvidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CriterionEvent"
+          },
+          "description": "Reverifications that QA required: not a confirmed failure."
+        },
+        "regressions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CriterionEvent"
+          },
+          "description": "Confirmed losses of what worked before."
+        },
+        "recoveries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CriterionEvent"
+          },
+          "description": "Confirmed successes that ended a Regression."
+        },
+        "newFailures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CriterionEvent"
+          },
+          "description": "Confirmed failures that are not Regressions."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OpenProblem"
+          },
+          "description": "The Regressions still open at to."
+        },
+        "summary": {
+          "$ref": "#/definitions/v1RegressionSummary",
+          "description": "As RegressionSummary at to, but restored are only those with a recovery in\nthe period."
+        }
+      },
+      "description": "Movement explains how the period changed the measures. Each event is listed\nevery time it happened; the summary counts each requirement once."
+    },
     "v1OmittedArtifact": {
       "type": "object",
       "properties": {
@@ -13021,6 +13979,49 @@
         "reason": {
           "type": "string",
           "description": "limit_reached (ARTIFACT_RUN_MAX_FILES or ARTIFACT_RUN_MAX_MB),\nnot_redactable (Environment Secrets could not be removed from it: too\nlarge or damaged), session_unknown (it may have the session of a person\nwho had control of the browser, which could not be read: only screenshots\nand videos of such a run are stored), unsupported (not a regular file, or a\nname that cannot be served), storage_failed or interrupted (the worker was\nstopped)."
+        }
+      }
+    },
+    "v1OpenProblem": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "description": "previously_working or recurring_issue."
+        },
+        "businessImpact": {
+          "type": "string"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this Regression was confirmed."
+        },
+        "regressions": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How often the criterion has regressed."
         }
       }
     },
@@ -13048,6 +14049,85 @@
         }
       },
       "description": "OverallDecision combines the current decisions of the mandatory Decision\nMakers. A decision is current when it is the latest of its assignment and was\ngiven on the current agreement. Advisory reviewers do not count."
+    },
+    "v1OverviewRequirement": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string",
+          "description": "The applicable delivery, whose status and outcome these are."
+        },
+        "deliveryStatus": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      }
+    },
+    "v1OverviewReview": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string",
+          "description": "draft or confirmed. A draft has no requirements in its figures."
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "readiness": {
+          "$ref": "#/definitions/v1Readiness"
+        },
+        "recommendation": {
+          "$ref": "#/definitions/v1ReadinessRecommendation",
+          "description": "QA's latest advice; null for none."
+        },
+        "decisionStatus": {
+          "type": "string",
+          "description": "The Overall Decision, as in DecisionService; empty while no decision is\nrecorded."
+        }
+      }
     },
     "v1Permissions": {
       "type": "object",
@@ -13081,6 +14161,28 @@
           "type": "string"
         }
       }
+    },
+    "v1PlannedCheckpoint": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "YYYY-MM-DD, in UTC."
+        },
+        "delivered": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "verified": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "met": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "PlannedCheckpoint is what was agreed for the end of a date, as percentages of\nthe requirements agreed then."
     },
     "v1PresetFiles": {
       "type": "object",
@@ -13214,6 +14316,17 @@
             "$ref": "#/definitions/v1Measurement"
           },
           "description": "The dated measurements, oldest first: one per agreement and per change of\na measure."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FailureHistory"
+          },
+          "description": "The criteria in scope then that had failed, with every occurrence."
+        },
+        "regressions": {
+          "$ref": "#/definitions/v1RegressionSummary"
         }
       }
     },
@@ -13250,6 +14363,35 @@
         "met": {
           "$ref": "#/definitions/v1ProgressMeasure",
           "description": "Every mandatory criterion currently satisfied."
+        }
+      }
+    },
+    "v1ProgressOverview": {
+      "type": "object",
+      "properties": {
+        "reviews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OverviewReview"
+          },
+          "description": "Every review, by delivery sequence and order, whatever is selected."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeliveryLine"
+          },
+          "description": "The selected lines that have a confirmed review, each on its own."
+        },
+        "combined": {
+          "$ref": "#/definitions/v1ScopeFigures",
+          "description": "The selected lines together."
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
@@ -13807,6 +14949,40 @@
         }
       }
     },
+    "v1RegressionSummary": {
+      "type": "object",
+      "properties": {
+        "outstandingRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A Regression is confirmed in this delivery."
+        },
+        "restoredRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Recovery is confirmed, and no Regression is left without one."
+        },
+        "recurringRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A problem has returned at least once."
+        },
+        "affectedEssentialRequirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Essential requirements that have had a Regression."
+        }
+      },
+      "description": "RegressionSummary names the requirements in scope that have had a Regression\nof a mandatory criterion, each once per list, in the order of the scope. A\nrequirement can be in several lists."
+    },
     "v1ReleaseTakeoverResponse": {
       "type": "object"
     },
@@ -13886,6 +15062,23 @@
           "type": "string"
         },
         "logoDataUrl": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RequirementRef": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
           "type": "string"
         }
       }
@@ -14522,6 +15715,89 @@
             "type": "object",
             "$ref": "#/definitions/v1ScopeExclusionEdit"
           }
+        }
+      }
+    },
+    "v1ScopeFigures": {
+      "type": "object",
+      "properties": {
+        "reviewIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The reviews that are the applicable delivery of a requirement."
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures",
+          "description": "null while there are conflicts."
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AreaProgress"
+          }
+        },
+        "priorities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PriorityProgress"
+          },
+          "description": "essential, important and desirable."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OverviewRequirement"
+          },
+          "description": "The requirements with one applicable delivery, by reference."
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeliveryConflict"
+          },
+          "description": "The requirements with several, by reference: reviews of one line with the\nsame order, or parallel lines."
+        }
+      },
+      "description": "ScopeFigures counts each requirement of the selected deliveries once. While\nthere are conflicts, which only a narrower selection resolves, there are no\nfigures: measures is null, and areas and priorities are empty."
+    },
+    "v1ScopeMovement": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          }
+        },
+        "revised": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RequirementRef"
+          },
+          "description": "Title, description, priority or criteria differ."
         }
       }
     },
@@ -15810,6 +17086,63 @@
     "v1TransferProjectResponse": {
       "type": "object"
     },
+    "v1Trend": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time",
+          "description": "null without a from."
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "plan": {
+          "$ref": "#/definitions/v1DeliveryPlan",
+          "description": "The plan as it was at to; null while none was recorded."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TrendPoint"
+          },
+          "description": "The actual measures over the period, oldest first: at from, after each\nchange, and at to."
+        },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CheckpointResult"
+          },
+          "description": "Each Planned Checkpoint of the plan beside what was reached, by date."
+        },
+        "movement": {
+          "$ref": "#/definitions/v1Movement"
+        }
+      }
+    },
+    "v1TrendPoint": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "0 before the Agreed Scope."
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        }
+      }
+    },
     "v1UncoveredArea": {
       "type": "object",
       "properties": {
@@ -16079,6 +17412,14 @@
             "$ref": "#/definitions/v1Reverification"
           },
           "description": "Every Reverification of the review, oldest first."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1FailureHistory"
+          },
+          "description": "The criteria in scope that have failed, here or in an earlier delivery."
         }
       }
     },
@@ -16153,6 +17494,10 @@
         "confirmation": {
           "$ref": "#/definitions/v1VerificationConfirmation",
           "description": "Null while the result is only proposed."
+        },
+        "businessImpact": {
+          "type": "string",
+          "description": "What a failure costs the business; empty for none."
         }
       }
     },

@@ -14,6 +14,7 @@ export const verificationLimits = {
   note: 2_000,
   observation: 10_000,
   reason: 2_000,
+  businessImpact: 2_000,
 } as const
 
 export const deliveryStatuses = {

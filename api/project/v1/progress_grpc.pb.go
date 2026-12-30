@@ -20,6 +20,10 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	ProgressService_GetProgress_FullMethodName                   = "/api.project.v1.ProgressService/GetProgress"
+	ProgressService_GetOverview_FullMethodName                   = "/api.project.v1.ProgressService/GetOverview"
+	ProgressService_ListDeliveryPlans_FullMethodName             = "/api.project.v1.ProgressService/ListDeliveryPlans"
+	ProgressService_RecordDeliveryPlan_FullMethodName            = "/api.project.v1.ProgressService/RecordDeliveryPlan"
+	ProgressService_GetTrend_FullMethodName                      = "/api.project.v1.ProgressService/GetTrend"
 	ProgressService_RecordReadinessRecommendation_FullMethodName = "/api.project.v1.ProgressService/RecordReadinessRecommendation"
 )
 
@@ -37,6 +41,29 @@ const (
 type ProgressServiceClient interface {
 	// GetProgress returns the position now, or at an earlier time.
 	GetProgress(ctx context.Context, in *GetProgressRequest, opts ...grpc.CallOption) (*Progress, error)
+	// GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	// With at, the reviews, results, advice and decisions are those of that
+	// time.
+	GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...grpc.CallOption) (*ProgressOverview, error)
+	// ListDeliveryPlans returns the target date and Planned Checkpoints of a
+	// review, with every earlier version of them.
+	ListDeliveryPlans(ctx context.Context, in *ListDeliveryPlansRequest, opts ...grpc.CallOption) (*DeliveryPlans, error)
+	// RecordDeliveryPlan replaces the plan of a review. Earlier versions are
+	// kept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,
+	// and VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned
+	// twice.
+	RecordDeliveryPlan(ctx context.Context, in *RecordDeliveryPlanRequest, opts ...grpc.CallOption) (*DeliveryPlan, error)
+	// GetTrend compares the dated measures of a review with its plan and
+	// explains the movement in the period after from until to. Without from the
+	// period starts with the review; without to it ends now. It uses only what
+	// was recorded until to, so the same to gives the same answer later, and it
+	// forecasts nothing.
+	GetTrend(ctx context.Context, in *GetTrendRequest, opts ...grpc.CallOption) (*Trend, error)
 	// RecordReadinessRecommendation records QA's advice, which is not a
 	// stakeholder's decision. A status that the evidence cannot support is
 	// VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
@@ -58,6 +85,46 @@ func (c *progressServiceClient) GetProgress(ctx context.Context, in *GetProgress
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Progress)
 	err := c.cc.Invoke(ctx, ProgressService_GetProgress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *progressServiceClient) GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...grpc.CallOption) (*ProgressOverview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProgressOverview)
+	err := c.cc.Invoke(ctx, ProgressService_GetOverview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *progressServiceClient) ListDeliveryPlans(ctx context.Context, in *ListDeliveryPlansRequest, opts ...grpc.CallOption) (*DeliveryPlans, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeliveryPlans)
+	err := c.cc.Invoke(ctx, ProgressService_ListDeliveryPlans_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *progressServiceClient) RecordDeliveryPlan(ctx context.Context, in *RecordDeliveryPlanRequest, opts ...grpc.CallOption) (*DeliveryPlan, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeliveryPlan)
+	err := c.cc.Invoke(ctx, ProgressService_RecordDeliveryPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *progressServiceClient) GetTrend(ctx context.Context, in *GetTrendRequest, opts ...grpc.CallOption) (*Trend, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Trend)
+	err := c.cc.Invoke(ctx, ProgressService_GetTrend_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +155,29 @@ func (c *progressServiceClient) RecordReadinessRecommendation(ctx context.Contex
 type ProgressServiceServer interface {
 	// GetProgress returns the position now, or at an earlier time.
 	GetProgress(context.Context, *GetProgressRequest) (*Progress, error)
+	// GetOverview compares the Acceptance Reviews of a Project and measures the
+	// selected deliveries, each requirement once. A delivery line is the reviews
+	// of one delivery sequence (ignoring case; empty is the main one). Within a
+	// line the applicable delivery of a requirement is the confirmed review with
+	// the highest Delivery Order that has it in scope. An unknown review_ids is
+	// VALIDATION_FAILED. None of the figures is the completion of the Project.
+	// With at, the reviews, results, advice and decisions are those of that
+	// time.
+	GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error)
+	// ListDeliveryPlans returns the target date and Planned Checkpoints of a
+	// review, with every earlier version of them.
+	ListDeliveryPlans(context.Context, *ListDeliveryPlansRequest) (*DeliveryPlans, error)
+	// RecordDeliveryPlan replaces the plan of a review. Earlier versions are
+	// kept. DELIVERY_PLAN_CHANGED answers a version that is not the current one,
+	// and VALIDATION_FAILED a date that is not YYYY-MM-DD or is planned
+	// twice.
+	RecordDeliveryPlan(context.Context, *RecordDeliveryPlanRequest) (*DeliveryPlan, error)
+	// GetTrend compares the dated measures of a review with its plan and
+	// explains the movement in the period after from until to. Without from the
+	// period starts with the review; without to it ends now. It uses only what
+	// was recorded until to, so the same to gives the same answer later, and it
+	// forecasts nothing.
+	GetTrend(context.Context, *GetTrendRequest) (*Trend, error)
 	// RecordReadinessRecommendation records QA's advice, which is not a
 	// stakeholder's decision. A status that the evidence cannot support is
 	// VALIDATION_FAILED: only not_ready while an Essential requirement fails, and
@@ -107,6 +197,18 @@ type UnimplementedProgressServiceServer struct{}
 
 func (UnimplementedProgressServiceServer) GetProgress(context.Context, *GetProgressRequest) (*Progress, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetProgress not implemented")
+}
+func (UnimplementedProgressServiceServer) GetOverview(context.Context, *GetOverviewRequest) (*ProgressOverview, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetOverview not implemented")
+}
+func (UnimplementedProgressServiceServer) ListDeliveryPlans(context.Context, *ListDeliveryPlansRequest) (*DeliveryPlans, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDeliveryPlans not implemented")
+}
+func (UnimplementedProgressServiceServer) RecordDeliveryPlan(context.Context, *RecordDeliveryPlanRequest) (*DeliveryPlan, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordDeliveryPlan not implemented")
+}
+func (UnimplementedProgressServiceServer) GetTrend(context.Context, *GetTrendRequest) (*Trend, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTrend not implemented")
 }
 func (UnimplementedProgressServiceServer) RecordReadinessRecommendation(context.Context, *RecordReadinessRecommendationRequest) (*ReadinessRecommendation, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordReadinessRecommendation not implemented")
@@ -150,6 +252,78 @@ func _ProgressService_GetProgress_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProgressService_GetOverview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetOverviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProgressServiceServer).GetOverview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProgressService_GetOverview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProgressServiceServer).GetOverview(ctx, req.(*GetOverviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProgressService_ListDeliveryPlans_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDeliveryPlansRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProgressServiceServer).ListDeliveryPlans(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProgressService_ListDeliveryPlans_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProgressServiceServer).ListDeliveryPlans(ctx, req.(*ListDeliveryPlansRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProgressService_RecordDeliveryPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordDeliveryPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProgressServiceServer).RecordDeliveryPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProgressService_RecordDeliveryPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProgressServiceServer).RecordDeliveryPlan(ctx, req.(*RecordDeliveryPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProgressService_GetTrend_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTrendRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProgressServiceServer).GetTrend(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProgressService_GetTrend_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProgressServiceServer).GetTrend(ctx, req.(*GetTrendRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProgressService_RecordReadinessRecommendation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RecordReadinessRecommendationRequest)
 	if err := dec(in); err != nil {
@@ -178,6 +352,22 @@ var ProgressService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetProgress",
 			Handler:    _ProgressService_GetProgress_Handler,
+		},
+		{
+			MethodName: "GetOverview",
+			Handler:    _ProgressService_GetOverview_Handler,
+		},
+		{
+			MethodName: "ListDeliveryPlans",
+			Handler:    _ProgressService_ListDeliveryPlans_Handler,
+		},
+		{
+			MethodName: "RecordDeliveryPlan",
+			Handler:    _ProgressService_RecordDeliveryPlan_Handler,
+		},
+		{
+			MethodName: "GetTrend",
+			Handler:    _ProgressService_GetTrend_Handler,
 		},
 		{
 			MethodName: "RecordReadinessRecommendation",

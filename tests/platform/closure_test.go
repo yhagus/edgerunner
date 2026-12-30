@@ -86,11 +86,12 @@ func TestCompletionFreezesTheReview(t *testing.T) {
 			"reportedOn": "2026-03-01"},
 		"/verification-attempts": {"agreementRevision": 1, "requirementId": requirement.RequirementID, "criterionId": criterion.ID,
 			"result": "failed", "observer": "Sam", "observedOn": "2026-03-01", "observation": "Charged twice"},
-		"/readiness-recommendations":                 {"agreementRevision": 1, "status": "not_ready", "summary": "Later"},
-		"/responsibilities":                          {"participant": "Eve", "responsibility": "decision_maker"},
-		"/responsibilities/" + a.ID + "/revoke":      {},
-		"/decisions":                                 s.decision(a, "changes_required"),
-		"/scope-changes":                             proposal(s.review, map[string]any{"removals": []string{requirement.RequirementID}}),
+		"/plan":                                 {"version": 0, "targetDate": "2026-05-01"},
+		"/readiness-recommendations":            {"agreementRevision": 1, "status": "not_ready", "summary": "Later"},
+		"/responsibilities":                     {"participant": "Eve", "responsibility": "decision_maker"},
+		"/responsibilities/" + a.ID + "/revoke": {},
+		"/decisions":                            s.decision(a, "changes_required"),
+		"/scope-changes":                        proposal(s.review, map[string]any{"removals": []string{requirement.RequirementID}}),
 		"/scope-changes/" + pending.ID + "/decision": {"outcome": "approved", "evidence": "Email", "decidedOn": "2026-03-04"},
 	} {
 		srv.Do(t, "POST", s.path(suffix), owner.AccessToken, body).WantError(t, 409, "ACCEPTANCE_REVIEW_COMPLETED")
