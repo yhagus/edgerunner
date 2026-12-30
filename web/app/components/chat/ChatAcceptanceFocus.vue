@@ -1,0 +1,107 @@
+<script setup lang="ts">
+/**
+ * What the agent works on in this Chat Thread, and the guided actions on it.
+ * Only the creator of the thread sees it.
+ */
+const props = defineProps<{ threadId: string; isBusy: boolean }>()
+
+const { can } = useProjectPermissions()
+const { projectId, readFocus } = useAcceptanceAssistance()
+const prompt = useChatPrompt(props.threadId)
+
+const maySelect = computed(() => can('user_acceptance:read') && can('chat_threads:update'))
+const {
+  data: view,
+  error,
+  refresh,
+} = useAsyncData(`acceptance-focus-${projectId}-${props.threadId}`, async () =>
+  maySelect.value ? readFocus(props.threadId) : undefined,
+)
+const focus = computed(() => view.value?.focus)
+
+// The agreement may have changed while the agent worked.
+watch(
+  () => props.isBusy,
+  (isBusy) => !isBusy && void refresh(),
+)
+
+const isSelecting = ref(false)
+
+/** Each puts its request into the prompt, for the user to complete and send. */
+const guidedActions = computed(() =>
+  can('chat_threads:prompt') && can('user_acceptance:create')
+    ? [{ label: 'Assess coverage', icon: 'i-lucide-list-checks', request: assessCoverageRequest }]
+    : [],
+)
+
+function addRequest(request: string) {
+  prompt.value = withGuidedRequest(prompt.value, request)
+}
+</script>
+
+<template>
+  <section
+    v-if="maySelect"
+    aria-label="Acceptance focus"
+    class="mx-auto w-full max-w-3xl shrink-0 space-y-2"
+  >
+    <RequestError
+      v-if="error"
+      title="The acceptance focus could not load"
+      :error="error"
+      @retry="refresh()"
+    />
+    <div v-else-if="view" class="flex flex-wrap items-center gap-2">
+      <UButton
+        :label="focus ? focus.reviewName : 'Select Acceptance Review'"
+        :aria-label="focus ? `Change acceptance focus, ${focus.reviewName}` : undefined"
+        icon="i-lucide-target"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        class="max-w-full"
+        @click="isSelecting = true"
+      />
+      <template v-if="focus">
+        <p class="min-w-0 text-xs wrap-anywhere text-muted">
+          Revision {{ focus.agreementRevision }} ·
+          {{ focus.businessAreaName || 'All Business Areas' }}
+          <template v-if="focus.testingFocus">· {{ focus.testingFocus }}</template>
+        </p>
+        <UButton
+          v-for="action in guidedActions"
+          :key="action.label"
+          :label="action.label"
+          :icon="action.icon"
+          color="neutral"
+          variant="soft"
+          size="sm"
+          @click="addRequest(action.request)"
+        />
+        <UButton
+          :to="coverageLink(projectId, focus.reviewId)"
+          label="Coverage"
+          color="neutral"
+          variant="link"
+          size="sm"
+        />
+      </template>
+    </div>
+    <UAlert
+      v-if="focus && !focus.businessAreaInScope"
+      role="alert"
+      color="warning"
+      variant="subtle"
+      :title="`${focus.businessAreaName} is no longer in the Agreed Scope`"
+      description="Select another Business Area."
+    />
+
+    <ChatAcceptanceFocusModal
+      v-if="isSelecting"
+      v-model:open="isSelecting"
+      :thread-id="threadId"
+      :focus="focus ?? undefined"
+      @changed="refresh()"
+    />
+  </section>
+</template>

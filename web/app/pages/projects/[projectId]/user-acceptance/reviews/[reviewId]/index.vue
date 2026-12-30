@@ -44,6 +44,7 @@ const tabs = computed(() => [
   { value: 'decisions', slot: 'decisions' as const, label: 'Decisions' },
   ...(isConfirmed.value
     ? [
+        { value: 'coverage', slot: 'coverage' as const, label: 'Coverage' },
         { value: 'original', slot: 'original' as const, label: 'Original agreement' },
         { value: 'revisions', slot: 'revisions' as const, label: 'Revisions' },
         { value: 'changes', slot: 'changes' as const, label: 'Scope changes' },
@@ -175,6 +176,9 @@ async function handleConfirm() {
         </template>
         <template #decisions>
           <DecisionPanel :review="review" />
+        </template>
+        <template #coverage>
+          <CoveragePanel :review-id="review.id" />
         </template>
         <template #original>
           <div v-if="review.originalAgreement" class="space-y-4">
