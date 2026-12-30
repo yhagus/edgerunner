@@ -70,7 +70,7 @@ type AcceptanceAssistanceUsecase struct {
 	Repo         AssistanceRepo
 	Reviews      AcceptanceReviewRepo
 	Verification VerificationUsecase
-	Decisions    DecisionRepo
+	Commitments  CompletionRepo
 	Index        *AssetIndex
 	Audit        *Auditor
 }

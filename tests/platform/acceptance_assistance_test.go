@@ -239,6 +239,60 @@ func TestContextCarriesEvidenceAndOpenConditions(t *testing.T) {
 	}
 }
 
+func TestOpenConditionsAreThoseThatStillHold(t *testing.T) {
+	t.Parallel()
+	a := newAssistance(t)
+	s := signOff{t: t, srv: a.srv, by: a.account, p: a.project, review: a.review}
+	thread := a.thread(t)
+	a.selectFocus(t, thread.ID, nil)
+	open := func() int {
+		t.Helper()
+		return len(a.context(t, thread.ID).OpenConditions)
+	}
+
+	dana := s.assigned("Dana", "decision_maker", "")
+	accepted := s.decide(dana, "accepted_with_conditions")
+	if got := open(); got != 1 {
+		t.Fatalf("after the decision: %d conditions", got)
+	}
+	s.srv.Do(t, "POST", s.path("/responsibilities/"+dana.ID+"/revoke"), a.account.AccessToken, map[string]any{}).Want(t, 200, nil)
+	if got := open(); got != 0 {
+		t.Errorf("revoked assignment: %d conditions", got)
+	}
+
+	eve := s.assigned("Eve", "decision_maker", "")
+	accepted = s.decide(eve, "accepted_with_conditions")
+	s.complete().Want(t, 200, nil)
+	var draft acceptanceReview
+	a.srv.Do(t, "POST", s.path("/follow-ups"), a.account.AccessToken, map[string]any{"name": "Later", "deliveryOrder": 2}).
+		Want(t, 201, &draft)
+	f := signOff{t: t, srv: a.srv, by: a.account, p: a.project, review: confirmReview(t, a.srv, a.account, a.project, draft)}
+	input := f.decision(f.assigned("Eve", "decision_maker", ""), "changes_required")
+	input["supersedesDecisionId"], input["reason"] = accepted.ID, "Customers are charged twice"
+	if got := open(); got != 1 {
+		t.Fatalf("completed review: %d conditions", got)
+	}
+	f.record(input).Want(t, 201, nil)
+	if got := open(); got != 0 {
+		t.Errorf("superseded decision: %d conditions", got)
+	}
+}
+
+func TestOpenConditionsNeedTheCurrentAgreement(t *testing.T) {
+	t.Parallel()
+	a := newAssistance(t)
+	s := signOff{t: t, srv: a.srv, by: a.account, p: a.project, review: a.review}
+	thread := a.thread(t)
+	a.selectFocus(t, thread.ID, nil)
+	s.decide(s.assigned("Dana", "decision_maker", ""), "accepted_with_conditions")
+	change := propose(t, a.srv, a.account, a.project, a.review,
+		map[string]any{"removals": []string{a.review.Scope.Requirements[1].RequirementID}})
+	decide(t, a.srv, a.account, a.project, a.review, change, "approved").Want(t, 200, nil)
+	if got := a.context(t, thread.ID).OpenConditions; len(got) != 0 {
+		t.Errorf("conditions of a decision on an earlier agreement = %+v", got)
+	}
+}
+
 func TestCoverageNeedsMappedChecksAndQAConfirmation(t *testing.T) {
 	t.Parallel()
 	a := newAssistance(t)

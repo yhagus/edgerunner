@@ -90,8 +90,6 @@ func assistanceAnswer(answer string, err error) (string, error) {
 		return "", &ToolError{Message: "The selected review is completed and takes no more records. Ask the user to select its Follow-up Review."}
 	case errors.Is(err, Forbidden):
 		return "", &ToolError{Message: "The user who sent the prompt may not do this in User Acceptance."}
-	case errors.Is(err, AcceptanceReviewCompleted):
-		return "", &ToolError{Message: "The Acceptance Review is completed, so nothing can be recorded in it."}
 	case isInvalid:
 		return "", &ToolError{Message: invalid.Field + ": " + invalid.Reason}
 	}
@@ -302,31 +300,20 @@ func agentRequirements(areaID string, v Verification, coverage ReviewCoverage) [
 	return out
 }
 
-// openConditions are those of the latest decision of each assignment that
-// concerns the area, unless another decision superseded it.
+// openConditions are those of the decisions that count on the review, as
+// CompletionRepo.Commitments lists them, that concern the area and that no
+// Follow-up Review superseded.
 func (uc AcceptanceAssistanceUsecase) openConditions(ctx context.Context, projectID, reviewID, areaID string) ([]contextCondition, error) {
-	assignments, err := uc.Decisions.Assignments(ctx, projectID, reviewID)
+	commitments, _, err := uc.Commitments.Commitments(ctx, projectID, reviewID, 0, 0)
 	if err != nil {
 		return nil, err
-	}
-	decisions, err := uc.Decisions.AcceptanceDecisions(ctx, projectID, reviewID)
-	if err != nil {
-		return nil, err
-	}
-	latest, superseded := map[string]AcceptanceDecision{}, map[string]bool{}
-	for _, d := range decisions {
-		latest[d.AssignmentID] = d
-		superseded[d.SupersedesID] = true
 	}
 	open := []contextCondition{}
-	for _, a := range assignments {
-		d, ok := latest[a.ID]
-		if !ok || superseded[d.ID] || areaID != "" && a.AreaID != "" && a.AreaID != areaID {
+	for _, c := range commitments {
+		if c.SupersededByID != "" || areaID != "" && c.AreaID != "" && c.AreaID != areaID {
 			continue
 		}
-		for _, c := range d.Conditions {
-			open = append(open, contextCondition{Commitment: c.Commitment, Owner: c.Owner, DueOn: c.DueOn.Format(time.DateOnly)})
-		}
+		open = append(open, contextCondition{Commitment: c.Commitment, Owner: c.Owner, DueOn: c.DueOn.Format(time.DateOnly)})
 	}
 	return open, nil
 }
