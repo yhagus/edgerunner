@@ -8,11 +8,20 @@ definePageMeta({
     icon: 'i-lucide-clipboard-check',
     order: 50,
   },
-  // The requirement library is all there is so far.
-  redirect: (to) => `${to.path.replace(/\/$/, '')}/requirements`,
+  // Acceptance Reviews are where the section starts.
+  redirect: (to) => `${to.path.replace(/\/$/, '')}/reviews`,
 })
+
+const projectId = useProject().value.id
+const sections = [
+  { label: 'Reviews', icon: 'i-lucide-list-checks', to: reviewsLink(projectId) },
+  { label: 'Requirement library', icon: 'i-lucide-library', to: requirementsLink(projectId) },
+]
 </script>
 
 <template>
-  <NuxtPage />
+  <div class="space-y-4">
+    <UNavigationMenu :items="sections" aria-label="User Acceptance" highlight />
+    <NuxtPage />
+  </div>
 </template>
