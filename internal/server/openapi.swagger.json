@@ -42,12 +42,16 @@
       "description": "McpCatalogService manages the local MCP servers that users may enable in\ntheir Agent Profiles. An entry names a command installed in the runner\nimage; it can never hold a command line, arguments or a path."
     },
     {
-      "name": "BrowserAuthStateService",
-      "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
-    },
-    {
       "name": "BusinessRequirementService",
       "description": "BusinessRequirementService manages the library of Business Requirements of a\nProject, grouped by Business Area, for User Acceptance. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "AcceptanceReviewService",
+      "description": "AcceptanceReviewService prepares the Acceptance Reviews of a Project and\nfreezes what each one agreed to check. Everything below another Project is\nNOT_FOUND.\n\nA review is a draft until its Agreed Scope is confirmed. Every change to a\ndraft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED\nanswers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.\n\nAll texts come from users. They are plain text: escape them."
+    },
+    {
+      "name": "BrowserAuthStateService",
+      "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
     },
     {
       "name": "EnvironmentSecretService",
@@ -1722,6 +1726,257 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews": {
+      "get": {
+        "summary": "ListAcceptanceReviews returns the reviews by Delivery Sequence and then\nDelivery Order.",
+        "operationId": "AcceptanceReviewService_ListAcceptanceReviews",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAcceptanceReviewsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      },
+      "post": {
+        "summary": "CreateAcceptanceReview starts a draft. It selects requirements as\nAddAcceptanceReviewRequirements does.",
+        "operationId": "AcceptanceReviewService_CreateAcceptanceReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReviewServiceCreateAcceptanceReviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}": {
+      "get": {
+        "operationId": "AcceptanceReviewService_GetAcceptanceReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateAcceptanceReview changes the fields of a draft that are present.",
+        "operationId": "AcceptanceReviewService_UpdateAcceptanceReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReviewServiceUpdateAcceptanceReviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/confirm": {
+      "post": {
+        "summary": "ConfirmAcceptanceReview freezes the draft as the Agreed Scope. It needs at\nleast one requirement.",
+        "operationId": "AcceptanceReviewService_ConfirmAcceptanceReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReviewServiceConfirmAcceptanceReviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/requirements": {
+      "post": {
+        "summary": "AddAcceptanceReviewRequirements copies requirements into a draft, from the\nlibrary or, with source_review_id, from what another review of the Project\nhas in scope. A requirement the draft has stays as it is. Only the scope is\ncopied, never a result.",
+        "operationId": "AcceptanceReviewService_AddAcceptanceReviewRequirements",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceReview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReviewServiceAddAcceptanceReviewRequirementsBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
         ]
       }
     },
@@ -7101,6 +7356,98 @@
     }
   },
   "definitions": {
+    "AcceptanceReviewServiceAddAcceptanceReviewRequirementsBody": {
+      "type": "object",
+      "properties": {
+        "draftVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sourceReviewId": {
+          "type": "string",
+          "description": "Another review to copy from. Without requirement_ids it gives its whole\nscope, exclusions included."
+        }
+      }
+    },
+    "AcceptanceReviewServiceConfirmAcceptanceReviewBody": {
+      "type": "object",
+      "properties": {
+        "draftVersion": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "AcceptanceReviewServiceCreateAcceptanceReviewBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirementIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sourceReviewId": {
+          "type": "string",
+          "description": "Another review to copy from. Without requirement_ids it gives its whole\nscope, exclusions included."
+        }
+      }
+    },
+    "AcceptanceReviewServiceUpdateAcceptanceReviewBody": {
+      "type": "object",
+      "properties": {
+        "draftVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "requirements": {
+          "$ref": "#/definitions/v1ScopeRequirementEdits",
+          "description": "An array replaces the requirements of the draft, in its order. It edits and\nremoves; AddAcceptanceReviewRequirements adds."
+        },
+        "exclusions": {
+          "$ref": "#/definitions/v1ScopeExclusionEdits",
+          "description": "An array replaces all exclusions."
+        }
+      }
+    },
     "AgentProfileServiceUpdateCatalogSelectionBody": {
       "type": "object",
       "properties": {
@@ -8175,6 +8522,27 @@
         }
       }
     },
+    "v1AcceptanceAgreement": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "1 is the original agreement."
+        },
+        "scope": {
+          "$ref": "#/definitions/v1AcceptanceScope"
+        },
+        "confirmedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "AcceptanceAgreement is the Agreed Scope as confirmed. It never changes."
+    },
     "v1AcceptanceCriteria": {
       "type": "object",
       "properties": {
@@ -8203,6 +8571,132 @@
         }
       },
       "description": "AcceptanceCriterion is an observable condition of a Business Requirement."
+    },
+    "v1AcceptanceReview": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string",
+          "description": "The release the delivery ships in; may be empty."
+        },
+        "phase": {
+          "type": "string",
+          "description": "May be empty."
+        },
+        "deliverySequence": {
+          "type": "string",
+          "description": "Names a line of successive deliveries, so that parallel releases have\nseparate ones; may be empty, the Project's main one."
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The place of the delivery in its sequence; higher is later."
+        },
+        "status": {
+          "type": "string",
+          "description": "draft or confirmed."
+        },
+        "draftVersion": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counts the changes to the review."
+        },
+        "scope": {
+          "$ref": "#/definitions/v1AcceptanceScope",
+          "description": "What the review has in scope now: the draft, or the current agreement."
+        },
+        "originalAgreement": {
+          "$ref": "#/definitions/v1AcceptanceAgreement",
+          "description": "The agreement as first confirmed; null while the review is a draft."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1AcceptanceReviewSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string",
+          "description": "draft or confirmed."
+        },
+        "requirementCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of requirements in scope now."
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Null while the review is a draft."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "AcceptanceReviewSummary is an AcceptanceReview without its scope."
+    },
+    "v1AcceptanceScope": {
+      "type": "object",
+      "properties": {
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeRequirement"
+          }
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeExclusion"
+          }
+        }
+      },
+      "description": "AcceptanceScope is what a review checks and what it leaves out."
     },
     "v1ActiveChatTurn": {
       "type": "object",
@@ -9715,6 +10209,30 @@
         }
       },
       "description": "LinkedAsset is a Scenario or Test Spec that another one belongs to."
+    },
+    "v1ListAcceptanceReviewsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceReviewSummary"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
     },
     "v1ListAuthProfilesResponse": {
       "type": "object",
@@ -11408,6 +11926,123 @@
           "type": "string",
           "format": "date-time",
           "description": "null until the run ended."
+        }
+      }
+    },
+    "v1ScopeExclusion": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string",
+          "description": "The excluded library requirement; empty for anything else."
+        },
+        "reference": {
+          "type": "string",
+          "description": "The Requirement Reference of requirement_id, or empty."
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "description": "ScopeExclusion is something that the review deliberately does not cover."
+    },
+    "v1ScopeExclusionEdit": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string",
+          "description": "A library requirement that is left out; empty for anything else."
+        },
+        "description": {
+          "type": "string",
+          "description": "What is left out and why."
+        }
+      }
+    },
+    "v1ScopeExclusionEdits": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeExclusionEdit"
+          }
+        }
+      }
+    },
+    "v1ScopeRequirement": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string",
+          "description": "The library requirement it was copied from."
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string",
+          "description": "The permanent Requirement Reference."
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCriterion"
+          }
+        }
+      },
+      "description": "ScopeRequirement is the copy of a Business Requirement that a review holds.\nEdits to the library leave it as it is."
+    },
+    "v1ScopeRequirementEdit": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCriterion"
+          },
+          "description": "Replaces all criteria. Those that keep their ID keep their identity; a new\none has no ID."
+        }
+      },
+      "description": "ScopeRequirementEdit is the wording of a requirement of the draft as it is to\nbe. Its reference and Business Area stay."
+    },
+    "v1ScopeRequirementEdits": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeRequirementEdit"
+          }
         }
       }
     },

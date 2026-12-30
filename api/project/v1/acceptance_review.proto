@@ -1,0 +1,252 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/common/v1/common.proto";
+import "api/policy/v1/policy.proto";
+import "api/project/v1/business_requirement.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// AcceptanceReviewService prepares the Acceptance Reviews of a Project and
+// freezes what each one agreed to check. Everything below another Project is
+// NOT_FOUND.
+//
+// A review is a draft until its Agreed Scope is confirmed. Every change to a
+// draft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED
+// answers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.
+//
+// All texts come from users. They are plain text: escape them.
+service AcceptanceReviewService {
+  // ListAcceptanceReviews returns the reviews by Delivery Sequence and then
+  // Delivery Order.
+  rpc ListAcceptanceReviews(ListAcceptanceReviewsRequest) returns (ListAcceptanceReviewsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  rpc GetAcceptanceReview(GetAcceptanceReviewRequest) returns (AcceptanceReview) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // CreateAcceptanceReview starts a draft. It selects requirements as
+  // AddAcceptanceReviewRequirements does.
+  rpc CreateAcceptanceReview(CreateAcceptanceReviewRequest) returns (AcceptanceReview) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+  // UpdateAcceptanceReview changes the fields of a draft that are present.
+  rpc UpdateAcceptanceReview(UpdateAcceptanceReviewRequest) returns (AcceptanceReview) {
+    option (google.api.http) = {patch: "/api/v1/projects/{project_id}/acceptance-reviews/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // AddAcceptanceReviewRequirements copies requirements into a draft, from the
+  // library or, with source_review_id, from what another review of the Project
+  // has in scope. A requirement the draft has stays as it is. Only the scope is
+  // copied, never a result.
+  rpc AddAcceptanceReviewRequirements(AddAcceptanceReviewRequirementsRequest) returns (AcceptanceReview) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/requirements" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // ConfirmAcceptanceReview freezes the draft as the Agreed Scope. It needs at
+  // least one requirement.
+  rpc ConfirmAcceptanceReview(ConfirmAcceptanceReviewRequest) returns (AcceptanceReview) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/confirm" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+}
+
+message AcceptanceReview {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  // The release the delivery ships in; may be empty.
+  string release_version = 4;
+  // May be empty.
+  string phase = 5;
+  // Names a line of successive deliveries, so that parallel releases have
+  // separate ones; may be empty, the Project's main one.
+  string delivery_sequence = 6;
+  // The place of the delivery in its sequence; higher is later.
+  int32 delivery_order = 7;
+  // draft or confirmed.
+  string status = 8;
+  // Counts the changes to the review.
+  int32 draft_version = 9;
+  // What the review has in scope now: the draft, or the current agreement.
+  AcceptanceScope scope = 10;
+  // The agreement as first confirmed; null while the review is a draft.
+  AcceptanceAgreement original_agreement = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// AcceptanceAgreement is the Agreed Scope as confirmed. It never changes.
+message AcceptanceAgreement {
+  // 1 is the original agreement.
+  int32 revision = 1;
+  AcceptanceScope scope = 2;
+  api.common.v1.UserRef confirmed_by = 3;
+  google.protobuf.Timestamp confirmed_at = 4;
+}
+
+// AcceptanceScope is what a review checks and what it leaves out.
+message AcceptanceScope {
+  repeated ScopeRequirement requirements = 1;
+  repeated ScopeExclusion exclusions = 2;
+}
+
+// ScopeRequirement is the copy of a Business Requirement that a review holds.
+// Edits to the library leave it as it is.
+message ScopeRequirement {
+  // The library requirement it was copied from.
+  string requirement_id = 1;
+  string business_area_id = 2;
+  string business_area_name = 3;
+  // The permanent Requirement Reference.
+  string reference = 4;
+  string title = 5;
+  string description = 6;
+  // essential, important or desirable.
+  string priority = 7;
+  repeated AcceptanceCriterion criteria = 8;
+}
+
+// ScopeExclusion is something that the review deliberately does not cover.
+message ScopeExclusion {
+  // The excluded library requirement; empty for anything else.
+  string requirement_id = 1;
+  // The Requirement Reference of requirement_id, or empty.
+  string reference = 2;
+  string description = 3;
+}
+
+message ListAcceptanceReviewsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+
+message ListAcceptanceReviewsResponse {
+  repeated AcceptanceReviewSummary items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+// AcceptanceReviewSummary is an AcceptanceReview without its scope.
+message AcceptanceReviewSummary {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string release_version = 4;
+  string phase = 5;
+  string delivery_sequence = 6;
+  int32 delivery_order = 7;
+  // draft or confirmed.
+  string status = 8;
+  // The number of requirements in scope now.
+  int32 requirement_count = 9;
+  // Null while the review is a draft.
+  google.protobuf.Timestamp confirmed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message GetAcceptanceReviewRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateAcceptanceReviewRequest {
+  string project_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string release_version = 3 [(buf.validate.field).string.max_len = 100];
+  string phase = 4 [(buf.validate.field).string.max_len = 100];
+  string delivery_sequence = 5 [(buf.validate.field).string.max_len = 100];
+  int32 delivery_order = 6 [(buf.validate.field).int32 = {gte: 1 lte: 10000}];
+  repeated string requirement_ids = 7 [(buf.validate.field).repeated = {
+    max_items: 500
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Another review to copy from. Without requirement_ids it gives its whole
+  // scope, exclusions included.
+  string source_review_id = 8 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE
+    string: {uuid: true}
+  }];
+}
+
+message UpdateAcceptanceReviewRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 draft_version = 3 [(buf.validate.field).int32.gte = 1];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string release_version = 5 [(buf.validate.field).string.max_len = 100];
+  optional string phase = 6 [(buf.validate.field).string.max_len = 100];
+  optional string delivery_sequence = 7 [(buf.validate.field).string.max_len = 100];
+  optional int32 delivery_order = 8 [(buf.validate.field).int32 = {gte: 1 lte: 10000}];
+  // An array replaces the requirements of the draft, in its order. It edits and
+  // removes; AddAcceptanceReviewRequirements adds.
+  ScopeRequirementEdits requirements = 9;
+  // An array replaces all exclusions.
+  ScopeExclusionEdits exclusions = 10;
+}
+
+message ScopeRequirementEdits {
+  repeated ScopeRequirementEdit values = 1 [(buf.validate.field).repeated.max_items = 500];
+}
+
+// ScopeRequirementEdit is the wording of a requirement of the draft as it is to
+// be. Its reference and Business Area stay.
+message ScopeRequirementEdit {
+  string requirement_id = 1 [(buf.validate.field).string.uuid = true];
+  string title = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string description = 3 [(buf.validate.field).string.max_len = 10000];
+  string priority = 4 [(buf.validate.field).string = {in: ["essential", "important", "desirable"]}];
+  // Replaces all criteria. Those that keep their ID keep their identity; a new
+  // one has no ID.
+  repeated AcceptanceCriterion criteria = 5 [(buf.validate.field).repeated.max_items = 50];
+}
+
+message ScopeExclusionEdits {
+  repeated ScopeExclusionEdit values = 1 [(buf.validate.field).repeated.max_items = 500];
+}
+
+message ScopeExclusionEdit {
+  // A library requirement that is left out; empty for anything else.
+  string requirement_id = 1 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE
+    string: {uuid: true}
+  }];
+  // What is left out and why.
+  string description = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+}
+
+message AddAcceptanceReviewRequirementsRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 draft_version = 3 [(buf.validate.field).int32.gte = 1];
+  repeated string requirement_ids = 4 [(buf.validate.field).repeated = {
+    max_items: 500
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Another review to copy from. Without requirement_ids it gives its whole
+  // scope, exclusions included.
+  string source_review_id = 5 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE
+    string: {uuid: true}
+  }];
+}
+
+message ConfirmAcceptanceReviewRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  int32 draft_version = 3 [(buf.validate.field).int32.gte = 1];
+}

@@ -112,6 +112,10 @@ const (
 	AuditBusinessRequirementCreate AuditAction = "business_requirement.create"
 	AuditBusinessRequirementUpdate AuditAction = "business_requirement.update"
 
+	AuditAcceptanceReviewCreate  AuditAction = "acceptance_review.create"
+	AuditAcceptanceReviewUpdate  AuditAction = "acceptance_review.update"
+	AuditAcceptanceReviewConfirm AuditAction = "acceptance_review.confirm"
+
 	AuditChatThreadCreate AuditAction = "chat_thread.create"
 	AuditChatThreadUpdate AuditAction = "chat_thread.update"
 	AuditChatThreadDelete AuditAction = "chat_thread.delete"
@@ -159,6 +163,7 @@ const (
 
 	TargetBusinessArea        = "business_area"
 	TargetBusinessRequirement = "business_requirement"
+	TargetAcceptanceReview    = "acceptance_review"
 
 	// TargetRunnerSettings has no ID: there is one set of them.
 	TargetRunnerSettings = "runner_settings"

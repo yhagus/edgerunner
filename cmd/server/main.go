@@ -153,6 +153,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		RunnerSettings: &service.RunnerSettingsService{Settings: runners.settings}, Usage: &service.UsageService{Usage: store},
 		QAFindings:           findings,
 		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
+		AcceptanceReviews:    &service.AcceptanceReviewService{Reviews: biz.AcceptanceReviewUsecase{Repo: store, Library: store, Audit: audit}},
 		Scenarios:            &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
 		RunPresets:           schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
