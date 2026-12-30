@@ -1,0 +1,172 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// AcceptanceAssistanceService keeps the agent on an Acceptance Review.
+//
+// A user selects a review, a Business Area and a testing focus for a Chat
+// Thread of their own. The selection is as private as the thread: for everybody
+// else it is NOT_FOUND. The agent reads the agreed scope of the selection with
+// the tool get_acceptance_context at each request and proposes with
+// record_coverage_assessment which Scenarios and Test Specs cover each
+// criterion. A proposal is seen by the user who sent the prompt only, until
+// they confirm it. Neither a tag such as @uat nor a passed Test Run covers a
+// criterion, and coverage records no result.
+//
+// All texts come from users or the agent. They are plain text: escape them.
+service AcceptanceAssistanceService {
+  // GetAcceptanceFocus returns the selection of a thread of the caller.
+  rpc GetAcceptanceFocus(GetAcceptanceFocusRequest) returns (AcceptanceFocusView) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus"};
+    option (api.policy.v1.access) = {permission: "chat_threads:read"};
+  }
+  // SetAcceptanceFocus selects a confirmed review, else it fails with
+  // ACCEPTANCE_REVIEW_NOT_CONFIRMED. It needs user_acceptance:read too.
+  rpc SetAcceptanceFocus(SetAcceptanceFocusRequest) returns (AcceptanceFocusView) {
+    option (google.api.http) = {put: "/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus" body: "*"};
+    option (api.policy.v1.access) = {permission: "chat_threads:update"};
+  }
+  rpc ClearAcceptanceFocus(ClearAcceptanceFocusRequest) returns (ClearAcceptanceFocusResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/chat-threads/{thread_id}/acceptance-focus"};
+    option (api.policy.v1.access) = {permission: "chat_threads:update"};
+  }
+
+  // GetAcceptanceCoverage returns every criterion of the current agreement
+  // with its confirmed coverage, and the caller's own proposals and risks.
+  rpc GetAcceptanceCoverage(GetAcceptanceCoverageRequest) returns (AcceptanceCoverage) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // ConfirmAcceptanceCoverage makes proposals of the caller the coverage of
+  // their criteria, all or none. It fails with COVERAGE_OUTDATED when one is
+  // not about the current wording of an agreed criterion.
+  rpc ConfirmAcceptanceCoverage(ConfirmAcceptanceCoverageRequest) returns (AcceptanceCoverage) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage/confirm" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // DismissAcceptanceProposal removes a proposal or a risk of the caller.
+  rpc DismissAcceptanceProposal(DismissAcceptanceProposalRequest) returns (DismissAcceptanceProposalResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/coverage/proposals/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+}
+
+message AcceptanceFocusView {
+  // Null when nothing is selected.
+  AcceptanceFocus focus = 1;
+}
+
+message AcceptanceFocus {
+  string review_id = 1;
+  string review_name = 2;
+  // The revision of the current agreement.
+  int32 agreement_revision = 3;
+  // Empty when all Business Areas are selected.
+  string business_area_id = 4;
+  string business_area_name = 5;
+  // False when the current agreement has nothing left in the selected area.
+  bool business_area_in_scope = 6;
+  string testing_focus = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message GetAcceptanceFocusRequest {
+  string project_id = 1;
+  string thread_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message SetAcceptanceFocusRequest {
+  string project_id = 1;
+  string thread_id = 2 [(buf.validate.field).string.uuid = true];
+  string review_id = 3 [(buf.validate.field).string.uuid = true];
+  // Empty selects all Business Areas.
+  string business_area_id = 4 [(buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).string.uuid = true];
+  string testing_focus = 5 [(buf.validate.field).string.max_len = 1000];
+}
+message ClearAcceptanceFocusRequest {
+  string project_id = 1;
+  string thread_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message ClearAcceptanceFocusResponse {}
+
+message AcceptanceCoverage {
+  // The revision of the current agreement; 0 for a draft.
+  int32 agreement_revision = 1;
+  repeated CoveredRequirement requirements = 2;
+  // What the agent suggested to the caller beyond the agreement. It is not part
+  // of the scope; a Scope Change is how it gets there.
+  repeated AcceptanceRisk risks = 3;
+}
+
+message CoveredRequirement {
+  string requirement_id = 1;
+  string reference = 2;
+  string title = 3;
+  // essential, important or desirable.
+  string priority = 4;
+  string business_area_id = 5;
+  string business_area_name = 6;
+  repeated CoveredCriterion criteria = 7;
+}
+
+message CoveredCriterion {
+  string criterion_id = 1;
+  string text = 2;
+  bool mandatory = 3;
+  // From the confirmed coverage and the files that exist now: unassessed,
+  // covered, partial, missing or manual (needs manual work).
+  string state = 4;
+  // Null until a proposal is confirmed.
+  CoverageEntry confirmed = 5;
+  // The caller's own unconfirmed proposal, or null.
+  CoverageEntry proposal = 6;
+}
+
+message CoverageEntry {
+  string id = 1;
+  // covered, partial, missing or manual, as assessed.
+  string coverage = 2;
+  repeated CoverageAsset assets = 3;
+  string note = 4;
+  string proposed_by_name = 5;
+  google.protobuf.Timestamp proposed_at = 6;
+  // Empty and null while proposed.
+  string confirmed_by_name = 7;
+  google.protobuf.Timestamp confirmed_at = 8;
+}
+
+// CoverageAsset is a Scenario or Test Spec in the QA Assets.
+message CoverageAsset {
+  string path = 1;
+  // False when there is no such file any more.
+  bool exists = 2;
+}
+
+message AcceptanceRisk {
+  string id = 1;
+  string description = 2;
+  string reason = 3;
+  google.protobuf.Timestamp proposed_at = 4;
+}
+
+message GetAcceptanceCoverageRequest {
+  string project_id = 1;
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message ConfirmAcceptanceCoverageRequest {
+  string project_id = 1;
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  repeated string entry_ids = 3 [(buf.validate.field).repeated = {min_items: 1 max_items: 200 unique: true items: {string: {uuid: true}}}];
+}
+message DismissAcceptanceProposalRequest {
+  string project_id = 1;
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  string id = 3 [(buf.validate.field).string.uuid = true];
+}
+message DismissAcceptanceProposalResponse {}
