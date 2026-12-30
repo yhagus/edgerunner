@@ -137,7 +137,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	defer schedules.close()
 	findings := newQAFindingService(cfg, store, artifacts, git, audit, secrets, testRuns.service.Runs, auth.Auth)
 	imports := biz.AcceptanceImportUsecase{Repo: store, Reviews: store, Library: store, Audit: audit}
-	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn)
+	assets := &biz.AssetIndex{Assets: git.assetStore}
+	assistance := biz.AcceptanceAssistanceUsecase{Repo: store, Reviews: store, Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit},
+		Decisions: store, Index: assets, Audit: audit}
+	chat := newChatFeature(cfg, logger, store, cache, secrets, auth.Auth, artifacts, git, runners, tel.Metrics, testRuns.tools, findings.Findings.ForTurn, imports.ForTurn, assistance.ForTurn)
 	defer chat.close()
 	members, lostAccess := newProjectMemberService(store, auth.Auth, chat.threads.Chats, testRuns.service.Runs, logger)
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles,
@@ -155,6 +158,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		QAFindings:           findings,
 		BusinessRequirements: &service.BusinessRequirementService{Requirements: biz.BusinessRequirementUsecase{Repo: store, Audit: audit}},
 		AcceptanceImports:    &service.AcceptanceImportService{Imports: imports},
+		AcceptanceAssistance: &service.AcceptanceAssistanceService{Assistance: assistance},
 		AcceptanceReviews:    &service.AcceptanceReviewService{Reviews: biz.AcceptanceReviewUsecase{Repo: store, Library: store, Audit: audit}},
 		Verification:         &service.VerificationService{Verification: biz.VerificationUsecase{Repo: store, Reviews: store, Audit: audit}},
 		Progress: &service.ProgressService{
@@ -163,7 +167,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 				Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
 		},
 		Decisions:  &service.DecisionService{Decisions: biz.DecisionUsecase{Repo: store, Reviews: store, Audit: audit}},
-		Scenarios:  &service.ScenarioService{Index: &biz.AssetIndex{Assets: git.assetStore}},
+		Scenarios:  &service.ScenarioService{Index: assets},
 		RunPresets: schedules.presets, ScheduledRuns: schedules.service,
 		Raw: slices.Concat(server.ArtifactRoutes(artifacts, cfg.CorsOrigins), server.TestRunRoutes(testRuns.service.Runs, cfg.CorsOrigins),
 			server.ChatRoutes(chat.threads.Chats))}
