@@ -36,16 +36,11 @@ func (s *ProgressService) GetProgress(ctx context.Context, in *v1.GetProgressReq
 			item.Causes = append(item.Causes, &v1.MeasurementCause{Kind: string(c.Kind), RequirementId: c.RequirementID,
 				Reference: c.Reference, Detail: c.Detail})
 		}
-		for _, c := range m.Changes {
-			item.Changes = append(item.Changes, &v1.MeasureChange{RequirementId: c.RequirementID, Reference: c.Reference,
-				Measure: string(c.Measure), Added: c.Added})
-		}
+		item.Changes = measureChangeViews(m.Changes)
 		out.History = append(out.History, item)
 	}
 	out.Failures = failureViews(p.Failures)
-	out.Regressions = &v1.RegressionSummary{OutstandingRequirementIds: p.Regressions.Outstanding,
-		RestoredRequirementIds: p.Regressions.Restored, RecurringRequirementIds: p.Regressions.Recurring,
-		AffectedEssentialRequirementIds: p.Regressions.AffectedEssential}
+	out.Regressions = regressionSummaryView(p.Regressions)
 	return out, nil
 }
 
@@ -60,11 +55,11 @@ func (s *ProgressService) RecordReadinessRecommendation(ctx context.Context, in 
 }
 
 func (s *ProgressService) GetOverview(ctx context.Context, in *v1.GetOverviewRequest) (*v1.ProgressOverview, error) {
-	o, err := s.Overview.Overview(ctx, in.ProjectId, in.ReviewIds)
+	o, err := s.Overview.Overview(ctx, in.ProjectId, in.ReviewIds, in.At)
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ProgressOverview{Combined: figuresView(o.Combined)}
+	out := &v1.ProgressOverview{EffectiveAt: timestamppb.New(o.EffectiveAt), Combined: figuresView(o.Combined)}
 	for _, r := range o.Reviews {
 		status := "draft"
 		if r.Revision > 0 {
@@ -83,6 +78,20 @@ func (s *ProgressService) GetOverview(ctx context.Context, in *v1.GetOverviewReq
 			Figures: figuresView(l.Figures)})
 	}
 	return out, nil
+}
+
+func measureChangeViews(changes []biz.MeasureChange) []*v1.MeasureChange {
+	var out []*v1.MeasureChange
+	for _, c := range changes {
+		out = append(out, &v1.MeasureChange{RequirementId: c.RequirementID, Reference: c.Reference,
+			Measure: string(c.Measure), Added: c.Added})
+	}
+	return out
+}
+
+func regressionSummaryView(s biz.RegressionSummary) *v1.RegressionSummary {
+	return &v1.RegressionSummary{OutstandingRequirementIds: s.Outstanding, RestoredRequirementIds: s.Restored,
+		RecurringRequirementIds: s.Recurring, AffectedEssentialRequirementIds: s.AffectedEssential}
 }
 
 func figuresView(f biz.ScopeFigures) *v1.ScopeFigures {

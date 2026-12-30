@@ -95,7 +95,9 @@ type GetOverviewRequest struct {
 	// Delivery Order named in it; empty selects every line through its latest.
 	// Name an earlier review for an earlier comparison, and one of two reviews
 	// with the same order to choose between them.
-	ReviewIds     []string `protobuf:"bytes,2,rep,name=review_ids,json=reviewIds,proto3" json:"review_ids,omitempty"`
+	ReviewIds []string `protobuf:"bytes,2,rep,name=review_ids,json=reviewIds,proto3" json:"review_ids,omitempty"`
+	// An RFC 3339 time; empty for now.
+	At            string `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -144,6 +146,13 @@ func (x *GetOverviewRequest) GetReviewIds() []string {
 	return nil
 }
 
+func (x *GetOverviewRequest) GetAt() string {
+	if x != nil {
+		return x.At
+	}
+	return ""
+}
+
 type ProgressOverview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every review, by delivery sequence and order, whatever is selected.
@@ -151,7 +160,8 @@ type ProgressOverview struct {
 	// The selected lines that have a confirmed review, each on its own.
 	Lines []*DeliveryLine `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
 	// The selected lines together.
-	Combined      *ScopeFigures `protobuf:"bytes,3,opt,name=combined,proto3" json:"combined,omitempty"`
+	Combined      *ScopeFigures          `protobuf:"bytes,3,opt,name=combined,proto3" json:"combined,omitempty"`
+	EffectiveAt   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -203,6 +213,13 @@ func (x *ProgressOverview) GetLines() []*DeliveryLine {
 func (x *ProgressOverview) GetCombined() *ScopeFigures {
 	if x != nil {
 		return x.Combined
+	}
+	return nil
+}
+
+func (x *ProgressOverview) GetEffectiveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EffectiveAt
 	}
 	return nil
 }
@@ -410,9 +427,10 @@ func (x *DeliveryLine) GetFigures() *ScopeFigures {
 type ScopeFigures struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The reviews that are the applicable delivery of a requirement.
-	ReviewIds []string          `protobuf:"bytes,1,rep,name=review_ids,json=reviewIds,proto3" json:"review_ids,omitempty"`
-	Measures  *ProgressMeasures `protobuf:"bytes,2,opt,name=measures,proto3" json:"measures,omitempty"`
-	Areas     []*AreaProgress   `protobuf:"bytes,3,rep,name=areas,proto3" json:"areas,omitempty"`
+	ReviewIds []string `protobuf:"bytes,1,rep,name=review_ids,json=reviewIds,proto3" json:"review_ids,omitempty"`
+	// null while there are conflicts.
+	Measures *ProgressMeasures `protobuf:"bytes,2,opt,name=measures,proto3" json:"measures,omitempty"`
+	Areas    []*AreaProgress   `protobuf:"bytes,3,rep,name=areas,proto3" json:"areas,omitempty"`
 	// essential, important and desirable.
 	Priorities []*PriorityProgress `protobuf:"bytes,4,rep,name=priorities,proto3" json:"priorities,omitempty"`
 	// The requirements with one applicable delivery, by reference.
@@ -1674,6 +1692,1148 @@ func (x *RecordReadinessRecommendationRequest) GetNextActions() []string {
 	return nil
 }
 
+type ListDeliveryPlansRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDeliveryPlansRequest) Reset() {
+	*x = ListDeliveryPlansRequest{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDeliveryPlansRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDeliveryPlansRequest) ProtoMessage() {}
+
+func (x *ListDeliveryPlansRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDeliveryPlansRequest.ProtoReflect.Descriptor instead.
+func (*ListDeliveryPlansRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListDeliveryPlansRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListDeliveryPlansRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeliveryPlans struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The latest version; null while none is recorded.
+	Current *DeliveryPlan `protobuf:"bytes,1,opt,name=current,proto3" json:"current,omitempty"`
+	// Every version, oldest first.
+	History       []*DeliveryPlan `protobuf:"bytes,2,rep,name=history,proto3" json:"history,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeliveryPlans) Reset() {
+	*x = DeliveryPlans{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeliveryPlans) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeliveryPlans) ProtoMessage() {}
+
+func (x *DeliveryPlans) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeliveryPlans.ProtoReflect.Descriptor instead.
+func (*DeliveryPlans) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *DeliveryPlans) GetCurrent() *DeliveryPlan {
+	if x != nil {
+		return x.Current
+	}
+	return nil
+}
+
+func (x *DeliveryPlans) GetHistory() []*DeliveryPlan {
+	if x != nil {
+		return x.History
+	}
+	return nil
+}
+
+// DeliveryPlan is what was agreed to be reached by when. It is not a forecast.
+type DeliveryPlan struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version int32                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	// YYYY-MM-DD; empty for none.
+	TargetDate string `protobuf:"bytes,2,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	// By date.
+	Checkpoints   []*PlannedCheckpoint   `protobuf:"bytes,3,rep,name=checkpoints,proto3" json:"checkpoints,omitempty"`
+	RecordedBy    *v1.UserRef            `protobuf:"bytes,4,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	RecordedAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeliveryPlan) Reset() {
+	*x = DeliveryPlan{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeliveryPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeliveryPlan) ProtoMessage() {}
+
+func (x *DeliveryPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeliveryPlan.ProtoReflect.Descriptor instead.
+func (*DeliveryPlan) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *DeliveryPlan) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *DeliveryPlan) GetTargetDate() string {
+	if x != nil {
+		return x.TargetDate
+	}
+	return ""
+}
+
+func (x *DeliveryPlan) GetCheckpoints() []*PlannedCheckpoint {
+	if x != nil {
+		return x.Checkpoints
+	}
+	return nil
+}
+
+func (x *DeliveryPlan) GetRecordedBy() *v1.UserRef {
+	if x != nil {
+		return x.RecordedBy
+	}
+	return nil
+}
+
+func (x *DeliveryPlan) GetRecordedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecordedAt
+	}
+	return nil
+}
+
+// PlannedCheckpoint is what was agreed for the end of a date, as percentages of
+// the requirements agreed then.
+type PlannedCheckpoint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// YYYY-MM-DD, in UTC.
+	Date          string `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	Delivered     int32  `protobuf:"varint,2,opt,name=delivered,proto3" json:"delivered,omitempty"`
+	Verified      int32  `protobuf:"varint,3,opt,name=verified,proto3" json:"verified,omitempty"`
+	Met           int32  `protobuf:"varint,4,opt,name=met,proto3" json:"met,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlannedCheckpoint) Reset() {
+	*x = PlannedCheckpoint{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlannedCheckpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlannedCheckpoint) ProtoMessage() {}
+
+func (x *PlannedCheckpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlannedCheckpoint.ProtoReflect.Descriptor instead.
+func (*PlannedCheckpoint) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *PlannedCheckpoint) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *PlannedCheckpoint) GetDelivered() int32 {
+	if x != nil {
+		return x.Delivered
+	}
+	return 0
+}
+
+func (x *PlannedCheckpoint) GetVerified() int32 {
+	if x != nil {
+		return x.Verified
+	}
+	return 0
+}
+
+func (x *PlannedCheckpoint) GetMet() int32 {
+	if x != nil {
+		return x.Met
+	}
+	return 0
+}
+
+type RecordDeliveryPlanRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id        string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// The version that this one replaces; 0 for the first.
+	Version int32 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	// YYYY-MM-DD; empty for none.
+	TargetDate    string               `protobuf:"bytes,4,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	Checkpoints   []*PlannedCheckpoint `protobuf:"bytes,5,rep,name=checkpoints,proto3" json:"checkpoints,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordDeliveryPlanRequest) Reset() {
+	*x = RecordDeliveryPlanRequest{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordDeliveryPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordDeliveryPlanRequest) ProtoMessage() {}
+
+func (x *RecordDeliveryPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordDeliveryPlanRequest.ProtoReflect.Descriptor instead.
+func (*RecordDeliveryPlanRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RecordDeliveryPlanRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *RecordDeliveryPlanRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecordDeliveryPlanRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *RecordDeliveryPlanRequest) GetTargetDate() string {
+	if x != nil {
+		return x.TargetDate
+	}
+	return ""
+}
+
+func (x *RecordDeliveryPlanRequest) GetCheckpoints() []*PlannedCheckpoint {
+	if x != nil {
+		return x.Checkpoints
+	}
+	return nil
+}
+
+type GetTrendRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id        string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// RFC 3339 times; empty as said for GetTrend.
+	From          string `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"`
+	To            string `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTrendRequest) Reset() {
+	*x = GetTrendRequest{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrendRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrendRequest) ProtoMessage() {}
+
+func (x *GetTrendRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrendRequest.ProtoReflect.Descriptor instead.
+func (*GetTrendRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetTrendRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *GetTrendRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetTrendRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *GetTrendRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type Trend struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ReviewId string                 `protobuf:"bytes,1,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	// null without a from.
+	From *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	// The plan as it was at to; null while none was recorded.
+	Plan *DeliveryPlan `protobuf:"bytes,4,opt,name=plan,proto3" json:"plan,omitempty"`
+	// The actual measures over the period, oldest first: at from, after each
+	// change, and at to.
+	Points []*TrendPoint `protobuf:"bytes,5,rep,name=points,proto3" json:"points,omitempty"`
+	// Each Planned Checkpoint of the plan beside what was reached, by date.
+	Checkpoints   []*CheckpointResult `protobuf:"bytes,6,rep,name=checkpoints,proto3" json:"checkpoints,omitempty"`
+	Movement      *Movement           `protobuf:"bytes,7,opt,name=movement,proto3" json:"movement,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Trend) Reset() {
+	*x = Trend{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Trend) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Trend) ProtoMessage() {}
+
+func (x *Trend) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Trend.ProtoReflect.Descriptor instead.
+func (*Trend) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *Trend) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *Trend) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *Trend) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+func (x *Trend) GetPlan() *DeliveryPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+func (x *Trend) GetPoints() []*TrendPoint {
+	if x != nil {
+		return x.Points
+	}
+	return nil
+}
+
+func (x *Trend) GetCheckpoints() []*CheckpointResult {
+	if x != nil {
+		return x.Checkpoints
+	}
+	return nil
+}
+
+func (x *Trend) GetMovement() *Movement {
+	if x != nil {
+		return x.Movement
+	}
+	return nil
+}
+
+type TrendPoint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	At    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	// 0 before the Agreed Scope.
+	AgreementRevision int32             `protobuf:"varint,2,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	Measures          *ProgressMeasures `protobuf:"bytes,3,opt,name=measures,proto3" json:"measures,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *TrendPoint) Reset() {
+	*x = TrendPoint{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrendPoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrendPoint) ProtoMessage() {}
+
+func (x *TrendPoint) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrendPoint.ProtoReflect.Descriptor instead.
+func (*TrendPoint) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *TrendPoint) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *TrendPoint) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *TrendPoint) GetMeasures() *ProgressMeasures {
+	if x != nil {
+		return x.Measures
+	}
+	return nil
+}
+
+type CheckpointResult struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Planned *PlannedCheckpoint     `protobuf:"bytes,1,opt,name=planned,proto3" json:"planned,omitempty"`
+	// At the end of the date in UTC, or at to when that is earlier; null while
+	// the date is after to.
+	Actual        *ProgressMeasures `protobuf:"bytes,2,opt,name=actual,proto3" json:"actual,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckpointResult) Reset() {
+	*x = CheckpointResult{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckpointResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckpointResult) ProtoMessage() {}
+
+func (x *CheckpointResult) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckpointResult.ProtoReflect.Descriptor instead.
+func (*CheckpointResult) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *CheckpointResult) GetPlanned() *PlannedCheckpoint {
+	if x != nil {
+		return x.Planned
+	}
+	return nil
+}
+
+func (x *CheckpointResult) GetActual() *ProgressMeasures {
+	if x != nil {
+		return x.Actual
+	}
+	return nil
+}
+
+// Movement explains how the period changed the measures. Each event is listed
+// every time it happened; the summary counts each requirement once.
+type Movement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Start *ProgressMeasures      `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	End   *ProgressMeasures      `protobuf:"bytes,2,opt,name=end,proto3" json:"end,omitempty"`
+	// What entered or left a measure between start and end.
+	Changes []*MeasureChange `protobuf:"bytes,3,rep,name=changes,proto3" json:"changes,omitempty"`
+	// The approved Scope Changes.
+	ScopeChanges []*ScopeMovement `protobuf:"bytes,4,rep,name=scope_changes,json=scopeChanges,proto3" json:"scope_changes,omitempty"`
+	// Reverifications that QA required: not a confirmed failure.
+	WithdrawnEvidence []*CriterionEvent `protobuf:"bytes,5,rep,name=withdrawn_evidence,json=withdrawnEvidence,proto3" json:"withdrawn_evidence,omitempty"`
+	// Confirmed losses of what worked before.
+	Regressions []*CriterionEvent `protobuf:"bytes,6,rep,name=regressions,proto3" json:"regressions,omitempty"`
+	// Confirmed successes that ended a Regression.
+	Recoveries []*CriterionEvent `protobuf:"bytes,7,rep,name=recoveries,proto3" json:"recoveries,omitempty"`
+	// Confirmed failures that are not Regressions.
+	NewFailures []*CriterionEvent `protobuf:"bytes,8,rep,name=new_failures,json=newFailures,proto3" json:"new_failures,omitempty"`
+	// The Regressions still open at to.
+	Problems []*OpenProblem `protobuf:"bytes,9,rep,name=problems,proto3" json:"problems,omitempty"`
+	// As RegressionSummary at to, but restored are only those with a recovery in
+	// the period.
+	Summary       *RegressionSummary `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Movement) Reset() {
+	*x = Movement{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Movement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Movement) ProtoMessage() {}
+
+func (x *Movement) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Movement.ProtoReflect.Descriptor instead.
+func (*Movement) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *Movement) GetStart() *ProgressMeasures {
+	if x != nil {
+		return x.Start
+	}
+	return nil
+}
+
+func (x *Movement) GetEnd() *ProgressMeasures {
+	if x != nil {
+		return x.End
+	}
+	return nil
+}
+
+func (x *Movement) GetChanges() []*MeasureChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *Movement) GetScopeChanges() []*ScopeMovement {
+	if x != nil {
+		return x.ScopeChanges
+	}
+	return nil
+}
+
+func (x *Movement) GetWithdrawnEvidence() []*CriterionEvent {
+	if x != nil {
+		return x.WithdrawnEvidence
+	}
+	return nil
+}
+
+func (x *Movement) GetRegressions() []*CriterionEvent {
+	if x != nil {
+		return x.Regressions
+	}
+	return nil
+}
+
+func (x *Movement) GetRecoveries() []*CriterionEvent {
+	if x != nil {
+		return x.Recoveries
+	}
+	return nil
+}
+
+func (x *Movement) GetNewFailures() []*CriterionEvent {
+	if x != nil {
+		return x.NewFailures
+	}
+	return nil
+}
+
+func (x *Movement) GetProblems() []*OpenProblem {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+func (x *Movement) GetSummary() *RegressionSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+type ScopeMovement struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	At                *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	AgreementRevision int32                  `protobuf:"varint,2,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	Added             []*RequirementRef      `protobuf:"bytes,3,rep,name=added,proto3" json:"added,omitempty"`
+	Removed           []*RequirementRef      `protobuf:"bytes,4,rep,name=removed,proto3" json:"removed,omitempty"`
+	// Title, description, priority or criteria differ.
+	Revised       []*RequirementRef `protobuf:"bytes,5,rep,name=revised,proto3" json:"revised,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScopeMovement) Reset() {
+	*x = ScopeMovement{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScopeMovement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScopeMovement) ProtoMessage() {}
+
+func (x *ScopeMovement) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScopeMovement.ProtoReflect.Descriptor instead.
+func (*ScopeMovement) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ScopeMovement) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *ScopeMovement) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *ScopeMovement) GetAdded() []*RequirementRef {
+	if x != nil {
+		return x.Added
+	}
+	return nil
+}
+
+func (x *ScopeMovement) GetRemoved() []*RequirementRef {
+	if x != nil {
+		return x.Removed
+	}
+	return nil
+}
+
+func (x *ScopeMovement) GetRevised() []*RequirementRef {
+	if x != nil {
+		return x.Revised
+	}
+	return nil
+}
+
+type RequirementRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequirementId string                 `protobuf:"bytes,1,opt,name=requirement_id,json=requirementId,proto3" json:"requirement_id,omitempty"`
+	Reference     string                 `protobuf:"bytes,2,opt,name=reference,proto3" json:"reference,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Priority      string                 `protobuf:"bytes,4,opt,name=priority,proto3" json:"priority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequirementRef) Reset() {
+	*x = RequirementRef{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequirementRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequirementRef) ProtoMessage() {}
+
+func (x *RequirementRef) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequirementRef.ProtoReflect.Descriptor instead.
+func (*RequirementRef) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RequirementRef) GetRequirementId() string {
+	if x != nil {
+		return x.RequirementId
+	}
+	return ""
+}
+
+func (x *RequirementRef) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *RequirementRef) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *RequirementRef) GetPriority() string {
+	if x != nil {
+		return x.Priority
+	}
+	return ""
+}
+
+type CriterionEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	RequirementId string                 `protobuf:"bytes,2,opt,name=requirement_id,json=requirementId,proto3" json:"requirement_id,omitempty"`
+	Reference     string                 `protobuf:"bytes,3,opt,name=reference,proto3" json:"reference,omitempty"`
+	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Priority      string                 `protobuf:"bytes,5,opt,name=priority,proto3" json:"priority,omitempty"`
+	CriterionId   string                 `protobuf:"bytes,6,opt,name=criterion_id,json=criterionId,proto3" json:"criterion_id,omitempty"`
+	CriterionText string                 `protobuf:"bytes,7,opt,name=criterion_text,json=criterionText,proto3" json:"criterion_text,omitempty"`
+	Mandatory     bool                   `protobuf:"varint,8,opt,name=mandatory,proto3" json:"mandatory,omitempty"`
+	// For a failure or recovery: regression, new_expectation or
+	// previously_undetected. Empty for withdrawn evidence.
+	Kind string `protobuf:"bytes,9,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Why evidence was withdrawn; empty otherwise.
+	Reason string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	// What a failure costs the business; empty when not said, and otherwise.
+	BusinessImpact string `protobuf:"bytes,11,opt,name=business_impact,json=businessImpact,proto3" json:"business_impact,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CriterionEvent) Reset() {
+	*x = CriterionEvent{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CriterionEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CriterionEvent) ProtoMessage() {}
+
+func (x *CriterionEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CriterionEvent.ProtoReflect.Descriptor instead.
+func (*CriterionEvent) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *CriterionEvent) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *CriterionEvent) GetRequirementId() string {
+	if x != nil {
+		return x.RequirementId
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetPriority() string {
+	if x != nil {
+		return x.Priority
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetCriterionId() string {
+	if x != nil {
+		return x.CriterionId
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetCriterionText() string {
+	if x != nil {
+		return x.CriterionText
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetMandatory() bool {
+	if x != nil {
+		return x.Mandatory
+	}
+	return false
+}
+
+func (x *CriterionEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *CriterionEvent) GetBusinessImpact() string {
+	if x != nil {
+		return x.BusinessImpact
+	}
+	return ""
+}
+
+type OpenProblem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequirementId string                 `protobuf:"bytes,1,opt,name=requirement_id,json=requirementId,proto3" json:"requirement_id,omitempty"`
+	Reference     string                 `protobuf:"bytes,2,opt,name=reference,proto3" json:"reference,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Priority      string                 `protobuf:"bytes,4,opt,name=priority,proto3" json:"priority,omitempty"`
+	CriterionId   string                 `protobuf:"bytes,5,opt,name=criterion_id,json=criterionId,proto3" json:"criterion_id,omitempty"`
+	CriterionText string                 `protobuf:"bytes,6,opt,name=criterion_text,json=criterionText,proto3" json:"criterion_text,omitempty"`
+	Mandatory     bool                   `protobuf:"varint,7,opt,name=mandatory,proto3" json:"mandatory,omitempty"`
+	// previously_working or recurring_issue.
+	Status         string `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	BusinessImpact string `protobuf:"bytes,9,opt,name=business_impact,json=businessImpact,proto3" json:"business_impact,omitempty"`
+	// When this Regression was confirmed.
+	Since *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=since,proto3" json:"since,omitempty"`
+	// How often the criterion has regressed.
+	Regressions   int32 `protobuf:"varint,11,opt,name=regressions,proto3" json:"regressions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenProblem) Reset() {
+	*x = OpenProblem{}
+	mi := &file_api_project_v1_progress_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenProblem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenProblem) ProtoMessage() {}
+
+func (x *OpenProblem) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_progress_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenProblem.ProtoReflect.Descriptor instead.
+func (*OpenProblem) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_progress_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *OpenProblem) GetRequirementId() string {
+	if x != nil {
+		return x.RequirementId
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetPriority() string {
+	if x != nil {
+		return x.Priority
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetCriterionId() string {
+	if x != nil {
+		return x.CriterionId
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetCriterionText() string {
+	if x != nil {
+		return x.CriterionText
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetMandatory() bool {
+	if x != nil {
+		return x.Mandatory
+	}
+	return false
+}
+
+func (x *OpenProblem) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetBusinessImpact() string {
+	if x != nil {
+		return x.BusinessImpact
+	}
+	return ""
+}
+
+func (x *OpenProblem) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *OpenProblem) GetRegressions() int32 {
+	if x != nil {
+		return x.Regressions
+	}
+	return 0
+}
+
 var File_api_project_v1_progress_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_progress_proto_rawDesc = "" +
@@ -1683,16 +2843,18 @@ const file_api_project_v1_progress_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
 	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12\x17\n" +
-	"\x02at\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18(R\x02at\"c\n" +
+	"\x02at\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18(R\x02at\"|\n" +
 	"\x12GetOverviewRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12.\n" +
 	"\n" +
-	"review_ids\x18\x02 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\xb0\x01\x01R\treviewIds\"\xba\x01\n" +
+	"review_ids\x18\x02 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\xb0\x01\x01R\treviewIds\x12\x17\n" +
+	"\x02at\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18(R\x02at\"\xf9\x01\n" +
 	"\x10ProgressOverview\x128\n" +
 	"\areviews\x18\x01 \x03(\v2\x1e.api.project.v1.OverviewReviewR\areviews\x122\n" +
 	"\x05lines\x18\x02 \x03(\v2\x1c.api.project.v1.DeliveryLineR\x05lines\x128\n" +
-	"\bcombined\x18\x03 \x01(\v2\x1c.api.project.v1.ScopeFiguresR\bcombined\"\xff\x03\n" +
+	"\bcombined\x18\x03 \x01(\v2\x1c.api.project.v1.ScopeFiguresR\bcombined\x12=\n" +
+	"\feffective_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\veffectiveAt\"\xff\x03\n" +
 	"\x0eOverviewReview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -1819,10 +2981,117 @@ const file_api_project_v1_progress_proto_rawDesc = "" +
 	"\x06status\x18\x04 \x01(\tBE\xbaHBr@R\x05readyR\x15ready_with_conditionsR\tnot_readyR\x15insufficient_evidenceR\x06status\x12$\n" +
 	"\asummary\x18\x05 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xd0\x0fR\asummary\x124\n" +
-	"\fnext_actions\x18\x06 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10\x14\"\ar\x05\x10\x01\x18\xf4\x03R\vnextActions2\xea\x04\n" +
+	"\fnext_actions\x18\x06 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10\x14\"\ar\x05\x10\x01\x18\xf4\x03R\vnextActions\"S\n" +
+	"\x18ListDeliveryPlansRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\x7f\n" +
+	"\rDeliveryPlans\x126\n" +
+	"\acurrent\x18\x01 \x01(\v2\x1c.api.project.v1.DeliveryPlanR\acurrent\x126\n" +
+	"\ahistory\x18\x02 \x03(\v2\x1c.api.project.v1.DeliveryPlanR\ahistory\"\x84\x02\n" +
+	"\fDeliveryPlan\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x1f\n" +
+	"\vtarget_date\x18\x02 \x01(\tR\n" +
+	"targetDate\x12C\n" +
+	"\vcheckpoints\x18\x03 \x03(\v2!.api.project.v1.PlannedCheckpointR\vcheckpoints\x127\n" +
+	"\vrecorded_by\x18\x04 \x01(\v2\x16.api.common.v1.UserRefR\n" +
+	"recordedBy\x12;\n" +
+	"\vrecorded_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"recordedAt\"\x9d\x01\n" +
+	"\x11PlannedCheckpoint\x12\x1b\n" +
+	"\x04date\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18\n" +
+	"R\x04date\x12'\n" +
+	"\tdelivered\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x00R\tdelivered\x12%\n" +
+	"\bverified\x18\x03 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x00R\bverified\x12\x1b\n" +
+	"\x03met\x18\x04 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x00R\x03met\"\xf0\x01\n" +
+	"\x19RecordDeliveryPlanRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12!\n" +
+	"\aversion\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\aversion\x12(\n" +
+	"\vtarget_date\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18\n" +
+	"R\n" +
+	"targetDate\x12M\n" +
+	"\vcheckpoints\x18\x05 \x03(\v2!.api.project.v1.PlannedCheckpointB\b\xbaH\x05\x92\x01\x02\x102R\vcheckpoints\"\x80\x01\n" +
+	"\x0fGetTrendRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12\x1b\n" +
+	"\x04from\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18(R\x04from\x12\x17\n" +
+	"\x02to\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18(R\x02to\"\xe0\x02\n" +
+	"\x05Trend\x12\x1b\n" +
+	"\treview_id\x18\x01 \x01(\tR\breviewId\x12.\n" +
+	"\x04from\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x120\n" +
+	"\x04plan\x18\x04 \x01(\v2\x1c.api.project.v1.DeliveryPlanR\x04plan\x122\n" +
+	"\x06points\x18\x05 \x03(\v2\x1a.api.project.v1.TrendPointR\x06points\x12B\n" +
+	"\vcheckpoints\x18\x06 \x03(\v2 .api.project.v1.CheckpointResultR\vcheckpoints\x124\n" +
+	"\bmovement\x18\a \x01(\v2\x18.api.project.v1.MovementR\bmovement\"\xa5\x01\n" +
+	"\n" +
+	"TrendPoint\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12-\n" +
+	"\x12agreement_revision\x18\x02 \x01(\x05R\x11agreementRevision\x12<\n" +
+	"\bmeasures\x18\x03 \x01(\v2 .api.project.v1.ProgressMeasuresR\bmeasures\"\x89\x01\n" +
+	"\x10CheckpointResult\x12;\n" +
+	"\aplanned\x18\x01 \x01(\v2!.api.project.v1.PlannedCheckpointR\aplanned\x128\n" +
+	"\x06actual\x18\x02 \x01(\v2 .api.project.v1.ProgressMeasuresR\x06actual\"\xfd\x04\n" +
+	"\bMovement\x126\n" +
+	"\x05start\x18\x01 \x01(\v2 .api.project.v1.ProgressMeasuresR\x05start\x122\n" +
+	"\x03end\x18\x02 \x01(\v2 .api.project.v1.ProgressMeasuresR\x03end\x127\n" +
+	"\achanges\x18\x03 \x03(\v2\x1d.api.project.v1.MeasureChangeR\achanges\x12B\n" +
+	"\rscope_changes\x18\x04 \x03(\v2\x1d.api.project.v1.ScopeMovementR\fscopeChanges\x12M\n" +
+	"\x12withdrawn_evidence\x18\x05 \x03(\v2\x1e.api.project.v1.CriterionEventR\x11withdrawnEvidence\x12@\n" +
+	"\vregressions\x18\x06 \x03(\v2\x1e.api.project.v1.CriterionEventR\vregressions\x12>\n" +
+	"\n" +
+	"recoveries\x18\a \x03(\v2\x1e.api.project.v1.CriterionEventR\n" +
+	"recoveries\x12A\n" +
+	"\fnew_failures\x18\b \x03(\v2\x1e.api.project.v1.CriterionEventR\vnewFailures\x127\n" +
+	"\bproblems\x18\t \x03(\v2\x1b.api.project.v1.OpenProblemR\bproblems\x12;\n" +
+	"\asummary\x18\n" +
+	" \x01(\v2!.api.project.v1.RegressionSummaryR\asummary\"\x94\x02\n" +
+	"\rScopeMovement\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12-\n" +
+	"\x12agreement_revision\x18\x02 \x01(\x05R\x11agreementRevision\x124\n" +
+	"\x05added\x18\x03 \x03(\v2\x1e.api.project.v1.RequirementRefR\x05added\x128\n" +
+	"\aremoved\x18\x04 \x03(\v2\x1e.api.project.v1.RequirementRefR\aremoved\x128\n" +
+	"\arevised\x18\x05 \x03(\v2\x1e.api.project.v1.RequirementRefR\arevised\"\x87\x01\n" +
+	"\x0eRequirementRef\x12%\n" +
+	"\x0erequirement_id\x18\x01 \x01(\tR\rrequirementId\x12\x1c\n" +
+	"\treference\x18\x02 \x01(\tR\treference\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
+	"\bpriority\x18\x04 \x01(\tR\bpriority\"\xf0\x02\n" +
+	"\x0eCriterionEvent\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12%\n" +
+	"\x0erequirement_id\x18\x02 \x01(\tR\rrequirementId\x12\x1c\n" +
+	"\treference\x18\x03 \x01(\tR\treference\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x1a\n" +
+	"\bpriority\x18\x05 \x01(\tR\bpriority\x12!\n" +
+	"\fcriterion_id\x18\x06 \x01(\tR\vcriterionId\x12%\n" +
+	"\x0ecriterion_text\x18\a \x01(\tR\rcriterionText\x12\x1c\n" +
+	"\tmandatory\x18\b \x01(\bR\tmandatory\x12\x12\n" +
+	"\x04kind\x18\t \x01(\tR\x04kind\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12'\n" +
+	"\x0fbusiness_impact\x18\v \x01(\tR\x0ebusinessImpact\"\x81\x03\n" +
+	"\vOpenProblem\x12%\n" +
+	"\x0erequirement_id\x18\x01 \x01(\tR\rrequirementId\x12\x1c\n" +
+	"\treference\x18\x02 \x01(\tR\treference\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
+	"\bpriority\x18\x04 \x01(\tR\bpriority\x12!\n" +
+	"\fcriterion_id\x18\x05 \x01(\tR\vcriterionId\x12%\n" +
+	"\x0ecriterion_text\x18\x06 \x01(\tR\rcriterionText\x12\x1c\n" +
+	"\tmandatory\x18\a \x01(\bR\tmandatory\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x12'\n" +
+	"\x0fbusiness_impact\x18\t \x01(\tR\x0ebusinessImpact\x120\n" +
+	"\x05since\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12 \n" +
+	"\vregressions\x18\v \x01(\x05R\vregressions2\x93\t\n" +
 	"\x0fProgressService\x12\xad\x01\n" +
 	"\vGetProgress\x12\".api.project.v1.GetProgressRequest\x1a\x18.api.project.v1.Progress\"`\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02@\x12>/api/v1/projects/{project_id}/acceptance-reviews/{id}/progress\x12\xa8\x01\n" +
-	"\vGetOverview\x12\".api.project.v1.GetOverviewRequest\x1a .api.project.v1.ProgressOverview\"S\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x023\x121/api/v1/projects/{project_id}/acceptance-overview\x12\xfb\x01\n" +
+	"\vGetOverview\x12\".api.project.v1.GetOverviewRequest\x1a .api.project.v1.ProgressOverview\"S\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x023\x121/api/v1/projects/{project_id}/acceptance-overview\x12\xba\x01\n" +
+	"\x11ListDeliveryPlans\x12(.api.project.v1.ListDeliveryPlansRequest\x1a\x1d.api.project.v1.DeliveryPlans\"\\\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02<\x12:/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan\x12\xc5\x01\n" +
+	"\x12RecordDeliveryPlan\x12).api.project.v1.RecordDeliveryPlanRequest\x1a\x1c.api.project.v1.DeliveryPlan\"f\xca\xf3\x18\x18\x1a\x16user_acceptance:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02?:\x01*\":/api/v1/projects/{project_id}/acceptance-reviews/{id}/plan\x12\xa1\x01\n" +
+	"\bGetTrend\x12\x1f.api.project.v1.GetTrendRequest\x1a\x15.api.project.v1.Trend\"]\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02=\x12;/api/v1/projects/{project_id}/acceptance-reviews/{id}/trend\x12\xfb\x01\n" +
 	"\x1dRecordReadinessRecommendation\x124.api.project.v1.RecordReadinessRecommendationRequest\x1a'.api.project.v1.ReadinessRecommendation\"{\xca\xf3\x18\x18\x1a\x16user_acceptance:update\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02T:\x01*\"O/api/v1/projects/{project_id}/acceptance-reviews/{id}/readiness-recommendationsB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
@@ -1837,7 +3106,7 @@ func file_api_project_v1_progress_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_progress_proto_rawDescData
 }
 
-var file_api_project_v1_progress_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_api_project_v1_progress_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_api_project_v1_progress_proto_goTypes = []any{
 	(*GetProgressRequest)(nil),                   // 0: api.project.v1.GetProgressRequest
 	(*GetOverviewRequest)(nil),                   // 1: api.project.v1.GetOverviewRequest
@@ -1860,58 +3129,111 @@ var file_api_project_v1_progress_proto_goTypes = []any{
 	(*MeasurementCause)(nil),                     // 18: api.project.v1.MeasurementCause
 	(*MeasureChange)(nil),                        // 19: api.project.v1.MeasureChange
 	(*RecordReadinessRecommendationRequest)(nil), // 20: api.project.v1.RecordReadinessRecommendationRequest
-	(*timestamppb.Timestamp)(nil),                // 21: google.protobuf.Timestamp
-	(*FailureHistory)(nil),                       // 22: api.project.v1.FailureHistory
-	(*wrapperspb.DoubleValue)(nil),               // 23: google.protobuf.DoubleValue
-	(*v1.UserRef)(nil),                           // 24: api.common.v1.UserRef
+	(*ListDeliveryPlansRequest)(nil),             // 21: api.project.v1.ListDeliveryPlansRequest
+	(*DeliveryPlans)(nil),                        // 22: api.project.v1.DeliveryPlans
+	(*DeliveryPlan)(nil),                         // 23: api.project.v1.DeliveryPlan
+	(*PlannedCheckpoint)(nil),                    // 24: api.project.v1.PlannedCheckpoint
+	(*RecordDeliveryPlanRequest)(nil),            // 25: api.project.v1.RecordDeliveryPlanRequest
+	(*GetTrendRequest)(nil),                      // 26: api.project.v1.GetTrendRequest
+	(*Trend)(nil),                                // 27: api.project.v1.Trend
+	(*TrendPoint)(nil),                           // 28: api.project.v1.TrendPoint
+	(*CheckpointResult)(nil),                     // 29: api.project.v1.CheckpointResult
+	(*Movement)(nil),                             // 30: api.project.v1.Movement
+	(*ScopeMovement)(nil),                        // 31: api.project.v1.ScopeMovement
+	(*RequirementRef)(nil),                       // 32: api.project.v1.RequirementRef
+	(*CriterionEvent)(nil),                       // 33: api.project.v1.CriterionEvent
+	(*OpenProblem)(nil),                          // 34: api.project.v1.OpenProblem
+	(*timestamppb.Timestamp)(nil),                // 35: google.protobuf.Timestamp
+	(*FailureHistory)(nil),                       // 36: api.project.v1.FailureHistory
+	(*wrapperspb.DoubleValue)(nil),               // 37: google.protobuf.DoubleValue
+	(*v1.UserRef)(nil),                           // 38: api.common.v1.UserRef
 }
 var file_api_project_v1_progress_proto_depIdxs = []int32{
 	3,  // 0: api.project.v1.ProgressOverview.reviews:type_name -> api.project.v1.OverviewReview
 	4,  // 1: api.project.v1.ProgressOverview.lines:type_name -> api.project.v1.DeliveryLine
 	5,  // 2: api.project.v1.ProgressOverview.combined:type_name -> api.project.v1.ScopeFigures
-	10, // 3: api.project.v1.OverviewReview.measures:type_name -> api.project.v1.ProgressMeasures
-	14, // 4: api.project.v1.OverviewReview.readiness:type_name -> api.project.v1.Readiness
-	16, // 5: api.project.v1.OverviewReview.recommendation:type_name -> api.project.v1.ReadinessRecommendation
-	5,  // 6: api.project.v1.DeliveryLine.figures:type_name -> api.project.v1.ScopeFigures
-	10, // 7: api.project.v1.ScopeFigures.measures:type_name -> api.project.v1.ProgressMeasures
-	12, // 8: api.project.v1.ScopeFigures.areas:type_name -> api.project.v1.AreaProgress
-	13, // 9: api.project.v1.ScopeFigures.priorities:type_name -> api.project.v1.PriorityProgress
-	6,  // 10: api.project.v1.ScopeFigures.requirements:type_name -> api.project.v1.OverviewRequirement
-	7,  // 11: api.project.v1.ScopeFigures.conflicts:type_name -> api.project.v1.DeliveryConflict
-	21, // 12: api.project.v1.Progress.effective_at:type_name -> google.protobuf.Timestamp
-	10, // 13: api.project.v1.Progress.overall:type_name -> api.project.v1.ProgressMeasures
-	12, // 14: api.project.v1.Progress.areas:type_name -> api.project.v1.AreaProgress
-	13, // 15: api.project.v1.Progress.priorities:type_name -> api.project.v1.PriorityProgress
-	14, // 16: api.project.v1.Progress.readiness:type_name -> api.project.v1.Readiness
-	16, // 17: api.project.v1.Progress.recommendation:type_name -> api.project.v1.ReadinessRecommendation
-	16, // 18: api.project.v1.Progress.recommendations:type_name -> api.project.v1.ReadinessRecommendation
-	17, // 19: api.project.v1.Progress.history:type_name -> api.project.v1.Measurement
-	22, // 20: api.project.v1.Progress.failures:type_name -> api.project.v1.FailureHistory
-	9,  // 21: api.project.v1.Progress.regressions:type_name -> api.project.v1.RegressionSummary
-	11, // 22: api.project.v1.ProgressMeasures.delivered:type_name -> api.project.v1.ProgressMeasure
-	11, // 23: api.project.v1.ProgressMeasures.verified:type_name -> api.project.v1.ProgressMeasure
-	11, // 24: api.project.v1.ProgressMeasures.met:type_name -> api.project.v1.ProgressMeasure
-	23, // 25: api.project.v1.ProgressMeasure.percent:type_name -> google.protobuf.DoubleValue
-	10, // 26: api.project.v1.AreaProgress.measures:type_name -> api.project.v1.ProgressMeasures
-	10, // 27: api.project.v1.PriorityProgress.measures:type_name -> api.project.v1.ProgressMeasures
-	15, // 28: api.project.v1.Readiness.reasons:type_name -> api.project.v1.ReadinessReason
-	24, // 29: api.project.v1.ReadinessRecommendation.recorded_by:type_name -> api.common.v1.UserRef
-	21, // 30: api.project.v1.ReadinessRecommendation.recorded_at:type_name -> google.protobuf.Timestamp
-	21, // 31: api.project.v1.Measurement.at:type_name -> google.protobuf.Timestamp
-	10, // 32: api.project.v1.Measurement.measures:type_name -> api.project.v1.ProgressMeasures
-	18, // 33: api.project.v1.Measurement.causes:type_name -> api.project.v1.MeasurementCause
-	19, // 34: api.project.v1.Measurement.changes:type_name -> api.project.v1.MeasureChange
-	0,  // 35: api.project.v1.ProgressService.GetProgress:input_type -> api.project.v1.GetProgressRequest
-	1,  // 36: api.project.v1.ProgressService.GetOverview:input_type -> api.project.v1.GetOverviewRequest
-	20, // 37: api.project.v1.ProgressService.RecordReadinessRecommendation:input_type -> api.project.v1.RecordReadinessRecommendationRequest
-	8,  // 38: api.project.v1.ProgressService.GetProgress:output_type -> api.project.v1.Progress
-	2,  // 39: api.project.v1.ProgressService.GetOverview:output_type -> api.project.v1.ProgressOverview
-	16, // 40: api.project.v1.ProgressService.RecordReadinessRecommendation:output_type -> api.project.v1.ReadinessRecommendation
-	38, // [38:41] is the sub-list for method output_type
-	35, // [35:38] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	35, // 3: api.project.v1.ProgressOverview.effective_at:type_name -> google.protobuf.Timestamp
+	10, // 4: api.project.v1.OverviewReview.measures:type_name -> api.project.v1.ProgressMeasures
+	14, // 5: api.project.v1.OverviewReview.readiness:type_name -> api.project.v1.Readiness
+	16, // 6: api.project.v1.OverviewReview.recommendation:type_name -> api.project.v1.ReadinessRecommendation
+	5,  // 7: api.project.v1.DeliveryLine.figures:type_name -> api.project.v1.ScopeFigures
+	10, // 8: api.project.v1.ScopeFigures.measures:type_name -> api.project.v1.ProgressMeasures
+	12, // 9: api.project.v1.ScopeFigures.areas:type_name -> api.project.v1.AreaProgress
+	13, // 10: api.project.v1.ScopeFigures.priorities:type_name -> api.project.v1.PriorityProgress
+	6,  // 11: api.project.v1.ScopeFigures.requirements:type_name -> api.project.v1.OverviewRequirement
+	7,  // 12: api.project.v1.ScopeFigures.conflicts:type_name -> api.project.v1.DeliveryConflict
+	35, // 13: api.project.v1.Progress.effective_at:type_name -> google.protobuf.Timestamp
+	10, // 14: api.project.v1.Progress.overall:type_name -> api.project.v1.ProgressMeasures
+	12, // 15: api.project.v1.Progress.areas:type_name -> api.project.v1.AreaProgress
+	13, // 16: api.project.v1.Progress.priorities:type_name -> api.project.v1.PriorityProgress
+	14, // 17: api.project.v1.Progress.readiness:type_name -> api.project.v1.Readiness
+	16, // 18: api.project.v1.Progress.recommendation:type_name -> api.project.v1.ReadinessRecommendation
+	16, // 19: api.project.v1.Progress.recommendations:type_name -> api.project.v1.ReadinessRecommendation
+	17, // 20: api.project.v1.Progress.history:type_name -> api.project.v1.Measurement
+	36, // 21: api.project.v1.Progress.failures:type_name -> api.project.v1.FailureHistory
+	9,  // 22: api.project.v1.Progress.regressions:type_name -> api.project.v1.RegressionSummary
+	11, // 23: api.project.v1.ProgressMeasures.delivered:type_name -> api.project.v1.ProgressMeasure
+	11, // 24: api.project.v1.ProgressMeasures.verified:type_name -> api.project.v1.ProgressMeasure
+	11, // 25: api.project.v1.ProgressMeasures.met:type_name -> api.project.v1.ProgressMeasure
+	37, // 26: api.project.v1.ProgressMeasure.percent:type_name -> google.protobuf.DoubleValue
+	10, // 27: api.project.v1.AreaProgress.measures:type_name -> api.project.v1.ProgressMeasures
+	10, // 28: api.project.v1.PriorityProgress.measures:type_name -> api.project.v1.ProgressMeasures
+	15, // 29: api.project.v1.Readiness.reasons:type_name -> api.project.v1.ReadinessReason
+	38, // 30: api.project.v1.ReadinessRecommendation.recorded_by:type_name -> api.common.v1.UserRef
+	35, // 31: api.project.v1.ReadinessRecommendation.recorded_at:type_name -> google.protobuf.Timestamp
+	35, // 32: api.project.v1.Measurement.at:type_name -> google.protobuf.Timestamp
+	10, // 33: api.project.v1.Measurement.measures:type_name -> api.project.v1.ProgressMeasures
+	18, // 34: api.project.v1.Measurement.causes:type_name -> api.project.v1.MeasurementCause
+	19, // 35: api.project.v1.Measurement.changes:type_name -> api.project.v1.MeasureChange
+	23, // 36: api.project.v1.DeliveryPlans.current:type_name -> api.project.v1.DeliveryPlan
+	23, // 37: api.project.v1.DeliveryPlans.history:type_name -> api.project.v1.DeliveryPlan
+	24, // 38: api.project.v1.DeliveryPlan.checkpoints:type_name -> api.project.v1.PlannedCheckpoint
+	38, // 39: api.project.v1.DeliveryPlan.recorded_by:type_name -> api.common.v1.UserRef
+	35, // 40: api.project.v1.DeliveryPlan.recorded_at:type_name -> google.protobuf.Timestamp
+	24, // 41: api.project.v1.RecordDeliveryPlanRequest.checkpoints:type_name -> api.project.v1.PlannedCheckpoint
+	35, // 42: api.project.v1.Trend.from:type_name -> google.protobuf.Timestamp
+	35, // 43: api.project.v1.Trend.to:type_name -> google.protobuf.Timestamp
+	23, // 44: api.project.v1.Trend.plan:type_name -> api.project.v1.DeliveryPlan
+	28, // 45: api.project.v1.Trend.points:type_name -> api.project.v1.TrendPoint
+	29, // 46: api.project.v1.Trend.checkpoints:type_name -> api.project.v1.CheckpointResult
+	30, // 47: api.project.v1.Trend.movement:type_name -> api.project.v1.Movement
+	35, // 48: api.project.v1.TrendPoint.at:type_name -> google.protobuf.Timestamp
+	10, // 49: api.project.v1.TrendPoint.measures:type_name -> api.project.v1.ProgressMeasures
+	24, // 50: api.project.v1.CheckpointResult.planned:type_name -> api.project.v1.PlannedCheckpoint
+	10, // 51: api.project.v1.CheckpointResult.actual:type_name -> api.project.v1.ProgressMeasures
+	10, // 52: api.project.v1.Movement.start:type_name -> api.project.v1.ProgressMeasures
+	10, // 53: api.project.v1.Movement.end:type_name -> api.project.v1.ProgressMeasures
+	19, // 54: api.project.v1.Movement.changes:type_name -> api.project.v1.MeasureChange
+	31, // 55: api.project.v1.Movement.scope_changes:type_name -> api.project.v1.ScopeMovement
+	33, // 56: api.project.v1.Movement.withdrawn_evidence:type_name -> api.project.v1.CriterionEvent
+	33, // 57: api.project.v1.Movement.regressions:type_name -> api.project.v1.CriterionEvent
+	33, // 58: api.project.v1.Movement.recoveries:type_name -> api.project.v1.CriterionEvent
+	33, // 59: api.project.v1.Movement.new_failures:type_name -> api.project.v1.CriterionEvent
+	34, // 60: api.project.v1.Movement.problems:type_name -> api.project.v1.OpenProblem
+	9,  // 61: api.project.v1.Movement.summary:type_name -> api.project.v1.RegressionSummary
+	35, // 62: api.project.v1.ScopeMovement.at:type_name -> google.protobuf.Timestamp
+	32, // 63: api.project.v1.ScopeMovement.added:type_name -> api.project.v1.RequirementRef
+	32, // 64: api.project.v1.ScopeMovement.removed:type_name -> api.project.v1.RequirementRef
+	32, // 65: api.project.v1.ScopeMovement.revised:type_name -> api.project.v1.RequirementRef
+	35, // 66: api.project.v1.CriterionEvent.at:type_name -> google.protobuf.Timestamp
+	35, // 67: api.project.v1.OpenProblem.since:type_name -> google.protobuf.Timestamp
+	0,  // 68: api.project.v1.ProgressService.GetProgress:input_type -> api.project.v1.GetProgressRequest
+	1,  // 69: api.project.v1.ProgressService.GetOverview:input_type -> api.project.v1.GetOverviewRequest
+	21, // 70: api.project.v1.ProgressService.ListDeliveryPlans:input_type -> api.project.v1.ListDeliveryPlansRequest
+	25, // 71: api.project.v1.ProgressService.RecordDeliveryPlan:input_type -> api.project.v1.RecordDeliveryPlanRequest
+	26, // 72: api.project.v1.ProgressService.GetTrend:input_type -> api.project.v1.GetTrendRequest
+	20, // 73: api.project.v1.ProgressService.RecordReadinessRecommendation:input_type -> api.project.v1.RecordReadinessRecommendationRequest
+	8,  // 74: api.project.v1.ProgressService.GetProgress:output_type -> api.project.v1.Progress
+	2,  // 75: api.project.v1.ProgressService.GetOverview:output_type -> api.project.v1.ProgressOverview
+	22, // 76: api.project.v1.ProgressService.ListDeliveryPlans:output_type -> api.project.v1.DeliveryPlans
+	23, // 77: api.project.v1.ProgressService.RecordDeliveryPlan:output_type -> api.project.v1.DeliveryPlan
+	27, // 78: api.project.v1.ProgressService.GetTrend:output_type -> api.project.v1.Trend
+	16, // 79: api.project.v1.ProgressService.RecordReadinessRecommendation:output_type -> api.project.v1.ReadinessRecommendation
+	74, // [74:80] is the sub-list for method output_type
+	68, // [68:74] is the sub-list for method input_type
+	68, // [68:68] is the sub-list for extension type_name
+	68, // [68:68] is the sub-list for extension extendee
+	0,  // [0:68] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_progress_proto_init() }
@@ -1926,7 +3248,7 @@ func file_api_project_v1_progress_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_progress_proto_rawDesc), len(file_api_project_v1_progress_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
