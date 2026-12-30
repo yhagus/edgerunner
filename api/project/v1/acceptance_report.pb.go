@@ -484,7 +484,8 @@ type ReportPublication struct {
 	Ready                 bool     `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
 	PendingTranslationIds []string `protobuf:"bytes,2,rep,name=pending_translation_ids,json=pendingTranslationIds,proto3" json:"pending_translation_ids,omitempty"`
 	// Texts shown as originally written. They do not block publication: they may
-	// already be in the language of the report.
+	// already be in the language of the report. 0 in English, the language the
+	// records are kept in.
 	Untranslated  int32 `protobuf:"varint,3,opt,name=untranslated,proto3" json:"untranslated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

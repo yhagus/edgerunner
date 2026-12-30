@@ -158,7 +158,7 @@ func ReportRecipient(r biz.AcceptanceReport) (biz.RecipientView, error) {
 	content := &v1.ReportEditionContent{Type: view.Type, Template: view.Template, Language: view.Language,
 		Title: view.LocalizedTitle, Commentary: view.LocalizedCommentary, Content: view.Content,
 		OmittedSections: view.OmittedSections}
-	out := biz.RecipientView{Texts: map[string]string{},
+	out := biz.RecipientView{Title: view.LocalizedTitle, Texts: map[string]string{},
 		PendingTranslationIDs: slices.Clone(view.Publication.PendingTranslationIds)}
 	for _, e := range view.Content.Evidence {
 		out.EvidenceIDs = append(out.EvidenceIDs, e.Id)

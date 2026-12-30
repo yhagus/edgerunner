@@ -183,7 +183,8 @@ message ReportPublication {
   bool ready = 1;
   repeated string pending_translation_ids = 2;
   // Texts shown as originally written. They do not block publication: they may
-  // already be in the language of the report.
+  // already be in the language of the report. 0 in English, the language the
+  // records are kept in.
   int32 untranslated = 3;
 }
 

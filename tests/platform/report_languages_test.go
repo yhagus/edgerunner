@@ -85,7 +85,7 @@ func TestReportLanguageLocalizesTextsWithoutChangingTheRecord(t *testing.T) {
 	}
 
 	after := get(detailed + "&language=en")
-	if after.Language != "en" || after.LocalizedTitle != draft.Title || after.translation(t, draft.Title).Text != "" ||
+	if after.Language != "en" || after.LocalizedTitle != "Checkout — Progress Report" || after.translation(t, draft.Title).Text != "" ||
 		after.Content.Overall.figures() != before.Content.Overall.figures() ||
 		after.Content.Requirements[0].Reference != source.Reference || after.Content.Requirements[0].Outcome != source.Outcome {
 		t.Errorf("after = %+v %+v", after, after.Content)
@@ -103,7 +103,7 @@ func TestReportLanguageLocalizesTextsWithoutChangingTheRecord(t *testing.T) {
 		}
 	}
 	switched := patch(map[string]any{"version": 2, "language": "en"})
-	if switched.Language != "en" || switched.LocalizedTitle != draft.Title {
+	if switched.Language != "en" || switched.LocalizedTitle != "Checkout — Progress Report" {
 		t.Errorf("switched = %+v", switched)
 	}
 }
@@ -184,5 +184,23 @@ func TestMachineTranslationsNeedAReviewOfTheirCurrentText(t *testing.T) {
 		"edits": []map[string]any{{"id": first.ID, "text": "Teks baru"}}}}).Want(t, 200, nil)
 	if got := get(); got.Publication.Ready || !got.translation(t, first.Source).ReviewRequired {
 		t.Errorf("changed = %+v", got)
+	}
+}
+
+func TestDefaultTitleFollowsTheViewedLanguage(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	owner := srv.SignIn(t, biz.RoleQAEngineer)
+	c := newCheckout(t, srv, owner, "default-title", true)
+	var draft translatedReport
+	prepare(t, c, map[string]any{"type": "progress", "language": "id"}).Want(t, 201, &draft)
+
+	var english translatedReport
+	srv.Do(t, "GET", reportPath(c.p, draft.ID)+"?language=en", owner.AccessToken, nil).Want(t, 200, &english)
+	if english.LocalizedTitle != "Checkout — Progress Report" || english.Publication.Untranslated != 0 {
+		t.Errorf("english = %q, %d untranslated", english.LocalizedTitle, english.Publication.Untranslated)
+	}
+	if draft.LocalizedTitle != "Checkout — Laporan Kemajuan" {
+		t.Errorf("indonesian = %q", draft.LocalizedTitle)
 	}
 }

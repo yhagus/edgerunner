@@ -288,7 +288,6 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 	if r.Language == "" {
 		r.Language = ReportEnglish
 	}
-	kind := reportKinds[r.Language][r.Type]
 	if r.Template == "" {
 		r.Template = ExecutiveSummary
 		if r.Type == AcceptanceAccount {
@@ -296,7 +295,7 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 		}
 	}
 	if r.Title == "" {
-		r.Title = review.Name + " — " + kind
+		r.Title = DefaultReportTitle(review.Name, r.Type, r.Language)
 	}
 	for _, e := range evidence {
 		r.CandidateIDs = append(r.CandidateIDs, e.ID)
@@ -308,6 +307,22 @@ func (uc ReportUsecase) Prepare(ctx context.Context, in PrepareReport) (_ Accept
 		return AcceptanceReport{}, err
 	}
 	return r, nil
+}
+
+// DefaultReportTitle is the title of a draft that was given none.
+func DefaultReportTitle(reviewName string, kind ReportType, language ReportLanguage) string {
+	return reviewName + " — " + reportKinds[language][kind]
+}
+
+// IsDefaultReportTitle reports whether title is the DefaultReportTitle in any
+// language, so that it can be shown in the language viewed.
+func IsDefaultReportTitle(title, reviewName string, kind ReportType) bool {
+	for language := range reportKinds {
+		if title == DefaultReportTitle(reviewName, kind, language) {
+			return true
+		}
+	}
+	return false
 }
 
 // reportKinds name the report types in the default title.
@@ -449,6 +464,12 @@ func (uc ReportUsecase) related(ctx context.Context, review AcceptanceReview) (r
 	if err != nil {
 		return relatedReviews{}, err
 	}
+	return relatedTo(summaries, review), nil
+}
+
+// relatedTo picks out of the summaries of a Project those that come after
+// review.
+func relatedTo(summaries []AcceptanceReviewSummary, review AcceptanceReview) relatedReviews {
 	followUps := map[string]bool{review.ID: true}
 	for found := true; found; {
 		found = false
@@ -471,7 +492,7 @@ func (uc ReportUsecase) related(ctx context.Context, review AcceptanceReview) (r
 			related.later = append(related.later, s)
 		}
 	}
-	return related, nil
+	return related
 }
 
 // supersessions marks the decisions and commitments of c that a decision on one

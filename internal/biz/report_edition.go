@@ -29,6 +29,8 @@ type RecipientView struct {
 	// Content is what an edition keeps, and Canonical the same as bytes that
 	// are equal for equal content.
 	Content, Canonical []byte
+	// Title is that of Content.
+	Title string
 	// Texts are what people wrote, by where they are, as they would be shown.
 	Texts map[string]string
 	// EvidenceIDs are the Verification Attempts shown.
@@ -216,7 +218,7 @@ func (uc ReportUsecase) Issue(ctx context.Context, in IssueReport) (_ ReportEdit
 	}
 	r := p.Report
 	e := ReportEdition{ID: id.String(), ProjectID: r.ProjectID, ReviewID: r.ReviewID, ReportID: r.ID, Type: r.Type,
-		Title: r.Title, Language: r.Language, Template: r.Template, Reason: reason, Content: p.View.Content,
+		Title: p.View.Title, Language: r.Language, Template: r.Template, Reason: reason, Content: p.View.Content,
 		Media: []EditionMedia{}, Digest: p.Digest, IssuedBy: in.By, IssuedAt: databaseNow()}
 	defer func() {
 		if err != nil {
