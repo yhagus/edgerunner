@@ -78,6 +78,10 @@
       "description": "BrowserAuthStateService manages the Browser Auth States of a Target\nEnvironment: browser sessions with their cookies and storage, with which Test\nRuns start signed in. What is in one goes to the tests alone. No response,\nevent or log contains any of it."
     },
     {
+      "name": "ChangeImpactService",
+      "description": "ChangeImpactService shows which expectations repository changes may affect\nand runs checks again under rules that QA authorized.\n\nThe agent reads the commits behind earlier evidence with the tool\nget_change_baselines, compares them with git_diff and records with\nrecord_change_impact what may be affected. A suggestion is seen by the user\nwho sent the prompt only. It changes no result: QA selects checks with\nSetAcceptanceFocus, asks for fresh evidence with RequireReverification and\nconfirms Regressions and corrections through VerificationService.\n\nA check rule authorizes running the Test Specs that cover its criteria. Only\nits creator uses it, and owns the Test Runs that it starts. The permissions\nare checked before each start. A run records no result.\n\nAll texts come from users or the agent. They are plain text: escape them."
+    },
+    {
       "name": "EnvironmentSecretService",
       "description": "EnvironmentSecretService manages the Environment Secrets of a Target\nEnvironment. Values are write-only: no response contains one."
     },
@@ -3322,6 +3326,131 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/automatic-checks": {
+      "post": {
+        "summary": "RunAutomaticChecks starts Test Runs for the criteria that the caller's\nrules authorize now, and says why the others are left out.",
+        "operationId": "ChangeImpactService_RunAutomaticChecks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomaticCheckResult"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChangeImpactServiceRunAutomaticChecksBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChangeImpactService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/change-impact": {
+      "get": {
+        "summary": "GetChangeImpact returns the caller's suggestions for a confirmed review,\nEssential requirements first, and the risks outside the agreement.",
+        "operationId": "ChangeImpactService_GetChangeImpact",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeImpactReport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChangeImpactService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/change-impact/{id}": {
+      "delete": {
+        "summary": "DismissChangeImpact removes a suggestion of the caller.",
+        "operationId": "ChangeImpactService_DismissChangeImpact",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DismissChangeImpactResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChangeImpactService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/check-plan": {
       "get": {
         "summary": "GetCheckPlan returns the criteria of a confirmed review that are left to\nverify or recheck, with the checks that cover them and the delivery under\nevaluation.",
@@ -3370,6 +3499,137 @@
         ],
         "tags": [
           "AcceptanceAssistanceService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/check-rules": {
+      "get": {
+        "summary": "ListCheckRules returns the rules of a review, oldest first, with what they\nstarted.",
+        "operationId": "ChangeImpactService_ListCheckRules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CheckRuleList"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ChangeImpactService"
+        ]
+      },
+      "post": {
+        "summary": "CreateCheckRule authorizes the caller's automatic checks of criteria in a\nTarget Environment. The caller must be able to launch Test Runs.",
+        "operationId": "ChangeImpactService_CreateCheckRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CheckRule"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChangeImpactServiceCreateCheckRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChangeImpactService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{reviewId}/check-rules/{id}/revoke": {
+      "post": {
+        "summary": "RevokeCheckRule ends a rule of any user. It stays on record.",
+        "operationId": "ChangeImpactService_RevokeCheckRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CheckRule"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChangeImpactServiceRevokeCheckRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "ChangeImpactService"
         ]
       }
     },
@@ -9392,6 +9652,38 @@
         }
       }
     },
+    "ChangeImpactServiceCreateCheckRuleBody": {
+      "type": "object",
+      "properties": {
+        "environmentId": {
+          "type": "string"
+        },
+        "criterionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ChangeImpactServiceRevokeCheckRuleBody": {
+      "type": "object"
+    },
+    "ChangeImpactServiceRunAutomaticChecksBody": {
+      "type": "object",
+      "properties": {
+        "criterionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Send the same one to retry without starting a second run."
+        }
+      }
+    },
     "ChatThreadServiceCancelChatTurnBody": {
       "type": "object",
       "properties": {
@@ -11318,6 +11610,46 @@
         }
       }
     },
+    "v1AutomaticCheck": {
+      "type": "object",
+      "properties": {
+        "testRunId": {
+          "type": "string"
+        },
+        "ruleId": {
+          "type": "string"
+        },
+        "criterionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1AutomaticCheckResult": {
+      "type": "object",
+      "properties": {
+        "started": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomaticCheck"
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ExcludedCheck"
+          }
+        }
+      }
+    },
     "v1BranchMappingView": {
       "type": "object",
       "properties": {
@@ -11565,6 +11897,90 @@
         }
       },
       "description": "CatalogServerView is an MCP Catalog entry with the user's choice."
+    },
+    "v1ChangeImpact": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "\"essential\", \"important\" or \"desirable\"."
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "criterionText": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "description": "The current state of the criterion."
+        },
+        "outdated": {
+          "type": "boolean",
+          "description": "The criterion was reworded or removed since the suggestion."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RepositoryChange"
+          }
+        },
+        "prior": {
+          "$ref": "#/definitions/v1PriorConfirmation",
+          "description": "Null when the criterion was never confirmed."
+        },
+        "testSpecs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Test Specs of the confirmed coverage that exist."
+        },
+        "authorized": {
+          "type": "boolean",
+          "description": "An active rule of the caller authorizes this wording."
+        },
+        "proposedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1ChangeImpactReport": {
+      "type": "object",
+      "properties": {
+        "impacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ChangeImpact"
+          }
+        },
+        "outOfScope": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OutOfScopeRisk"
+          },
+          "description": "Dismiss one with DismissAcceptanceProposal."
+        }
+      }
     },
     "v1ChangePasswordRequest": {
       "type": "object",
@@ -11999,6 +12415,62 @@
       "properties": {
         "status": {
           "type": "string"
+        }
+      }
+    },
+    "v1CheckRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string",
+          "description": "Empty after the Target Environment was deleted."
+        },
+        "environmentName": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RuleCriterion"
+          }
+        },
+        "createdById": {
+          "type": "string"
+        },
+        "createdByName": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Null while the rule is active."
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomaticCheck"
+          }
+        }
+      }
+    },
+    "v1CheckRuleList": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CheckRule"
+          }
         }
       }
     },
@@ -12655,6 +13127,9 @@
     "v1DismissAcceptanceProposalResponse": {
       "type": "object"
     },
+    "v1DismissChangeImpactResponse": {
+      "type": "object"
+    },
     "v1DueTimeResult": {
       "type": "object",
       "properties": {
@@ -12733,6 +13208,33 @@
         }
       },
       "description": "EvidenceReference is something in the Project that supports a result. What it\nwas when it was cited stays, also after it expired or was deleted."
+    },
+    "v1EvidenceRun": {
+      "type": "object",
+      "properties": {
+        "testRunId": {
+          "type": "string"
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RecordedCommit"
+          }
+        }
+      }
+    },
+    "v1ExcludedCheck": {
+      "type": "object",
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "description": "NOT_AUTHORIZED, REVOKED, REWORDED, FORBIDDEN, NOT_COVERED (no confirmed\nTest Spec) or UNAVAILABLE (the run cannot be set up as the rule says)."
+        }
+      }
     },
     "v1ExportQaFindingResponse": {
       "type": "object",
@@ -14235,6 +14737,20 @@
         }
       }
     },
+    "v1OutOfScopeRisk": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
     "v1OverallDecision": {
       "type": "object",
       "properties": {
@@ -14499,6 +15015,33 @@
         }
       },
       "description": "PriorAcceptance is what was decided on a completed review."
+    },
+    "v1PriorConfirmation": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string"
+        },
+        "reviewName": {
+          "type": "string",
+          "description": "Empty for one of this review."
+        },
+        "result": {
+          "type": "string",
+          "description": "\"met\", \"failed\" or \"blocked\"."
+        },
+        "observedOn": {
+          "type": "string",
+          "description": "YYYY-MM-DD."
+        },
+        "testRuns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1EvidenceRun"
+          }
+        }
+      }
     },
     "v1PriorEvidence": {
       "type": "object",
@@ -15191,6 +15734,21 @@
         }
       }
     },
+    "v1RecordedCommit": {
+      "type": "object",
+      "properties": {
+        "repositoryName": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        }
+      },
+      "description": "RecordedCommit is what a Branch Mapping or override named at the last sync\nbefore the run. It does not prove what was deployed."
+    },
     "v1RecoverProjectResponse": {
       "type": "object"
     },
@@ -15344,6 +15902,30 @@
           "type": "string"
         }
       }
+    },
+    "v1RepositoryChange": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryName": {
+          "type": "string"
+        },
+        "baseCommit": {
+          "type": "string"
+        },
+        "headCommit": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "RepositoryChange is what differs between two commits of a Tracked Repository.\nNeither commit is known to be deployed."
     },
     "v1RequirementRef": {
       "type": "object",
@@ -15578,6 +16160,18 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1RuleCriterion": {
+      "type": "object",
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "outdated": {
+          "type": "boolean",
+          "description": "Reworded or removed since, so the rule no longer covers it."
         }
       }
     },

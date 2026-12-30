@@ -1,0 +1,228 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// ChangeImpactService shows which expectations repository changes may affect
+// and runs checks again under rules that QA authorized.
+//
+// The agent reads the commits behind earlier evidence with the tool
+// get_change_baselines, compares them with git_diff and records with
+// record_change_impact what may be affected. A suggestion is seen by the user
+// who sent the prompt only. It changes no result: QA selects checks with
+// SetAcceptanceFocus, asks for fresh evidence with RequireReverification and
+// confirms Regressions and corrections through VerificationService.
+//
+// A check rule authorizes running the Test Specs that cover its criteria. Only
+// its creator uses it, and owns the Test Runs that it starts. The permissions
+// are checked before each start. A run records no result.
+//
+// All texts come from users or the agent. They are plain text: escape them.
+service ChangeImpactService {
+  // GetChangeImpact returns the caller's suggestions for a confirmed review,
+  // Essential requirements first, and the risks outside the agreement.
+  rpc GetChangeImpact(GetChangeImpactRequest) returns (ChangeImpactReport) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/change-impact"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // DismissChangeImpact removes a suggestion of the caller.
+  rpc DismissChangeImpact(DismissChangeImpactRequest) returns (DismissChangeImpactResponse) {
+    option (google.api.http) = {delete: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/change-impact/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // ListCheckRules returns the rules of a review, oldest first, with what they
+  // started.
+  rpc ListCheckRules(ListCheckRulesRequest) returns (CheckRuleList) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-rules"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // CreateCheckRule authorizes the caller's automatic checks of criteria in a
+  // Target Environment. The caller must be able to launch Test Runs.
+  rpc CreateCheckRule(CreateCheckRuleRequest) returns (CheckRule) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-rules" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // RevokeCheckRule ends a rule of any user. It stays on record.
+  rpc RevokeCheckRule(RevokeCheckRuleRequest) returns (CheckRule) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/check-rules/{id}/revoke" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+  // RunAutomaticChecks starts Test Runs for the criteria that the caller's
+  // rules authorize now, and says why the others are left out.
+  rpc RunAutomaticChecks(RunAutomaticChecksRequest) returns (AutomaticCheckResult) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{review_id}/automatic-checks" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
+}
+
+message ChangeImpactReport {
+  repeated ChangeImpact impacts = 1;
+  // Dismiss one with DismissAcceptanceProposal.
+  repeated OutOfScopeRisk out_of_scope = 2;
+}
+
+message ChangeImpact {
+  string id = 1;
+  string requirement_id = 2;
+  string reference = 3;
+  string title = 4;
+  // "essential", "important" or "desirable".
+  string priority = 5;
+  string criterion_id = 6;
+  string criterion_text = 7;
+  // The current state of the criterion.
+  string state = 8;
+  // The criterion was reworded or removed since the suggestion.
+  bool outdated = 9;
+  string reason = 10;
+  repeated RepositoryChange changes = 11;
+  // Null when the criterion was never confirmed.
+  PriorConfirmation prior = 12;
+  // Test Specs of the confirmed coverage that exist.
+  repeated string test_specs = 13;
+  // An active rule of the caller authorizes this wording.
+  bool authorized = 14;
+  google.protobuf.Timestamp proposed_at = 15;
+}
+
+// RepositoryChange is what differs between two commits of a Tracked Repository.
+// Neither commit is known to be deployed.
+message RepositoryChange {
+  string repository_id = 1;
+  string repository_name = 2;
+  string base_commit = 3;
+  string head_commit = 4;
+  repeated string files = 5;
+}
+
+message PriorConfirmation {
+  string attempt_id = 1;
+  // Empty for one of this review.
+  string review_name = 2;
+  // "met", "failed" or "blocked".
+  string result = 3;
+  // YYYY-MM-DD.
+  string observed_on = 4;
+  repeated EvidenceRun test_runs = 5;
+}
+
+message EvidenceRun {
+  string test_run_id = 1;
+  repeated RecordedCommit commits = 2;
+}
+
+// RecordedCommit is what a Branch Mapping or override named at the last sync
+// before the run. It does not prove what was deployed.
+message RecordedCommit {
+  string repository_name = 1;
+  string ref = 2;
+  string commit = 3;
+}
+
+message OutOfScopeRisk {
+  string id = 1;
+  string description = 2;
+  string reason = 3;
+}
+
+message CheckRule {
+  string id = 1;
+  // Empty after the Target Environment was deleted.
+  string environment_id = 2;
+  string environment_name = 3;
+  repeated RuleCriterion criteria = 4;
+  string created_by_id = 5;
+  string created_by_name = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // Null while the rule is active.
+  google.protobuf.Timestamp revoked_at = 8;
+  repeated AutomaticCheck checks = 9;
+}
+
+message RuleCriterion {
+  string criterion_id = 1;
+  // Reworded or removed since, so the rule no longer covers it.
+  bool outdated = 2;
+}
+
+message AutomaticCheck {
+  string test_run_id = 1;
+  string rule_id = 2;
+  repeated string criterion_ids = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message CheckRuleList {
+  repeated CheckRule rules = 1;
+}
+
+message AutomaticCheckResult {
+  repeated AutomaticCheck started = 1;
+  repeated ExcludedCheck excluded = 2;
+}
+
+message ExcludedCheck {
+  string criterion_id = 1;
+  // NOT_AUTHORIZED, REVOKED, REWORDED, FORBIDDEN, NOT_COVERED (no confirmed
+  // Test Spec) or UNAVAILABLE (the run cannot be set up as the rule says).
+  string reason = 2;
+}
+
+message GetChangeImpactRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message DismissChangeImpactRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  string id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message DismissChangeImpactResponse {}
+
+message ListCheckRulesRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateCheckRuleRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  string environment_id = 3 [(buf.validate.field).string.uuid = true];
+  repeated string criterion_ids = 4 [(buf.validate.field).repeated = {
+    min_items: 1,
+    max_items: 200,
+    unique: true,
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+message RevokeCheckRuleRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  string id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message RunAutomaticChecksRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  string review_id = 2 [(buf.validate.field).string.uuid = true];
+  repeated string criterion_ids = 3 [(buf.validate.field).repeated = {
+    min_items: 1,
+    max_items: 200,
+    unique: true,
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Send the same one to retry without starting a second run.
+  string request_id = 4 [(buf.validate.field).string.max_len = 100];
+}
