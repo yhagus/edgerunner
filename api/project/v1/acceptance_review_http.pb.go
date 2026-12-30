@@ -20,8 +20,12 @@ const _ = http.SupportPackageIsVersion3
 const OperationAcceptanceReviewServiceAddAcceptanceReviewRequirements = "/api.project.v1.AcceptanceReviewService/AddAcceptanceReviewRequirements"
 const OperationAcceptanceReviewServiceConfirmAcceptanceReview = "/api.project.v1.AcceptanceReviewService/ConfirmAcceptanceReview"
 const OperationAcceptanceReviewServiceCreateAcceptanceReview = "/api.project.v1.AcceptanceReviewService/CreateAcceptanceReview"
+const OperationAcceptanceReviewServiceDecideScopeChange = "/api.project.v1.AcceptanceReviewService/DecideScopeChange"
 const OperationAcceptanceReviewServiceGetAcceptanceReview = "/api.project.v1.AcceptanceReviewService/GetAcceptanceReview"
+const OperationAcceptanceReviewServiceListAcceptanceAgreements = "/api.project.v1.AcceptanceReviewService/ListAcceptanceAgreements"
 const OperationAcceptanceReviewServiceListAcceptanceReviews = "/api.project.v1.AcceptanceReviewService/ListAcceptanceReviews"
+const OperationAcceptanceReviewServiceListScopeChanges = "/api.project.v1.AcceptanceReviewService/ListScopeChanges"
+const OperationAcceptanceReviewServiceProposeScopeChange = "/api.project.v1.AcceptanceReviewService/ProposeScopeChange"
 const OperationAcceptanceReviewServiceUpdateAcceptanceReview = "/api.project.v1.AcceptanceReviewService/UpdateAcceptanceReview"
 
 type AcceptanceReviewServiceHTTPServer interface {
@@ -36,10 +40,26 @@ type AcceptanceReviewServiceHTTPServer interface {
 	// CreateAcceptanceReview CreateAcceptanceReview starts a draft. It selects requirements as
 	// AddAcceptanceReviewRequirements does.
 	CreateAcceptanceReview(context.Context, *CreateAcceptanceReviewRequest) (*AcceptanceReview, error)
+	// DecideScopeChange DecideScopeChange records what the business representative decided. Only
+	// approval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change
+	// that is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose
+	// agreement_revision is not current: propose it again, superseding it.
+	DecideScopeChange(context.Context, *DecideScopeChangeRequest) (*ScopeChange, error)
 	GetAcceptanceReview(context.Context, *GetAcceptanceReviewRequest) (*AcceptanceReview, error)
+	// ListAcceptanceAgreements ListAcceptanceAgreements returns every revision of the Agreed Scope, the
+	// original first; none for a draft.
+	ListAcceptanceAgreements(context.Context, *ListAcceptanceAgreementsRequest) (*ListAcceptanceAgreementsResponse, error)
 	// ListAcceptanceReviews ListAcceptanceReviews returns the reviews by Delivery Sequence and then
 	// Delivery Order.
 	ListAcceptanceReviews(context.Context, *ListAcceptanceReviewsRequest) (*ListAcceptanceReviewsResponse, error)
+	// ListScopeChanges ListScopeChanges returns every Scope Change of a review, oldest first.
+	ListScopeChanges(context.Context, *ListScopeChangesRequest) (*ListScopeChangesResponse, error)
+	// ProposeScopeChange ProposeScopeChange records a pending change to a confirmed Agreed Scope. It
+	// adds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED
+	// answers an agreement_revision that is not the current one,
+	// ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a
+	// supersedes_id that is not pending.
+	ProposeScopeChange(context.Context, *ProposeScopeChangeRequest) (*ScopeChange, error)
 	// UpdateAcceptanceReview UpdateAcceptanceReview changes the fields of a draft that are present.
 	UpdateAcceptanceReview(context.Context, *UpdateAcceptanceReviewRequest) (*AcceptanceReview, error)
 }
@@ -52,6 +72,10 @@ func RegisterAcceptanceReviewServiceHTTPServer(s *http.Server, srv AcceptanceRev
 	r.Handle("PATCH", "/api/v1/projects/{project_id}/acceptance-reviews/{id}", _AcceptanceReviewService_UpdateAcceptanceReview0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/requirements", _AcceptanceReviewService_AddAcceptanceReviewRequirements0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/confirm", _AcceptanceReviewService_ConfirmAcceptanceReview0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/agreements", _AcceptanceReviewService_ListAcceptanceAgreements0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes", _AcceptanceReviewService_ListScopeChanges0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes", _AcceptanceReviewService_ProposeScopeChange0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes/{change_id}/decision", _AcceptanceReviewService_DecideScopeChange0_HTTP_Handler(srv))
 }
 
 func _AcceptanceReviewService_ListAcceptanceReviews0_HTTP_Handler(srv AcceptanceReviewServiceHTTPServer) func(ctx http.Context) error {
@@ -186,6 +210,94 @@ func _AcceptanceReviewService_ConfirmAcceptanceReview0_HTTP_Handler(srv Acceptan
 	}
 }
 
+func _AcceptanceReviewService_ListAcceptanceAgreements0_HTTP_Handler(srv AcceptanceReviewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListAcceptanceAgreementsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReviewServiceListAcceptanceAgreements)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListAcceptanceAgreements(ctx, req.(*ListAcceptanceAgreementsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListAcceptanceAgreementsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReviewService_ListScopeChanges0_HTTP_Handler(srv AcceptanceReviewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListScopeChangesRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReviewServiceListScopeChanges)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListScopeChanges(ctx, req.(*ListScopeChangesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListScopeChangesResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReviewService_ProposeScopeChange0_HTTP_Handler(srv AcceptanceReviewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ProposeScopeChangeRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReviewServiceProposeScopeChange)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ProposeScopeChange(ctx, req.(*ProposeScopeChangeRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ScopeChange)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AcceptanceReviewService_DecideScopeChange0_HTTP_Handler(srv AcceptanceReviewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DecideScopeChangeRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAcceptanceReviewServiceDecideScopeChange)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DecideScopeChange(ctx, req.(*DecideScopeChangeRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ScopeChange)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AcceptanceReviewServiceHTTPClient interface {
 	// AddAcceptanceReviewRequirements AddAcceptanceReviewRequirements copies requirements into a draft, from the
 	// library or, with source_review_id, from what another review of the Project
@@ -198,10 +310,26 @@ type AcceptanceReviewServiceHTTPClient interface {
 	// CreateAcceptanceReview CreateAcceptanceReview starts a draft. It selects requirements as
 	// AddAcceptanceReviewRequirements does.
 	CreateAcceptanceReview(ctx context.Context, req *CreateAcceptanceReviewRequest, opts ...http.CallOption) (rsp *AcceptanceReview, err error)
+	// DecideScopeChange DecideScopeChange records what the business representative decided. Only
+	// approval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change
+	// that is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose
+	// agreement_revision is not current: propose it again, superseding it.
+	DecideScopeChange(ctx context.Context, req *DecideScopeChangeRequest, opts ...http.CallOption) (rsp *ScopeChange, err error)
 	GetAcceptanceReview(ctx context.Context, req *GetAcceptanceReviewRequest, opts ...http.CallOption) (rsp *AcceptanceReview, err error)
+	// ListAcceptanceAgreements ListAcceptanceAgreements returns every revision of the Agreed Scope, the
+	// original first; none for a draft.
+	ListAcceptanceAgreements(ctx context.Context, req *ListAcceptanceAgreementsRequest, opts ...http.CallOption) (rsp *ListAcceptanceAgreementsResponse, err error)
 	// ListAcceptanceReviews ListAcceptanceReviews returns the reviews by Delivery Sequence and then
 	// Delivery Order.
 	ListAcceptanceReviews(ctx context.Context, req *ListAcceptanceReviewsRequest, opts ...http.CallOption) (rsp *ListAcceptanceReviewsResponse, err error)
+	// ListScopeChanges ListScopeChanges returns every Scope Change of a review, oldest first.
+	ListScopeChanges(ctx context.Context, req *ListScopeChangesRequest, opts ...http.CallOption) (rsp *ListScopeChangesResponse, err error)
+	// ProposeScopeChange ProposeScopeChange records a pending change to a confirmed Agreed Scope. It
+	// adds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED
+	// answers an agreement_revision that is not the current one,
+	// ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a
+	// supersedes_id that is not pending.
+	ProposeScopeChange(ctx context.Context, req *ProposeScopeChangeRequest, opts ...http.CallOption) (rsp *ScopeChange, err error)
 	// UpdateAcceptanceReview UpdateAcceptanceReview changes the fields of a draft that are present.
 	UpdateAcceptanceReview(ctx context.Context, req *UpdateAcceptanceReviewRequest, opts ...http.CallOption) (rsp *AcceptanceReview, err error)
 }
@@ -273,6 +401,27 @@ func (c *AcceptanceReviewServiceHTTPClientImpl) CreateAcceptanceReview(ctx conte
 	return &out, nil
 }
 
+// DecideScopeChange DecideScopeChange records what the business representative decided. Only
+// approval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change
+// that is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose
+// agreement_revision is not current: propose it again, superseding it.
+func (c *AcceptanceReviewServiceHTTPClientImpl) DecideScopeChange(ctx context.Context, in *DecideScopeChangeRequest, opts ...http.CallOption) (*ScopeChange, error) {
+	var out ScopeChange
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes/{change_id}/decision"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAcceptanceReviewServiceDecideScopeChange),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *AcceptanceReviewServiceHTTPClientImpl) GetAcceptanceReview(ctx context.Context, in *GetAcceptanceReviewRequest, opts ...http.CallOption) (*AcceptanceReview, error) {
 	var out AcceptanceReview
 	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}"
@@ -280,6 +429,24 @@ func (c *AcceptanceReviewServiceHTTPClientImpl) GetAcceptanceReview(ctx context.
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationAcceptanceReviewServiceGetAcceptanceReview),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListAcceptanceAgreements ListAcceptanceAgreements returns every revision of the Agreed Scope, the
+// original first; none for a draft.
+func (c *AcceptanceReviewServiceHTTPClientImpl) ListAcceptanceAgreements(ctx context.Context, in *ListAcceptanceAgreementsRequest, opts ...http.CallOption) (*ListAcceptanceAgreementsResponse, error) {
+	var out ListAcceptanceAgreementsResponse
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/agreements"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReviewServiceListAcceptanceAgreements),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -301,6 +468,45 @@ func (c *AcceptanceReviewServiceHTTPClientImpl) ListAcceptanceReviews(ctx contex
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListScopeChanges ListScopeChanges returns every Scope Change of a review, oldest first.
+func (c *AcceptanceReviewServiceHTTPClientImpl) ListScopeChanges(ctx context.Context, in *ListScopeChangesRequest, opts ...http.CallOption) (*ListScopeChangesResponse, error) {
+	var out ListScopeChangesResponse
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAcceptanceReviewServiceListScopeChanges),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ProposeScopeChange ProposeScopeChange records a pending change to a confirmed Agreed Scope. It
+// adds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED
+// answers an agreement_revision that is not the current one,
+// ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a
+// supersedes_id that is not pending.
+func (c *AcceptanceReviewServiceHTTPClientImpl) ProposeScopeChange(ctx context.Context, in *ProposeScopeChangeRequest, opts ...http.CallOption) (*ScopeChange, error) {
+	var out ScopeChange
+	pattern := "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAcceptanceReviewServiceProposeScopeChange),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

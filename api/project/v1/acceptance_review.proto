@@ -19,6 +19,10 @@ option go_package = "api/project/v1;projectv1";
 // draft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED
 // answers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.
 //
+// A confirmed Agreed Scope changes only by an approved Scope Change. Each
+// approval adds an agreement revision; pending, rejected and superseded changes
+// leave the scope as it is.
+//
 // All texts come from users. They are plain text: escape them.
 service AcceptanceReviewService {
   // ListAcceptanceReviews returns the reviews by Delivery Sequence and then
@@ -56,6 +60,35 @@ service AcceptanceReviewService {
     option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/confirm" body: "*"};
     option (api.policy.v1.access) = {permission: "user_acceptance:update"};
   }
+  // ListAcceptanceAgreements returns every revision of the Agreed Scope, the
+  // original first; none for a draft.
+  rpc ListAcceptanceAgreements(ListAcceptanceAgreementsRequest) returns (ListAcceptanceAgreementsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/agreements"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // ListScopeChanges returns every Scope Change of a review, oldest first.
+  rpc ListScopeChanges(ListScopeChangesRequest) returns (ListScopeChangesResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:read"};
+  }
+  // ProposeScopeChange records a pending change to a confirmed Agreed Scope. It
+  // adds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED
+  // answers an agreement_revision that is not the current one,
+  // ACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a
+  // supersedes_id that is not pending.
+  rpc ProposeScopeChange(ProposeScopeChangeRequest) returns (ScopeChange) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+    option (api.policy.v1.success_status) = 201;
+  }
+  // DecideScopeChange records what the business representative decided. Only
+  // approval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change
+  // that is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose
+  // agreement_revision is not current: propose it again, superseding it.
+  rpc DecideScopeChange(DecideScopeChangeRequest) returns (ScopeChange) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes/{change_id}/decision" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:update"};
+  }
 }
 
 message AcceptanceReview {
@@ -81,9 +114,12 @@ message AcceptanceReview {
   AcceptanceAgreement original_agreement = 11;
   google.protobuf.Timestamp created_at = 12;
   google.protobuf.Timestamp updated_at = 13;
+  // The revision of the current agreement, which scope holds; 0 for a draft.
+  int32 agreement_revision = 14;
 }
 
-// AcceptanceAgreement is the Agreed Scope as confirmed. It never changes.
+// AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as
+// an approved Scope Change left it. It never changes.
 message AcceptanceAgreement {
   // 1 is the original agreement.
   int32 revision = 1;
@@ -243,6 +279,124 @@ message AddAcceptanceReviewRequirementsRequest {
     ignore: IGNORE_IF_ZERO_VALUE
     string: {uuid: true}
   }];
+}
+
+message ListAcceptanceAgreementsRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message ListAcceptanceAgreementsResponse {
+  repeated AcceptanceAgreement items = 1;
+}
+
+// ScopeChange is a proposed addition, removal or revision to an Agreed Scope.
+message ScopeChange {
+  string id = 1;
+  string review_id = 2;
+  // The agreement revision that the change was proposed against.
+  int32 agreement_revision = 3;
+  // pending, approved, rejected or superseded.
+  string status = 4;
+  // Pending against an agreement that is no longer current: it can only be
+  // rejected or superseded.
+  bool outdated = 5;
+  string reason = 6;
+  // The designated business representative who decides.
+  string representative = 7;
+  repeated string responsible_people = 8;
+  // The date the change was raised, as YYYY-MM-DD.
+  string raised_on = 9;
+  // What differs, apart from the current and the original scope.
+  repeated ScopeDifference changes = 10;
+  // The change this one replaced; empty for none.
+  string supersedes_id = 11;
+  api.common.v1.UserRef proposed_by = 12;
+  google.protobuf.Timestamp created_at = 13;
+  // Null until the change is approved or rejected.
+  ScopeDecision decision = 14;
+}
+
+message ScopeDifference {
+  // addition, removal or revision.
+  string kind = 1;
+  // Null for an addition.
+  ScopeRequirement before = 2;
+  // Null for a removal.
+  ScopeRequirement after = 3;
+}
+
+// ScopeDecision is the external decision on a Scope Change.
+message ScopeDecision {
+  // approved or rejected.
+  string outcome = 1;
+  // What shows the decision.
+  string evidence = 2;
+  // The date of the decision, as YYYY-MM-DD.
+  string decided_on = 3;
+  // Who entered it.
+  api.common.v1.UserRef recorded_by = 4;
+  google.protobuf.Timestamp recorded_at = 5;
+  // The agreement revision that approval made; 0 for a rejection.
+  int32 revision = 6;
+}
+
+message ListScopeChangesRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message ListScopeChangesResponse {
+  repeated ScopeChange items = 1;
+}
+
+message ProposeScopeChangeRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  // The current agreement revision, which the proposal was written against.
+  int32 agreement_revision = 3 [(buf.validate.field).int32.gte = 1];
+  string reason = 4 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+  string representative = 5 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  repeated string responsible_people = 6 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 20
+    items: {
+      string: {min_len: 1 max_len: 200}
+    }
+  }];
+  string raised_on = 7 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+  // Library requirements to add, as they are now.
+  repeated string additions = 8 [(buf.validate.field).repeated = {
+    max_items: 500
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Requirements of the scope to remove, by requirement_id.
+  repeated string removals = 9 [(buf.validate.field).repeated = {
+    max_items: 500
+    unique: true
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Requirements of the scope as they are to be.
+  repeated ScopeRequirementEdit revisions = 10 [(buf.validate.field).repeated.max_items = 500];
+  // A pending change that this one replaces.
+  string supersedes_id = 11 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE
+    string: {uuid: true}
+  }];
+}
+
+message DecideScopeChangeRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string change_id = 3 [(buf.validate.field).string.uuid = true];
+  string outcome = 4 [(buf.validate.field).string = {in: ["approved", "rejected"]}];
+  string evidence = 5 [(buf.validate.field).string = {min_len: 1 max_len: 10000}];
+  string decided_on = 6 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
 }
 
 message ConfirmAcceptanceReviewRequest {

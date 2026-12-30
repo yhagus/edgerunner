@@ -33,6 +33,8 @@ type acceptanceCriterion struct {
 	ID        string `json:"id"`
 	Text      string `json:"text"`
 	Mandatory bool   `json:"mandatory"`
+	// WordingRevision is stored in an Agreed Scope only.
+	WordingRevision int `json:"wording_revision,omitempty"`
 }
 
 func newBusinessRequirement(r biz.BusinessRequirement) businessRequirement {

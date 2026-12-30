@@ -47,7 +47,7 @@
     },
     {
       "name": "AcceptanceReviewService",
-      "description": "AcceptanceReviewService prepares the Acceptance Reviews of a Project and\nfreezes what each one agreed to check. Everything below another Project is\nNOT_FOUND.\n\nA review is a draft until its Agreed Scope is confirmed. Every change to a\ndraft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED\nanswers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.\n\nAll texts come from users. They are plain text: escape them."
+      "description": "AcceptanceReviewService prepares the Acceptance Reviews of a Project and\nfreezes what each one agreed to check. Everything below another Project is\nNOT_FOUND.\n\nA review is a draft until its Agreed Scope is confirmed. Every change to a\ndraft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED\nanswers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.\n\nA confirmed Agreed Scope changes only by an approved Scope Change. Each\napproval adds an agreement revision; pending, rejected and superseded changes\nleave the scope as it is.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
       "name": "BrowserAuthStateService",
@@ -1890,6 +1890,43 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/agreements": {
+      "get": {
+        "summary": "ListAcceptanceAgreements returns every revision of the Agreed Scope, the\noriginal first; none for a draft.",
+        "operationId": "AcceptanceReviewService_ListAcceptanceAgreements",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAcceptanceAgreementsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews/{id}/confirm": {
       "post": {
         "summary": "ConfirmAcceptanceReview freezes the draft as the Agreed Scope. It needs at\nleast one requirement.",
@@ -1972,6 +2009,137 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/AcceptanceReviewServiceAddAcceptanceReviewRequirementsBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/scope-changes": {
+      "get": {
+        "summary": "ListScopeChanges returns every Scope Change of a review, oldest first.",
+        "operationId": "AcceptanceReviewService_ListScopeChanges",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScopeChangesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      },
+      "post": {
+        "summary": "ProposeScopeChange records a pending change to a confirmed Agreed Scope. It\nadds, removes or revises at least one requirement. SCOPE_CHANGE_OUTDATED\nanswers an agreement_revision that is not the current one,\nACCEPTANCE_REVIEW_NOT_CONFIRMED a draft, and SCOPE_CHANGE_DECIDED a\nsupersedes_id that is not pending.",
+        "operationId": "AcceptanceReviewService_ProposeScopeChange",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScopeChange"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReviewServiceProposeScopeChangeBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceReviewService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-reviews/{id}/scope-changes/{changeId}/decision": {
+      "post": {
+        "summary": "DecideScopeChange records what the business representative decided. Only\napproval changes the Agreed Scope. SCOPE_CHANGE_DECIDED answers a change\nthat is not pending, and SCOPE_CHANGE_OUTDATED the approval of one whose\nagreement_revision is not current: propose it again, superseding it.",
+        "operationId": "AcceptanceReviewService_DecideScopeChange",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ScopeChange"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceReviewServiceDecideScopeChangeBody"
             }
           }
         ],
@@ -7415,6 +7583,71 @@
         }
       }
     },
+    "AcceptanceReviewServiceDecideScopeChangeBody": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "decidedOn": {
+          "type": "string"
+        }
+      }
+    },
+    "AcceptanceReviewServiceProposeScopeChangeBody": {
+      "type": "object",
+      "properties": {
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The current agreement revision, which the proposal was written against."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "representative": {
+          "type": "string"
+        },
+        "responsiblePeople": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "raisedOn": {
+          "type": "string"
+        },
+        "additions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Library requirements to add, as they are now."
+        },
+        "removals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Requirements of the scope to remove, by requirement_id."
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeRequirementEdit"
+          },
+          "description": "Requirements of the scope as they are to be."
+        },
+        "supersedesId": {
+          "type": "string",
+          "description": "A pending change that this one replaces."
+        }
+      }
+    },
     "AcceptanceReviewServiceUpdateAcceptanceReviewBody": {
       "type": "object",
       "properties": {
@@ -8541,7 +8774,7 @@
           "format": "date-time"
         }
       },
-      "description": "AcceptanceAgreement is the Agreed Scope as confirmed. It never changes."
+      "description": "AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as\nan approved Scope Change left it. It never changes."
     },
     "v1AcceptanceCriteria": {
       "type": "object",
@@ -8568,6 +8801,11 @@
         "mandatory": {
           "type": "boolean",
           "description": "A requirement is met only when every mandatory criterion is."
+        },
+        "wordingRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Ignored in a request. In an Agreed Scope, the agreement revision that last\nchanged the text of the criterion or the title or description of its\nrequirement: a verification of an earlier wording does not apply. 0 in the\nlibrary, in a draft and in a proposed requirement."
         }
       },
       "description": "AcceptanceCriterion is an observable condition of a Business Requirement."
@@ -8625,6 +8863,11 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the current agreement, which scope holds; 0 for a draft."
         }
       }
     },
@@ -10210,6 +10453,18 @@
       },
       "description": "LinkedAsset is a Scenario or Test Spec that another one belongs to."
     },
+    "v1ListAcceptanceAgreementsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceAgreement"
+          }
+        }
+      }
+    },
     "v1ListAcceptanceReviewsResponse": {
       "type": "object",
       "properties": {
@@ -10594,6 +10849,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1ScheduledRunView"
+          }
+        }
+      }
+    },
+    "v1ListScopeChangesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeChange"
           }
         }
       }
@@ -11926,6 +12193,119 @@
           "type": "string",
           "format": "date-time",
           "description": "null until the run ended."
+        }
+      }
+    },
+    "v1ScopeChange": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string"
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The agreement revision that the change was proposed against."
+        },
+        "status": {
+          "type": "string",
+          "description": "pending, approved, rejected or superseded."
+        },
+        "outdated": {
+          "type": "boolean",
+          "description": "Pending against an agreement that is no longer current: it can only be\nrejected or superseded."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "representative": {
+          "type": "string",
+          "description": "The designated business representative who decides."
+        },
+        "responsiblePeople": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "raisedOn": {
+          "type": "string",
+          "description": "The date the change was raised, as YYYY-MM-DD."
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScopeDifference"
+          },
+          "description": "What differs, apart from the current and the original scope."
+        },
+        "supersedesId": {
+          "type": "string",
+          "description": "The change this one replaced; empty for none."
+        },
+        "proposedBy": {
+          "$ref": "#/definitions/v1UserRef"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decision": {
+          "$ref": "#/definitions/v1ScopeDecision",
+          "description": "Null until the change is approved or rejected."
+        }
+      },
+      "description": "ScopeChange is a proposed addition, removal or revision to an Agreed Scope."
+    },
+    "v1ScopeDecision": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "description": "approved or rejected."
+        },
+        "evidence": {
+          "type": "string",
+          "description": "What shows the decision."
+        },
+        "decidedOn": {
+          "type": "string",
+          "description": "The date of the decision, as YYYY-MM-DD."
+        },
+        "recordedBy": {
+          "$ref": "#/definitions/v1UserRef",
+          "description": "Who entered it."
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The agreement revision that approval made; 0 for a rejection."
+        }
+      },
+      "description": "ScopeDecision is the external decision on a Scope Change."
+    },
+    "v1ScopeDifference": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "addition, removal or revision."
+        },
+        "before": {
+          "$ref": "#/definitions/v1ScopeRequirement",
+          "description": "Null for an addition."
+        },
+        "after": {
+          "$ref": "#/definitions/v1ScopeRequirement",
+          "description": "Null for a removal."
         }
       }
     },

@@ -50,6 +50,8 @@ type AcceptanceReview struct {
 	OriginalAgreement *AcceptanceAgreement   `protobuf:"bytes,11,opt,name=original_agreement,json=originalAgreement,proto3" json:"original_agreement,omitempty"`
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The revision of the current agreement, which scope holds; 0 for a draft.
+	AgreementRevision int32 `protobuf:"varint,14,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -175,7 +177,15 @@ func (x *AcceptanceReview) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// AcceptanceAgreement is the Agreed Scope as confirmed. It never changes.
+func (x *AcceptanceReview) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+// AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as
+// an approved Scope Change left it. It never changes.
 type AcceptanceAgreement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1 is the original agreement.
@@ -1303,6 +1313,722 @@ func (x *AddAcceptanceReviewRequirementsRequest) GetSourceReviewId() string {
 	return ""
 }
 
+type ListAcceptanceAgreementsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAcceptanceAgreementsRequest) Reset() {
+	*x = ListAcceptanceAgreementsRequest{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAcceptanceAgreementsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAcceptanceAgreementsRequest) ProtoMessage() {}
+
+func (x *ListAcceptanceAgreementsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAcceptanceAgreementsRequest.ProtoReflect.Descriptor instead.
+func (*ListAcceptanceAgreementsRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListAcceptanceAgreementsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListAcceptanceAgreementsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ListAcceptanceAgreementsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*AcceptanceAgreement `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAcceptanceAgreementsResponse) Reset() {
+	*x = ListAcceptanceAgreementsResponse{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAcceptanceAgreementsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAcceptanceAgreementsResponse) ProtoMessage() {}
+
+func (x *ListAcceptanceAgreementsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAcceptanceAgreementsResponse.ProtoReflect.Descriptor instead.
+func (*ListAcceptanceAgreementsResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListAcceptanceAgreementsResponse) GetItems() []*AcceptanceAgreement {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// ScopeChange is a proposed addition, removal or revision to an Agreed Scope.
+type ScopeChange struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ReviewId string                 `protobuf:"bytes,2,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	// The agreement revision that the change was proposed against.
+	AgreementRevision int32 `protobuf:"varint,3,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	// pending, approved, rejected or superseded.
+	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	// Pending against an agreement that is no longer current: it can only be
+	// rejected or superseded.
+	Outdated bool   `protobuf:"varint,5,opt,name=outdated,proto3" json:"outdated,omitempty"`
+	Reason   string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The designated business representative who decides.
+	Representative    string   `protobuf:"bytes,7,opt,name=representative,proto3" json:"representative,omitempty"`
+	ResponsiblePeople []string `protobuf:"bytes,8,rep,name=responsible_people,json=responsiblePeople,proto3" json:"responsible_people,omitempty"`
+	// The date the change was raised, as YYYY-MM-DD.
+	RaisedOn string `protobuf:"bytes,9,opt,name=raised_on,json=raisedOn,proto3" json:"raised_on,omitempty"`
+	// What differs, apart from the current and the original scope.
+	Changes []*ScopeDifference `protobuf:"bytes,10,rep,name=changes,proto3" json:"changes,omitempty"`
+	// The change this one replaced; empty for none.
+	SupersedesId string                 `protobuf:"bytes,11,opt,name=supersedes_id,json=supersedesId,proto3" json:"supersedes_id,omitempty"`
+	ProposedBy   *v1.UserRef            `protobuf:"bytes,12,opt,name=proposed_by,json=proposedBy,proto3" json:"proposed_by,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Null until the change is approved or rejected.
+	Decision      *ScopeDecision `protobuf:"bytes,14,opt,name=decision,proto3" json:"decision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScopeChange) Reset() {
+	*x = ScopeChange{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScopeChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScopeChange) ProtoMessage() {}
+
+func (x *ScopeChange) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScopeChange.ProtoReflect.Descriptor instead.
+func (*ScopeChange) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ScopeChange) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *ScopeChange) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetOutdated() bool {
+	if x != nil {
+		return x.Outdated
+	}
+	return false
+}
+
+func (x *ScopeChange) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetRepresentative() string {
+	if x != nil {
+		return x.Representative
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetResponsiblePeople() []string {
+	if x != nil {
+		return x.ResponsiblePeople
+	}
+	return nil
+}
+
+func (x *ScopeChange) GetRaisedOn() string {
+	if x != nil {
+		return x.RaisedOn
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetChanges() []*ScopeDifference {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *ScopeChange) GetSupersedesId() string {
+	if x != nil {
+		return x.SupersedesId
+	}
+	return ""
+}
+
+func (x *ScopeChange) GetProposedBy() *v1.UserRef {
+	if x != nil {
+		return x.ProposedBy
+	}
+	return nil
+}
+
+func (x *ScopeChange) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *ScopeChange) GetDecision() *ScopeDecision {
+	if x != nil {
+		return x.Decision
+	}
+	return nil
+}
+
+type ScopeDifference struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// addition, removal or revision.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Null for an addition.
+	Before *ScopeRequirement `protobuf:"bytes,2,opt,name=before,proto3" json:"before,omitempty"`
+	// Null for a removal.
+	After         *ScopeRequirement `protobuf:"bytes,3,opt,name=after,proto3" json:"after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScopeDifference) Reset() {
+	*x = ScopeDifference{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScopeDifference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScopeDifference) ProtoMessage() {}
+
+func (x *ScopeDifference) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScopeDifference.ProtoReflect.Descriptor instead.
+func (*ScopeDifference) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ScopeDifference) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ScopeDifference) GetBefore() *ScopeRequirement {
+	if x != nil {
+		return x.Before
+	}
+	return nil
+}
+
+func (x *ScopeDifference) GetAfter() *ScopeRequirement {
+	if x != nil {
+		return x.After
+	}
+	return nil
+}
+
+// ScopeDecision is the external decision on a Scope Change.
+type ScopeDecision struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// approved or rejected.
+	Outcome string `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// What shows the decision.
+	Evidence string `protobuf:"bytes,2,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	// The date of the decision, as YYYY-MM-DD.
+	DecidedOn string `protobuf:"bytes,3,opt,name=decided_on,json=decidedOn,proto3" json:"decided_on,omitempty"`
+	// Who entered it.
+	RecordedBy *v1.UserRef            `protobuf:"bytes,4,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	RecordedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	// The agreement revision that approval made; 0 for a rejection.
+	Revision      int32 `protobuf:"varint,6,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScopeDecision) Reset() {
+	*x = ScopeDecision{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScopeDecision) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScopeDecision) ProtoMessage() {}
+
+func (x *ScopeDecision) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScopeDecision.ProtoReflect.Descriptor instead.
+func (*ScopeDecision) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ScopeDecision) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *ScopeDecision) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *ScopeDecision) GetDecidedOn() string {
+	if x != nil {
+		return x.DecidedOn
+	}
+	return ""
+}
+
+func (x *ScopeDecision) GetRecordedBy() *v1.UserRef {
+	if x != nil {
+		return x.RecordedBy
+	}
+	return nil
+}
+
+func (x *ScopeDecision) GetRecordedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecordedAt
+	}
+	return nil
+}
+
+func (x *ScopeDecision) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type ListScopeChangesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListScopeChangesRequest) Reset() {
+	*x = ListScopeChangesRequest{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListScopeChangesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListScopeChangesRequest) ProtoMessage() {}
+
+func (x *ListScopeChangesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListScopeChangesRequest.ProtoReflect.Descriptor instead.
+func (*ListScopeChangesRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListScopeChangesRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListScopeChangesRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ListScopeChangesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ScopeChange         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListScopeChangesResponse) Reset() {
+	*x = ListScopeChangesResponse{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListScopeChangesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListScopeChangesResponse) ProtoMessage() {}
+
+func (x *ListScopeChangesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListScopeChangesResponse.ProtoReflect.Descriptor instead.
+func (*ListScopeChangesResponse) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListScopeChangesResponse) GetItems() []*ScopeChange {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ProposeScopeChangeRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id        string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// The current agreement revision, which the proposal was written against.
+	AgreementRevision int32    `protobuf:"varint,3,opt,name=agreement_revision,json=agreementRevision,proto3" json:"agreement_revision,omitempty"`
+	Reason            string   `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Representative    string   `protobuf:"bytes,5,opt,name=representative,proto3" json:"representative,omitempty"`
+	ResponsiblePeople []string `protobuf:"bytes,6,rep,name=responsible_people,json=responsiblePeople,proto3" json:"responsible_people,omitempty"`
+	RaisedOn          string   `protobuf:"bytes,7,opt,name=raised_on,json=raisedOn,proto3" json:"raised_on,omitempty"`
+	// Library requirements to add, as they are now.
+	Additions []string `protobuf:"bytes,8,rep,name=additions,proto3" json:"additions,omitempty"`
+	// Requirements of the scope to remove, by requirement_id.
+	Removals []string `protobuf:"bytes,9,rep,name=removals,proto3" json:"removals,omitempty"`
+	// Requirements of the scope as they are to be.
+	Revisions []*ScopeRequirementEdit `protobuf:"bytes,10,rep,name=revisions,proto3" json:"revisions,omitempty"`
+	// A pending change that this one replaces.
+	SupersedesId  string `protobuf:"bytes,11,opt,name=supersedes_id,json=supersedesId,proto3" json:"supersedes_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeScopeChangeRequest) Reset() {
+	*x = ProposeScopeChangeRequest{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeScopeChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeScopeChangeRequest) ProtoMessage() {}
+
+func (x *ProposeScopeChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeScopeChangeRequest.ProtoReflect.Descriptor instead.
+func (*ProposeScopeChangeRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ProposeScopeChangeRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ProposeScopeChangeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProposeScopeChangeRequest) GetAgreementRevision() int32 {
+	if x != nil {
+		return x.AgreementRevision
+	}
+	return 0
+}
+
+func (x *ProposeScopeChangeRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ProposeScopeChangeRequest) GetRepresentative() string {
+	if x != nil {
+		return x.Representative
+	}
+	return ""
+}
+
+func (x *ProposeScopeChangeRequest) GetResponsiblePeople() []string {
+	if x != nil {
+		return x.ResponsiblePeople
+	}
+	return nil
+}
+
+func (x *ProposeScopeChangeRequest) GetRaisedOn() string {
+	if x != nil {
+		return x.RaisedOn
+	}
+	return ""
+}
+
+func (x *ProposeScopeChangeRequest) GetAdditions() []string {
+	if x != nil {
+		return x.Additions
+	}
+	return nil
+}
+
+func (x *ProposeScopeChangeRequest) GetRemovals() []string {
+	if x != nil {
+		return x.Removals
+	}
+	return nil
+}
+
+func (x *ProposeScopeChangeRequest) GetRevisions() []*ScopeRequirementEdit {
+	if x != nil {
+		return x.Revisions
+	}
+	return nil
+}
+
+func (x *ProposeScopeChangeRequest) GetSupersedesId() string {
+	if x != nil {
+		return x.SupersedesId
+	}
+	return ""
+}
+
+type DecideScopeChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	ChangeId      string                 `protobuf:"bytes,3,opt,name=change_id,json=changeId,proto3" json:"change_id,omitempty"`
+	Outcome       string                 `protobuf:"bytes,4,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Evidence      string                 `protobuf:"bytes,5,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	DecidedOn     string                 `protobuf:"bytes,6,opt,name=decided_on,json=decidedOn,proto3" json:"decided_on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideScopeChangeRequest) Reset() {
+	*x = DecideScopeChangeRequest{}
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideScopeChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideScopeChangeRequest) ProtoMessage() {}
+
+func (x *DecideScopeChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideScopeChangeRequest.ProtoReflect.Descriptor instead.
+func (*DecideScopeChangeRequest) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *DecideScopeChangeRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *DecideScopeChangeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DecideScopeChangeRequest) GetChangeId() string {
+	if x != nil {
+		return x.ChangeId
+	}
+	return ""
+}
+
+func (x *DecideScopeChangeRequest) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *DecideScopeChangeRequest) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *DecideScopeChangeRequest) GetDecidedOn() string {
+	if x != nil {
+		return x.DecidedOn
+	}
+	return ""
+}
+
 type ConfirmAcceptanceReviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -1314,7 +2040,7 @@ type ConfirmAcceptanceReviewRequest struct {
 
 func (x *ConfirmAcceptanceReviewRequest) Reset() {
 	*x = ConfirmAcceptanceReviewRequest{}
-	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[16]
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1326,7 +2052,7 @@ func (x *ConfirmAcceptanceReviewRequest) String() string {
 func (*ConfirmAcceptanceReviewRequest) ProtoMessage() {}
 
 func (x *ConfirmAcceptanceReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[16]
+	mi := &file_api_project_v1_acceptance_review_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1339,7 +2065,7 @@ func (x *ConfirmAcceptanceReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmAcceptanceReviewRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmAcceptanceReviewRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_acceptance_review_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ConfirmAcceptanceReviewRequest) GetProjectId() string {
@@ -1367,7 +2093,7 @@ var File_api_project_v1_acceptance_review_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\n" +
-	"&api/project/v1/acceptance_review.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a)api/project/v1/business_requirement.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x04\n" +
+	"&api/project/v1/acceptance_review.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a)api/project/v1/business_requirement.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd5\x04\n" +
 	"\x10AcceptanceReview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1385,7 +2111,8 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe2\x01\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12-\n" +
+	"\x12agreement_revision\x18\x0e \x01(\x05R\x11agreementRevision\"\xe2\x01\n" +
 	"\x13AcceptanceAgreement\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x125\n" +
 	"\x05scope\x18\x02 \x01(\v2\x1f.api.project.v1.AcceptanceScopeR\x05scope\x129\n" +
@@ -1499,19 +2226,93 @@ const file_api_project_v1_acceptance_review_proto_rawDesc = "" +
 	"\rdraft_version\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\fdraftVersion\x129\n" +
 	"\x0frequirement_ids\x18\x04 \x03(\tB\x10\xbaH\r\x92\x01\n" +
 	"\x10\xf4\x03\"\x05r\x03\xb0\x01\x01R\x0erequirementIds\x125\n" +
-	"\x10source_review_id\x18\x05 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x0esourceReviewId\"\x87\x01\n" +
+	"\x10source_review_id\x18\x05 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x0esourceReviewId\"Z\n" +
+	"\x1fListAcceptanceAgreementsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"]\n" +
+	" ListAcceptanceAgreementsResponse\x129\n" +
+	"\x05items\x18\x01 \x03(\v2#.api.project.v1.AcceptanceAgreementR\x05items\"\xb8\x04\n" +
+	"\vScopeChange\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\treview_id\x18\x02 \x01(\tR\breviewId\x12-\n" +
+	"\x12agreement_revision\x18\x03 \x01(\x05R\x11agreementRevision\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1a\n" +
+	"\boutdated\x18\x05 \x01(\bR\boutdated\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12&\n" +
+	"\x0erepresentative\x18\a \x01(\tR\x0erepresentative\x12-\n" +
+	"\x12responsible_people\x18\b \x03(\tR\x11responsiblePeople\x12\x1b\n" +
+	"\traised_on\x18\t \x01(\tR\braisedOn\x129\n" +
+	"\achanges\x18\n" +
+	" \x03(\v2\x1f.api.project.v1.ScopeDifferenceR\achanges\x12#\n" +
+	"\rsupersedes_id\x18\v \x01(\tR\fsupersedesId\x127\n" +
+	"\vproposed_by\x18\f \x01(\v2\x16.api.common.v1.UserRefR\n" +
+	"proposedBy\x129\n" +
+	"\n" +
+	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\bdecision\x18\x0e \x01(\v2\x1d.api.project.v1.ScopeDecisionR\bdecision\"\x97\x01\n" +
+	"\x0fScopeDifference\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x128\n" +
+	"\x06before\x18\x02 \x01(\v2 .api.project.v1.ScopeRequirementR\x06before\x126\n" +
+	"\x05after\x18\x03 \x01(\v2 .api.project.v1.ScopeRequirementR\x05after\"\xf6\x01\n" +
+	"\rScopeDecision\x12\x18\n" +
+	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x1a\n" +
+	"\bevidence\x18\x02 \x01(\tR\bevidence\x12\x1d\n" +
+	"\n" +
+	"decided_on\x18\x03 \x01(\tR\tdecidedOn\x127\n" +
+	"\vrecorded_by\x18\x04 \x01(\v2\x16.api.common.v1.UserRefR\n" +
+	"recordedBy\x12;\n" +
+	"\vrecorded_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"recordedAt\x12\x1a\n" +
+	"\brevision\x18\x06 \x01(\x05R\brevision\"R\n" +
+	"\x17ListScopeChangesRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"M\n" +
+	"\x18ListScopeChangesResponse\x121\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.api.project.v1.ScopeChangeR\x05items\"\xcd\x04\n" +
+	"\x19ProposeScopeChangeRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x126\n" +
+	"\x12agreement_revision\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\x11agreementRevision\x12\"\n" +
+	"\x06reason\x18\x04 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xd0\x0fR\x06reason\x122\n" +
+	"\x0erepresentative\x18\x05 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x0erepresentative\x12B\n" +
+	"\x12responsible_people\x18\x06 \x03(\tB\x13\xbaH\x10\x92\x01\r\b\x01\x10\x14\"\ar\x05\x10\x01\x18\xc8\x01R\x11responsiblePeople\x12@\n" +
+	"\traised_on\x18\a \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\braisedOn\x120\n" +
+	"\tadditions\x18\b \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xf4\x03\x18\x01\"\x05r\x03\xb0\x01\x01R\tadditions\x12.\n" +
+	"\bremovals\x18\t \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xf4\x03\x18\x01\"\x05r\x03\xb0\x01\x01R\bremovals\x12M\n" +
+	"\trevisions\x18\n" +
+	" \x03(\v2$.api.project.v1.ScopeRequirementEditB\t\xbaH\x06\x92\x01\x03\x10\xf4\x03R\trevisions\x120\n" +
+	"\rsupersedes_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\fsupersedesId\"\x9b\x02\n" +
+	"\x18DecideScopeChangeRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12%\n" +
+	"\tchange_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bchangeId\x123\n" +
+	"\aoutcome\x18\x04 \x01(\tB\x19\xbaH\x16r\x14R\bapprovedR\brejectedR\aoutcome\x12&\n" +
+	"\bevidence\x18\x05 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x90NR\bevidence\x12B\n" +
+	"\n" +
+	"decided_on\x18\x06 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\tdecidedOn\"\x87\x01\n" +
 	"\x1eConfirmAcceptanceReviewRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
 	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12,\n" +
-	"\rdraft_version\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\fdraftVersion2\xef\t\n" +
+	"\rdraft_version\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01R\fdraftVersion2\xd0\x10\n" +
 	"\x17AcceptanceReviewService\x12\xc8\x01\n" +
 	"\x15ListAcceptanceReviews\x12,.api.project.v1.ListAcceptanceReviewsRequest\x1a-.api.project.v1.ListAcceptanceReviewsResponse\"R\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x022\x120/api/v1/projects/{project_id}/acceptance-reviews\x12\xbc\x01\n" +
 	"\x13GetAcceptanceReview\x12*.api.project.v1.GetAcceptanceReviewRequest\x1a .api.project.v1.AcceptanceReview\"W\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x027\x125/api/v1/projects/{project_id}/acceptance-reviews/{id}\x12\xc2\x01\n" +
 	"\x16CreateAcceptanceReview\x12-.api.project.v1.CreateAcceptanceReviewRequest\x1a .api.project.v1.AcceptanceReview\"W\xca\xf3\x18\x18\x1a\x16user_acceptance:create\x82\xd3\xe4\x93\x025:\x01*\"0/api/v1/projects/{project_id}/acceptance-reviews\x12\xc7\x01\n" +
 	"\x16UpdateAcceptanceReview\x12-.api.project.v1.UpdateAcceptanceReviewRequest\x1a .api.project.v1.AcceptanceReview\"\\\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02::\x01*25/api/v1/projects/{project_id}/acceptance-reviews/{id}\x12\xe6\x01\n" +
 	"\x1fAddAcceptanceReviewRequirements\x126.api.project.v1.AddAcceptanceReviewRequirementsRequest\x1a .api.project.v1.AcceptanceReview\"i\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02G:\x01*\"B/api/v1/projects/{project_id}/acceptance-reviews/{id}/requirements\x12\xd1\x01\n" +
-	"\x17ConfirmAcceptanceReview\x12..api.project.v1.ConfirmAcceptanceReviewRequest\x1a .api.project.v1.AcceptanceReview\"d\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02B:\x01*\"=/api/v1/projects/{project_id}/acceptance-reviews/{id}/confirmB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
+	"\x17ConfirmAcceptanceReview\x12..api.project.v1.ConfirmAcceptanceReviewRequest\x1a .api.project.v1.AcceptanceReview\"d\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02B:\x01*\"=/api/v1/projects/{project_id}/acceptance-reviews/{id}/confirm\x12\xe1\x01\n" +
+	"\x18ListAcceptanceAgreements\x12/.api.project.v1.ListAcceptanceAgreementsRequest\x1a0.api.project.v1.ListAcceptanceAgreementsResponse\"b\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02B\x12@/api/v1/projects/{project_id}/acceptance-reviews/{id}/agreements\x12\xcc\x01\n" +
+	"\x10ListScopeChanges\x12'.api.project.v1.ListScopeChangesRequest\x1a(.api.project.v1.ListScopeChangesResponse\"e\xca\xf3\x18\x16\x1a\x14user_acceptance:read\x82\xd3\xe4\x93\x02E\x12C/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes\x12\xcd\x01\n" +
+	"\x12ProposeScopeChange\x12).api.project.v1.ProposeScopeChangeRequest\x1a\x1b.api.project.v1.ScopeChange\"o\xca\xf3\x18\x18\x1a\x16user_acceptance:create\xd0\xf3\x18\xc9\x01\x82\xd3\xe4\x93\x02H:\x01*\"C/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes\x12\xdb\x01\n" +
+	"\x11DecideScopeChange\x12(.api.project.v1.DecideScopeChangeRequest\x1a\x1b.api.project.v1.ScopeChange\"\x7f\xca\xf3\x18\x18\x1a\x16user_acceptance:update\x82\xd3\xe4\x93\x02]:\x01*\"X/api/v1/projects/{project_id}/acceptance-reviews/{id}/scope-changes/{change_id}/decisionB\x1aZ\x18api/project/v1;projectv1b\x06proto3"
 
 var (
 	file_api_project_v1_acceptance_review_proto_rawDescOnce sync.Once
@@ -1525,7 +2326,7 @@ func file_api_project_v1_acceptance_review_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_acceptance_review_proto_rawDescData
 }
 
-var file_api_project_v1_acceptance_review_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_project_v1_acceptance_review_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_api_project_v1_acceptance_review_proto_goTypes = []any{
 	(*AcceptanceReview)(nil),                       // 0: api.project.v1.AcceptanceReview
 	(*AcceptanceAgreement)(nil),                    // 1: api.project.v1.AcceptanceAgreement
@@ -1543,48 +2344,76 @@ var file_api_project_v1_acceptance_review_proto_goTypes = []any{
 	(*ScopeExclusionEdits)(nil),                    // 13: api.project.v1.ScopeExclusionEdits
 	(*ScopeExclusionEdit)(nil),                     // 14: api.project.v1.ScopeExclusionEdit
 	(*AddAcceptanceReviewRequirementsRequest)(nil), // 15: api.project.v1.AddAcceptanceReviewRequirementsRequest
-	(*ConfirmAcceptanceReviewRequest)(nil),         // 16: api.project.v1.ConfirmAcceptanceReviewRequest
-	(*timestamppb.Timestamp)(nil),                  // 17: google.protobuf.Timestamp
-	(*v1.UserRef)(nil),                             // 18: api.common.v1.UserRef
-	(*AcceptanceCriterion)(nil),                    // 19: api.project.v1.AcceptanceCriterion
+	(*ListAcceptanceAgreementsRequest)(nil),        // 16: api.project.v1.ListAcceptanceAgreementsRequest
+	(*ListAcceptanceAgreementsResponse)(nil),       // 17: api.project.v1.ListAcceptanceAgreementsResponse
+	(*ScopeChange)(nil),                            // 18: api.project.v1.ScopeChange
+	(*ScopeDifference)(nil),                        // 19: api.project.v1.ScopeDifference
+	(*ScopeDecision)(nil),                          // 20: api.project.v1.ScopeDecision
+	(*ListScopeChangesRequest)(nil),                // 21: api.project.v1.ListScopeChangesRequest
+	(*ListScopeChangesResponse)(nil),               // 22: api.project.v1.ListScopeChangesResponse
+	(*ProposeScopeChangeRequest)(nil),              // 23: api.project.v1.ProposeScopeChangeRequest
+	(*DecideScopeChangeRequest)(nil),               // 24: api.project.v1.DecideScopeChangeRequest
+	(*ConfirmAcceptanceReviewRequest)(nil),         // 25: api.project.v1.ConfirmAcceptanceReviewRequest
+	(*timestamppb.Timestamp)(nil),                  // 26: google.protobuf.Timestamp
+	(*v1.UserRef)(nil),                             // 27: api.common.v1.UserRef
+	(*AcceptanceCriterion)(nil),                    // 28: api.project.v1.AcceptanceCriterion
 }
 var file_api_project_v1_acceptance_review_proto_depIdxs = []int32{
 	2,  // 0: api.project.v1.AcceptanceReview.scope:type_name -> api.project.v1.AcceptanceScope
 	1,  // 1: api.project.v1.AcceptanceReview.original_agreement:type_name -> api.project.v1.AcceptanceAgreement
-	17, // 2: api.project.v1.AcceptanceReview.created_at:type_name -> google.protobuf.Timestamp
-	17, // 3: api.project.v1.AcceptanceReview.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 2: api.project.v1.AcceptanceReview.created_at:type_name -> google.protobuf.Timestamp
+	26, // 3: api.project.v1.AcceptanceReview.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 4: api.project.v1.AcceptanceAgreement.scope:type_name -> api.project.v1.AcceptanceScope
-	18, // 5: api.project.v1.AcceptanceAgreement.confirmed_by:type_name -> api.common.v1.UserRef
-	17, // 6: api.project.v1.AcceptanceAgreement.confirmed_at:type_name -> google.protobuf.Timestamp
+	27, // 5: api.project.v1.AcceptanceAgreement.confirmed_by:type_name -> api.common.v1.UserRef
+	26, // 6: api.project.v1.AcceptanceAgreement.confirmed_at:type_name -> google.protobuf.Timestamp
 	3,  // 7: api.project.v1.AcceptanceScope.requirements:type_name -> api.project.v1.ScopeRequirement
 	4,  // 8: api.project.v1.AcceptanceScope.exclusions:type_name -> api.project.v1.ScopeExclusion
-	19, // 9: api.project.v1.ScopeRequirement.criteria:type_name -> api.project.v1.AcceptanceCriterion
+	28, // 9: api.project.v1.ScopeRequirement.criteria:type_name -> api.project.v1.AcceptanceCriterion
 	7,  // 10: api.project.v1.ListAcceptanceReviewsResponse.items:type_name -> api.project.v1.AcceptanceReviewSummary
-	17, // 11: api.project.v1.AcceptanceReviewSummary.confirmed_at:type_name -> google.protobuf.Timestamp
-	17, // 12: api.project.v1.AcceptanceReviewSummary.created_at:type_name -> google.protobuf.Timestamp
-	17, // 13: api.project.v1.AcceptanceReviewSummary.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 11: api.project.v1.AcceptanceReviewSummary.confirmed_at:type_name -> google.protobuf.Timestamp
+	26, // 12: api.project.v1.AcceptanceReviewSummary.created_at:type_name -> google.protobuf.Timestamp
+	26, // 13: api.project.v1.AcceptanceReviewSummary.updated_at:type_name -> google.protobuf.Timestamp
 	11, // 14: api.project.v1.UpdateAcceptanceReviewRequest.requirements:type_name -> api.project.v1.ScopeRequirementEdits
 	13, // 15: api.project.v1.UpdateAcceptanceReviewRequest.exclusions:type_name -> api.project.v1.ScopeExclusionEdits
 	12, // 16: api.project.v1.ScopeRequirementEdits.values:type_name -> api.project.v1.ScopeRequirementEdit
-	19, // 17: api.project.v1.ScopeRequirementEdit.criteria:type_name -> api.project.v1.AcceptanceCriterion
+	28, // 17: api.project.v1.ScopeRequirementEdit.criteria:type_name -> api.project.v1.AcceptanceCriterion
 	14, // 18: api.project.v1.ScopeExclusionEdits.values:type_name -> api.project.v1.ScopeExclusionEdit
-	5,  // 19: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:input_type -> api.project.v1.ListAcceptanceReviewsRequest
-	8,  // 20: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:input_type -> api.project.v1.GetAcceptanceReviewRequest
-	9,  // 21: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:input_type -> api.project.v1.CreateAcceptanceReviewRequest
-	10, // 22: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:input_type -> api.project.v1.UpdateAcceptanceReviewRequest
-	15, // 23: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:input_type -> api.project.v1.AddAcceptanceReviewRequirementsRequest
-	16, // 24: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:input_type -> api.project.v1.ConfirmAcceptanceReviewRequest
-	6,  // 25: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:output_type -> api.project.v1.ListAcceptanceReviewsResponse
-	0,  // 26: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	0,  // 27: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	0,  // 28: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	0,  // 29: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:output_type -> api.project.v1.AcceptanceReview
-	0,  // 30: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
-	25, // [25:31] is the sub-list for method output_type
-	19, // [19:25] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	1,  // 19: api.project.v1.ListAcceptanceAgreementsResponse.items:type_name -> api.project.v1.AcceptanceAgreement
+	19, // 20: api.project.v1.ScopeChange.changes:type_name -> api.project.v1.ScopeDifference
+	27, // 21: api.project.v1.ScopeChange.proposed_by:type_name -> api.common.v1.UserRef
+	26, // 22: api.project.v1.ScopeChange.created_at:type_name -> google.protobuf.Timestamp
+	20, // 23: api.project.v1.ScopeChange.decision:type_name -> api.project.v1.ScopeDecision
+	3,  // 24: api.project.v1.ScopeDifference.before:type_name -> api.project.v1.ScopeRequirement
+	3,  // 25: api.project.v1.ScopeDifference.after:type_name -> api.project.v1.ScopeRequirement
+	27, // 26: api.project.v1.ScopeDecision.recorded_by:type_name -> api.common.v1.UserRef
+	26, // 27: api.project.v1.ScopeDecision.recorded_at:type_name -> google.protobuf.Timestamp
+	18, // 28: api.project.v1.ListScopeChangesResponse.items:type_name -> api.project.v1.ScopeChange
+	12, // 29: api.project.v1.ProposeScopeChangeRequest.revisions:type_name -> api.project.v1.ScopeRequirementEdit
+	5,  // 30: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:input_type -> api.project.v1.ListAcceptanceReviewsRequest
+	8,  // 31: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:input_type -> api.project.v1.GetAcceptanceReviewRequest
+	9,  // 32: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:input_type -> api.project.v1.CreateAcceptanceReviewRequest
+	10, // 33: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:input_type -> api.project.v1.UpdateAcceptanceReviewRequest
+	15, // 34: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:input_type -> api.project.v1.AddAcceptanceReviewRequirementsRequest
+	25, // 35: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:input_type -> api.project.v1.ConfirmAcceptanceReviewRequest
+	16, // 36: api.project.v1.AcceptanceReviewService.ListAcceptanceAgreements:input_type -> api.project.v1.ListAcceptanceAgreementsRequest
+	21, // 37: api.project.v1.AcceptanceReviewService.ListScopeChanges:input_type -> api.project.v1.ListScopeChangesRequest
+	23, // 38: api.project.v1.AcceptanceReviewService.ProposeScopeChange:input_type -> api.project.v1.ProposeScopeChangeRequest
+	24, // 39: api.project.v1.AcceptanceReviewService.DecideScopeChange:input_type -> api.project.v1.DecideScopeChangeRequest
+	6,  // 40: api.project.v1.AcceptanceReviewService.ListAcceptanceReviews:output_type -> api.project.v1.ListAcceptanceReviewsResponse
+	0,  // 41: api.project.v1.AcceptanceReviewService.GetAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	0,  // 42: api.project.v1.AcceptanceReviewService.CreateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	0,  // 43: api.project.v1.AcceptanceReviewService.UpdateAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	0,  // 44: api.project.v1.AcceptanceReviewService.AddAcceptanceReviewRequirements:output_type -> api.project.v1.AcceptanceReview
+	0,  // 45: api.project.v1.AcceptanceReviewService.ConfirmAcceptanceReview:output_type -> api.project.v1.AcceptanceReview
+	17, // 46: api.project.v1.AcceptanceReviewService.ListAcceptanceAgreements:output_type -> api.project.v1.ListAcceptanceAgreementsResponse
+	22, // 47: api.project.v1.AcceptanceReviewService.ListScopeChanges:output_type -> api.project.v1.ListScopeChangesResponse
+	18, // 48: api.project.v1.AcceptanceReviewService.ProposeScopeChange:output_type -> api.project.v1.ScopeChange
+	18, // 49: api.project.v1.AcceptanceReviewService.DecideScopeChange:output_type -> api.project.v1.ScopeChange
+	40, // [40:50] is the sub-list for method output_type
+	30, // [30:40] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_acceptance_review_proto_init() }
@@ -1601,7 +2430,7 @@ func file_api_project_v1_acceptance_review_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_acceptance_review_proto_rawDesc), len(file_api_project_v1_acceptance_review_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

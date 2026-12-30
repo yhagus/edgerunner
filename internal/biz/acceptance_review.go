@@ -32,7 +32,9 @@ type AcceptanceReview struct {
 	// latest agreement.
 	Scope AcceptanceScope
 	// Original is the agreement as first confirmed; nil for a draft.
-	Original             *AcceptanceAgreement
+	Original *AcceptanceAgreement
+	// Revision is that of the current agreement; 0 for a draft.
+	Revision             int
 	CreatedAt, UpdatedAt time.Time
 	// Version counts the changes.
 	Version int
@@ -52,7 +54,8 @@ type Delivery struct {
 	Order int
 }
 
-// AcceptanceAgreement is the Agreed Scope as confirmed. It never changes.
+// AcceptanceAgreement is one revision of the Agreed Scope: as confirmed, or as
+// an approved Scope Change left it. It never changes.
 type AcceptanceAgreement struct {
 	// Revision is 1 for the original agreement.
 	Revision    int
@@ -127,6 +130,21 @@ type AcceptanceReviewRepo interface {
 	// ConfirmAcceptanceReview stores a as an agreement of r. ok is false, and
 	// nothing stored, when it is not the version of r any more.
 	ConfirmAcceptanceReview(ctx context.Context, r AcceptanceReview, a AcceptanceAgreement) (ok bool, err error)
+	// AcceptanceAgreements returns the revisions of a review's agreement, the
+	// original first.
+	AcceptanceAgreements(ctx context.Context, projectID, reviewID string) ([]AcceptanceAgreement, error)
+
+	// ScopeChanges returns the changes of a review, oldest first.
+	ScopeChanges(ctx context.Context, projectID, reviewID string) ([]ScopeChange, error)
+	ScopeChange(ctx context.Context, projectID, reviewID, id string) (ScopeChange, error)
+	// InsertScopeChange stores c and marks the change it supersedes. It returns
+	// ScopeChangeDecided, and stores nothing, when that one is not pending.
+	InsertScopeChange(ctx context.Context, c ScopeChange) error
+	// DecideScopeChange stores the decision of c and, unless a is nil, the
+	// agreement revision it makes. It stores nothing and returns
+	// ScopeChangeDecided when c is not pending any more, or ScopeChangeOutdated
+	// when the review has a revision a.Revision already.
+	DecideScopeChange(ctx context.Context, c ScopeChange, a *AcceptanceAgreement) error
 }
 
 // RequirementSource reads the requirement library.
@@ -191,8 +209,8 @@ func (uc AcceptanceReviewUsecase) Update(ctx context.Context, projectID, id stri
 			return err
 		}
 		if patch.Requirements != nil {
-			if r.Scope.Requirements, err = reviseScope(r.Scope.Requirements, *patch.Requirements); err != nil {
-				return err
+			if r.Scope.Requirements, err = reviseScope("requirements", r.Scope.Requirements, *patch.Requirements); err != nil {
+				return invalidReviewFrom(err)
 			}
 		}
 		if patch.Exclusions != nil {
@@ -231,7 +249,7 @@ func (uc AcceptanceReviewUsecase) Confirm(ctx context.Context, projectID, id str
 		return AcceptanceReview{}, invalidReview("requirements", "An Agreed Scope needs at least one requirement")
 	}
 	r.UpdatedAt = databaseNow()
-	agreement := AcceptanceAgreement{Revision: 1, Scope: r.Scope, ConfirmedBy: by, ConfirmedAt: r.UpdatedAt}
+	agreement := AcceptanceAgreement{Revision: 1, Scope: agreedWording(AcceptanceScope{}, r.Scope, 1), ConfirmedBy: by, ConfirmedAt: r.UpdatedAt}
 	saved, err := uc.Repo.ConfirmAcceptanceReview(ctx, r, agreement)
 	if err != nil {
 		return AcceptanceReview{}, err
@@ -291,6 +309,12 @@ func (uc AcceptanceReviewUsecase) selectInto(ctx context.Context, r *AcceptanceR
 			return err
 		}
 		available = source.Scope.Requirements
+		// A copy is not agreed, so its wording has no revision yet.
+		for _, q := range available {
+			for i := range q.Criteria {
+				q.Criteria[i].WordingRevision = 0
+			}
+		}
 		if len(ids) == 0 {
 			for _, q := range available {
 				ids = append(ids, q.RequirementID)
@@ -375,33 +399,34 @@ func (uc AcceptanceReviewUsecase) reviseExclusions(ctx context.Context, projectI
 	return revised, nil
 }
 
-// reviseScope returns next as the requirements that replace current: each takes
-// only its wording, priority and criteria from next.
-func reviseScope(current, next []ScopeRequirement) ([]ScopeRequirement, error) {
+// reviseScope returns next as revised requirements of current: each takes only
+// its wording, priority and criteria from next. Invalid values are reported as
+// *InvalidField below list, without a code.
+func reviseScope(list string, current, next []ScopeRequirement) ([]ScopeRequirement, error) {
 	known := scopeByID(current)
 	revised := make([]ScopeRequirement, len(next))
 	for i, edit := range next {
-		field := "requirements." + strconv.Itoa(i)
+		field := list + "." + strconv.Itoa(i)
 		q, ok := known[edit.RequirementID]
 		if !ok {
-			return nil, invalidReview(field+".requirementId", "Must be a requirement of the draft, named once")
+			return nil, invalidScope(field+".requirementId", "Must be a requirement of the scope, named once")
 		}
 		delete(known, q.RequirementID)
 		q.Title = singleLine(edit.Title)
 		if q.Title == "" || utf8.RuneCountInString(q.Title) > maxRequirementTitle {
-			return nil, invalidReview(field+".title", fmt.Sprintf("Must have between 1 and %d visible characters", maxRequirementTitle))
+			return nil, invalidScope(field+".title", fmt.Sprintf("Must have between 1 and %d visible characters", maxRequirementTitle))
 		}
 		q.Description = strings.TrimSpace(cleanText(edit.Description))
 		if utf8.RuneCountInString(q.Description) > maxRequirementDescription {
-			return nil, invalidReview(field+".description", fmt.Sprintf("Must have at most %d characters", maxRequirementDescription))
+			return nil, invalidScope(field+".description", fmt.Sprintf("Must have at most %d characters", maxRequirementDescription))
 		}
 		if !slices.Contains(businessPriorities, edit.Priority) {
-			return nil, invalidReview(field+".priority", "Must be essential, important or desirable")
+			return nil, invalidScope(field+".priority", "Must be essential, important or desirable")
 		}
 		q.Priority = edit.Priority
 		criteria, err := reviseCriteria(q.Criteria, edit.Criteria)
 		if invalid, ok := errors.AsType[*InvalidField](err); ok {
-			return nil, invalidReview(field+"."+invalid.Field, invalid.Reason)
+			return nil, invalidScope(field+"."+invalid.Field, invalid.Reason)
 		}
 		if err != nil {
 			return nil, err
@@ -465,4 +490,15 @@ func cleanDelivery(d Delivery) (Delivery, error) {
 
 func invalidReview(field, reason string) error {
 	return &InvalidField{Code: InvalidAcceptanceReview, Field: field, Reason: reason}
+}
+
+// invalidScope rejects a value of a scope. The caller sets the code, see
+// invalidReviewFrom.
+func invalidScope(field, reason string) error { return &InvalidField{Field: field, Reason: reason} }
+
+func invalidReviewFrom(err error) error {
+	if invalid, ok := errors.AsType[*InvalidField](err); ok {
+		return invalidReview(invalid.Field, invalid.Reason)
+	}
+	return err
 }

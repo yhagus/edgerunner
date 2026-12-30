@@ -55,6 +55,10 @@ type AcceptanceCriterion struct {
 	ID, Text string
 	// Mandatory criteria all have to be met for the requirement to be met.
 	Mandatory bool
+	// WordingRevision is set in an Agreed Scope only: the agreement revision
+	// that last changed the Text, or the title or description of the
+	// requirement. A verification of an earlier wording does not apply.
+	WordingRevision int
 }
 
 // BusinessPriority says how important a Business Requirement is to operating

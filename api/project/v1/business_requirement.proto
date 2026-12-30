@@ -68,6 +68,11 @@ message AcceptanceCriterion {
   string text = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
   // A requirement is met only when every mandatory criterion is.
   bool mandatory = 3;
+  // Ignored in a request. In an Agreed Scope, the agreement revision that last
+  // changed the text of the criterion or the title or description of its
+  // requirement: a verification of an earlier wording does not apply. 0 in the
+  // library, in a draft and in a proposed requirement.
+  int32 wording_revision = 4;
 }
 
 message BusinessRequirement {
