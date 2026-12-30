@@ -22,11 +22,11 @@ type ReportService struct {
 func (s *ReportService) PrepareReport(ctx context.Context, in *v1.PrepareReportRequest) (*v1.AcceptanceReport, error) {
 	r, err := s.Reports.Prepare(ctx, biz.PrepareReport{ProjectID: in.ProjectId, ReviewID: in.Id, Type: biz.ReportType(in.Type),
 		Template: biz.ReportTemplate(in.Template), At: in.At, SinceID: in.SinceReportId, Title: in.Title,
-		By: Current(ctx).Profile.Ref()})
+		Language: biz.ReportLanguage(in.Language), By: Current(ctx).Profile.Ref()})
 	if err != nil {
 		return nil, err
 	}
-	return reportView(r, r.Template)
+	return reportView(r, r.Template, r.Language)
 }
 
 func (s *ReportService) ListReports(ctx context.Context, in *v1.ListReportsRequest) (*v1.ListReportsResponse, error) {
@@ -54,11 +54,24 @@ func (s *ReportService) GetReport(ctx context.Context, in *v1.GetReportRequest) 
 	if in.Template != "" {
 		template = biz.ReportTemplate(in.Template)
 	}
-	return reportView(r, template)
+	language := r.Language
+	if in.Language != "" {
+		language = biz.ReportLanguage(in.Language)
+	}
+	return reportView(r, template, language)
 }
 
 func (s *ReportService) UpdateReport(ctx context.Context, in *v1.UpdateReportRequest) (*v1.AcceptanceReport, error) {
-	patch := biz.ReportPatch{Version: int(in.Version), Title: in.Title}
+	patch := biz.ReportPatch{Version: int(in.Version), Title: in.Title, By: Current(ctx).Profile.Ref()}
+	if in.Language != nil {
+		patch.Language = new(biz.ReportLanguage(*in.Language))
+	}
+	if t := in.Translations; t != nil {
+		patch.Translations = &biz.TranslationPatch{Language: biz.ReportLanguage(t.Language), ReviewedIDs: t.ReviewedIds}
+		for _, e := range t.Edits {
+			patch.Translations.Edits = append(patch.Translations.Edits, biz.TranslationEdit{ID: e.Id, Text: e.Text})
+		}
+	}
 	if in.Template != nil {
 		patch.Template = new(biz.ReportTemplate(*in.Template))
 	}
@@ -73,7 +86,7 @@ func (s *ReportService) UpdateReport(ctx context.Context, in *v1.UpdateReportReq
 	if err != nil {
 		return nil, err
 	}
-	return reportView(r, r.Template)
+	return reportView(r, r.Template, r.Language)
 }
 
 func commentaryView(c biz.ReportCommentary) *v1.ReportCommentary {
@@ -85,13 +98,13 @@ func reportHeader(r biz.AcceptanceReport) *v1.AcceptanceReport {
 	return &v1.AcceptanceReport{Id: r.ID, ReviewId: r.ReviewID, Type: string(r.Type), Template: string(r.Template),
 		Title: r.Title, Commentary: commentaryView(r.Commentary), Suggestions: commentaryView(r.Suggestions),
 		EvidenceIds: r.EvidenceIDs, Version: int32(r.Version), PreviousReportId: r.PreviousID,
-		EffectiveAt: timestamppb.New(r.EffectiveAt), CreatedBy: userRef(r.CreatedBy),
+		Language: string(r.Language), EffectiveAt: timestamppb.New(r.EffectiveAt), CreatedBy: userRef(r.CreatedBy),
 		CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
 }
 
-// reportView is r as the audience of template sees it, with the evidence that
-// an editor can choose from.
-func reportView(r biz.AcceptanceReport, template biz.ReportTemplate) (*v1.AcceptanceReport, error) {
+// reportView is r as the audience of template reads it in language, with the
+// evidence that an editor can choose from.
+func reportView(r biz.AcceptanceReport, template biz.ReportTemplate, language biz.ReportLanguage) (*v1.AcceptanceReport, error) {
 	snapshot, err := decodeSnapshot(r.Snapshot)
 	if err != nil {
 		return nil, err
@@ -104,6 +117,7 @@ func reportView(r biz.AcceptanceReport, template biz.ReportTemplate) (*v1.Accept
 		}
 	}
 	out.OmittedSections = applyTemplate(out.Content, template)
+	localizeReport(out, r, language)
 	return out, nil
 }
 

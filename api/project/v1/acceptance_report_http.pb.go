@@ -23,8 +23,8 @@ const OperationAcceptanceReportServicePrepareReport = "/api.project.v1.Acceptanc
 const OperationAcceptanceReportServiceUpdateReport = "/api.project.v1.AcceptanceReportService/UpdateReport"
 
 type AcceptanceReportServiceHTTPServer interface {
-	// GetReport GetReport returns a draft, with the given template instead of its own when
-	// one is named.
+	// GetReport GetReport returns a draft, with the given template or language instead of
+	// its own when one is named.
 	GetReport(context.Context, *GetReportRequest) (*AcceptanceReport, error)
 	// ListReports ListReports returns the drafts of a Project or of one review, the latest
 	// effective date first.
@@ -34,7 +34,8 @@ type AcceptanceReportServiceHTTPServer interface {
 	// VALIDATION_FAILED answers an at that is in the future or before the Agreed
 	// Scope, and a since_report_id that is not an earlier report of the review.
 	PrepareReport(context.Context, *PrepareReportRequest) (*AcceptanceReport, error)
-	// UpdateReport UpdateReport changes the texts, template and selected evidence of a draft.
+	// UpdateReport UpdateReport changes the texts, template, language, translations and
+	// selected evidence of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(context.Context, *UpdateReportRequest) (*AcceptanceReport, error)
 }
@@ -136,8 +137,8 @@ func _AcceptanceReportService_UpdateReport0_HTTP_Handler(srv AcceptanceReportSer
 }
 
 type AcceptanceReportServiceHTTPClient interface {
-	// GetReport GetReport returns a draft, with the given template instead of its own when
-	// one is named.
+	// GetReport GetReport returns a draft, with the given template or language instead of
+	// its own when one is named.
 	GetReport(ctx context.Context, req *GetReportRequest, opts ...http.CallOption) (rsp *AcceptanceReport, err error)
 	// ListReports ListReports returns the drafts of a Project or of one review, the latest
 	// effective date first.
@@ -147,7 +148,8 @@ type AcceptanceReportServiceHTTPClient interface {
 	// VALIDATION_FAILED answers an at that is in the future or before the Agreed
 	// Scope, and a since_report_id that is not an earlier report of the review.
 	PrepareReport(ctx context.Context, req *PrepareReportRequest, opts ...http.CallOption) (rsp *AcceptanceReport, err error)
-	// UpdateReport UpdateReport changes the texts, template and selected evidence of a draft.
+	// UpdateReport UpdateReport changes the texts, template, language, translations and
+	// selected evidence of a draft.
 	// ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 	UpdateReport(ctx context.Context, req *UpdateReportRequest, opts ...http.CallOption) (rsp *AcceptanceReport, err error)
 }
@@ -160,8 +162,8 @@ func NewAcceptanceReportServiceHTTPClient(client *http.Client) AcceptanceReportS
 	return &AcceptanceReportServiceHTTPClientImpl{client}
 }
 
-// GetReport GetReport returns a draft, with the given template instead of its own when
-// one is named.
+// GetReport GetReport returns a draft, with the given template or language instead of
+// its own when one is named.
 func (c *AcceptanceReportServiceHTTPClientImpl) GetReport(ctx context.Context, in *GetReportRequest, opts ...http.CallOption) (*AcceptanceReport, error) {
 	var out AcceptanceReport
 	pattern := "/api/v1/projects/{project_id}/acceptance-reports/{id}"
@@ -217,7 +219,8 @@ func (c *AcceptanceReportServiceHTTPClientImpl) PrepareReport(ctx context.Contex
 	return &out, nil
 }
 
-// UpdateReport UpdateReport changes the texts, template and selected evidence of a draft.
+// UpdateReport UpdateReport changes the texts, template, language, translations and
+// selected evidence of a draft.
 // ACCEPTANCE_REPORT_CHANGED answers a version that is not the current one.
 func (c *AcceptanceReportServiceHTTPClientImpl) UpdateReport(ctx context.Context, in *UpdateReportRequest, opts ...http.CallOption) (*AcceptanceReport, error) {
 	var out AcceptanceReport

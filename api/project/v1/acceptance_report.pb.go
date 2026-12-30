@@ -55,10 +55,20 @@ type AcceptanceReport struct {
 	// The report that changes are counted from; empty for none.
 	PreviousReportId string `protobuf:"bytes,13,opt,name=previous_report_id,json=previousReportId,proto3" json:"previous_report_id,omitempty"`
 	// The time the figures are of.
-	EffectiveAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
-	CreatedBy     *v1.UserRef            `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	EffectiveAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=effective_at,json=effectiveAt,proto3" json:"effective_at,omitempty"`
+	CreatedBy   *v1.UserRef            `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// en or id: the language of the report, independent of the dashboard's.
+	Language string `protobuf:"bytes,18,opt,name=language,proto3" json:"language,omitempty"`
+	// The business texts of content, title and commentary in this language, with
+	// their originals. Absent in lists. Absent ones of commentary are empty.
+	Translations []*ReportTranslation `protobuf:"bytes,19,rep,name=translations,proto3" json:"translations,omitempty"`
+	// title and commentary in language; content is already translated.
+	LocalizedTitle      string            `protobuf:"bytes,20,opt,name=localized_title,json=localizedTitle,proto3" json:"localized_title,omitempty"`
+	LocalizedCommentary *ReportCommentary `protobuf:"bytes,21,opt,name=localized_commentary,json=localizedCommentary,proto3" json:"localized_commentary,omitempty"`
+	// Whether this view can be published. Absent in lists.
+	Publication   *ReportPublication `protobuf:"bytes,22,opt,name=publication,proto3" json:"publication,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -212,6 +222,204 @@ func (x *AcceptanceReport) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AcceptanceReport) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AcceptanceReport) GetTranslations() []*ReportTranslation {
+	if x != nil {
+		return x.Translations
+	}
+	return nil
+}
+
+func (x *AcceptanceReport) GetLocalizedTitle() string {
+	if x != nil {
+		return x.LocalizedTitle
+	}
+	return ""
+}
+
+func (x *AcceptanceReport) GetLocalizedCommentary() *ReportCommentary {
+	if x != nil {
+		return x.LocalizedCommentary
+	}
+	return nil
+}
+
+func (x *AcceptanceReport) GetPublication() *ReportPublication {
+	if x != nil {
+		return x.Publication
+	}
+	return nil
+}
+
+// ReportTranslation is one business text of a report in its language.
+type ReportTranslation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identifies the source text.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The original.
+	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// Empty while there is no translation; the original is then shown.
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// machine (suggested by the agent) or human (written by a user); empty
+	// without text. A machine translation stays machine when a user corrects it.
+	Origin string `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
+	// A machine translation that no one has reviewed as it now reads.
+	ReviewRequired bool `protobuf:"varint,5,opt,name=review_required,json=reviewRequired,proto3" json:"review_required,omitempty"`
+	// null until reviewed.
+	ReviewedBy    *v1.UserRef            `protobuf:"bytes,6,opt,name=reviewed_by,json=reviewedBy,proto3" json:"reviewed_by,omitempty"`
+	ReviewedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=reviewed_at,json=reviewedAt,proto3" json:"reviewed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportTranslation) Reset() {
+	*x = ReportTranslation{}
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportTranslation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportTranslation) ProtoMessage() {}
+
+func (x *ReportTranslation) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportTranslation.ProtoReflect.Descriptor instead.
+func (*ReportTranslation) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReportTranslation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReportTranslation) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ReportTranslation) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ReportTranslation) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *ReportTranslation) GetReviewRequired() bool {
+	if x != nil {
+		return x.ReviewRequired
+	}
+	return false
+}
+
+func (x *ReportTranslation) GetReviewedBy() *v1.UserRef {
+	if x != nil {
+		return x.ReviewedBy
+	}
+	return nil
+}
+
+func (x *ReportTranslation) GetReviewedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReviewedAt
+	}
+	return nil
+}
+
+type ReportPublication struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// No translation shown awaits review.
+	Ready                 bool     `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
+	PendingTranslationIds []string `protobuf:"bytes,2,rep,name=pending_translation_ids,json=pendingTranslationIds,proto3" json:"pending_translation_ids,omitempty"`
+	// Texts shown as originally written. They do not block publication: they may
+	// already be in the language of the report.
+	Untranslated  int32 `protobuf:"varint,3,opt,name=untranslated,proto3" json:"untranslated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportPublication) Reset() {
+	*x = ReportPublication{}
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportPublication) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportPublication) ProtoMessage() {}
+
+func (x *ReportPublication) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportPublication.ProtoReflect.Descriptor instead.
+func (*ReportPublication) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReportPublication) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+func (x *ReportPublication) GetPendingTranslationIds() []string {
+	if x != nil {
+		return x.PendingTranslationIds
+	}
+	return nil
+}
+
+func (x *ReportPublication) GetUntranslated() int32 {
+	if x != nil {
+		return x.Untranslated
+	}
+	return 0
+}
+
 type ReportCommentary struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Summary        string                 `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
@@ -224,7 +432,7 @@ type ReportCommentary struct {
 
 func (x *ReportCommentary) Reset() {
 	*x = ReportCommentary{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[1]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +444,7 @@ func (x *ReportCommentary) String() string {
 func (*ReportCommentary) ProtoMessage() {}
 
 func (x *ReportCommentary) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[1]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +457,7 @@ func (x *ReportCommentary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCommentary.ProtoReflect.Descriptor instead.
 func (*ReportCommentary) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{1}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ReportCommentary) GetSummary() string {
@@ -291,7 +499,7 @@ type ReportSnapshot struct {
 
 func (x *ReportSnapshot) Reset() {
 	*x = ReportSnapshot{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[2]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -303,7 +511,7 @@ func (x *ReportSnapshot) String() string {
 func (*ReportSnapshot) ProtoMessage() {}
 
 func (x *ReportSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[2]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -316,7 +524,7 @@ func (x *ReportSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportSnapshot.ProtoReflect.Descriptor instead.
 func (*ReportSnapshot) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{2}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ReportSnapshot) GetContent() *ReportContent {
@@ -382,7 +590,7 @@ type ReportContent struct {
 
 func (x *ReportContent) Reset() {
 	*x = ReportContent{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[3]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -394,7 +602,7 @@ func (x *ReportContent) String() string {
 func (*ReportContent) ProtoMessage() {}
 
 func (x *ReportContent) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[3]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -407,7 +615,7 @@ func (x *ReportContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportContent.ProtoReflect.Descriptor instead.
 func (*ReportContent) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{3}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ReportContent) GetReviewName() string {
@@ -610,7 +818,7 @@ type ReportRequirement struct {
 
 func (x *ReportRequirement) Reset() {
 	*x = ReportRequirement{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[4]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +830,7 @@ func (x *ReportRequirement) String() string {
 func (*ReportRequirement) ProtoMessage() {}
 
 func (x *ReportRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[4]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +843,7 @@ func (x *ReportRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportRequirement.ProtoReflect.Descriptor instead.
 func (*ReportRequirement) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{4}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReportRequirement) GetRequirementId() string {
@@ -720,7 +928,7 @@ type ReportCriterion struct {
 
 func (x *ReportCriterion) Reset() {
 	*x = ReportCriterion{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[5]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -732,7 +940,7 @@ func (x *ReportCriterion) String() string {
 func (*ReportCriterion) ProtoMessage() {}
 
 func (x *ReportCriterion) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[5]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,7 +953,7 @@ func (x *ReportCriterion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCriterion.ProtoReflect.Descriptor instead.
 func (*ReportCriterion) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{5}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReportCriterion) GetCriterionId() string {
@@ -787,7 +995,7 @@ type ReportDecision struct {
 
 func (x *ReportDecision) Reset() {
 	*x = ReportDecision{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[6]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +1007,7 @@ func (x *ReportDecision) String() string {
 func (*ReportDecision) ProtoMessage() {}
 
 func (x *ReportDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[6]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +1020,7 @@ func (x *ReportDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportDecision.ProtoReflect.Descriptor instead.
 func (*ReportDecision) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{6}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReportDecision) GetStatus() string {
@@ -844,7 +1052,7 @@ type ReportDecisionEntry struct {
 
 func (x *ReportDecisionEntry) Reset() {
 	*x = ReportDecisionEntry{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[7]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -856,7 +1064,7 @@ func (x *ReportDecisionEntry) String() string {
 func (*ReportDecisionEntry) ProtoMessage() {}
 
 func (x *ReportDecisionEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[7]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -869,7 +1077,7 @@ func (x *ReportDecisionEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportDecisionEntry.ProtoReflect.Descriptor instead.
 func (*ReportDecisionEntry) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{7}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReportDecisionEntry) GetDecisionMaker() string {
@@ -919,7 +1127,7 @@ type ReportPosition struct {
 
 func (x *ReportPosition) Reset() {
 	*x = ReportPosition{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[8]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +1139,7 @@ func (x *ReportPosition) String() string {
 func (*ReportPosition) ProtoMessage() {}
 
 func (x *ReportPosition) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[8]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1152,7 @@ func (x *ReportPosition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPosition.ProtoReflect.Descriptor instead.
 func (*ReportPosition) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{8}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ReportPosition) GetReviewNames() []string {
@@ -979,7 +1187,7 @@ type ReportChanges struct {
 
 func (x *ReportChanges) Reset() {
 	*x = ReportChanges{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[9]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1199,7 @@ func (x *ReportChanges) String() string {
 func (*ReportChanges) ProtoMessage() {}
 
 func (x *ReportChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[9]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1212,7 @@ func (x *ReportChanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportChanges.ProtoReflect.Descriptor instead.
 func (*ReportChanges) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{9}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReportChanges) GetSince() *timestamppb.Timestamp {
@@ -1040,7 +1248,7 @@ type ReportEvidence struct {
 
 func (x *ReportEvidence) Reset() {
 	*x = ReportEvidence{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[10]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1052,7 +1260,7 @@ func (x *ReportEvidence) String() string {
 func (*ReportEvidence) ProtoMessage() {}
 
 func (x *ReportEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[10]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1065,7 +1273,7 @@ func (x *ReportEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEvidence.ProtoReflect.Descriptor instead.
 func (*ReportEvidence) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{10}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReportEvidence) GetId() string {
@@ -1139,14 +1347,16 @@ type PrepareReportRequest struct {
 	// effective date.
 	SinceReportId string `protobuf:"bytes,6,opt,name=since_report_id,json=sinceReportId,proto3" json:"since_report_id,omitempty"`
 	// Empty for one made from the review's name.
-	Title         string `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	Title string `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	// Empty for en.
+	Language      string `protobuf:"bytes,8,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PrepareReportRequest) Reset() {
 	*x = PrepareReportRequest{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[11]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +1368,7 @@ func (x *PrepareReportRequest) String() string {
 func (*PrepareReportRequest) ProtoMessage() {}
 
 func (x *PrepareReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[11]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1171,7 +1381,7 @@ func (x *PrepareReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareReportRequest.ProtoReflect.Descriptor instead.
 func (*PrepareReportRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{11}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PrepareReportRequest) GetProjectId() string {
@@ -1223,6 +1433,13 @@ func (x *PrepareReportRequest) GetTitle() string {
 	return ""
 }
 
+func (x *PrepareReportRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 type ListReportsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -1236,7 +1453,7 @@ type ListReportsRequest struct {
 
 func (x *ListReportsRequest) Reset() {
 	*x = ListReportsRequest{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[12]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1465,7 @@ func (x *ListReportsRequest) String() string {
 func (*ListReportsRequest) ProtoMessage() {}
 
 func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[12]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1478,7 @@ func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReportsRequest.ProtoReflect.Descriptor instead.
 func (*ListReportsRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{12}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListReportsRequest) GetProjectId() string {
@@ -1304,7 +1521,7 @@ type ListReportsResponse struct {
 
 func (x *ListReportsResponse) Reset() {
 	*x = ListReportsResponse{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[13]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1533,7 @@ func (x *ListReportsResponse) String() string {
 func (*ListReportsResponse) ProtoMessage() {}
 
 func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[13]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1546,7 @@ func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReportsResponse.ProtoReflect.Descriptor instead.
 func (*ListReportsResponse) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{13}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListReportsResponse) GetItems() []*AcceptanceReport {
@@ -1365,13 +1582,14 @@ type GetReportRequest struct {
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	Template      string                 `protobuf:"bytes,3,opt,name=template,proto3" json:"template,omitempty"`
+	Language      string                 `protobuf:"bytes,4,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetReportRequest) Reset() {
 	*x = GetReportRequest{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[14]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1601,7 @@ func (x *GetReportRequest) String() string {
 func (*GetReportRequest) ProtoMessage() {}
 
 func (x *GetReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[14]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1614,7 @@ func (x *GetReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReportRequest.ProtoReflect.Descriptor instead.
 func (*GetReportRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{14}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetReportRequest) GetProjectId() string {
@@ -1420,6 +1638,13 @@ func (x *GetReportRequest) GetTemplate() string {
 	return ""
 }
 
+func (x *GetReportRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 // UpdateReportRequest changes the fields that are present.
 type UpdateReportRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -1431,13 +1656,15 @@ type UpdateReportRequest struct {
 	// Replaces all four texts.
 	Commentary    *ReportCommentary        `protobuf:"bytes,6,opt,name=commentary,proto3" json:"commentary,omitempty"`
 	Evidence      *ReportEvidenceSelection `protobuf:"bytes,7,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	Language      *string                  `protobuf:"bytes,8,opt,name=language,proto3,oneof" json:"language,omitempty"`
+	Translations  *ReportTranslationPatch  `protobuf:"bytes,9,opt,name=translations,proto3" json:"translations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateReportRequest) Reset() {
 	*x = UpdateReportRequest{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[15]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1676,7 @@ func (x *UpdateReportRequest) String() string {
 func (*UpdateReportRequest) ProtoMessage() {}
 
 func (x *UpdateReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[15]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1689,7 @@ func (x *UpdateReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReportRequest.ProtoReflect.Descriptor instead.
 func (*UpdateReportRequest) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{15}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateReportRequest) GetProjectId() string {
@@ -1514,6 +1741,136 @@ func (x *UpdateReportRequest) GetEvidence() *ReportEvidenceSelection {
 	return nil
 }
 
+func (x *UpdateReportRequest) GetLanguage() string {
+	if x != nil && x.Language != nil {
+		return *x.Language
+	}
+	return ""
+}
+
+func (x *UpdateReportRequest) GetTranslations() *ReportTranslationPatch {
+	if x != nil {
+		return x.Translations
+	}
+	return nil
+}
+
+// ReportTranslationPatch corrects and reviews the translations of one
+// language. The edits apply first, so a correction can be reviewed with it.
+type ReportTranslationPatch struct {
+	state    protoimpl.MessageState   `protogen:"open.v1"`
+	Language string                   `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Edits    []*ReportTranslationEdit `protobuf:"bytes,2,rep,name=edits,proto3" json:"edits,omitempty"`
+	// The translations that the user has read and approves as they now read.
+	ReviewedIds   []string `protobuf:"bytes,3,rep,name=reviewed_ids,json=reviewedIds,proto3" json:"reviewed_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportTranslationPatch) Reset() {
+	*x = ReportTranslationPatch{}
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportTranslationPatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportTranslationPatch) ProtoMessage() {}
+
+func (x *ReportTranslationPatch) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportTranslationPatch.ProtoReflect.Descriptor instead.
+func (*ReportTranslationPatch) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ReportTranslationPatch) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *ReportTranslationPatch) GetEdits() []*ReportTranslationEdit {
+	if x != nil {
+		return x.Edits
+	}
+	return nil
+}
+
+func (x *ReportTranslationPatch) GetReviewedIds() []string {
+	if x != nil {
+		return x.ReviewedIds
+	}
+	return nil
+}
+
+type ReportTranslationEdit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Empty to remove the translation.
+	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportTranslationEdit) Reset() {
+	*x = ReportTranslationEdit{}
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportTranslationEdit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportTranslationEdit) ProtoMessage() {}
+
+func (x *ReportTranslationEdit) ProtoReflect() protoreflect.Message {
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportTranslationEdit.ProtoReflect.Descriptor instead.
+func (*ReportTranslationEdit) Descriptor() ([]byte, []int) {
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ReportTranslationEdit) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReportTranslationEdit) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 type ReportEvidenceSelection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
@@ -1523,7 +1880,7 @@ type ReportEvidenceSelection struct {
 
 func (x *ReportEvidenceSelection) Reset() {
 	*x = ReportEvidenceSelection{}
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[16]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1535,7 +1892,7 @@ func (x *ReportEvidenceSelection) String() string {
 func (*ReportEvidenceSelection) ProtoMessage() {}
 
 func (x *ReportEvidenceSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[16]
+	mi := &file_api_project_v1_acceptance_report_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1548,7 +1905,7 @@ func (x *ReportEvidenceSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEvidenceSelection.ProtoReflect.Descriptor instead.
 func (*ReportEvidenceSelection) Descriptor() ([]byte, []int) {
-	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{16}
+	return file_api_project_v1_acceptance_report_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReportEvidenceSelection) GetIds() []string {
@@ -1562,7 +1919,7 @@ var File_api_project_v1_acceptance_report_proto protoreflect.FileDescriptor
 
 const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\n" +
-	"&api/project/v1/acceptance_report.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a*api/project/v1/acceptance_completion.proto\x1a\x1dapi/project/v1/progress.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x06\n" +
+	"&api/project/v1/acceptance_report.proto\x12\x0eapi.project.v1\x1a\x1aapi/common/v1/common.proto\x1a\x1aapi/policy/v1/policy.proto\x1a*api/project/v1/acceptance_completion.proto\x1a\x1dapi/project/v1/progress.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbd\b\n" +
 	"\x10AcceptanceReport\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\treview_id\x18\x02 \x01(\tR\breviewId\x12\x12\n" +
@@ -1586,7 +1943,26 @@ const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xb6\x01\n" +
+	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
+	"\blanguage\x18\x12 \x01(\tR\blanguage\x12E\n" +
+	"\ftranslations\x18\x13 \x03(\v2!.api.project.v1.ReportTranslationR\ftranslations\x12'\n" +
+	"\x0flocalized_title\x18\x14 \x01(\tR\x0elocalizedTitle\x12S\n" +
+	"\x14localized_commentary\x18\x15 \x01(\v2 .api.project.v1.ReportCommentaryR\x13localizedCommentary\x12C\n" +
+	"\vpublication\x18\x16 \x01(\v2!.api.project.v1.ReportPublicationR\vpublication\"\x86\x02\n" +
+	"\x11ReportTranslation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x16\n" +
+	"\x06origin\x18\x04 \x01(\tR\x06origin\x12'\n" +
+	"\x0freview_required\x18\x05 \x01(\bR\x0ereviewRequired\x127\n" +
+	"\vreviewed_by\x18\x06 \x01(\v2\x16.api.common.v1.UserRefR\n" +
+	"reviewedBy\x12;\n" +
+	"\vreviewed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"reviewedAt\"\x85\x01\n" +
+	"\x11ReportPublication\x12\x14\n" +
+	"\x05ready\x18\x01 \x01(\bR\x05ready\x126\n" +
+	"\x17pending_translation_ids\x18\x02 \x03(\tR\x15pendingTranslationIds\x12\"\n" +
+	"\funtranslated\x18\x03 \x01(\x05R\funtranslated\"\xb6\x01\n" +
 	"\x10ReportCommentary\x12\"\n" +
 	"\asummary\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xa0\x1fR\asummary\x121\n" +
 	"\x0fbusiness_impact\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xa0\x1fR\x0ebusinessImpact\x12\x1e\n" +
@@ -1671,7 +2047,7 @@ const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\x06result\x18\x06 \x01(\tR\x06result\x12\x1f\n" +
 	"\vobserved_on\x18\a \x01(\tR\n" +
 	"observedOn\x12 \n" +
-	"\vobservation\x18\b \x01(\tR\vobservation\"\xce\x02\n" +
+	"\vobservation\x18\b \x01(\tR\vobservation\"\xfb\x02\n" +
 	"\x14PrepareReportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
@@ -1681,7 +2057,9 @@ const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\btemplate\x18\x04 \x01(\tBF\xbaHCrAR\x00R\x11executive_summaryR\x13business_acceptanceR\x15detailed_verificationR\btemplate\x12\x17\n" +
 	"\x02at\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x18(R\x02at\x12/\n" +
 	"\x0fsince_report_id\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x18(R\rsinceReportId\x12\x1e\n" +
-	"\x05title\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\xfa\x01R\x05title\"\xb4\x01\n" +
+	"\x05title\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\xfa\x01R\x05title\x12+\n" +
+	"\blanguage\x18\b \x01(\tB\x0f\xbaH\fr\n" +
+	"R\x00R\x02enR\x02idR\blanguage\"\xb4\x01\n" +
 	"\x12ListReportsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12$\n" +
@@ -1694,12 +2072,14 @@ const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2 .api.project.v1.AcceptanceReportR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xaf\x01\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xdc\x01\n" +
 	"\x10GetReportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
 	"\x02id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12b\n" +
-	"\btemplate\x18\x03 \x01(\tBF\xbaHCrAR\x00R\x11executive_summaryR\x13business_acceptanceR\x15detailed_verificationR\btemplate\"\x9d\x03\n" +
+	"\btemplate\x18\x03 \x01(\tBF\xbaHCrAR\x00R\x11executive_summaryR\x13business_acceptanceR\x15detailed_verificationR\btemplate\x12+\n" +
+	"\blanguage\x18\x04 \x01(\tB\x0f\xbaH\fr\n" +
+	"R\x00R\x02enR\x02idR\blanguage\"\xa6\x04\n" +
 	"\x13UpdateReportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
@@ -1711,9 +2091,21 @@ const file_api_project_v1_acceptance_report_proto_rawDesc = "" +
 	"\n" +
 	"commentary\x18\x06 \x01(\v2 .api.project.v1.ReportCommentaryR\n" +
 	"commentary\x12C\n" +
-	"\bevidence\x18\a \x01(\v2'.api.project.v1.ReportEvidenceSelectionR\bevidenceB\b\n" +
+	"\bevidence\x18\a \x01(\v2'.api.project.v1.ReportEvidenceSelectionR\bevidence\x12.\n" +
+	"\blanguage\x18\b \x01(\tB\r\xbaH\n" +
+	"r\bR\x02enR\x02idH\x02R\blanguage\x88\x01\x01\x12J\n" +
+	"\ftranslations\x18\t \x01(\v2&.api.project.v1.ReportTranslationPatchR\ftranslationsB\b\n" +
 	"\x06_titleB\v\n" +
-	"\t_template\">\n" +
+	"\t_templateB\v\n" +
+	"\t_language\"\xbb\x01\n" +
+	"\x16ReportTranslationPatch\x12)\n" +
+	"\blanguage\x18\x01 \x01(\tB\r\xbaH\n" +
+	"r\bR\x02enR\x02idR\blanguage\x12F\n" +
+	"\x05edits\x18\x02 \x03(\v2%.api.project.v1.ReportTranslationEditB\t\xbaH\x06\x92\x01\x03\x10\xe8\aR\x05edits\x12.\n" +
+	"\freviewed_ids\x18\x03 \x03(\tB\v\xbaH\b\x92\x01\x05\x10\xe8\a\x18\x01R\vreviewedIds\"N\n" +
+	"\x15ReportTranslationEdit\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18@R\x02id\x12\x1c\n" +
+	"\x04text\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xc0>R\x04text\">\n" +
 	"\x17ReportEvidenceSelection\x12#\n" +
 	"\x03ids\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\x18\x01\"\x05r\x03\xb0\x01\x01R\x03ids2\xec\x05\n" +
 	"\x17AcceptanceReportService\x12\xc2\x01\n" +
@@ -1734,89 +2126,100 @@ func file_api_project_v1_acceptance_report_proto_rawDescGZIP() []byte {
 	return file_api_project_v1_acceptance_report_proto_rawDescData
 }
 
-var file_api_project_v1_acceptance_report_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_project_v1_acceptance_report_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_api_project_v1_acceptance_report_proto_goTypes = []any{
 	(*AcceptanceReport)(nil),        // 0: api.project.v1.AcceptanceReport
-	(*ReportCommentary)(nil),        // 1: api.project.v1.ReportCommentary
-	(*ReportSnapshot)(nil),          // 2: api.project.v1.ReportSnapshot
-	(*ReportContent)(nil),           // 3: api.project.v1.ReportContent
-	(*ReportRequirement)(nil),       // 4: api.project.v1.ReportRequirement
-	(*ReportCriterion)(nil),         // 5: api.project.v1.ReportCriterion
-	(*ReportDecision)(nil),          // 6: api.project.v1.ReportDecision
-	(*ReportDecisionEntry)(nil),     // 7: api.project.v1.ReportDecisionEntry
-	(*ReportPosition)(nil),          // 8: api.project.v1.ReportPosition
-	(*ReportChanges)(nil),           // 9: api.project.v1.ReportChanges
-	(*ReportEvidence)(nil),          // 10: api.project.v1.ReportEvidence
-	(*PrepareReportRequest)(nil),    // 11: api.project.v1.PrepareReportRequest
-	(*ListReportsRequest)(nil),      // 12: api.project.v1.ListReportsRequest
-	(*ListReportsResponse)(nil),     // 13: api.project.v1.ListReportsResponse
-	(*GetReportRequest)(nil),        // 14: api.project.v1.GetReportRequest
-	(*UpdateReportRequest)(nil),     // 15: api.project.v1.UpdateReportRequest
-	(*ReportEvidenceSelection)(nil), // 16: api.project.v1.ReportEvidenceSelection
-	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
-	(*v1.UserRef)(nil),              // 18: api.common.v1.UserRef
-	(*RequirementRef)(nil),          // 19: api.project.v1.RequirementRef
-	(*ScopeMovement)(nil),           // 20: api.project.v1.ScopeMovement
-	(*ProgressMeasures)(nil),        // 21: api.project.v1.ProgressMeasures
-	(*AreaProgress)(nil),            // 22: api.project.v1.AreaProgress
-	(*PriorityProgress)(nil),        // 23: api.project.v1.PriorityProgress
-	(*Readiness)(nil),               // 24: api.project.v1.Readiness
-	(*ReadinessRecommendation)(nil), // 25: api.project.v1.ReadinessRecommendation
-	(*OpenProblem)(nil),             // 26: api.project.v1.OpenProblem
-	(*RegressionSummary)(nil),       // 27: api.project.v1.RegressionSummary
-	(*AcceptanceCommitment)(nil),    // 28: api.project.v1.AcceptanceCommitment
-	(*Movement)(nil),                // 29: api.project.v1.Movement
+	(*ReportTranslation)(nil),       // 1: api.project.v1.ReportTranslation
+	(*ReportPublication)(nil),       // 2: api.project.v1.ReportPublication
+	(*ReportCommentary)(nil),        // 3: api.project.v1.ReportCommentary
+	(*ReportSnapshot)(nil),          // 4: api.project.v1.ReportSnapshot
+	(*ReportContent)(nil),           // 5: api.project.v1.ReportContent
+	(*ReportRequirement)(nil),       // 6: api.project.v1.ReportRequirement
+	(*ReportCriterion)(nil),         // 7: api.project.v1.ReportCriterion
+	(*ReportDecision)(nil),          // 8: api.project.v1.ReportDecision
+	(*ReportDecisionEntry)(nil),     // 9: api.project.v1.ReportDecisionEntry
+	(*ReportPosition)(nil),          // 10: api.project.v1.ReportPosition
+	(*ReportChanges)(nil),           // 11: api.project.v1.ReportChanges
+	(*ReportEvidence)(nil),          // 12: api.project.v1.ReportEvidence
+	(*PrepareReportRequest)(nil),    // 13: api.project.v1.PrepareReportRequest
+	(*ListReportsRequest)(nil),      // 14: api.project.v1.ListReportsRequest
+	(*ListReportsResponse)(nil),     // 15: api.project.v1.ListReportsResponse
+	(*GetReportRequest)(nil),        // 16: api.project.v1.GetReportRequest
+	(*UpdateReportRequest)(nil),     // 17: api.project.v1.UpdateReportRequest
+	(*ReportTranslationPatch)(nil),  // 18: api.project.v1.ReportTranslationPatch
+	(*ReportTranslationEdit)(nil),   // 19: api.project.v1.ReportTranslationEdit
+	(*ReportEvidenceSelection)(nil), // 20: api.project.v1.ReportEvidenceSelection
+	(*timestamppb.Timestamp)(nil),   // 21: google.protobuf.Timestamp
+	(*v1.UserRef)(nil),              // 22: api.common.v1.UserRef
+	(*RequirementRef)(nil),          // 23: api.project.v1.RequirementRef
+	(*ScopeMovement)(nil),           // 24: api.project.v1.ScopeMovement
+	(*ProgressMeasures)(nil),        // 25: api.project.v1.ProgressMeasures
+	(*AreaProgress)(nil),            // 26: api.project.v1.AreaProgress
+	(*PriorityProgress)(nil),        // 27: api.project.v1.PriorityProgress
+	(*Readiness)(nil),               // 28: api.project.v1.Readiness
+	(*ReadinessRecommendation)(nil), // 29: api.project.v1.ReadinessRecommendation
+	(*OpenProblem)(nil),             // 30: api.project.v1.OpenProblem
+	(*RegressionSummary)(nil),       // 31: api.project.v1.RegressionSummary
+	(*AcceptanceCommitment)(nil),    // 32: api.project.v1.AcceptanceCommitment
+	(*Movement)(nil),                // 33: api.project.v1.Movement
 }
 var file_api_project_v1_acceptance_report_proto_depIdxs = []int32{
-	1,  // 0: api.project.v1.AcceptanceReport.commentary:type_name -> api.project.v1.ReportCommentary
-	1,  // 1: api.project.v1.AcceptanceReport.suggestions:type_name -> api.project.v1.ReportCommentary
-	10, // 2: api.project.v1.AcceptanceReport.evidence_candidates:type_name -> api.project.v1.ReportEvidence
-	3,  // 3: api.project.v1.AcceptanceReport.content:type_name -> api.project.v1.ReportContent
-	17, // 4: api.project.v1.AcceptanceReport.effective_at:type_name -> google.protobuf.Timestamp
-	18, // 5: api.project.v1.AcceptanceReport.created_by:type_name -> api.common.v1.UserRef
-	17, // 6: api.project.v1.AcceptanceReport.created_at:type_name -> google.protobuf.Timestamp
-	17, // 7: api.project.v1.AcceptanceReport.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 8: api.project.v1.ReportSnapshot.content:type_name -> api.project.v1.ReportContent
-	10, // 9: api.project.v1.ReportSnapshot.evidence_candidates:type_name -> api.project.v1.ReportEvidence
-	17, // 10: api.project.v1.ReportContent.effective_at:type_name -> google.protobuf.Timestamp
-	17, // 11: api.project.v1.ReportContent.completed_at:type_name -> google.protobuf.Timestamp
-	19, // 12: api.project.v1.ReportContent.original_scope:type_name -> api.project.v1.RequirementRef
-	4,  // 13: api.project.v1.ReportContent.requirements:type_name -> api.project.v1.ReportRequirement
-	20, // 14: api.project.v1.ReportContent.scope_changes:type_name -> api.project.v1.ScopeMovement
-	21, // 15: api.project.v1.ReportContent.overall:type_name -> api.project.v1.ProgressMeasures
-	22, // 16: api.project.v1.ReportContent.areas:type_name -> api.project.v1.AreaProgress
-	23, // 17: api.project.v1.ReportContent.priorities:type_name -> api.project.v1.PriorityProgress
-	24, // 18: api.project.v1.ReportContent.readiness:type_name -> api.project.v1.Readiness
-	25, // 19: api.project.v1.ReportContent.recommendation:type_name -> api.project.v1.ReadinessRecommendation
-	26, // 20: api.project.v1.ReportContent.problems:type_name -> api.project.v1.OpenProblem
-	27, // 21: api.project.v1.ReportContent.regressions:type_name -> api.project.v1.RegressionSummary
-	6,  // 22: api.project.v1.ReportContent.decision:type_name -> api.project.v1.ReportDecision
-	28, // 23: api.project.v1.ReportContent.commitments:type_name -> api.project.v1.AcceptanceCommitment
-	8,  // 24: api.project.v1.ReportContent.current_position:type_name -> api.project.v1.ReportPosition
-	9,  // 25: api.project.v1.ReportContent.changes:type_name -> api.project.v1.ReportChanges
-	10, // 26: api.project.v1.ReportContent.evidence:type_name -> api.project.v1.ReportEvidence
-	5,  // 27: api.project.v1.ReportRequirement.criteria:type_name -> api.project.v1.ReportCriterion
-	7,  // 28: api.project.v1.ReportDecision.decisions:type_name -> api.project.v1.ReportDecisionEntry
-	21, // 29: api.project.v1.ReportPosition.measures:type_name -> api.project.v1.ProgressMeasures
-	24, // 30: api.project.v1.ReportPosition.readiness:type_name -> api.project.v1.Readiness
-	17, // 31: api.project.v1.ReportChanges.since:type_name -> google.protobuf.Timestamp
-	29, // 32: api.project.v1.ReportChanges.movement:type_name -> api.project.v1.Movement
-	0,  // 33: api.project.v1.ListReportsResponse.items:type_name -> api.project.v1.AcceptanceReport
-	1,  // 34: api.project.v1.UpdateReportRequest.commentary:type_name -> api.project.v1.ReportCommentary
-	16, // 35: api.project.v1.UpdateReportRequest.evidence:type_name -> api.project.v1.ReportEvidenceSelection
-	11, // 36: api.project.v1.AcceptanceReportService.PrepareReport:input_type -> api.project.v1.PrepareReportRequest
-	12, // 37: api.project.v1.AcceptanceReportService.ListReports:input_type -> api.project.v1.ListReportsRequest
-	14, // 38: api.project.v1.AcceptanceReportService.GetReport:input_type -> api.project.v1.GetReportRequest
-	15, // 39: api.project.v1.AcceptanceReportService.UpdateReport:input_type -> api.project.v1.UpdateReportRequest
-	0,  // 40: api.project.v1.AcceptanceReportService.PrepareReport:output_type -> api.project.v1.AcceptanceReport
-	13, // 41: api.project.v1.AcceptanceReportService.ListReports:output_type -> api.project.v1.ListReportsResponse
-	0,  // 42: api.project.v1.AcceptanceReportService.GetReport:output_type -> api.project.v1.AcceptanceReport
-	0,  // 43: api.project.v1.AcceptanceReportService.UpdateReport:output_type -> api.project.v1.AcceptanceReport
-	40, // [40:44] is the sub-list for method output_type
-	36, // [36:40] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	3,  // 0: api.project.v1.AcceptanceReport.commentary:type_name -> api.project.v1.ReportCommentary
+	3,  // 1: api.project.v1.AcceptanceReport.suggestions:type_name -> api.project.v1.ReportCommentary
+	12, // 2: api.project.v1.AcceptanceReport.evidence_candidates:type_name -> api.project.v1.ReportEvidence
+	5,  // 3: api.project.v1.AcceptanceReport.content:type_name -> api.project.v1.ReportContent
+	21, // 4: api.project.v1.AcceptanceReport.effective_at:type_name -> google.protobuf.Timestamp
+	22, // 5: api.project.v1.AcceptanceReport.created_by:type_name -> api.common.v1.UserRef
+	21, // 6: api.project.v1.AcceptanceReport.created_at:type_name -> google.protobuf.Timestamp
+	21, // 7: api.project.v1.AcceptanceReport.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 8: api.project.v1.AcceptanceReport.translations:type_name -> api.project.v1.ReportTranslation
+	3,  // 9: api.project.v1.AcceptanceReport.localized_commentary:type_name -> api.project.v1.ReportCommentary
+	2,  // 10: api.project.v1.AcceptanceReport.publication:type_name -> api.project.v1.ReportPublication
+	22, // 11: api.project.v1.ReportTranslation.reviewed_by:type_name -> api.common.v1.UserRef
+	21, // 12: api.project.v1.ReportTranslation.reviewed_at:type_name -> google.protobuf.Timestamp
+	5,  // 13: api.project.v1.ReportSnapshot.content:type_name -> api.project.v1.ReportContent
+	12, // 14: api.project.v1.ReportSnapshot.evidence_candidates:type_name -> api.project.v1.ReportEvidence
+	21, // 15: api.project.v1.ReportContent.effective_at:type_name -> google.protobuf.Timestamp
+	21, // 16: api.project.v1.ReportContent.completed_at:type_name -> google.protobuf.Timestamp
+	23, // 17: api.project.v1.ReportContent.original_scope:type_name -> api.project.v1.RequirementRef
+	6,  // 18: api.project.v1.ReportContent.requirements:type_name -> api.project.v1.ReportRequirement
+	24, // 19: api.project.v1.ReportContent.scope_changes:type_name -> api.project.v1.ScopeMovement
+	25, // 20: api.project.v1.ReportContent.overall:type_name -> api.project.v1.ProgressMeasures
+	26, // 21: api.project.v1.ReportContent.areas:type_name -> api.project.v1.AreaProgress
+	27, // 22: api.project.v1.ReportContent.priorities:type_name -> api.project.v1.PriorityProgress
+	28, // 23: api.project.v1.ReportContent.readiness:type_name -> api.project.v1.Readiness
+	29, // 24: api.project.v1.ReportContent.recommendation:type_name -> api.project.v1.ReadinessRecommendation
+	30, // 25: api.project.v1.ReportContent.problems:type_name -> api.project.v1.OpenProblem
+	31, // 26: api.project.v1.ReportContent.regressions:type_name -> api.project.v1.RegressionSummary
+	8,  // 27: api.project.v1.ReportContent.decision:type_name -> api.project.v1.ReportDecision
+	32, // 28: api.project.v1.ReportContent.commitments:type_name -> api.project.v1.AcceptanceCommitment
+	10, // 29: api.project.v1.ReportContent.current_position:type_name -> api.project.v1.ReportPosition
+	11, // 30: api.project.v1.ReportContent.changes:type_name -> api.project.v1.ReportChanges
+	12, // 31: api.project.v1.ReportContent.evidence:type_name -> api.project.v1.ReportEvidence
+	7,  // 32: api.project.v1.ReportRequirement.criteria:type_name -> api.project.v1.ReportCriterion
+	9,  // 33: api.project.v1.ReportDecision.decisions:type_name -> api.project.v1.ReportDecisionEntry
+	25, // 34: api.project.v1.ReportPosition.measures:type_name -> api.project.v1.ProgressMeasures
+	28, // 35: api.project.v1.ReportPosition.readiness:type_name -> api.project.v1.Readiness
+	21, // 36: api.project.v1.ReportChanges.since:type_name -> google.protobuf.Timestamp
+	33, // 37: api.project.v1.ReportChanges.movement:type_name -> api.project.v1.Movement
+	0,  // 38: api.project.v1.ListReportsResponse.items:type_name -> api.project.v1.AcceptanceReport
+	3,  // 39: api.project.v1.UpdateReportRequest.commentary:type_name -> api.project.v1.ReportCommentary
+	20, // 40: api.project.v1.UpdateReportRequest.evidence:type_name -> api.project.v1.ReportEvidenceSelection
+	18, // 41: api.project.v1.UpdateReportRequest.translations:type_name -> api.project.v1.ReportTranslationPatch
+	19, // 42: api.project.v1.ReportTranslationPatch.edits:type_name -> api.project.v1.ReportTranslationEdit
+	13, // 43: api.project.v1.AcceptanceReportService.PrepareReport:input_type -> api.project.v1.PrepareReportRequest
+	14, // 44: api.project.v1.AcceptanceReportService.ListReports:input_type -> api.project.v1.ListReportsRequest
+	16, // 45: api.project.v1.AcceptanceReportService.GetReport:input_type -> api.project.v1.GetReportRequest
+	17, // 46: api.project.v1.AcceptanceReportService.UpdateReport:input_type -> api.project.v1.UpdateReportRequest
+	0,  // 47: api.project.v1.AcceptanceReportService.PrepareReport:output_type -> api.project.v1.AcceptanceReport
+	15, // 48: api.project.v1.AcceptanceReportService.ListReports:output_type -> api.project.v1.ListReportsResponse
+	0,  // 49: api.project.v1.AcceptanceReportService.GetReport:output_type -> api.project.v1.AcceptanceReport
+	0,  // 50: api.project.v1.AcceptanceReportService.UpdateReport:output_type -> api.project.v1.AcceptanceReport
+	47, // [47:51] is the sub-list for method output_type
+	43, // [43:47] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_api_project_v1_acceptance_report_proto_init() }
@@ -1826,15 +2229,15 @@ func file_api_project_v1_acceptance_report_proto_init() {
 	}
 	file_api_project_v1_acceptance_completion_proto_init()
 	file_api_project_v1_progress_proto_init()
-	file_api_project_v1_acceptance_report_proto_msgTypes[12].OneofWrappers = []any{}
-	file_api_project_v1_acceptance_report_proto_msgTypes[15].OneofWrappers = []any{}
+	file_api_project_v1_acceptance_report_proto_msgTypes[14].OneofWrappers = []any{}
+	file_api_project_v1_acceptance_report_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_project_v1_acceptance_report_proto_rawDesc), len(file_api_project_v1_acceptance_report_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
