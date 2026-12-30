@@ -1,0 +1,162 @@
+syntax = "proto3";
+
+package api.project.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/project/v1/business_requirement.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/project/v1;projectv1";
+
+// AcceptanceImportService reviews the suggestions that the agent extracted from
+// documents and spreadsheets for User Acceptance. The agent records them with
+// the tool propose_acceptance_requirements in a Chat Thread, to which the
+// source material is attached. An import holds what one turn proposed. Only the
+// user who sent that prompt can see or decide it; for everybody else it is
+// NOT_FOUND. Nothing in an import is part of the library or of a review until
+// it is applied.
+//
+// All texts come from users or the agent. They are plain text: escape them.
+service AcceptanceImportService {
+  // ListAcceptanceImports returns the caller's imports, newest first.
+  rpc ListAcceptanceImports(ListAcceptanceImportsRequest) returns (ListAcceptanceImportsResponse) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-imports"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+  rpc GetAcceptanceImport(GetAcceptanceImportRequest) returns (AcceptanceImport) {
+    option (google.api.http) = {get: "/api/v1/projects/{project_id}/acceptance-imports/{id}"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+  // ApplyAcceptanceImport adds the named suggestions, as edited in the request,
+  // to a draft Acceptance Review: requirements go into the library and the
+  // draft scope, exclusions into the draft. It needs user_acceptance:update
+  // too, stores all of them or nothing, and confirms nothing. It answers
+  // ACCEPTANCE_IMPORT_CHANGED for a suggestion that is decided already,
+  // ACCEPTANCE_REVIEW_CHANGED or _CONFIRMED for the review, and
+  // REQUIREMENT_REFERENCE_TAKEN for a reference in use.
+  rpc ApplyAcceptanceImport(ApplyAcceptanceImportRequest) returns (AcceptanceImport) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-imports/{id}/apply" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+  // RejectAcceptanceSuggestions discards pending suggestions. They cannot be
+  // applied any more.
+  rpc RejectAcceptanceSuggestions(RejectAcceptanceSuggestionsRequest) returns (AcceptanceImport) {
+    option (google.api.http) = {post: "/api/v1/projects/{project_id}/acceptance-imports/{id}/reject" body: "*"};
+    option (api.policy.v1.access) = {permission: "user_acceptance:create"};
+  }
+}
+
+message AcceptanceImport {
+  string id = 1;
+  string project_id = 2;
+  // The Chat Thread and turn that proposed the suggestions. The thread is empty
+  // after it was deleted; the import stays.
+  string chat_thread_id = 3;
+  string chat_turn_id = 4;
+  repeated AcceptanceSuggestion suggestions = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// AcceptanceSuggestion is a proposed requirement or exclusion. Everything but
+// kind, basis and status may be empty.
+message AcceptanceSuggestion {
+  string id = 1;
+  // requirement or exclusion.
+  string kind = 2;
+  // documented: the source material states it. inferred: the agent derived it
+  // from how the product behaves now, so it is not a promise of anyone.
+  string basis = 3;
+  // Where it comes from, such as a file and its section or row.
+  string source = 4;
+  // The name of the Business Area, which the library may not have yet.
+  string business_area = 5;
+  // The client's Requirement Reference.
+  string reference = 6;
+  string title = 7;
+  // Of an exclusion, what is left out.
+  string description = 8;
+  // essential, important or desirable.
+  string priority = 9;
+  repeated AcceptanceCriterion criteria = 10;
+  // pending, applied or rejected.
+  string status = 11;
+  // The library requirement that an applied requirement became.
+  string requirement_id = 12;
+  // What a pending suggestion lacks: source, businessArea, reference, priority
+  // or criteria (no mandatory one). An empty reference gets generated.
+  repeated string missing_fields = 13;
+  // Of a pending suggestion whose reference is taken, ignoring case: library,
+  // by a requirement there, or import, by another suggestion of this import
+  // that is not rejected. Empty otherwise.
+  string duplicate_reference = 14;
+}
+
+message ListAcceptanceImportsRequest {
+  string project_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Only those of one Chat Thread. Empty matches every import.
+  string chat_thread_id = 4 [(buf.validate.field) = {ignore: IGNORE_IF_ZERO_VALUE string: {uuid: true}}];
+}
+
+message AcceptanceImportSummary {
+  string id = 1;
+  string project_id = 2;
+  string chat_thread_id = 3;
+  string chat_turn_id = 4;
+  int32 pending_count = 5;
+  int32 applied_count = 6;
+  int32 rejected_count = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message ListAcceptanceImportsResponse {
+  repeated AcceptanceImportSummary items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message GetAcceptanceImportRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+// SelectedRequirement is a suggested requirement as QA wants it in the library.
+message SelectedRequirement {
+  string suggestion_id = 1 [(buf.validate.field).string.uuid = true];
+  // The name of the Business Area. An unknown one is added, ignoring case.
+  string business_area = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // Empty generates one.
+  string reference = 3 [(buf.validate.field).string.max_len = 64];
+  string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  string description = 5 [(buf.validate.field).string.max_len = 10000];
+  string priority = 6 [(buf.validate.field).string = {in: ["essential", "important", "desirable"]}];
+  // Without IDs.
+  repeated AcceptanceCriterion criteria = 7 [(buf.validate.field).repeated.max_items = 50];
+}
+
+message SelectedExclusion {
+  string suggestion_id = 1 [(buf.validate.field).string.uuid = true];
+  string description = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2000}];
+}
+
+message ApplyAcceptanceImportRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  string review_id = 3 [(buf.validate.field).string.uuid = true];
+  // The draftVersion of the review.
+  int32 draft_version = 4 [(buf.validate.field).int32.gte = 1];
+  repeated SelectedRequirement requirements = 5 [(buf.validate.field).repeated.max_items = 100];
+  repeated SelectedExclusion exclusions = 6 [(buf.validate.field).repeated.max_items = 100];
+}
+
+message RejectAcceptanceSuggestionsRequest {
+  string project_id = 1;
+  string id = 2 [(buf.validate.field).string.uuid = true];
+  repeated string suggestion_ids = 3 [(buf.validate.field).repeated = {min_items: 1 max_items: 100 items: {string: {uuid: true}}}];
+}

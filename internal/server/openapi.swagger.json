@@ -46,6 +46,10 @@
       "description": "BusinessRequirementService manages the library of Business Requirements of a\nProject, grouped by Business Area, for User Acceptance. Everything below\nanother Project is NOT_FOUND.\n\nAll texts come from users. They are plain text: escape them."
     },
     {
+      "name": "AcceptanceImportService",
+      "description": "AcceptanceImportService reviews the suggestions that the agent extracted from\ndocuments and spreadsheets for User Acceptance. The agent records them with\nthe tool propose_acceptance_requirements in a Chat Thread, to which the\nsource material is attached. An import holds what one turn proposed. Only the\nuser who sent that prompt can see or decide it; for everybody else it is\nNOT_FOUND. Nothing in an import is part of the library or of a review until\nit is applied.\n\nAll texts come from users or the agent. They are plain text: escape them."
+    },
+    {
       "name": "AcceptanceReviewService",
       "description": "AcceptanceReviewService prepares the Acceptance Reviews of a Project and\nfreezes what each one agreed to check. Everything below another Project is\nNOT_FOUND.\n\nA review is a draft until its Agreed Scope is confirmed. Every change to a\ndraft names the draft_version it starts from: ACCEPTANCE_REVIEW_CHANGED\nanswers an outdated one and ACCEPTANCE_REVIEW_CONFIRMED a confirmed review.\n\nA confirmed Agreed Scope changes only by an approved Scope Change. Each\napproval adds an agreement revision; pending, rejected and superseded changes\nleave the scope as it is.\n\nAll texts come from users. They are plain text: escape them."
     },
@@ -1730,6 +1734,184 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-imports": {
+      "get": {
+        "summary": "ListAcceptanceImports returns the caller's imports, newest first.",
+        "operationId": "AcceptanceImportService_ListAcceptanceImports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAcceptanceImportsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "chatThreadId",
+            "description": "Only those of one Chat Thread. Empty matches every import.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceImportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-imports/{id}": {
+      "get": {
+        "operationId": "AcceptanceImportService_GetAcceptanceImport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceImport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AcceptanceImportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-imports/{id}/apply": {
+      "post": {
+        "summary": "ApplyAcceptanceImport adds the named suggestions, as edited in the request,\nto a draft Acceptance Review: requirements go into the library and the\ndraft scope, exclusions into the draft. It needs user_acceptance:update\ntoo, stores all of them or nothing, and confirms nothing. It answers\nACCEPTANCE_IMPORT_CHANGED for a suggestion that is decided already,\nACCEPTANCE_REVIEW_CHANGED or _CONFIRMED for the review, and\nREQUIREMENT_REFERENCE_TAKEN for a reference in use.",
+        "operationId": "AcceptanceImportService_ApplyAcceptanceImport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceImport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceImportServiceApplyAcceptanceImportBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceImportService"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/acceptance-imports/{id}/reject": {
+      "post": {
+        "summary": "RejectAcceptanceSuggestions discards pending suggestions. They cannot be\napplied any more.",
+        "operationId": "AcceptanceImportService_RejectAcceptanceSuggestions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptanceImport"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AcceptanceImportServiceRejectAcceptanceSuggestionsBody"
+            }
+          }
+        ],
+        "tags": [
+          "AcceptanceImportService"
         ]
       }
     },
@@ -7794,6 +7976,44 @@
     }
   },
   "definitions": {
+    "AcceptanceImportServiceApplyAcceptanceImportBody": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string"
+        },
+        "draftVersion": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The draftVersion of the review."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SelectedRequirement"
+          }
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SelectedExclusion"
+          }
+        }
+      }
+    },
+    "AcceptanceImportServiceRejectAcceptanceSuggestionsBody": {
+      "type": "object",
+      "properties": {
+        "suggestionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "AcceptanceReviewServiceAddAcceptanceReviewRequirementsBody": {
       "type": "object",
       "properties": {
@@ -9177,6 +9397,76 @@
       },
       "description": "AcceptanceCriterion is an observable condition of a Business Requirement."
     },
+    "v1AcceptanceImport": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "chatThreadId": {
+          "type": "string",
+          "description": "The Chat Thread and turn that proposed the suggestions. The thread is empty\nafter it was deleted; the import stays."
+        },
+        "chatTurnId": {
+          "type": "string"
+        },
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceSuggestion"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "v1AcceptanceImportSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "chatThreadId": {
+          "type": "string"
+        },
+        "chatTurnId": {
+          "type": "string"
+        },
+        "pendingCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "appliedCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "rejectedCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1AcceptanceReview": {
       "type": "object",
       "properties": {
@@ -9307,6 +9597,72 @@
         }
       },
       "description": "AcceptanceScope is what a review checks and what it leaves out."
+    },
+    "v1AcceptanceSuggestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "requirement or exclusion."
+        },
+        "basis": {
+          "type": "string",
+          "description": "documented: the source material states it. inferred: the agent derived it\nfrom how the product behaves now, so it is not a promise of anyone."
+        },
+        "source": {
+          "type": "string",
+          "description": "Where it comes from, such as a file and its section or row."
+        },
+        "businessArea": {
+          "type": "string",
+          "description": "The name of the Business Area, which the library may not have yet."
+        },
+        "reference": {
+          "type": "string",
+          "description": "The client's Requirement Reference."
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "Of an exclusion, what is left out."
+        },
+        "priority": {
+          "type": "string",
+          "description": "essential, important or desirable."
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCriterion"
+          }
+        },
+        "status": {
+          "type": "string",
+          "description": "pending, applied or rejected."
+        },
+        "requirementId": {
+          "type": "string",
+          "description": "The library requirement that an applied requirement became."
+        },
+        "missingFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What a pending suggestion lacks: source, businessArea, reference, priority\nor criteria (no mandatory one). An empty reference gets generated."
+        },
+        "duplicateReference": {
+          "type": "string",
+          "description": "Of a pending suggestion whose reference is taken, ignoring case: library,\nby a requirement there, or import, by another suggestion of this import\nthat is not rejected. Empty otherwise."
+        }
+      },
+      "description": "AcceptanceSuggestion is a proposed requirement or exclusion. Everything but\nkind, basis and status may be empty."
     },
     "v1ActiveChatTurn": {
       "type": "object",
@@ -10903,6 +11259,30 @@
             "type": "object",
             "$ref": "#/definitions/v1AcceptanceAgreement"
           }
+        }
+      }
+    },
+    "v1ListAcceptanceImportsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceImportSummary"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -12992,6 +13372,51 @@
           "type": "boolean"
         }
       }
+    },
+    "v1SelectedExclusion": {
+      "type": "object",
+      "properties": {
+        "suggestionId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SelectedRequirement": {
+      "type": "object",
+      "properties": {
+        "suggestionId": {
+          "type": "string"
+        },
+        "businessArea": {
+          "type": "string",
+          "description": "The name of the Business Area. An unknown one is added, ignoring case."
+        },
+        "reference": {
+          "type": "string",
+          "description": "Empty generates one."
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AcceptanceCriterion"
+          },
+          "description": "Without IDs."
+        }
+      },
+      "description": "SelectedRequirement is a suggested requirement as QA wants it in the library."
     },
     "v1SessionView": {
       "type": "object",
