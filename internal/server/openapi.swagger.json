@@ -1923,6 +1923,48 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/acceptance-overview": {
+      "get": {
+        "summary": "GetOverview compares the Acceptance Reviews of a Project and measures the\nselected deliveries, each requirement once. A delivery line is the reviews\nof one delivery sequence (ignoring case; empty is the main one). Within a\nline the applicable delivery of a requirement is the confirmed review with\nthe highest Delivery Order that has it in scope. An unknown review_ids is\nVALIDATION_FAILED. None of the figures is the completion of the Project.",
+        "operationId": "ProgressService_GetOverview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProgressOverview"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reviewIds",
+            "description": "Selects the delivery lines of these reviews, each through the highest\nDelivery Order named in it; empty selects every line through its latest.\nName an earlier review for an earlier comparison, and one of two reviews\nwith the same order to choose between them.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ProgressService"
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/acceptance-reviews": {
       "get": {
         "summary": "ListAcceptanceReviews returns the reviews by Delivery Sequence and then\nDelivery Order.",
@@ -11281,6 +11323,42 @@
     "v1DeleteUserResponse": {
       "type": "object"
     },
+    "v1DeliveryConflict": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "reviewIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1DeliveryLine": {
+      "type": "object",
+      "properties": {
+        "deliverySequence": {
+          "type": "string"
+        },
+        "throughOrder": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The highest Delivery Order that counts."
+        },
+        "figures": {
+          "$ref": "#/definitions/v1ScopeFigures"
+        }
+      }
+    },
     "v1DeliveryUpdate": {
       "type": "object",
       "properties": {
@@ -12754,6 +12832,85 @@
       },
       "description": "OverallDecision combines the current decisions of the mandatory Decision\nMakers. A decision is current when it is the latest of its assignment and was\ngiven on the current agreement. Advisory reviewers do not count."
     },
+    "v1OverviewRequirement": {
+      "type": "object",
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "businessAreaId": {
+          "type": "string"
+        },
+        "businessAreaName": {
+          "type": "string"
+        },
+        "reviewId": {
+          "type": "string",
+          "description": "The applicable delivery, whose status and outcome these are."
+        },
+        "deliveryStatus": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      }
+    },
+    "v1OverviewReview": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "releaseVersion": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "deliverySequence": {
+          "type": "string"
+        },
+        "deliveryOrder": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string",
+          "description": "draft or confirmed. A draft has no requirements in its figures."
+        },
+        "agreementRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "readiness": {
+          "$ref": "#/definitions/v1Readiness"
+        },
+        "recommendation": {
+          "$ref": "#/definitions/v1ReadinessRecommendation",
+          "description": "QA's latest advice; null for none."
+        },
+        "decisionStatus": {
+          "type": "string",
+          "description": "The Overall Decision, as in DecisionService; empty while no decision is\nrecorded."
+        }
+      }
+    },
     "v1Permissions": {
       "type": "object",
       "properties": {
@@ -12939,6 +13096,31 @@
         "met": {
           "$ref": "#/definitions/v1ProgressMeasure",
           "description": "Every mandatory criterion currently satisfied."
+        }
+      }
+    },
+    "v1ProgressOverview": {
+      "type": "object",
+      "properties": {
+        "reviews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OverviewReview"
+          },
+          "description": "Every review, by delivery sequence and order, whatever is selected."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeliveryLine"
+          },
+          "description": "The selected lines that have a confirmed review, each on its own."
+        },
+        "combined": {
+          "$ref": "#/definitions/v1ScopeFigures",
+          "description": "The selected lines together."
         }
       }
     },
@@ -14247,6 +14429,53 @@
           }
         }
       }
+    },
+    "v1ScopeFigures": {
+      "type": "object",
+      "properties": {
+        "reviewIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The reviews that are the applicable delivery of a requirement."
+        },
+        "measures": {
+          "$ref": "#/definitions/v1ProgressMeasures"
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AreaProgress"
+          }
+        },
+        "priorities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PriorityProgress"
+          },
+          "description": "essential, important and desirable."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OverviewRequirement"
+          },
+          "description": "The requirements with one applicable delivery, by reference."
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeliveryConflict"
+          },
+          "description": "The requirements with several, by reference: reviews of one line with the\nsame order, or parallel lines."
+        }
+      },
+      "description": "ScopeFigures counts each requirement of the selected deliveries once. While\nthere are conflicts, which only a narrower selection resolves, there are no\nfigures: measures is null, and areas and priorities are empty."
     },
     "v1ScopeRequirement": {
       "type": "object",

@@ -297,21 +297,7 @@ func (uc ProgressUsecase) Progress(ctx context.Context, projectID, reviewID, at 
 
 func (uc ProgressUsecase) progressAt(ctx context.Context, review AcceptanceReview, at time.Time) (Progress, error) {
 	projectID, reviewID := review.ProjectID, review.ID
-	agreements, err := uc.Reviews.AcceptanceAgreements(ctx, projectID, reviewID)
-	if err != nil {
-		return Progress{}, err
-	}
-	var records verificationRecords
-	if records.deliveryUpdates, err = uc.Repo.DeliveryUpdates(ctx, projectID, reviewID); err != nil {
-		return Progress{}, err
-	}
-	if records.attempts, err = uc.Repo.VerificationAttempts(ctx, projectID, reviewID); err != nil {
-		return Progress{}, err
-	}
-	if records.reverifications, err = uc.Repo.Reverifications(ctx, projectID, reviewID); err != nil {
-		return Progress{}, err
-	}
-	recommendations, err := uc.Repo.ReadinessRecommendations(ctx, projectID, reviewID)
+	agreements, records, err := uc.records(ctx, projectID, reviewID)
 	if err != nil {
 		return Progress{}, err
 	}
@@ -329,13 +315,44 @@ func (uc ProgressUsecase) progressAt(ctx context.Context, review AcceptanceRevie
 	p.Areas, p.Priorities = breakDown(last.requirements)
 	p.Failures = traceFailures(last.requirements, asOf(append(earlier, current), at))
 	p.Regressions = summarizeRegressions(p.Failures)
-	for _, r := range recommendations {
-		if !r.RecordedAt.After(at) {
-			r.Outdated = last.verdictsChangedAt.After(r.RecordedAt)
-			p.Recommendations = append(p.Recommendations, r)
-		}
+	if p.Recommendations, err = uc.recommendations(ctx, projectID, reviewID, at, last.verdictsChangedAt); err != nil {
+		return Progress{}, err
 	}
 	return p, nil
+}
+
+// records reads the agreements of a review and what has been recorded on it.
+func (uc ProgressUsecase) records(ctx context.Context, projectID, reviewID string) ([]AcceptanceAgreement, verificationRecords, error) {
+	var records verificationRecords
+	agreements, err := uc.Reviews.AcceptanceAgreements(ctx, projectID, reviewID)
+	if err != nil {
+		return nil, records, err
+	}
+	if records.deliveryUpdates, err = uc.Repo.DeliveryUpdates(ctx, projectID, reviewID); err != nil {
+		return nil, records, err
+	}
+	if records.attempts, err = uc.Repo.VerificationAttempts(ctx, projectID, reviewID); err != nil {
+		return nil, records, err
+	}
+	records.reverifications, err = uc.Repo.Reverifications(ctx, projectID, reviewID)
+	return agreements, records, err
+}
+
+// recommendations returns QA's advice until at, oldest first, marking what was
+// given before the verdicts last changed.
+func (uc ProgressUsecase) recommendations(ctx context.Context, projectID, reviewID string, at, verdictsChangedAt time.Time) ([]ReadinessRecommendation, error) {
+	all, err := uc.Repo.ReadinessRecommendations(ctx, projectID, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	var until []ReadinessRecommendation
+	for _, r := range all {
+		if !r.RecordedAt.After(at) {
+			r.Outdated = verdictsChangedAt.After(r.RecordedAt)
+			until = append(until, r)
+		}
+	}
+	return until, nil
 }
 
 // position is where a replay of the records ended.
