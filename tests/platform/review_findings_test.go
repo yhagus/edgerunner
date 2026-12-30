@@ -1,6 +1,8 @@
 package platform_test
 
 import (
+	"net/url"
+	"reflect"
 	"testing"
 
 	"edgerunner/internal/biz"
@@ -26,4 +28,33 @@ func TestCorrectedSuccessCannotBeReused(t *testing.T) {
 		"agreementRevision": next.review.AgreementRevision, "requirementId": next.requirement().RequirementID,
 		"criterionId": next.requirement().Criteria[0].ID, "sourceAttemptId": met.ID, "observation": "Unchanged"}).
 		WantError(t, 400, "VALIDATION_FAILED")
+}
+
+func TestCompletedReviewKeepsItsFailureLabels(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	qa := srv.SignIn(t, biz.RoleQAEngineer)
+	const refund = "The customer is refunded in full"
+	first := newCheckout(t, srv, qa, "frozen-labels", true)
+	second := first.nextDelivery("1.1", 2, "")
+	second.check(0, "failed", nil)
+	srv.Do(t, "POST", second.path("/complete"), qa.AccessToken,
+		map[string]any{"agreementRevision": second.review.AgreementRevision}).Want(t, 200, nil)
+
+	first.check(0, "met", map[string]any{"observedOn": "2026-03-01"})
+
+	want := map[string][]string{refund: {"", "previously_undetected"}}
+	if got := readFailures(t, second, nil); !reflect.DeepEqual(got.labels(), want) {
+		t.Errorf("progress = %v, want %v", got.labels(), want)
+	}
+	if got := (failureReport{Failures: verificationFailures(t, second)}).labels(); !reflect.DeepEqual(got, want) {
+		t.Errorf("verification = %v, want %v", got, want)
+	}
+}
+
+func verificationFailures(t *testing.T, c checkout) []failureHistory {
+	t.Helper()
+	var v struct{ Failures []failureHistory }
+	c.srv.Do(t, "GET", c.path("/verification"), c.by.AccessToken, nil).Want(t, 200, &v)
+	return v.Failures
 }

@@ -177,7 +177,7 @@ func (s *Store) ConfirmedAttempts(ctx context.Context, projectID string, require
 func (s *Store) EarlierDeliveries(ctx context.Context, projectID, reviewID string) ([]biz.DeliveryRecord, error) {
 	db := s.db.WithContext(ctx)
 	var current acceptanceReview
-	err := db.Select("delivery_sequence", "delivery_order").Where("project_id = ? AND id = ?", projectID, reviewID).Take(&current).Error
+	err := db.Select("delivery_sequence", "delivery_order", "completed_at").Where("project_id = ? AND id = ?", projectID, reviewID).Take(&current).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, biz.NotFound
 	}
@@ -211,11 +211,17 @@ func (s *Store) EarlierDeliveries(ctx context.Context, projectID, reviewID strin
 		deliveries[i] = biz.DeliveryRecord{ReviewID: r.ID, ReviewName: r.Name, Order: r.DeliveryOrder}
 		byID[r.ID] = &deliveries[i]
 	}
+	// What was confirmed after a review was completed does not change it.
+	late := func(at time.Time) bool { return current.CompletedAt != nil && at.After(*current.CompletedAt) }
 	for _, row := range agreements {
-		byID[row.ReviewID].Agreements = append(byID[row.ReviewID].Agreements, row.entity())
+		if a := row.entity(); !late(a.ConfirmedAt) {
+			byID[row.ReviewID].Agreements = append(byID[row.ReviewID].Agreements, a)
+		}
 	}
 	for _, a := range attempts {
-		byID[a.ReviewID].Attempts = append(byID[a.ReviewID].Attempts, a)
+		if a.Confirmation == nil || !late(a.Confirmation.At) {
+			byID[a.ReviewID].Attempts = append(byID[a.ReviewID].Attempts, a)
+		}
 	}
 	return deliveries, nil
 }
