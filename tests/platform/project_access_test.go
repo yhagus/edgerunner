@@ -199,14 +199,23 @@ func TestEveryProjectOperationChecksAccess(t *testing.T) {
 			// an administrator can inspect the underlying Project.
 			shareManagement := op.name == "/api.project.v1.ProjectService/ListSharedReports" || op.name == "/api.project.v1.ProjectService/RevokeSharedReport"
 			mayInspect := !shareManagement && strings.HasSuffix(permission, ":read") && permission != "chat_threads:read"
-			if got := call(admin); (got == codes.PermissionDenied) == mayInspect {
+			// The probe supplies only the project ID. An authorized request
+			// can reach validation or look up a missing resource.
+			allowed := func(code codes.Code) bool {
+				switch op.name {
+				case "/api.project.v1.TargetEnvironmentService/ListBranchMappings", "/api.project.v1.EnvironmentSecretService/ListEnvironmentSecrets":
+					return code == codes.InvalidArgument // Missing target environment.
+				}
+				return code == codes.OK || code == codes.InvalidArgument || code == codes.NotFound || code == codes.FailedPrecondition
+			}
+			if got := call(admin); mayInspect && !allowed(got) || !mayInspect && got != codes.PermissionDenied {
 				t.Errorf("RPC with %s as an administrator = %v, want it permitted: %t", permission, got, mayInspect)
 			}
 			forOwner := op.access.GetOwnerOnly() || slices.Contains(ownerGrants, permission)
 			// Recovery is for administrators, invited or not.
 			for name, refused := range map[string]bool{"engineer": forOwner || op.access.GetRecovery(), "administrator": forOwner || shareManagement} {
 				member := map[string]support.Account{"engineer": engineer, "administrator": invitedAdmin}[name]
-				if got := call(member); (got == codes.PermissionDenied) != refused {
+				if got := call(member); refused && got != codes.PermissionDenied || !refused && !allowed(got) {
 					t.Errorf("RPC with %s as an invited %s = %v, want it refused: %t", permission, name, got, refused)
 				}
 			}
