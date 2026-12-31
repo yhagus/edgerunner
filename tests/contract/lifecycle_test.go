@@ -4,6 +4,7 @@ package contract
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -52,23 +53,92 @@ func TestCrashedRunnerIsReportedAndRemoved(t *testing.T) {
 	}
 }
 
+func engineEvidence(id string, command func(...string) (string, error)) (string, error) {
+	inspected, err := command("inspect", id)
+	if err != nil {
+		return "", err
+	}
+	var containers []struct {
+		Name, LogPath string
+		HostConfig    struct{ LogConfig struct{ Type string } }
+	}
+	if err := json.Unmarshal([]byte(inspected), &containers); err != nil {
+		return "", err
+	}
+	if len(containers) != 1 || containers[0].Name != "/"+id {
+		return "", errors.New("docker inspect did not identify the runner")
+	}
+	// Runner stdout carries the control protocol. The engine must not
+	// persist it, even if a particular turn happens to contain no secrets.
+	if containers[0].HostConfig.LogConfig.Type != "none" || containers[0].LogPath != "" {
+		return "", errors.New("Docker logging is enabled for the runner")
+	}
+	logs, err := command("logs", id)
+	if err != nil && !strings.Contains(err.Error(), "configured logging driver does not support reading") {
+		return "", err
+	}
+	return inspected + logs, nil
+}
+
+func TestEngineEvidenceRejectsMissingProof(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, driver string
+		logErr       error
+	}{
+		{"unavailable engine", "none", errors.New("connection refused")},
+		{"logging enabled", "json-file", nil},
+		{"unreadable driver", "remote", errors.New("configured logging driver does not support reading")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := engineEvidence("runner-1", func(args ...string) (string, error) {
+				switch strings.Join(args, " ") {
+				case "inspect runner-1":
+					return `[{"Name":"/runner-1","HostConfig":{"LogConfig":{"Type":"` + tc.driver + `"}}}]`, nil
+				case "logs runner-1":
+					return "", tc.logErr
+				default:
+					t.Fatalf("unexpected docker command: %v", args)
+					return "", nil
+				}
+			})
+			if err == nil {
+				t.Fatal("accepted incomplete evidence")
+			}
+			if tc.driver == "none" && !errors.Is(err, tc.logErr) {
+				t.Fatalf("lost docker logs error: %v", err)
+			}
+		})
+	}
+}
+
 func TestEngineLearnsNoSecrets(t *testing.T) {
 	t.Parallel()
-	var r biz.Runner
-	var inspected, logs string
+	ready := make(chan string, 1)
+	collected := make(chan string, 1)
 	// What the agent reads comes back over the container's output.
 	model := newLLM(t, use("Read", map[string]any{"file_path": "/repos/shop/README.md"}), reply{hang: func() {
-		inspected, _ = dockerCLI("inspect", r.ID())
-		logs, _ = dockerCLI("logs", r.ID())
-		_, _ = dockerCLI("kill", r.ID())
+		id := <-ready
+		evidence, err := engineEvidence(id, dockerCLI)
+		if err != nil {
+			t.Errorf("collect engine evidence: %v", err)
+		}
+		collected <- evidence
+		if _, err := dockerCLI("kill", id); err != nil {
+			t.Errorf("stop runner: %v", err)
+		}
 	}})
-	r = newLab(t, []protocol.Destination{model.rule}).create(t, newWorkspace(t))
+	r := newLab(t, []protocol.Destination{model.rule}).create(t, newWorkspace(t))
+	ready <- r.ID()
 	_, _ = r.Turn(t.Context(), model.turn("PRIVATE-PROMPT"), func(biz.TurnEvent) {})
-	if !strings.Contains(inspected, r.ID()) {
-		t.Fatalf("docker inspect: %q", inspected)
+	var evidence string
+	select {
+	case evidence = <-collected:
+	default:
+		t.Fatal("the model never reached the evidence check")
 	}
 	for _, secret := range []string{authToken, "PRIVATE-PROMPT", "teapots"} {
-		if strings.Contains(inspected+logs, secret) {
+		if strings.Contains(evidence, secret) {
 			t.Errorf("the engine knows %q", secret)
 		}
 	}
@@ -124,8 +194,10 @@ func TestContainerEndsWithTheControlPlane(t *testing.T) {
 
 func TestSweepRemovesOnlyExpiredRunners(t *testing.T) {
 	t.Parallel()
-	sleep := func(labels ...string) string {
-		args := []string{"run", "--detach", "--rm", "--entrypoint=sleep"}
+	l := newLab(t, nil)
+	alive := l.create(t, newWorkspace(t)) // Creates the suite network.
+	sleep := func(network string, labels ...string) string {
+		args := []string{"run", "--detach", "--rm", "--network=" + network, "--entrypoint=sleep"}
 		for _, label := range labels {
 			args = append(args, "--label="+label)
 		}
@@ -136,10 +208,9 @@ func TestSweepRemovesOnlyExpiredRunners(t *testing.T) {
 		t.Cleanup(func() { _, _ = dockerCLI("rm", "--force", id) })
 		return id
 	}
-	expired := sleep("edgerunner.runner=old", "edgerunner.runner.expires=1")
-	foreign := sleep("edgerunner.runner.expires=1")
-	l := newLab(t, nil)
-	alive := l.create(t, newWorkspace(t))
+	expired := sleep(dockerNetwork, "edgerunner.runner=old", "edgerunner.runner.expires=1")
+	foreign := sleep(dockerNetwork, "edgerunner.runner.expires=1")
+	other := sleep("none", "edgerunner.runner=other", "edgerunner.runner.expires=1")
 	if err := l.launcher.Sweep(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -149,6 +220,9 @@ func TestSweepRemovesOnlyExpiredRunners(t *testing.T) {
 	}
 	if strings.Contains(left, expired) {
 		t.Error("the expired runner is still there")
+	}
+	if !strings.Contains(left, other) {
+		t.Error("an expired runner of another network is gone")
 	}
 	if !strings.Contains(left, foreign) {
 		t.Error("a container that is no runner is gone")

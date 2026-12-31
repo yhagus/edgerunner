@@ -33,7 +33,8 @@ func (l *Launcher) Sweep(ctx context.Context) error {
 	}
 	var errs []error
 	for _, c := range list.Items {
-		if !abandoned(c, time.Now()) {
+		// Separate deployments and contract suites can share the same engine.
+		if c.HostConfig.NetworkMode != l.options.Network || !abandoned(c, time.Now()) {
 			continue
 		}
 		l.options.Logger.Warn("removing a runner container that was left behind", "runner", c.Labels[labelRunner], "state", c.State)

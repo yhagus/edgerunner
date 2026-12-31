@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -72,18 +73,48 @@ func testMain(m *testing.M) (int, error) {
 	if probeImage, err = buildProbeImage(); err != nil {
 		return 0, err
 	}
-	stopPlatform, err := support.StartPlatform()
+	return runWithProbe(probeImage, support.StartPlatform, m.Run)
+}
+
+// The probe already exists when platform startup begins. Release it even
+// when startup fails before any launcher has created a network.
+func runWithProbe(image string, start func() (func(), error), run func() int) (code int, err error) {
+	defer func() {
+		_, removeErr := dockerCLI("image", "rm", image)
+		err = errors.Join(err, removeErr)
+	}()
+	stop, err := start()
 	if err != nil {
 		return 0, err
 	}
-	defer stopPlatform()
-	code := m.Run()
-	_, imageErr := dockerCLI("image", "rm", probeImage)
-	_, networkErr := dockerCLI("network", "rm", dockerNetwork)
-	if imageErr != nil || networkErr != nil {
-		return code, fmt.Errorf("clean up: %w, %w", imageErr, networkErr)
+	defer stop()
+	code = run()
+	// A focused run may never launch a container.
+	networks, err := dockerCLI("network", "ls", "--format", "{{.Name}}")
+	if err == nil && slices.Contains(strings.Fields(networks), dockerNetwork) {
+		_, err = dockerCLI("network", "rm", dockerNetwork)
 	}
-	return code, nil
+	return code, err
+}
+
+func TestPlatformStartupFailureRemovesProbe(t *testing.T) {
+	t.Parallel()
+	image := dockerNetwork + ":failed-" + uuid.NewString()
+	if _, err := dockerCLI("tag", probeImage, image); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = dockerCLI("image", "rm", image) })
+	failed := errors.New("platform failed to start")
+	_, err := runWithProbe(image, func() (func(), error) { return nil, failed }, func() int {
+		t.Fatal("tests ran after startup failed")
+		return 1
+	})
+	if !errors.Is(err, failed) {
+		t.Fatalf("startup error = %v, want %v", err, failed)
+	}
+	if ids, err := dockerCLI("image", "ls", "--quiet", image); err != nil || ids != "" {
+		t.Fatalf("probe after failed startup = %q, %v", ids, err)
+	}
 }
 
 // buildProbeImage adds testdata/probe to the MCP Catalog of the image.
@@ -111,6 +142,10 @@ func dockerCLI(args ...string) (string, error) {
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("docker %s: %w: %s", strings.Join(args, " "), err, stderr.String())
+	}
+	if args[0] == "logs" {
+		// Docker forwards the container's stderr separately from stdout.
+		return string(out) + stderr.String(), nil
 	}
 	return strings.TrimSpace(string(out)), nil
 }
