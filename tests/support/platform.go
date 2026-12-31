@@ -127,13 +127,18 @@ func (p *platform) start(ctx context.Context) error {
 }
 
 func (p *platform) close() {
-	for _, c := range append(p.containers, p.objectContainer) {
+	for _, c := range p.containers {
 		if c == nil {
 			continue
 		}
 		if err := tc.TerminateContainer(c); err != nil {
 			fmt.Fprintln(os.Stderr, "remove test container:", err)
 		}
+	}
+	// Garage waits out Docker's entire grace period after serving S3 requests.
+	// All clients are done and this package owns the disposable storage.
+	if err := tc.TerminateContainer(p.objectContainer, tc.StopTimeout(0)); err != nil {
+		fmt.Fprintln(os.Stderr, "remove test object storage:", err)
 	}
 	if p.binaries != "" {
 		_ = os.RemoveAll(p.binaries) // a leftover temporary directory is harmless

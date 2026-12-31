@@ -2,7 +2,9 @@ package platform_test
 
 import (
 	"net/url"
+	"sync"
 	"testing"
+	"time"
 
 	"edgerunner/internal/biz"
 	"edgerunner/tests/support"
@@ -195,13 +197,26 @@ func TestRepositoryExplorerConcurrency(t *testing.T) {
 	for _, branch := range branches {
 		tips[branch] = remote.Commit(t, branch, "a.txt", "content of "+branch)
 	}
-	stack := support.NewStack(t, localRemotes)
+	// Hold the second fetch until a reader has actually read the mirror.
+	hold, fetching, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var arrived, start, finish sync.Once
+	remote.BeforeFetch = func() {
+		select {
+		case <-hold:
+			arrived.Do(func() { close(fetching) })
+			<-release
+		default:
+		}
+	}
+	const token = "glpat-explorer"
+	remoteURL, caFile := remote.ServeHTTPS(t, "git", token)
+	defer finish.Do(func() { close(release) })
+	stack := support.NewStack(t, with(localRemotes, map[string]string{"GIT_CA_FILE": caFile}))
 	tr := newTracker(t, stack.Start(t))
-	repo := tr.register(t, "Web", remote.URL, "").ID
-	tr.await(t, repo, syncedAt(head))
+	repo := tr.register(t, "Web", remoteURL, tr.token(t, remoteURL, token)).ID
+	before := tr.await(t, repo, syncedAt(head))
 	refs := support.Git(t, mirror(stack, repo), "for-each-ref")
 
-	tr.sync(t, repo)
 	t.Run("users", func(t *testing.T) {
 		for _, branch := range branches {
 			for _, role := range []string{biz.RoleViewer, biz.RoleQAEngineer} {
@@ -209,18 +224,38 @@ func TestRepositoryExplorerConcurrency(t *testing.T) {
 				user.account = tr.member(t, tr.srv.SignIn(t, role))
 				t.Run(role+" on "+branch, func(t *testing.T) {
 					t.Parallel()
+					// Parallel children can be queued longer than the fetch timeout.
+					start.Do(func() {
+						close(hold)
+						tr.sync(t, repo)
+						select {
+						case <-fetching:
+						case <-time.After(syncTimeout):
+							t.Fatal("sync did not reach the remote")
+						}
+					})
 					for range 5 {
 						var file struct{ CommitSha, Content string }
 						user.explore(t, repo, "file", "ref", branch, "path", "a.txt").Want(t, 200, &file)
 						if file.CommitSha != tips[branch] || file.Content != "content of "+branch {
 							t.Errorf("a.txt on %s = %+v", branch, file)
 						}
+						finish.Do(func() {
+							defer close(release)
+							var active trackedRepository
+							tr.do(t, "GET", "/"+repo, nil).Want(t, 200, &active)
+							if active.SyncStatus != "syncing" {
+								t.Errorf("sync ended before the read: %s", active.SyncStatus)
+							}
+						})
 					}
 				})
 			}
 		}
 	})
-	tr.await(t, repo, syncedAt(head))
+	tr.await(t, repo, func(r trackedRepository) bool {
+		return syncedAt(head)(r) && r.LastSyncedAt != nil && r.LastSyncedAt.After(*before.LastSyncedAt)
+	})
 	if after := support.Git(t, mirror(stack, repo), "for-each-ref"); after != refs {
 		t.Errorf("refs after reading:\n%s\nwant\n%s", after, refs)
 	}

@@ -327,10 +327,18 @@ func TestDueTimesWithoutARunAreReported(t *testing.T) {
 		"webhook": map[string]any{"kind": "generic", "url": hook.URL}}).Want(t, 201, &s)
 
 	// expect makes the schedule due and waits until count messages were sent.
+	// Dispatch denied occurrences immediately. The successful occurrence still
+	// has to reach the real worker through its periodic scheduler and queue.
+	dispatcher, _ := newDispatcher(t, stack, noQueue{}, nil)
 	expect := func(code string, r *receiver, count int) scheduledRun {
 		t.Helper()
 		due := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
 		makeDue(t, db, s.ID, due)
+		if code != "" {
+			if err := dispatcher.Dispatch(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
 		got := dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool {
 			return s.LastDue != nil && s.LastDue.DueAt.Equal(due) && (count == 0 || deliveredOr("delivered")(s)) && (code != "" || finished(testRun{FinishedAt: s.LastRun.FinishedAt}))
 		})

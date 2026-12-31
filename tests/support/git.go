@@ -45,6 +45,8 @@ type Remote struct {
 	// Dir is the repository itself, and URL its file:// address.
 	Dir, URL string
 	work     string
+	// BeforeFetch, if set before ServeHTTPS, runs on each authenticated request.
+	BeforeFetch func()
 }
 
 // NewRemote creates an empty remote whose HEAD names main. It is removed
@@ -105,6 +107,9 @@ func (r *Remote) ServeHTTPS(t *testing.T, username, token string) (remoteURL, ca
 			w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
 			http.Error(w, "rejected "+user+":"+password, http.StatusUnauthorized)
 			return
+		}
+		if r.BeforeFetch != nil {
+			r.BeforeFetch()
 		}
 		backend.ServeHTTP(w, req)
 	}))

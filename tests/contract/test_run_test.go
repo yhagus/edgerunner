@@ -277,17 +277,18 @@ test('lists teapots', async ({ request }) => {
 
 func TestInterruptedTestRunKeepsPartialResults(t *testing.T) {
 	t.Parallel()
-	shop, rule := newGatedShop(t)
 	const spec = `
 import { test, expect } from '@playwright/test';
 test('is quick', async ({ page }) => { await page.goto(''); });
 test('never ends', async ({ page }) => {
   test.setTimeout(0);
   await page.goto('');
+  await page.evaluate(() => fetch('/ready'));
   await page.getByRole('button', { name: 'Not there' }).click();
 });
 `
 	want := map[string]string{"[browser] › is quick": "passed", "[browser] › never ends": "interrupted"}
+	ready := make(chan struct{}, 1)
 	for _, c := range []struct {
 		status, code string
 		settings     map[string]string
@@ -295,13 +296,27 @@ test('never ends', async ({ page }) => {
 	}{
 		{"cancelled", "CANCELLED", nil, func(t *testing.T, s stage, run string) {
 			s.await(t, run, func(r testRun) bool { return r.Counts.Passed == 1 })
-			time.Sleep(time.Second) // The second test is on its page.
+			select {
+			case <-ready:
+			case <-time.After(time.Minute):
+				t.Fatal("second test never reached its page")
+			}
 			s.call(t, "POST", "/test-runs/"+run+"/cancel", map[string]any{}, http.StatusOK, nil)
 		}},
 		{"timed_out", "TIMED_OUT", map[string]string{"RUNNER_RUN_TIMEOUT": "20s"}, func(*testing.T, stage, string) {}},
 	} {
 		t.Run(c.status, func(t *testing.T) {
 			t.Parallel()
+			shop, rule := serveOnHost(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if c.status == "cancelled" && r.URL.Path == "/ready" {
+					select {
+					case ready <- struct{}{}:
+					default:
+					}
+				}
+				w.Header().Set("Content-Type", "text/html")
+				fmt.Fprint(w, "<h1>Shop</h1>")
+			}))
 			s := newStage(t, shop, shop, []protocol.Destination{rule}, c.settings)
 			s.addTestSpec(t, "tests/browser/slow.spec.ts", spec)
 			id := s.launch(t, biz.PlaywrightHeadless, map[string]any{"files": []string{"tests/browser/slow.spec.ts"}}).ID

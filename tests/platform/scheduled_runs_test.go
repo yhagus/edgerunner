@@ -343,10 +343,18 @@ func TestScheduleActsForItsOwner(t *testing.T) {
 	srv.Do(t, "POST", path, owner.AccessToken, map[string]any{"name": "Nightly", "runPresetId": preset.ID, "cron": "0 2 * * *", "timeZone": "UTC"}).Want(t, 201, &s)
 
 	// expect makes the schedule due and waits for what comes of it.
+	// Dispatch denied occurrences immediately. The successful occurrence still
+	// has to reach the real worker through its periodic scheduler and queue.
+	dispatcher, _ := newDispatcher(t, stack, noQueue{}, nil)
 	expect := func(outcome, code string) scheduledRun {
 		t.Helper()
 		due := time.Now().Add(-time.Minute).Truncate(time.Microsecond)
 		makeDue(t, db, s.ID, due)
+		if code != "" {
+			if err := dispatcher.Dispatch(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
 		got := dev.awaitSchedule(t, s.ID, func(s scheduledRun) bool { return s.LastDue != nil && s.LastDue.DueAt.Equal(due) })
 		if got.LastDue.Outcome != outcome || got.LastDue.Code != code || (code != "") != (got.LastDue.Message != "") || !got.Enabled {
 			t.Errorf("due time = %+v, want %s %s", got.LastDue, outcome, code)
