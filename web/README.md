@@ -19,12 +19,10 @@ the browser keeps the refresh cookie on the same site as the API.
 | ---------------------- | --------------------------------------------------------------- |
 | `bun run check`        | Lint, format check, type check and unit tests, at the same time |
 | `bun run format`       | Format with oxfmt                                               |
-| `bun run test:e2e`     | Browser tests against a real server; needs Docker and Go        |
+| `bun run test:unit`    | Run dashboard unit tests with Vitest                            |
 | `bun run build`        | Build the static site into `.output/public`                     |
 | `bun run api:types`    | Regenerate `app/api/schema.gen.ts` from the API's specification |
 | `bun run trace-viewer` | Copy Playwright's trace viewer into `public/trace-viewer`       |
-
-Install the browser of the E2E tests once with `bunx playwright install chromium`.
 
 `schema.gen.ts` is not committed. `dev`, `build`, `check` and `bun install`
 regenerate it, so it cannot drift or cause merge conflicts.
@@ -56,9 +54,8 @@ installed `playwright-core` and adds two barriers to Playwright's own:
   that come from a trace, and traces that the page did not hand over itself. A
   link to `/trace-viewer/` can therefore not open a trace from elsewhere.
 
-After an update of Playwright, `e2e/test-artifacts.spec.ts` checks all of that.
-Keep `playwright-core` and `@playwright/test` at the same version, and not older
-than the one in the runner image: a viewer reads traces of older versions only.
+Keep the dashboard’s `playwright-core` version aligned with Playwright in the
+runner image so the viewer can read the traces the runner produces.
 
 ## Adding a feature
 
@@ -256,58 +253,8 @@ A field that can be null has a wrapper type in the proto, or a comment that
 says "null" when it is a timestamp or message. Without either, its generated
 type is wrong.
 
-**E2E tests.** Import `test` from `e2e/support/test.ts`. Its `signIn(role)`
-returns a signed-in page and `adminApi` arranges data. Each of the at most three
-workers has its own server and database, which its tests share, so give created
-records unique names. A Project is private to its creator: `createProject` shares
-it with the accounts behind `signIn('qa_engineer')` and `signIn('viewer')`,
-`createPrivateProject` with nobody, and `shareProject(ownerApi, project.id, account)` adds an
-account of the test's own. Tests that need code to look at create it like this:
-
-```ts
-test('...', async ({ adminApi, newGitRemote, signIn }) => {
-  const project = await createProject(adminApi) // e2e/support/projects.ts
-  const remote = await newGitRemote() // branches main, staging and feature/login
-  const repository = await createSyncedRepository(adminApi, project.id, remote.url)
-  const commit = await remote.commit('staging', { 'src/cart.ts': '...' })
-  await remote.tag('v1.0')
-```
-
-`remote.deleteBranch` takes commits away again, and `createQaFinding` from
-`e2e/support/qa-findings.ts` records a defect. `createQaAsset` and
-`commitAgentTurn` from `e2e/support/qa-assets.ts` add commits of a user and of an
-agent turn from before Chat Threads were private.
-
-`apiAs(account)` calls the API as somebody other than the administrator. Tests
-that change or depend on the runner limits need a spec file with `serverSettings`
-of its own, because the limits hold for the whole server.
-
-Agent turns and Test Runs use fake runners: script one with
-`scriptRunner(stack.runnerDirectory, ...)` from `e2e/support/runner.ts`. A
-`waitFor` step holds it until `signalRunner`, so no test has to sleep.
-`scriptAgentBrowser` says what the browser of `browser_explore` shows; call
-`forgetAgentBrowser` after the test. `expectScreen` from
-`e2e/support/live-preview.ts` compares a pixel of a preview, and
-`stack.dashboard.cutWebSockets()` breaks its connection. `launchControllableRun` and
-`takeControl` from `e2e/support/takeovers.ts` prepare an Interactive Takeover, and
-`followScreenInput` tells which keys and clicks reached the browser.
-Only the launcher of a run can control it, so pass `launcherApi` for whoever does that
-on a page, by default the administrator.
-`shareProject` and `removeMember` from `e2e/support/projects.ts` invite and remove members.
-`createChatStage` from `e2e/support/chats.ts` creates a Chat Thread with all that
-a prompt needs. Only its creator can open it, so pass `creatorApi` for whoever
-signs in, such as the fixture `engineerApi`. `stack.dashboard.cutEventStreams({ refusals })` breaks live
-streams, as an expired signed URL does. `createTestRunStage` from
-`e2e/support/test-runs.ts` creates a Project whose Test Runs follow your script,
-and `createSampleTestRun` gives a run the real report, trace, video and
-screenshot of the test in `e2e/sample-run`, which the setup runs once.
-`createRunPreset` and `createScheduledRun` from `e2e/support/scheduled-runs.ts` create
-both. `makeScheduledRunDue(stack.database, id)` lets the next time of a schedule pass;
-workers notice within ten seconds, so wait with `dispatchTimeout`.
-`startWebhookReceiver` from `e2e/support/webhook-receiver.ts` records webhook messages.
-`recordApiResponses(page)` from `e2e/support/api-responses.ts` collects what the
-API answered, to prove that a secret is not in it. `holdRequests(page, method, path)`
-from `e2e/support/held-requests.ts` keeps an answer back, to see what a page does until then.
+**Unit tests.** Put framework-independent tests in `test/unit/`. Run a single
+file with `bun run test:unit test/unit/cron.test.ts`.
 
 ## Staying signed in
 

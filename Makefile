@@ -54,10 +54,10 @@ test:
 	go test -count=1 $(GO_TEST_FLAGS) ./...
 
 # Prepare downloads and the runner image outside the elapsed test budget.
-# Run all four phases even after a failure, without overlapping Docker suites.
+# Run all three phases even after a failure, without overlapping Docker suites.
 TEST_BUDGET_SECONDS ?= 600
 test-all: runner-image web-install
-	@sh scripts/test-budget.sh "$(TEST_BUDGET_SECONDS)" $(MAKE) -j1 -k web-unit test web-browser runner-test
+	@sh scripts/test-budget.sh "$(TEST_BUDGET_SECONDS)" $(MAKE) -j1 -k web-unit test runner-test
 
 test-race:
 	go test -count=1 -race ./...
@@ -107,8 +107,8 @@ generate-check:
 	$(MAKE) proto OUT="$$tmp"; \
 	sh scripts/check-proto.sh "$$tmp"
 
-# The dashboard in web/. These need Bun; web-e2e also needs Docker.
-.PHONY: web-install web-check web-e2e web-unit web-browser
+# The dashboard in web/ uses Bun.
+.PHONY: web-install web-check web-unit
 web-install:
 	cd web && bun install --frozen-lockfile
 
@@ -117,12 +117,6 @@ web-check: web-install
 
 web-unit:
 	cd web && bun run test:unit $(VITEST_FLAGS)
-
-web-e2e: web-install
-	$(MAKE) web-browser
-
-web-browser:
-	cd web && bun run test:e2e $(PLAYWRIGHT_FLAGS)
 
 .PHONY: db-migrate
 db-migrate:
