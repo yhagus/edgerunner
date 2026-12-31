@@ -23,6 +23,9 @@ const {
   () => [],
 )
 
+const settingsReady = computed(() =>
+  Boolean(environments.value && authProfiles.value && !loadError.value),
+)
 const files = shallowRef<File[]>([])
 const guidance = ref('')
 const problem = ref<string>()
@@ -37,7 +40,7 @@ function handleFiles(event: Event) {
 }
 
 async function handleSubmit() {
-  if (isSending.value) return
+  if (isSending.value || !settingsReady.value) return
   problem.value = files.value.length
     ? (attachmentProblem(files.value) ?? missing.value)
     : 'Attach a document or spreadsheet.'
@@ -91,7 +94,13 @@ async function handleSubmit() {
         :environments="environments"
         :auth-profiles="authProfiles"
       />
-      <UButton type="submit" label="Prepare" icon="i-lucide-sparkles" :loading="isSending" />
+      <UButton
+        type="submit"
+        label="Prepare"
+        icon="i-lucide-sparkles"
+        :loading="isSending"
+        :disabled="!settingsReady"
+      />
     </div>
   </form>
 </template>
