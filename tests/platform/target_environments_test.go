@@ -211,3 +211,41 @@ func TestTargetEnvironmentURLs(t *testing.T) {
 		}
 	}
 }
+
+// A missing environment must fail validation before reaching a UUID query.
+// Project authorization still comes first, including for malformed requests.
+func TestEnvironmentListAccess(t *testing.T) {
+	t.Parallel()
+	srv := support.NewStack(t, nil).Start(t)
+	tr := newTracker(t, srv)
+	env := tr.environment(t, "permissions")
+	member := tr.member(t, srv.SignIn(t, biz.RoleViewer))
+	outsider := srv.NewAccount(t, biz.RoleViewer)
+	branches := projectv1.NewTargetEnvironmentServiceClient(srv.GRPC)
+	secrets := projectv1.NewEnvironmentSecretServiceClient(srv.GRPC)
+	for _, tc := range []struct {
+		name string
+		by   support.Account
+		id   string
+		want codes.Code
+	}{
+		{"member", member, env.id, codes.OK},
+		{"missing", member, "", codes.InvalidArgument},
+		{"malformed", member, "invalid", codes.InvalidArgument},
+		{"unknown", member, unknownID, codes.NotFound},
+		{"outsider", outsider, env.id, codes.NotFound},
+		{"outsider without ID", outsider, "", codes.NotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := support.Bearer(t.Context(), tc.by.AccessToken)
+			_, err := branches.ListBranchMappings(ctx, &projectv1.ListBranchMappingsRequest{ProjectId: tr.project.ID, TargetEnvironmentId: tc.id})
+			if status.Code(err) != tc.want {
+				t.Errorf("branch mappings: %v, want %v", err, tc.want)
+			}
+			_, err = secrets.ListEnvironmentSecrets(ctx, &projectv1.ListEnvironmentSecretsRequest{ProjectId: tr.project.ID, TargetEnvironmentId: tc.id})
+			if status.Code(err) != tc.want {
+				t.Errorf("environment secrets: %v, want %v", err, tc.want)
+			}
+		})
+	}
+}

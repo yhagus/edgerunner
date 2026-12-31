@@ -14,8 +14,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "nuxt typecheck",
-    "test:unit": "vitest run",
-    "test:e2e": "playwright test"
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
@@ -41,7 +40,6 @@
     "vue-router": "5.7.6"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/novnc__novnc": "1.7.0",
     "@types/swagger2openapi": "7.0.4",

@@ -428,31 +428,31 @@ const file_api_project_v1_environment_secret_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"r\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"|\n" +
 	"\x1dListEnvironmentSecretsRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\"]\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\"]\n" +
 	"\x1eListEnvironmentSecretsResponse\x12;\n" +
-	"\x05items\x18\x01 \x03(\v2%.api.project.v1.EnvironmentSecretViewR\x05items\"\xce\x01\n" +
+	"\x05items\x18\x01 \x03(\v2%.api.project.v1.EnvironmentSecretViewR\x05items\"\xd8\x01\n" +
 	"\x1eCreateEnvironmentSecretRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12,\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\x12,\n" +
 	"\x03key\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15\x18d2\x11^[A-Z][A-Z0-9_]*$R\x03key\x12+\n" +
 	"\x05value\x18\x04 \x01(\tB\x15\xbaH\x12r\x10(\x80\x80\x012\n" +
-	"^[^\\x00]+$R\x05value\"\xce\x01\n" +
+	"^[^\\x00]+$R\x05value\"\xd8\x01\n" +
 	"\x1eRotateEnvironmentSecretRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12,\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\x12,\n" +
 	"\x03key\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15\x18d2\x11^[A-Z][A-Z0-9_]*$R\x03key\x12+\n" +
 	"\x05value\x18\x04 \x01(\tB\x15\xbaH\x12r\x10(\x80\x80\x012\n" +
-	"^[^\\x00]+$R\x05value\"\xa1\x01\n" +
+	"^[^\\x00]+$R\x05value\"\xab\x01\n" +
 	"\x1eDeleteEnvironmentSecretRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12,\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\x12,\n" +
 	"\x03key\x18\x03 \x01(\tB\x1a\xbaH\x17r\x15\x18d2\x11^[A-Z][A-Z0-9_]*$R\x03key\"!\n" +
 	"\x1fDeleteEnvironmentSecretResponse2\xf4\a\n" +
 	"\x18EnvironmentSecretService\x12\xf0\x01\n" +

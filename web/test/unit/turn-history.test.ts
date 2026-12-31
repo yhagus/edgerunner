@@ -230,7 +230,7 @@ describe('chatEventOf', () => {
     ['text', { turnId: 't1' }],
     ['text', 'nonsense'],
     ['something_new', { turnId: 't1' }],
-  ])('drops %s events that it cannot read', (type, data) => {
+  ])('drops %s events that it cannot read (%j)', (type, data) => {
     expect(chatEventOf(type, data)).toBeUndefined()
   })
 })

@@ -19,6 +19,7 @@ import (
 )
 
 func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "share-storage")
@@ -79,6 +80,7 @@ func TestShareLinkStorageKeepsIndependentReviewedSnapshots(t *testing.T) {
 }
 
 func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "publish")
@@ -216,6 +218,7 @@ func TestPublisherCanCreateReviewedShareLink(t *testing.T) {
 }
 
 func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "remove-publisher")
@@ -309,6 +312,7 @@ func TestRemovingPublisherPermanentlyRevokesShareLinks(t *testing.T) {
 }
 
 func TestPublicationRejectsMissingResultSelectionWithoutReplacingSnapshot(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "stale-selection")
@@ -333,6 +337,7 @@ func TestPublicationRejectsMissingResultSelectionWithoutReplacingSnapshot(t *tes
 }
 
 func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "password-protection")
@@ -453,6 +458,7 @@ func TestRequiredPasswordProtectsPublishedReport(t *testing.T) {
 }
 
 func TestFindingShareWithdrawsWhenOriginalRunIsDeleted(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "finding-source-removal")
@@ -507,6 +513,7 @@ func publishFindingForLifecycle(t *testing.T, tr tracker, publisher support.Acco
 }
 
 func TestFindingAndProjectDeletionWithdrawOnlyAssociatedReports(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -565,6 +572,7 @@ func TestFindingAndProjectDeletionWithdrawOnlyAssociatedReports(t *testing.T) {
 }
 
 func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -575,19 +583,14 @@ func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing
 	var draft struct{ Revision string }
 	srv.Do(t, "PUT", path, member.AccessToken, map[string]any{"title": "Concurrent report"}).Want(t, 200, &draft)
 	srv.Do(t, "POST", path+"/review", member.AccessToken, map[string]any{"revision": draft.Revision}).Want(t, 200, nil)
-	start := make(chan struct{})
-	published := make(chan support.Response, 1)
-	removed := make(chan support.Response, 1)
-	go func() {
-		<-start
-		published <- srv.Do(t, "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7})
-	}()
-	go func() {
-		<-start
-		removed <- srv.Do(t, "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil)
-	}()
-	close(start)
-	p, r := <-published, <-removed
+	p, r, err := raceShareRequests(func() (support.Response, error) {
+		return srv.DoContext(t.Context(), "POST", path+"/publish", member.AccessToken, map[string]any{"revision": draft.Revision, "expiryDays": 7})
+	}, func() (support.Response, error) {
+		return srv.DoContext(t.Context(), "DELETE", "/api/v1/projects/"+tr.project.ID+"/members/"+member.ID, tr.account.AccessToken, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	r.Want(t, 204, nil)
 	if p.Status == 200 {
 		var link struct{ URL string }
@@ -611,6 +614,7 @@ func TestConcurrentPublicationAndMembershipRemovalCannotLeaveLiveLink(t *testing
 }
 
 func TestRepublishFindingRequiresIndependentReview(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	srv := stack.Start(t)
 	tr := newTracker(t, srv)
@@ -647,6 +651,7 @@ func TestRepublishFindingRequiresIndependentReview(t *testing.T) {
 }
 
 func TestShareScreenshot(t *testing.T) {
+	t.Parallel()
 	stack := support.NewStack(t, nil)
 	tr := newTracker(t, stack.Start(t))
 	env := tr.environment(t, "gallery")

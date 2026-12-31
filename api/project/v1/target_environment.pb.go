@@ -945,24 +945,24 @@ const file_api_project_v1_target_environment_proto_rawDesc = "" +
 	"\x06branch\x18\x03 \x01(\tR\x06branch\x12\x16\n" +
 	"\x06source\x18\x04 \x01(\tR\x06source\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
-	"\x06commit\x18\x06 \x01(\tR\x06commit\"n\n" +
+	"\x06commit\x18\x06 \x01(\tR\x06commit\"x\n" +
 	"\x19ListBranchMappingsRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\"U\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\"U\n" +
 	"\x1aListBranchMappingsResponse\x127\n" +
-	"\x05items\x18\x01 \x03(\v2!.api.project.v1.BranchMappingViewR\x05items\"\xb5\x01\n" +
+	"\x05items\x18\x01 \x03(\v2!.api.project.v1.BranchMappingViewR\x05items\"\xbf\x01\n" +
 	"\x17SetBranchMappingRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12#\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\x12#\n" +
 	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\x12\"\n" +
 	"\x06branch\x18\x04 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06branch\"\x94\x01\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06branch\"\x9e\x01\n" +
 	"\x1aDeleteBranchMappingRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x122\n" +
-	"\x15target_environment_id\x18\x02 \x01(\tR\x13targetEnvironmentId\x12#\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x15target_environment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x13targetEnvironmentId\x12#\n" +
 	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\"\x1d\n" +
 	"\x1bDeleteBranchMappingResponse2\xa8\x0e\n" +
 	"\x18TargetEnvironmentService\x12\xd0\x01\n" +

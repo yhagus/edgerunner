@@ -108,6 +108,9 @@ func TestChatTurnSurvivesItsWorker(t *testing.T) {
 			turn := c.send(t, thread.ID, c.account, "Work on it")
 			c.await(t, turn, func(turn chatTurn) bool { return len(turn.Items) == 2 && turn.Items[1].Tool.Status == "succeeded" })
 			end(t, worker)
+			if name == "killed" {
+				ageInterruptedTurn(t, stack, turn.ID)
+			}
 			stack.Start(t, "worker")
 
 			turn = c.await(t, turn, chatTurn.ended)
@@ -326,5 +329,18 @@ func TestChatSaysThatAConversationWasNotSaved(t *testing.T) {
 	wantItems(t, "items without storage", turn.Items, []chatItem{{Type: "text", Text: "Noted."}, notSaved("The next turn starts a new conversation.")})
 	if turn.Status != "completed" {
 		t.Errorf("turn = %+v, want it completed", turn)
+	}
+}
+
+// Make only the interrupted turn old enough for recovery. Its lease must
+// still expire and the replacement worker must recover it on a real tick.
+func ageInterruptedTurn(t *testing.T, stack *support.Stack, id string) {
+	t.Helper()
+	result, err := stack.OpenDB(t).ExecContext(t.Context(), "UPDATE chat_turns SET created_at = created_at - interval '1 minute' WHERE id = $1 AND ended_at IS NULL", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		t.Fatalf("aged %d interrupted turns: %v", n, err)
 	}
 }

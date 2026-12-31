@@ -86,6 +86,15 @@ type Response struct {
 // body may be nil, a string holding raw JSON or any value to encode.
 func (s *Server) Do(t *testing.T, method, path, accessToken string, body any) Response {
 	t.Helper()
+	res, err := s.DoContext(t.Context(), method, path, accessToken, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// DoContext returns transport errors to the caller, including in worker goroutines.
+func (s *Server) DoContext(ctx context.Context, method, path, accessToken string, body any) (Response, error) {
 	var payload string
 	switch b := body.(type) {
 	case nil:
@@ -94,13 +103,13 @@ func (s *Server) Do(t *testing.T, method, path, accessToken string, body any) Re
 	default:
 		encoded, err := json.Marshal(b)
 		if err != nil {
-			t.Fatal(err)
+			return Response{}, err
 		}
 		payload = string(encoded)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), method, s.URL+path, strings.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, method, s.URL+path, strings.NewReader(payload))
 	if err != nil {
-		t.Fatal(err)
+		return Response{}, err
 	}
 	if payload != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -110,14 +119,14 @@ func (s *Server) Do(t *testing.T, method, path, accessToken string, body any) Re
 	}
 	res, err := httpClient.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		return Response{}, err
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
-		t.Fatal(err)
+		return Response{}, err
 	}
-	return Response{Status: res.StatusCode, Header: res.Header, Body: data, request: method + " " + path}
+	return Response{Status: res.StatusCode, Header: res.Header, Body: data, request: method + " " + path}, nil
 }
 
 // Want requires the status and decodes the JSON body into out unless out is

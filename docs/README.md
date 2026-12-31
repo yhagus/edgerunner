@@ -545,6 +545,7 @@ overwriting files. Use `make proto-breaking` to compare against the local
 | `make vuln` | Scan dependencies and the Go toolchain with govulncheck |
 | `make generate-check` | Fail when committed generated files differ from their sources |
 | `make test`, `make test-race` | Run the feature tests, optionally with the race detector |
+| `make test-all` | Prepare the runner image and dashboard dependencies, then run dashboard unit, Go and runner contract tests in sequence. Requires Go, Docker and Bun. |
 | `make cover` | Run the tests with race detection and write `coverage.out` |
 | `make build` | Build every command into `bin/` |
 | `make image` | Build the production image |
@@ -709,6 +710,13 @@ prune old rows to suit your retention policy. Keep those of `project.create` unt
 the [upgrade to private Projects](#upgrade-to-private-projects) is done.
 
 ## Continuous integration
+
+Run `make test-all` on a quiet host for the combined test budget. The timer
+starts after image and dependency preparation. It includes test setup and
+teardown. The command lets every suite finish, reports elapsed time and
+fails on a test failure or a run over 600 seconds. To try a tighter limit,
+set `TEST_BUDGET_SECONDS` on the make command. See [AGENTS.md](../AGENTS.md)
+for focused checks while editing.
 
 No pipeline was generated. Run `make ci` before pushing: it runs the
 checks, the tests with race detection and coverage, the build and the
@@ -901,66 +909,17 @@ Claude Code and Playwright. It is not part of `go test ./...`.
 #### Live previews without a browser
 
 A fake run with a screen (`ui_live` or `exploratory`) serves a real RFB stream of
-640 by 360 pixels, so noVNC shows it like any other. Script it with `screen`
-steps, here for a browser spec in `web/e2e`:
+640 by 360 pixels. Use `stack.ScriptRunner` to script screen changes and
+`stack.SignalRunner` to advance past a wait. Without a screen step, the screen
+is grey from the start. See [the platform preview tests](../tests/platform/preview_test.go)
+for examples that check the RFB stream.
 
-```ts
-await scriptRunner(stack.runnerDirectory, {
-  match: 'watch.spec.ts',
-  playwright: [
-    { waitFor: 'launched' },                    // The preview is "starting".
-    { screen: { color: '#ff0000' } },           // "live", all red.
-    { waitFor: 'seen' },
-    { screen: { color: '#0000ff', x: 100, y: 100, width: 50, height: 50 } },
-    { waitFor: 'over' },                        // The run ends: "ended".
-  ],
-})
-```
-
-Then compare pixels of noVNC's canvas, and let the script go on with
-`signalRunner`. Without a `screen` step the screen is grey from the start. A
-keyboard or pointer event that reaches the browser is written to
-`input/<n>.json` in the directory of the fake runner, so an empty or missing
-folder proves that a viewer only watches.
-
-An [Interactive Takeover](#interactive-takeover) works with the fake runner. Each step
-of the script is an action, so claiming control during a `waitFor` gives `pausing`, and
-`signalRunner` makes it `paused`: the next step waits for the release. Keys and clicks
-of the holder are in `input/<n>.json`. `authState` of a script is the session that
-saving returns, in the format of Playwright's `storageState`; without it there is one
-cookie and one entry in the local storage, and `null` stands for no open page. The file
-`auth-state.json` in a request of the fake runner shows with which session a run
-started. `sessionUnknown: true` in a script makes the session of the holder impossible
-to read, so the run stores only its pictures. Set `TAKEOVER_LOCK_TTL` and `TAKEOVER_RECONNECT_GRACE` of the server to a few
-seconds to see control end.
-
-```ts
-await scriptRunner(stack.runnerDirectory, {
-  match: 'login.spec.ts',
-  playwright: [
-    { screen: { color: '#ff0000' } },
-    { waitFor: 'action' },                      // Claim: "pausing". Signal: "paused".
-    { screen: { color: '#0000ff' } },           // After the release.
-    { waitFor: 'over' },
-  ],
-})
-```
-
-For `browser_explore`, a turn calls the tool and the script of its browser answers
-with `answer` steps:
-
-```ts
-await scriptRunner(stack.runnerDirectory, {
-  match: 'Explore',
-  turn: [{ tool: { name: 'browser_explore', input: {} } }, { waitFor: 'done' }],
-})
-await scriptRunner(stack.runnerDirectory, {
-  playwright: [
-    { screen: { color: '#ff0000' } },
-    { answer: { url: 'https://dev.acme.test/', title: 'Shop', snapshot: '- button "Buy" [ref=e2]' } },
-  ],
-})
-```
+The fake runner records keyboard and pointer events in `input/<n>.json`.
+The [Interactive Takeover tests](../tests/platform/takeover_test.go) check
+which inputs reach the browser and how automation pauses and resumes.
+The [Browser Auth State tests](../tests/platform/browser_auth_states_test.go)
+check the saved session and the `auth-state.json` file sent to a later run.
+For a browser opened by the agent, see [the exploration tests](../tests/platform/takeover_explore_test.go).
 
 ### Guardrails
 

@@ -16,4 +16,11 @@ func TestSharedReportsFailClosedWithoutRollout(t *testing.T) {
 	if _, err := service.GetSharedTestRunReport(context.Background(), &v1.GetSharedTestRunReportRequest{Token: "anything"}); err != biz.NotFound {
 		t.Fatalf("recipient error = %v", err)
 	}
+	finding := &QAFindingService{}
+	if _, err := finding.PublishFindingReport(context.Background(), &v1.PublishFindingReportRequest{}); err != biz.Forbidden {
+		t.Fatalf("finding publication error = %v", err)
+	}
+	if _, err := finding.GetSharedFindingReport(context.Background(), &v1.GetSharedTestRunReportRequest{Token: "anything"}); err != biz.NotFound {
+		t.Fatalf("finding recipient error = %v", err)
+	}
 }

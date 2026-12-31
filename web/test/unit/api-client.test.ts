@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApiClient, unwrap } from '~/api/api-client'
-import { ApiError } from '~/api/api-error'
+import { ApiError, unreachable } from '~/api/api-error'
 
 const user = { name: 'Rani', email: 'rani@example.test', password: 'long-enough' }
 
@@ -41,6 +41,42 @@ describe('API client', () => {
       { authorization: 'Bearer expired', body: JSON.stringify(user) },
       { authorization: 'Bearer renewed', body: JSON.stringify(user) },
     ])
+  })
+
+  it('stops after a second 401 and reports the final rejection', async () => {
+    const { fetch, requests } = serve(
+      () => failure(401, 'AUTH_UNAUTHENTICATED'),
+      () => failure(401, 'AUTH_INVALID_REFRESH_TOKEN'),
+    )
+    const replace = vi.fn(tokens.replace)
+    const api = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch,
+      tokens: { ...tokens, replace },
+    })
+    await expect(api.GET('/api/v1/roles')).rejects.toMatchObject({
+      status: 401,
+      code: 'AUTH_INVALID_REFRESH_TOKEN',
+    })
+    expect(replace).toHaveBeenCalledExactlyOnceWith('expired')
+    expect(requests.map((request) => request.authorization)).toEqual([
+      'Bearer expired',
+      'Bearer renewed',
+    ])
+  })
+
+  it('propagates a failed replacement without resending the write', async () => {
+    const { fetch } = serve(() => failure(401, 'AUTH_UNAUTHENTICATED'))
+    const error = unreachable()
+    const replace = vi.fn(() => Promise.reject(error))
+    const api = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch,
+      tokens: { ...tokens, replace },
+    })
+    await expect(api.POST('/api/v1/users', { body: user })).rejects.toBe(error)
+    expect(replace).toHaveBeenCalledExactlyOnceWith('expired')
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it('rejects with the code and field messages of a refused request', async () => {

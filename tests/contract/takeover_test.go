@@ -158,7 +158,10 @@ test('knows me', async ({ request }) => {
 	var held struct{ TakeoverID string }
 	s.call(t, "POST", "/test-runs/"+run.ID+"/takeover", map[string]string{"viewerId": preview.ViewerID}, http.StatusOK, &held)
 	claimed := time.Now()
-	s.api.Do(t, "POST", path+"/takeover", s.api.SignIn(t, biz.RoleAdmin).AccessToken, nil).WantError(t, 409, "TAKEOVER_HELD")
+	// Only the launcher may claim control. A second session of the launcher
+	// passes that check and competes with the first for the same browser.
+	s.api.Do(t, "POST", path+"/takeover", s.api.SignIn(t, biz.RoleAdmin).AccessToken, nil).WantError(t, 403, "AUTH_FORBIDDEN")
+	s.api.Do(t, "POST", path+"/takeover", s.api.SignIn(t, biz.RoleQAEngineer).AccessToken, nil).WantError(t, 409, "TAKEOVER_HELD")
 	automation := func() string {
 		var view struct{ Automation string }
 		s.call(t, "GET", "/test-runs/"+run.ID+"/takeover", nil, http.StatusOK, &view)

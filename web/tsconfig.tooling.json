@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["*.config.ts", "scripts/**/*.ts", "test/**/*.ts", "e2e/**/*.ts"],
+  "include": ["*.config.ts", "scripts/**/*.ts", "test/**/*.ts"],
   "exclude": ["nuxt.config.ts"]
 }

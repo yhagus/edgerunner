@@ -256,6 +256,9 @@ func TestTurnOfARemovedMemberCommitsNothing(t *testing.T) {
 			c.await(t, turn, func(turn chatTurn) bool { return len(turn.Items) == 1 && turn.Items[0].Tool.Status == "succeeded" })
 
 			test.remove(t, c, worker, owner)
+			if name == "after its worker died" {
+				ageInterruptedTurn(t, stack, turn.ID)
+			}
 			stack.State.SetChatThreadCreator(t, turn.ThreadID, owner.ID) // To read it.
 			c.account = owner
 			turn = c.await(t, turn, chatTurn.ended)

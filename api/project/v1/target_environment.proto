@@ -122,19 +122,19 @@ message BranchMappingView {
 
 message ListBranchMappingsRequest {
   string project_id = 1;
-  string target_environment_id = 2;
+  string target_environment_id = 2 [(buf.validate.field).string.uuid = true];
 }
 message ListBranchMappingsResponse { repeated BranchMappingView items = 1; }
 message SetBranchMappingRequest {
   string project_id = 1;
-  string target_environment_id = 2;
+  string target_environment_id = 2 [(buf.validate.field).string.uuid = true];
   string repository_id = 3;
   // A branch name such as release/2, without refs/heads/.
   string branch = 4 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
 }
 message DeleteBranchMappingRequest {
   string project_id = 1;
-  string target_environment_id = 2;
+  string target_environment_id = 2 [(buf.validate.field).string.uuid = true];
   string repository_id = 3;
 }
 message DeleteBranchMappingResponse {}

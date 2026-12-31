@@ -119,6 +119,12 @@ func TestPlatformSettings(t *testing.T) {
 	t.Setenv("SECRETS_ENCRYPTION_KEY", "9d41b7e2c05f4a8893d6172fbe60c4a5718e2d3fa94b06c7d8e15f2a3b4c6d70")
 	t.Setenv("DB_PASSWORD", "test-pg-secret")
 	t.Setenv("DOCKER_HOST", "") // Developers may export it.
+	// The contract suite may have a custom image. Read the actual config
+	// default here, then exercise the override below. Setenv restores it.
+	t.Setenv("RUNNER_IMAGE", "")
+	if err := os.Unsetenv("RUNNER_IMAGE"); err != nil {
+		t.Fatal(err)
+	}
 	load := func() *conf.Config {
 		t.Helper()
 		cfg, err := conf.Load()
