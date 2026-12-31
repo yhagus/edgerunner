@@ -47,7 +47,7 @@ async function handleSubmit({ data }: FormSubmitEvent<v.InferOutput<typeof schem
 
 <template>
   <div class="space-y-5">
-    <h1 class="text-lg font-semibold text-highlighted">Create an account</h1>
+    <h1>Create an account</h1>
 
     <RequestError
       v-if="settingsError"
@@ -56,29 +56,21 @@ async function handleSubmit({ data }: FormSubmitEvent<v.InferOutput<typeof schem
       @retry="refresh()"
     />
     <USkeleton v-else-if="!settings" class="h-48" />
-    <p v-else-if="!settings.selfRegistrationEnabled" class="text-sm text-muted">
+    <p v-else-if="!settings.selfRegistrationEnabled" class="text-muted">
       Self-registration is turned off. Ask an administrator for an account.
     </p>
-    <p v-else-if="awaitsVerification" role="status" class="text-sm text-muted">
+    <p v-else-if="awaitsVerification" role="status" class="text-muted">
       Your account is ready. Open the link that we mailed to {{ account.email }}, then sign in.
+      <ULink to="/verify-email">Request a new verification link</ULink>
     </p>
     <template v-else>
-      <p class="text-sm text-muted">
-        New accounts start read-only. An administrator can change your role.
-      </p>
+      <p class="text-muted">New accounts start read-only. An administrator can change your role.</p>
       <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
       <!-- Validates on submit only: a message that appears on blur would move the
          button or link that is being clicked. -->
-      <UForm
-        ref="form"
-        :schema="schema"
-        :state="account"
-        :validate-on="[]"
-        class="space-y-4"
-        @submit="handleSubmit"
-      >
+      <UForm ref="form" :schema="schema" :state="account" :validate-on="[]" @submit="handleSubmit">
         <UFormField label="Name" name="name">
-          <UInput v-model="account.name" autocomplete="name" autofocus class="w-full" size="md" />
+          <UInput v-model="account.name" autocomplete="name" autofocus class="w-full" size="xl" />
         </UFormField>
         <UFormField label="Email" name="email">
           <UInput
@@ -86,23 +78,21 @@ async function handleSubmit({ data }: FormSubmitEvent<v.InferOutput<typeof schem
             type="email"
             autocomplete="username"
             class="w-full"
-            size="md"
+            size="xl"
           />
         </UFormField>
-        <UFormField label="Password" name="password" help="At least 8 characters">
-          <UInput
-            v-model="account.password"
-            type="password"
-            autocomplete="new-password"
-            class="w-full"
-            size="md"
-          />
-        </UFormField>
-        <UButton type="submit" label="Create account" block size="md" loading-auto />
+        <AuthPassword v-model="account.password" />
+        <UButton
+          type="submit"
+          label="Create account"
+          class="action"
+          trailing-icon="i-lucide-arrow-right"
+          loading-auto
+        />
       </UForm>
     </template>
 
-    <p class="text-sm text-muted">
+    <p class="alternate">
       Have an account? <ULink to="/login" class="text-primary">Sign in</ULink>
     </p>
   </div>

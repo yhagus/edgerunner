@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T20:40:30.702806+00:00",
+  "title": "Design System: Edgerunner authentication",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary",
+        "canonical": "#5623cc",
+        "tonalRamp": [
+          "oklch(15% 0.058 292)",
+          "oklch(26% 0.115 292)",
+          "oklch(38% 0.171 292)",
+          "oklch(49% 0.18 292)",
+          "oklch(61% 0.169 292)",
+          "oklch(73% 0.135 292)",
+          "oklch(85% 0.081 292)",
+          "oklch(95% 0.034 292)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Primary Hover",
+        "canonical": "#4115aa",
+        "tonalRamp": [
+          "oklch(15% 0.058 292)",
+          "oklch(26% 0.115 292)",
+          "oklch(38% 0.171 292)",
+          "oklch(49% 0.18 292)",
+          "oklch(61% 0.169 292)",
+          "oklch(73% 0.135 292)",
+          "oklch(85% 0.081 292)",
+          "oklch(95% 0.034 292)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.0 292)",
+          "oklch(26% 0.0 292)",
+          "oklch(38% 0.0 292)",
+          "oklch(49% 0 292)",
+          "oklch(61% 0.0 292)",
+          "oklch(73% 0.0 292)",
+          "oklch(85% 0.0 292)",
+          "oklch(95% 0.0 292)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#161036",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#625b78",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "field-edge": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "#938da8",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "lavender": {
+        "role": "neutral",
+        "displayName": "Lavender",
+        "canonical": "#e2dafa",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "caption": {
+        "role": "neutral",
+        "displayName": "Caption",
+        "canonical": "#43366d",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#18142a",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#f8f5ff",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "night-primary": {
+        "role": "primary",
+        "displayName": "Night Primary",
+        "canonical": "#bba2ff",
+        "tonalRamp": [
+          "oklch(15% 0.058 292)",
+          "oklch(26% 0.115 292)",
+          "oklch(38% 0.171 292)",
+          "oklch(49% 0.18 292)",
+          "oklch(61% 0.169 292)",
+          "oklch(73% 0.135 292)",
+          "oklch(85% 0.081 292)",
+          "oklch(95% 0.034 292)"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Night Muted",
+        "canonical": "#c7bddf",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      },
+      "night-edge": {
+        "role": "neutral",
+        "displayName": "Night Edge",
+        "canonical": "#766b8d",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(26% 0.035 292)",
+          "oklch(38% 0.051 292)",
+          "oklch(49% 0.054 292)",
+          "oklch(61% 0.051 292)",
+          "oklch(73% 0.041 292)",
+          "oklch(85% 0.024 292)",
+          "oklch(95% 0.01 292)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Account task heading"
+      },
+      "story": {
+        "displayName": "Story",
+        "purpose": "Track heading"
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Station explanation"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field label"
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Primary submit text"
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "56rem"
+      },
+      {
+        "name": "max-height",
+        "value": "750px"
+      }
+    ],
+    "motion": [
+      {
+        "name": "focus",
+        "value": "0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Follow the focused input"
+      },
+      {
+        "name": "lap",
+        "value": "4s",
+        "purpose": "Travel along the track"
+      },
+      {
+        "name": "jump",
+        "value": "0.78s",
+        "purpose": "Launch the ball"
+      },
+      {
+        "name": "press",
+        "value": "0.24s",
+        "purpose": "Release a station"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "action",
+      "description": "Submit an account form.",
+      "html": "<button class=\"ds-action\">Sign in <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14m-7-7 7 7-7 7\"/></svg></button>",
+      "css": ".ds-action{display:flex;align-items:center;justify-content:center;gap:.375rem;width:100%;min-height:3.375rem;border:0;border-radius:.6875rem;background:#5623cc;color:white;font:600 1.0625rem var(--font-sans,sans-serif);cursor:pointer}.ds-action:hover,.ds-action:active{background:#4115aa}.ds-action:focus-visible{outline:2px solid #5623cc;outline-offset:2px}.ds-action:disabled{cursor:wait}"
+    },
+    {
+      "name": "Email field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Enter an account email.",
+      "html": "<label class=\"ds-label\">Email<input class=\"ds-field\" type=\"email\" autocomplete=\"username\"></label>",
+      "css": ".ds-label{color:#161036;font:560 1rem var(--font-sans,sans-serif)}.ds-field{display:block;box-sizing:border-box;width:100%;height:3.375rem;border-radius:.6875rem;padding-inline-start:.94rem;margin-top:.25rem;border:1px solid #938da8;background:white;color:#161036;caret-color:#5623cc;font:400 1rem var(--font-sans,sans-serif)}.ds-field:hover,.ds-field:active{cursor:text}.ds-field:focus-visible{outline:2px solid #5623cc;outline-offset:-2px}"
+    },
+    {
+      "name": "Recovery link",
+      "kind": "nav",
+      "refersTo": "hint-link",
+      "description": "Recover access beside the password label.",
+      "html": "<a class=\"ds-link\" href=\"/forgot-password\">Forgot password?</a>",
+      "css": ".ds-link{font:560 .9375rem var(--font-sans,sans-serif);color:#5623cc;text-decoration:none;text-underline-offset:.22em}.ds-link:hover,.ds-link:active{text-decoration:underline}.ds-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}"
+    },
+    {
+      "name": "Pause animation",
+      "kind": "button",
+      "refersTo": "motion-control",
+      "description": "Pause or resume the track.",
+      "html": "<div class=\"ds-stage\"><button class=\"ds-btn\" aria-label=\"Pause animation\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 5v14M15 5v14\"/></svg></button></div>",
+      "css": ".ds-stage{display:grid;place-items:center;background:#e2dafa;padding:1.5rem}.ds-btn{display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#5623cc}.ds-btn:focus-visible{outline:3px solid #321577;outline-offset:2px}.ds-btn{width:2.625rem;height:2.625rem;background:#ffffff70}.ds-btn:hover,.ds-btn:active{background:white}"
+    },
+    {
+      "name": "Write",
+      "kind": "button",
+      "refersTo": "station",
+      "description": "Select a station to reveal its caption.",
+      "html": "<div class=\"ds-stage\"><button class=\"ds-btn\" aria-label=\"Write\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 6 2 12l6 6m8-12 6 6-6 6M14 4l-4 16\"/></svg></button></div>",
+      "css": ".ds-stage{display:grid;place-items:center;background:#e2dafa;padding:1.5rem}.ds-btn{display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#5623cc}.ds-btn:focus-visible{outline:3px solid #321577;outline-offset:2px}.ds-btn{width:8rem;aspect-ratio:1;transform:scaleY(.6);background:white}.ds-btn svg{width:4rem;height:4rem;transform:scaleY(1.18)}.ds-btn:active,.ds-btn[aria-pressed=true]{color:#155dfc}@media(prefers-reduced-motion:no-preference){.ds-btn:hover,.ds-btn:focus-visible{translate:0 -6.25%}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Test track",
+    "overview": "The account form sits directly on a quiet surface. The Edgerunner mark, task heading and first field share one left edge.\n\nOn wide screens a chrome ball travels along a curved track. Three porcelain buttons explain how a test moves from writing to execution to investigation. The form works independently of the model.",
+    "keyCharacteristics": [
+      "A single centered column of full-width controls",
+      "Violet focus cues against ink and white",
+      "Polished rails and circular stations on lavender"
+    ],
+    "rules": [
+      {
+        "name": "Track depth",
+        "body": "Keep the form flat and confine modeled depth to the rails, ball and stations.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the mark and task heading visible without the track.",
+      "Do preserve the 3px focus outline on track controls."
+    ],
+    "donts": [
+      "Don't place account actions inside the illustration.",
+      "Don't require animation to read a station caption."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "35c0241f2525140f772040a7b313f987ec92181c35e207671c857185b15a2914"
+  }
+}

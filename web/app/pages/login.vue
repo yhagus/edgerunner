@@ -22,14 +22,17 @@ const { signIn } = useSession()
 
 const credentials = reactive({ email: '', password: '' })
 const failure = ref<string>()
+const unverified = ref(false)
 
 const { data: settings } = useAuthSettings()
 
 async function handleSubmit({ data }: FormSubmitEvent<v.InferOutput<typeof schema>>) {
   failure.value = undefined
+  unverified.value = false
   try {
     await signIn(data)
   } catch (error) {
+    unverified.value = error instanceof ApiError && error.code === 'AUTH_EMAIL_NOT_VERIFIED'
     failure.value = describeSignInError(error)
     return
   }
@@ -47,7 +50,7 @@ function describeSignInError(error: unknown): string {
 
 <template>
   <div class="space-y-5">
-    <h1 class="text-lg font-semibold text-highlighted">Sign in</h1>
+    <h1>Sign in</h1>
 
     <UAlert
       v-if="route.query.ended && !failure"
@@ -58,15 +61,11 @@ function describeSignInError(error: unknown): string {
     />
     <UAlert v-if="failure" role="alert" color="error" variant="subtle" :title="failure" />
 
+    <ULink v-if="unverified" to="/verify-email">Request a new verification link</ULink>
+
     <!-- Validates on submit only: a message that appears on blur would move the
          button or link that is being clicked. -->
-    <UForm
-      :schema="schema"
-      :state="credentials"
-      :validate-on="[]"
-      class="space-y-4"
-      @submit="handleSubmit"
-    >
+    <UForm :schema="schema" :state="credentials" :validate-on="[]" @submit="handleSubmit">
       <UFormField label="Email" name="email">
         <UInput
           v-model="credentials.email"
@@ -74,22 +73,25 @@ function describeSignInError(error: unknown): string {
           autocomplete="username"
           autofocus
           class="w-full"
-          size="md"
+          size="xl"
         />
       </UFormField>
-      <UFormField label="Password" name="password">
-        <UInput
-          v-model="credentials.password"
-          type="password"
-          autocomplete="current-password"
-          class="w-full"
-          size="md"
-        />
-      </UFormField>
-      <UButton type="submit" label="Sign in" block size="md" loading-auto />
+      <div class="relative">
+        <AuthPassword v-model="credentials.password" current />
+        <ULink to="/forgot-password" class="absolute end-0 top-0 text-[0.9375rem] leading-5">
+          Forgot password?
+        </ULink>
+      </div>
+      <UButton
+        type="submit"
+        label="Sign in"
+        class="action"
+        trailing-icon="i-lucide-arrow-right"
+        loading-auto
+      />
     </UForm>
 
-    <p v-if="settings?.selfRegistrationEnabled" class="text-sm text-muted">
+    <p v-if="settings?.selfRegistrationEnabled" class="alternate">
       No account yet? <ULink to="/register" class="text-primary">Create an account</ULink>
     </p>
   </div>
